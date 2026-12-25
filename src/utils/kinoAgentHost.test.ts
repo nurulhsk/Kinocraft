@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentResultSummary, applyAgentBgm, fillAgentArt, libraryArtFor, needsAgentArt, spliceRebuiltScenes } from './kinoAgentHost';
+import { agentResultSummary, applyAgentBgm, applyAgentCaptions, fillAgentArt, libraryArtFor, needsAgentArt, spliceRebuiltScenes } from './kinoAgentHost';
 import { runAgentCommand } from './kinoAgent';
 import { createDefaultBackgroundMusicConfig } from './voxScoreEngine';
 import type { CanvasElement, Scene } from '../types/studio';
@@ -99,4 +99,11 @@ test('owner verdict: rebuild runs PulseCut itself, only requested scene changes'
   const notRun = agentResultSummary(result as never);
   assert.match(notRun, /did not run/);
   assert.ok(!/with Build Scenes/.test(notRun));
+});
+
+test('owner verdict: agent captions land on her showCaptions toggle only when asked', () => {
+  assert.equal(applyAgentCaptions(true, false), false);
+  assert.equal(applyAgentCaptions(false, true), true);
+  assert.equal(applyAgentCaptions(true, undefined), true);
+  assert.equal(applyAgentCaptions(false, undefined), false);
 });

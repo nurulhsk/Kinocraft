@@ -187,6 +187,7 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'hot dog cart', rx: /\b(hot ?dog (cart|stand))\b|হট ডগ কার্ট|हॉट डॉग कार्ट/iu },
   { subject: 'dog', rx: /\b(dog|dogs|puppy|puppies)\b|কুকুর|कुत्ता|kutta/iu },
   { subject: 'cat', rx: /\b(cat|cats|kitten)\b|বিড়াল|बिल्ली|billi/iu },
+  { subject: 'fennec fox', rx: /\b(fennec fox|fennec)\b|ফেনেক শিয়াল|ফেনেক|फेनेक लोमड़ी|फेनेक/iu }, // round 20: before fox (শিয়াল/लोमड़ी inside)
   { subject: 'fox', rx: /\b(fox|foxes)\b|শিয়াল|लोमड़ी|lomdi/iu },
   { subject: 'lion', rx: /\b(lion|lions)\b|সিংহ|शेर|sher/iu },
   { subject: 'red panda', rx: /\b(red panda|red pandas)\b|লাল পান্ডা|लाल पांडा/iu },
@@ -322,6 +323,123 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'hurdy-gurdy', rx: /\b(hurdy[- ]gurdy)\b|হার্ডি-গার্ডি|हर्डी-गर्डी/iu },
   { subject: 'hovercraft', rx: /\b(hovercraft|air cushion vehicle)\b|হোভারক্রাফট|होवरक्राफ्ट/iu },
   { subject: 'grain silo', rx: /\b(grain silo)\b|শস্য সাইলো|अनाज साइलो/iu },
+  // Round 20 brain subjects. Order matters: road sweeper before
+  // car/road words below, cherry picker is not a crane, kalimba's
+  // thumb piano is not a piano.
+  { subject: 'tapir', rx: /\b(tapirs?|malayan tapir)\b|টাপির|टापिर/iu },
+  { subject: 'road sweeper', rx: /\b(road sweeper|street sweeper|sweeper truck)\b|রোড সুইপার|রাস্তা পরিষ্কারের গাড়ি|रोड स्वीपर|सड़क सफ़ाई गाड़ी/iu },
+  { subject: 'cherry picker', rx: /\b(cherry picker|boom lift|aerial lift)\b|চেরি পিকার|चेरी पिकर/iu },
+  { subject: 'dulcimer', rx: /\b(hammered dulcimer|dulcimer)\b|ডালসিমার|डलसीमर/iu },
+  { subject: 'kalimba', rx: /\b(kalimba|thumb piano)\b|কালিম্বা|कलिंबा/iu },
+  // Round 21 brain subjects. Order matters: water truck before
+  // truck/car below, scissor lift is not scissors, serval is
+  // not a cheetah, steelpan's steel drum is not a drum kit.
+  { subject: 'binturong', rx: /\b(binturong|bearcat)\b|বিণ্টুরং|बिंटुरोंग/iu },
+  { subject: 'serval', rx: /\b(serval)\b|সার্ভাল|सर्वाल/iu },
+  { subject: 'water truck', rx: /\b(water truck|water tanker|tanker truck)\b|পানির ট্রাক|জলের ট্রাক|पानी का ट्रक|वाटर ट्रक/iu },
+  { subject: 'scissor lift', rx: /\b(scissor lift|scissor platform)\b|সিজার লিফট|सीज़र लिफ्ट|कैंची लिफ्ट/iu },
+  { subject: 'erhu', rx: /\b(erhu)\b|এরহু|एरहू/iu },
+  { subject: 'steelpan', rx: /\b(steelpan|steel pan|steel drum)\b|স্টিলপ্যান|স্টিল প্যান|स्टीलपैन/iu },
+  // Round 22 brain subjects. Order matters: vacuum truck before
+  // truck/car below, telehandler is not a forklift/crane, cajon
+  // box drum is not a drum kit.
+  { subject: 'fossa', rx: /\b(fossa)\b|ফোসা|फोसा/iu },
+  { subject: 'caracal', rx: /\b(caracal|desert lynx)\b|কারাকাল|काराकल/iu },
+  { subject: 'vacuum truck', rx: /\b(vacuum truck|vacuum tanker|hydrovac truck|sewer vacuum truck)\b|ভ্যাকুয়াম ট্রাক|वैक्यूम ट्रक/iu },
+  { subject: 'telehandler', rx: /\b(telehandler|telescopic handler|reach forklift)\b|টেলিহ্যান্ডলার|टेलीहैंडलर/iu },
+  { subject: 'shamisen', rx: /\b(shamisen)\b|শামিসেন|शमिसेन/iu },
+  { subject: 'cajon', rx: /\b(cajón|cajon|box drum)\b|কাহোন|काहोन/iu },
+  // Round 23 brain subjects. Order matters: hydro excavator
+  // before excavator below, rough-terrain crane before crane
+  // truck, civet/margay are not cats.
+  { subject: 'civet', rx: /\b(civets?|african civet)\b|সিভেট|सिवेट/iu },
+  { subject: 'margay', rx: /\b(margays?)\b|মার্গে|मारगे/iu },
+  { subject: 'hydro excavator', rx: /\b(hydro excavator|hydrovac excavator|hydro excavation truck)\b|হাইড্রো এক্সকাভেটর|हाइड्रो एक्सकेवेटर/iu },
+  { subject: 'rough-terrain crane', rx: /\b(rough[- ]terrain crane|rt crane)\b|রাফ[- ]টেরেইন ক্রেন|रफ-टेरेन क्रेन/iu },
+  { subject: 'koto', rx: /\b(koto)\b|কোতো|कोतो/iu },
+  { subject: 'djembe', rx: /\b(djembe|jembe)\b|জেম্বে|जेम्बे/iu },
+  // Round 24 brain subjects. Order matters: crawler crane
+  // before crane truck, suction dredger is not a vacuum truck,
+  // genet/ocelot are not cats, conga is not a drum kit.
+  { subject: 'genet', rx: /\b(genets?|common genet)\b|জেনেট|जेनेट/iu },
+  { subject: 'ocelot', rx: /\b(ocelots?)\b|ওসেলট|ओसेलॉट/iu },
+  { subject: 'crawler crane', rx: /\b(crawler crane|lattice boom crane)\b|ক্রলার ক্রেন|क्रॉलर क्रेन/iu },
+  { subject: 'suction dredger', rx: /\b(cutter suction dredger|suction dredger|dredger)\b|সাকশন ড্রেজার|सक्शन ड्रेजर/iu },
+  { subject: 'conga', rx: /\b(conga drum|congas?|tumbadora)\b|কঙ্গা|कोंगा/iu },
+  { subject: 'gayageum', rx: /\b(gayageum|kayagum)\b|গায়াগেউম|गायागुम/iu },
+  // Round 31+32 brain subjects. Order matters: laden/empty
+  // container handlers before reach stacker's bare "container
+  // handler" below, marbled/bay/rusty/flat-headed cats before
+  // cat, TBM/roadheader are not excavators, krar/masenqo/
+  // likembe/soku are not harp/banjo.
+  { subject: 'rusty-spotted cat', rx: /\b(rusty[- ]spotted cat)\b|মরচে-দাগি বিড়াল|जंग-धब्बेदार बिल्ली/iu },
+  { subject: 'flat-headed cat', rx: /\b(flat[- ]headed cat)\b|চ্যাপ্টা-মাথা বিড়াল|चपटे सिर वाली बिल्ली/iu },
+  { subject: 'marbled cat', rx: /\b(marbled cat)\b|মার্বেল-দাগি বিড়াল|संगमरमरी बिल्ली/iu },
+  { subject: 'bay cat', rx: /\b(bay cat|borneo bay cat)\b|খয়েরি বিড়াল|खैरी बिल्ली/iu },
+  { subject: 'empty container handler', rx: /\b(empty container handler|empty handler)\b|খালি কন্টেইনার হ্যান্ডলার|खाली कंटेनर हैंडलर/iu },
+  { subject: 'laden container handler', rx: /\b(laden container handler|laden handler|loaded container handler)\b|লোডেড কন্টেইনার হ্যান্ডলার|लदा कंटेनर हैंडलर/iu },
+  { subject: 'roadheader', rx: /\b(roadheader|road header)\b|রোডহেডার|रोडहेडर/iu },
+  { subject: 'tunnel boring machine', rx: /\b(tunnel boring machine|tunnel borer)\b|টানেল বোরিং মেশিন|सुरंग बोरिंग मशीन/iu },
+  { subject: 'likembe', rx: /\b(likembe|dikembe)\b|লিকেম্বে|लिकेम्बे/iu },
+  { subject: 'soku', rx: /\b(soku)\b|সোকু|सोकु/iu },
+  { subject: 'krar', rx: /\b(krar)\b|ক্রার|क्रार/iu },
+  { subject: 'masenqo', rx: /\b(masenqo|masenko)\b|মাসেনকো|मासेंको/iu },
+  // Round 25 brain subjects. Order matters: bucket-wheel
+  // excavator before excavator below, reach stacker is not a
+  // telehandler, kinkajou/jaguarundi are not cats/bears.
+  { subject: 'kinkajou', rx: /\b(kinkajous?|honey bear)\b|কিঙ্কাজু|किंकाजू/iu },
+  { subject: 'jaguarundi', rx: /\b(jaguarundis?)\b|জাগুয়ারুন্ডি|जगुआरुंडी/iu },
+  { subject: 'reach stacker', rx: /\b(reach stacker|container handler)\b|রিচ স্ট্যাকার|रीच स्टैकर/iu },
+  { subject: 'bucket-wheel excavator', rx: /\b(bucket[- ]wheel excavator)\b|বাকেট[- ]হুইল এক্সকাভেটর|बकेट[- ]व्हील एक्सकेवेटर/iu },
+  { subject: 'berimbau', rx: /\b(berimbaus?)\b|বেরিম্বাউ|बेरिंबाउ/iu },
+  { subject: 'geomungo', rx: /\b(geomungo|komungo)\b|গেওমুঙ্গো|गेओमुंगो/iu },
+  // Round 26 brain subjects. Order matters: dragline excavator
+  // before excavator below, straddle carrier is not a crane,
+  // tayra/oncilla are not cats/otters, kora/balafon not harp/drum.
+  { subject: 'tayra', rx: /\b(tayras?)\b|টায়রা|टायरा/iu },
+  { subject: 'oncilla', rx: /\b(oncillas?|little spotted cat)\b|অনসিলা|ऑनसिला|ऑन्सिला/iu },
+  { subject: 'straddle carrier', rx: /\b(straddle ?carrier)\b|স্ট্র্যাডল ক্যারিয়ার|स्ट्रैडल कैरियर/iu },
+  { subject: 'dragline excavator', rx: /\b(dragline excavator|dragline)\b|ড্র্যাগলাইন( এক্সকাভেটর)?|ड्रैगलाइन( एक्सकेवेटर)?/iu },
+  { subject: 'kora', rx: /\b(kora)\b|কোরা|कोरा/iu },
+  { subject: 'balafon', rx: /\b(balafons?)\b|বালাফন|बालाफ़ोन|बालाफोन/iu },
+  // Round 27 brain subjects. Order matters: gantry crane is not
+  // a straddle carrier, rope shovel before excavator below,
+  // olinguito/kodkod are not cats/raccoons, ngoni/mbira not harp.
+  { subject: 'olinguito', rx: /\b(olinguito)\b|অলিঙ্গুইতো|ओलिंगुइतो/iu },
+  { subject: 'kodkod', rx: /\b(kodkod|guina)\b|কডকড|कोडकोड/iu },
+  { subject: 'rubber-tyred gantry crane', rx: /\b(rubber[- ]tyred gantry crane|rubber[- ]tired gantry crane|rtg crane|gantry crane)\b|রাবার-টায়ার গ্যান্ট্রি ক্রেন|গ্যান্ট্রি ক্রেন|रबर-टायर गैंट्री क्रेन|गैंट्री क्रेन/iu },
+  { subject: 'rope shovel', rx: /\b(rope shovel|electric rope shovel|mining shovel)\b|রোপ শোভেল|रोप शॉवेल/iu },
+  { subject: 'ngoni', rx: /\b(ngoni)\b|ঙোনি|न्गोनी/iu },
+  { subject: 'mbira', rx: /\b(mbira)\b|এমবিরা|एम्बिरा/iu },
+  // Round 28 brain subjects. Order matters: terminal tractor
+  // before tractor below, bucket chain excavator before
+  // excavator below, pampas cat is not a house cat, olingo is
+  // not the olinguito, xalam/sansa are not harp/mbira.
+  { subject: 'olingo', rx: /\b(olingo)\b|অলিঙ্গো|ओलिंगो/iu },
+  { subject: 'pampas cat', rx: /\b(pampas cat|colocolo)\b|পাম্পাস বিড়াল|पम्पास बिल्ली/iu },
+  { subject: 'terminal tractor', rx: /\b(terminal tractor|yard hostler|yard tractor|shunt truck)\b|টার্মিনাল ট্রাক্টর|टर्मिनल ट्रैक्टर/iu },
+  { subject: 'bucket chain excavator', rx: /\b(bucket[- ]chain excavator|chain excavator)\b|বাকেট চেইন এক্সকাভেটর|बकेट चेन एक्सकेवेटर/iu },
+  { subject: 'xalam', rx: /\b(xalam|khalam)\b|জালাম|ख़ालाम/iu },
+  { subject: 'sansa', rx: /\b(sansa)\b|সানসা|सांसा/iu },
+  // Round 29 brain subjects. Order matters: mobile harbour crane
+  // before crane truck below, continuous miner is not an
+  // excavator, geoffroy's cat is not a house cat, ringtail is not
+  // a raccoon, akonting/kundi are not harp/banjo.
+  { subject: 'ringtail', rx: /\b(ringtails?|ring-tailed cat|cacomistle)\b|রিংটেইল|रिंगटेल/iu },
+  { subject: "geoffroy's cat", rx: /\b(geoffroy'?s cat|geoffroy cat)\b|জিওফ্রে বিড়াল|जियोफ्रे बिल्ली/iu },
+  { subject: 'mobile harbour crane', rx: /\b(mobile harbou?r crane|harbou?r crane)\b|মোবাইল হারবার ক্রেন|मोबाइल हार्बर क्रेन/iu },
+  { subject: 'continuous miner', rx: /\b(continuous miner)\b|কন্টিনিউয়াস মাইনার|कंटीन्यूअस माइनर/iu },
+  { subject: 'akonting', rx: /\b(akonting|ekonting)\b|আকোন্টিং|अकोंटिंग/iu },
+  { subject: 'kundi', rx: /\b(kundi)\b|কুন্ডি|कुंडी/iu },
+  // Round 30 brain subjects. Order matters: andean/fishing cats
+  // before cat below, STS crane before crane truck, longwall
+  // shearer is not a continuous miner, bolon/seperewa not harp.
+  { subject: 'andean mountain cat', rx: /\b(andean mountain cat|andean cat)\b|আন্দিয়ান পাহাড়ি বিড়াল|एंडियन पहाड़ी बिल्ली/iu },
+  { subject: 'fishing cat', rx: /\b(fishing cat)\b|মেছো বিড়াল|ফিশিং ক্যাট|मछुआ बिल्ली/iu },
+  { subject: 'ship-to-shore crane', rx: /\b(ship[- ]to[- ]shore crane|sts crane|quayside crane)\b|শিপ-টু-শোর ক্রেন|शिप-टू-शोर क्रेन/iu },
+  { subject: 'longwall shearer', rx: /\b(longwall shearer)\b|লংওয়াল শিয়ারার|लॉन्गवॉल शियरर/iu },
+  { subject: 'bolon', rx: /\b(bolon|bolombata)\b|বোলোন|बोलोन/iu },
+  { subject: 'seperewa', rx: /\b(seperewa)\b|সেপেরেওয়া|सेपेरेवा/iu },
   { subject: 'flower', rx: /\b(flower|flowers|tulip|rose)\b|ফুল|फूल|phool/iu },
   { subject: 'sunflower', rx: /\b(sunflower|sunflowers)\b|সূর্যমুখী|सूरजमुखी/iu },
   { subject: 'apple', rx: /\b(apple|apples)\b|আপেল|सेब|seb/iu },
@@ -798,8 +916,47 @@ const COLOR_WORDS: Record<string, string> = {
   laal: '#c84b54', neela: '#4379c8', hara: '#4d9161', peela: '#d3a83c', gulabi: '#cf7299',
   ফিরোজা: '#398f91', फ़िरोज़ी: '#398f91', // round 17: teal, the seventh BN/HI colour
   silver: '#a4b5bd', রুপালি: '#a4b5bd', रूपहला: '#a4b5bd', रुपहला: '#a4b5bd', // round 19: silver, the ninth colour
+  brown: '#9a6a42', বাদামি: '#9a6a42', भूरा: '#9a6a42', भूरी: '#9a6a42', // round 20: brown, the tenth colour
+  maroon: '#7e3542', মেরুন: '#7e3542', मैरून: '#7e3542', मरून: '#7e3542', // round 21: maroon, the eleventh colour
+  olive: '#7d8c4f', জলপাই: '#7d8c4f', जैतूनी: '#7d8c4f', // round 22: olive, the twelfth colour
+  lavender: '#a58fd0', ল্যাভেন্ডার: '#a58fd0', लैवेंडर: '#a58fd0', // round 23: lavender, the thirteenth colour
+  mint: '#7fc8a9', মিন্ট: '#7fc8a9', मिंट: '#7fc8a9', // round 24: mint, the fourteenth colour
+  peach: '#f2a56b', পীচ: '#f2a56b', पीच: '#f2a56b', // round 25: peach, the fifteenth colour
+  coral: '#e86a5a', প্রবাল: '#e86a5a', मूंगा: '#e86a5a', // round 26: coral, the sixteenth colour
+  turquoise: '#3aa6a0', 'ফিরোজা-সবুজ': '#3aa6a0', 'फ़िरोज़ी-हरा': '#3aa6a0', // round 27: turquoise, the seventeenth colour (hyphenated BN/HI, never bare teal)
+  amber: '#e8a33d', অ্যাম্বার: '#e8a33d', एम्बर: '#e8a33d', // round 28: amber, the eighteenth colour (no collision: never এমবিরা/एम्बिरा mbira)
+  magenta: '#c74b9b', ম্যাজেন্টা: '#c74b9b', मैजेंटा: '#c74b9b', // round 29: magenta, the nineteenth colour (no collision)
+  indigo: '#4b5cc4', ইন্ডিগো: '#4b5cc4', इंडिगो: '#4b5cc4', // round 30: indigo, the twentieth colour (no collision)
+  cyan: '#35b6c9', সায়ান: '#35b6c9', सियान: '#35b6c9', // round 31: cyan, the twenty-first colour (no collision)
+  scarlet: '#d64541', স্কারলেট: '#d64541', स्कारलेट: '#d64541', // round 32: scarlet, the twenty-second colour (no collision)
 };
 const COUNT_WORDS: [RegExp, number][] = [
+  // Round 32: twenty-eight counts too (first — twenty/আট inside it).
+  [/(?:\btwenty[- ]eight\b|আটাশটি|আটাশটা|আটাশ|अट्ठाईस|atthais)(?:\s+\S+){0,5}?\s*$/iu, 28],
+  // Round 31: twenty-seven counts too (first — twenty/সাত inside it).
+  [/(?:\btwenty[- ]seven\b|সাতাশটি|সাতাশটা|সাতাশ|सत्ताईस|sattais)(?:\s+\S+){0,5}?\s*$/iu, 27],
+  // Round 30: twenty-six counts too (first — twenty/ছয় inside it).
+  [/(?:\btwenty[- ]six\b|ছাব্বিশটি|ছাব্বিশটা|ছাব্বিশ|छब्बीस|chhabbis)(?:\s+\S+){0,5}?\s*$/iu, 26],
+  // Round 29: twenty-five counts too (first — twenty/पाँच inside it).
+  [/(?:\btwenty[- ]five\b|পঁচিশটি|পঁচিশটা|পঁচিশ|पच्चीस|pachis)(?:\s+\S+){0,5}?\s*$/iu, 25],
+  // Round 28: twenty-four counts too (first — twenty/बीस inside it).
+  [/(?:\btwenty[- ]four\b|চব্বিশটি|চব্বিশটা|চব্বিশ|चौबीस|chaubis)(?:\s+\S+){0,5}?\s*$/iu, 24],
+  // Round 27: twenty-three counts too (first — twenty inside it).
+  [/(?:\btwenty[- ]three\b|তেইশটি|তেইশটা|তেইশ|तेईस|teis)(?:\s+\S+){0,5}?\s*$/iu, 23],
+  // Round 26: twenty-two counts too (first — twenty inside it).
+  [/(?:\btwenty[- ]two\b|বাইশটি|বাইশটা|বাইশ|बाईस|baais)(?:\s+\S+){0,5}?\s*$/iu, 22],
+  // Round 25: twenty-one counts too (first — twenty inside it).
+  [/(?:\btwenty[- ]one\b|একুশটি|একুশটা|একুশ|इक्कीस|ikkis)(?:\s+\S+){0,5}?\s*$/iu, 21],
+  // Round 24: twenty counts too (first).
+  [/(?:\btwenty\b|কুড়িটি|কুড়িটা|কুড়ি|बीस|bees)(?:\s+\S+){0,5}?\s*$/iu, 20],
+  // Round 23: nineteen counts too (first).
+  [/(?:\bnineteen\b|ঊনিশটি|ঊনিশটা|ঊনিশ|उन्नीस|unnis)(?:\s+\S+){0,5}?\s*$/iu, 19],
+  // Round 22: eighteen counts too (first — আঠারো contains আট).
+  [/(?:\beighteen\b|আঠারোটি|আঠারোটা|আঠারো|अट्ठारह|अठारह|atharah)(?:\s+\S+){0,5}?\s*$/iu, 18],
+  // Round 21: seventeen counts too (first).
+  [/(?:\bseventeen\b|সতেরোটি|সতেরোটা|সতেরো|सत्रह|satrah)(?:\s+\S+){0,5}?\s*$/iu, 17],
+  // Round 20: sixteen counts too (first).
+  [/(?:\bsixteen\b|ষোলোটি|ষোলোটা|ষোলো|सोलह|solah)(?:\s+\S+){0,5}?\s*$/iu, 16],
   // Round 19: fifteen counts too (first).
   [/(?:\bfifteen\b|পনেরোটি|পনেরোটা|পনেরো|पंद्रह|pandrah)(?:\s+\S+){0,5}?\s*$/iu, 15],
   // Round 18: fourteen counts too (first).
@@ -950,6 +1107,47 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     [/\b(spraying|rooster tail)\b|স্প্রে করছে|स्प्रे कर रही/iu, ' spraying'],
     [/\b(glowing|lit up)\b|জ্বলজ্বল করছে|चमक रहा/iu, ' glowing'],
     [/\b(digging deeper|burrowing)\b|গভীর খুঁড়ছে|गहरा खोद/iu, ' digging deeper'],
+    // Round 21 poses (subject-guarded below).
+    [/\b(trunk sniffing|sniffing the air)\b|শুঁড় শুঁকছে|सूंड सूंघ/iu, ' trunk sniffing'],
+    [/\b(ear listening|listening hard)\b|কান পেতে শুনছে|कान लगाकर सुन/iu, ' ear listening'],
+    [/\b(brush spinning|brushes spinning)\b|ব্রাশ ঘুরছে|ब्रश घूम/iu, ' brush spinning'],
+    [/\b(basket raised|raised basket)\b|বাস্কেট তোলা|बास्केट उठा/iu, ' basket raised'],
+    [/\b(hammer striking|striking the strings)\b|হাতুড়ি মারছে|हथौड़ी मार/iu, ' hammer striking'],
+    [/\b(thumb plucking|plucking the tines)\b|বুড়ো আঙুলে বাজাচ্ছে|अंगूठे से बजा/iu, ' thumb plucking'],
+    // Round 20 poses (subject-guarded below).
+    [/\b(neck stretching|stretching its neck|reaching for leaves)\b|ঘাড় টানছে|गर्दन तान/iu, ' neck stretching'],
+    [/\b(blade lowered|lowering its blade|blade down)\b|ব্লেড নামানো|ब्लेड नीचे/iu, ' blade lowered'],
+    [/\b(skirt inflating|inflating its skirt|skirt inflated)\b|স্কার্ট ফুলছে|स्कर्ट फूल/iu, ' skirt inflating'],
+    [/\b(grain pouring|pouring grain)\b|শস্য পড়ছে|अनाज गिर/iu, ' grain pouring'],
+    // Round 22 poses (subject-guarded below).
+    [/\b(tail curling|curling its tail)\b|লেজ গুটাচ্ছে|লেজ পেঁচাচ্ছে|पूंछ लपेट/iu, ' tail curling'],
+    [/\b(ear swivelling|ear swiveling|swivelling its ears)\b|কান ঘোরাচ্ছে|कान घुमा/iu, ' ear swivelling'],
+    [/\b(platform rising|rising platform)\b|প্ল্যাটফর্ম উঠছে|प्लेटफ़ॉर्म उठ/iu, ' platform rising'],
+    [/\b(bow playing|playing with the bow)\b|ছড়ি বাজাচ্ছে|गज बजा/iu, ' bow playing'],
+    [/\b(mallet striking|striking with mallets)\b|ম্যালেট মারছে|मैलेट मार/iu, ' mallet striking'],
+    [/\b(boom raised|raised boom|pallet raised)\b|বুম তোলা|बूम उठा/iu, ' boom raised'],
+    [/\b(hose lowering|lowering the hose|sucking up)\b|হোস নামাচ্ছে|होज़ उतार/iu, ' hose lowering'],
+    // Round 23 poses (subject-guarded below).
+    [/\b(ears erect|erect ears|ears pricked)\b|কান খাড়া|कान खड़े/iu, ' ears erect'],
+    [/\b(bachi striking|striking with the bachi)\b|বাচি মারছে|बाची मार/iu, ' bachi striking'],
+    [/\b(hand slapping|hands slapping|slapping)\b|হাতে চাপড়|हाथ थाप/iu, ' hand slapping'],
+    [/\b(sniffing|sniffing the ground)\b|শুঁকছে|सूंघ रहा/iu, ' sniffing'],
+    // Round 24 poses (subject-guarded below).
+    [/\b(crest raised|raised crest|crest up)\b|ঝুঁটি খাড়া|कलगी खड़ी/iu, ' crest raised'],
+    [/\b(climbing a tree|climbing the branch)\b|ডালে উঠছে|चढ़ रही/iu, ' climbing'],
+    [/\b(wand spraying|spraying with the wand)\b|ওয়ান্ডে পানি|वैंड से छिड़क/iu, ' wand spraying'],
+    [/\b(plucking|plucking the strings)\b|তার টোকা|तार छेड़/iu, ' plucking'],
+    [/\b(bass slap|bass tone)\b|বেস চাপড়|बास थाप/iu, ' bass slap'],
+    // Round 25 poses (subject-guarded below).
+    [/\b(tail raised|raised tail)\b|লেজ তোলা|पूंछ उठी/iu, ' tail raised'],
+    [/\b(prowling|stalking low)\b|গুঁড়ি মেরে|दबे पाँव/iu, ' prowling'],
+    [/\b(spoil spraying|spraying spoil)\b|মাটি ছিটাচ্ছে|मिट्टी छिड़क/iu, ' spoil spraying'],
+    [/\b(slap|hand slap)\b|চাপড়|थाप/iu, ' slap'],
+    // Round 28 poses (subject-guarded below).
+    [/\b(container raised|raised container|lifting (a |the )?container)\b|কন্টেইনার তোলা|कंटेनर उठा/iu, ' container raised'],
+    // Round 29 poses (subject-guarded below).
+    [/\b(fifth[- ]wheel raised|raised fifth[- ]wheel)\b|চাকা তোলা|पहिया उठा/iu, ' fifth-wheel raised'],
+    [/\b(cutting coal|drum cutting|cutting)\b|কয়লা কাটছে|कोयला काट/iu, ' cutting'],
   ];
   const poseHit = poses.map(([rx, name]) => { const m = rx.exec(caption); return { name, at: m?.index ?? -1, len: m?.[0].length ?? 0 }; })
     // Probing is kiwi/pangolin only; a meerkat digging soil is digging.
@@ -958,7 +1156,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
       && (hit.name !== ' curled into a ball' || ['pangolin', 'hedgehog', 'armadillo'].includes(subject))
       && (hit.name !== ' flattening' || subject === 'road roller' || subject === 'motor grader')
       && (hit.name !== ' drifting' || subject === 'airship' || subject === 'leafy seadragon' || subject === 'cuttlefish' || subject === 'go-kart')
-      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone', 'harp', 'accordion', 'banjo', 'mandolin', 'ukulele', 'harmonica', 'concertina', 'hurdy-gurdy'].includes(subject))
+      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone', 'harp', 'accordion', 'banjo', 'mandolin', 'ukulele', 'harmonica', 'concertina', 'hurdy-gurdy', 'dulcimer', 'kalimba', 'erhu', 'steelpan', 'shamisen', 'cajon', 'koto', 'djembe', 'conga', 'gayageum', 'berimbau', 'geomungo', 'kora', 'balafon', 'ngoni', 'mbira', 'xalam', 'sansa', 'akonting', 'kundi', 'bolon', 'seperewa'].includes(subject))
       && (hit.name !== ' breaching' || ['narwhal', 'dolphin', 'shark'].includes(subject))
       && (hit.name !== ' spraying snow' || subject === 'snowplow')
       && (hit.name !== ' dumping' || subject === 'dump truck')
@@ -970,7 +1168,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
       && (hit.name !== ' empty bed raised' || subject === 'dump truck')
       && (hit.name !== ' towing' || subject === 'tow truck')
       && (hit.name !== ' soaking' || subject === 'capybara' || subject === 'hippo')
-      && (hit.name !== ' hook lowering' || subject === 'tow truck')
+      && (hit.name !== ' hook lowering' || subject === 'tow truck' || subject === 'rough-terrain crane' || subject === 'crawler crane')
       && (hit.name !== ' strumming' || ['banjo', 'mandolin', 'guitar', 'ukulele'].includes(subject))
       && (hit.name !== ' galloping' || subject === 'carousel')
       && (hit.name !== ' door glow' || subject === 'igloo' || subject === 'teepee' || subject === 'yurt')
@@ -991,9 +1189,41 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
       && (hit.name !== ' harvesting' || subject === 'combine harvester')
       && (hit.name !== ' auger raised' || subject === 'combine harvester')
       && (hit.name !== ' bellows pressed' || subject === 'concertina')
-      && (hit.name !== ' spraying' || subject === 'jet ski' || subject === 'hovercraft')
+      && (hit.name !== ' spraying' || subject === 'jet ski' || subject === 'hovercraft' || subject === 'water truck')
       && (hit.name !== ' glowing' || subject === 'water tower' || subject === 'grain silo')
-      && (hit.name !== ' digging deeper' || subject === 'echidna'));
+      && (hit.name !== ' digging deeper' || subject === 'echidna')
+      && (hit.name !== ' neck stretching' || subject === 'okapi')
+      && (hit.name !== ' blade lowered' || subject === 'snow groomer')
+      && (hit.name !== ' skirt inflating' || subject === 'hovercraft')
+      && (hit.name !== ' grain pouring' || subject === 'grain silo')
+      && (hit.name !== ' trunk sniffing' || subject === 'tapir')
+      && (hit.name !== ' ear listening' || subject === 'fennec fox')
+      && (hit.name !== ' brush spinning' || subject === 'road sweeper')
+      && (hit.name !== ' basket raised' || subject === 'cherry picker')
+      && (hit.name !== ' hammer striking' || subject === 'dulcimer')
+      && (hit.name !== ' thumb plucking' || subject === 'kalimba')
+      && (hit.name !== ' tail curling' || subject === 'binturong' || subject === 'fossa')
+      && (hit.name !== ' ear swivelling' || subject === 'serval')
+      && (hit.name !== ' platform rising' || subject === 'scissor lift')
+      && (hit.name !== ' bow playing' || subject === 'erhu')
+      && (hit.name !== ' mallet striking' || subject === 'steelpan')
+      && (hit.name !== ' boom raised' || subject === 'telehandler')
+      && (hit.name !== ' hose lowering' || subject === 'vacuum truck')
+      && (hit.name !== ' ears erect' || subject === 'caracal')
+      && (hit.name !== ' bachi striking' || subject === 'shamisen')
+      && (hit.name !== ' hand slapping' || subject === 'cajon' || subject === 'djembe' || subject === 'conga')
+      && (hit.name !== ' sniffing' || subject === 'fossa')
+      && (hit.name !== ' crest raised' || subject === 'civet')
+      && (hit.name !== ' wand spraying' || subject === 'hydro excavator')
+      && (hit.name !== ' plucking' || subject === 'koto' || subject === 'gayageum')
+      && (hit.name !== ' bass slap' || subject === 'djembe' || subject === 'conga')
+      && (hit.name !== ' tail raised' || subject === 'genet' || subject === 'tayra' || subject === 'olinguito' || subject === 'olingo' || subject === 'ringtail' || subject === 'andean mountain cat')
+      && (hit.name !== ' prowling' || subject === 'ocelot' || subject === 'jaguarundi' || subject === 'oncilla' || subject === 'kodkod' || subject === 'pampas cat' || subject === "geoffroy's cat" || subject === 'fishing cat')
+      && (hit.name !== ' spoil spraying' || subject === 'suction dredger')
+      && (hit.name !== ' slap' || subject === 'conga')
+      && (hit.name !== ' container raised' || subject === 'straddle carrier' || subject === 'reach stacker' || subject === 'rubber-tyred gantry crane' || subject === 'mobile harbour crane' || subject === 'ship-to-shore crane')
+      && (hit.name !== ' fifth-wheel raised' || subject === 'terminal tractor')
+      && (hit.name !== ' cutting' || subject === 'continuous miner' || subject === 'longwall shearer'));
   const pose = poseHit?.name ?? '';
   const accessories: [RegExp, string][] = [
     [/\bsunglasses\b|রোদচশমা/iu, 'sunglasses'],
@@ -1010,6 +1240,8 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
   for (const [rx, name] of accessories) {
     const m = rx.exec(caption);
     if (!m || !owns(m.index, m[0].length)) continue;
+    // Round 22: "erhu bow playing" — instrument bow, not accessory.
+    if (name === 'bow' && /^\s+(playing|moving)\b/iu.test(caption.slice(m.index + m[0].length))) continue;
     const before = caption.slice(Math.max(0, m.index - 28), m.index);
     const colorWord = nearestColorWord(before);
     worn.push(`${colorWord ? COLOR_WORDS[colorWord] + ' ' : ''}${name}`);
@@ -1018,7 +1250,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
   return worn.length ? `${pose} with a ${worn.join(' and ')}` : pose;
 }
 const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
-const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car', 'dump truck', 'tow truck', 'concrete pump', 'bumper car', 'asphalt paver', 'go-kart', 'motor grader', 'snowmobile', 'combine harvester', 'jet ski', 'snow groomer', 'hovercraft']);
+const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car', 'dump truck', 'tow truck', 'concrete pump', 'bumper car', 'asphalt paver', 'go-kart', 'motor grader', 'snowmobile', 'combine harvester', 'jet ski', 'snow groomer', 'hovercraft', 'road sweeper', 'cherry picker', 'water truck', 'scissor lift', 'vacuum truck', 'telehandler', 'hydro excavator', 'rough-terrain crane', 'crawler crane', 'reach stacker', 'bucket-wheel excavator', 'terminal tractor', 'bucket chain excavator', 'rubber-tyred gantry crane', 'rope shovel', 'straddle carrier', 'dragline excavator', 'ship-to-shore crane', 'longwall shearer', 'mobile harbour crane', 'continuous miner']);
 function detectSceneSubjects(caption: string): DetectedSubject[] {
   const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
@@ -1208,7 +1440,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   let expanded: DetectedSubject[] = [];
   for (const entry of ranked) {
     if (settingImplied.has(entry.subject) && concreteCount >= 5) continue;
-    for (let i = 0; i < entry.count && expanded.length < 15; i++) expanded.push(entry); // round 19: stage holds fifteen
+    for (let i = 0; i < entry.count && expanded.length < 28; i++) expanded.push(entry); // round 32: stage holds twenty-eight
   }
   expanded.sort((a, b) => a.index - b.index);
   const variant = detectVariant(caption);

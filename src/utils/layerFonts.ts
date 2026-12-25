@@ -14,9 +14,77 @@ export function supportsLayerFont(type: CanvasElement['type']): boolean {
 export function layerFontCss(el: Pick<CanvasElement, 'type' | 'fontFamily'>): string | undefined {
   return supportsLayerFont(el.type) && el.fontFamily ? getCaptionFontCss(el.fontFamily) : undefined;
 }
-export function layerCanvasFont(el: Pick<CanvasElement, 'type' | 'fontFamily'>, original: string): string {
+export const FONT_WEIGHTS = [300, 400, 500, 600, 700, 800, 900] as const;
+export function layerFontWeight(el: Pick<CanvasElement, 'type' | 'fontWeight'>): number | undefined {
+  return supportsLayerFont(el.type) && el.fontWeight !== undefined &&
+    (FONT_WEIGHTS as readonly number[]).includes(el.fontWeight)
+    ? el.fontWeight : undefined;
+}
+export const TEXT_CASES = ['uppercase', 'lowercase', 'title'] as const;
+export type LayerTextCase = typeof TEXT_CASES[number];
+export function layerTextCase(el: Pick<CanvasElement, 'type' | 'textCase'>): LayerTextCase | undefined {
+  return supportsLayerFont(el.type) && el.textCase !== undefined &&
+    (TEXT_CASES as readonly string[]).includes(el.textCase)
+    ? el.textCase : undefined;
+}
+/** Case is dress, not content: the stored words never change,
+ * only how they paint (preview, type-motion and export alike).
+ * Title capitalises each word's first letter and lowers the
+ * rest; scripts without case (Bengali/Hindi) pass through. */
+export function applyLayerTextCase(el: Pick<CanvasElement, 'type' | 'textCase'>, text: string): string {
+  const c = layerTextCase(el);
+  if (c === 'uppercase') return text.toUpperCase();
+  if (c === 'lowercase') return text.toLowerCase();
+  if (c === 'title')
+    return text.toLowerCase().replace(/(^|[^\p{L}\p{M}])(\p{L})/gu,
+      (_m, pre: string, ch: string) => pre + ch.toUpperCase());
+  return text;
+}
+export const LETTER_SPACING_MIN = -0.05;
+export const LETTER_SPACING_MAX = 0.30;
+export function layerLetterSpacing(el: Pick<CanvasElement, 'type' | 'letterSpacing'>): number | undefined {
+  return supportsLayerFont(el.type) && el.letterSpacing !== undefined &&
+    Number.isFinite(el.letterSpacing) &&
+    el.letterSpacing >= LETTER_SPACING_MIN &&
+    el.letterSpacing <= LETTER_SPACING_MAX
+    ? el.letterSpacing : undefined;
+}
+/** Tracking actually painted: an override wins; absent keeps
+ * the design judgement (headings tight, body normal), the
+ * same in preview, type-motion and export. */
+export function resolvedLayerLetterSpacing(el: Pick<CanvasElement, 'type' | 'letterSpacing'>): number {
+  return layerLetterSpacing(el) ?? (el.type === 'heading' ? -0.025 : 0);
+}
+export function setCanvasLetterSpacing(
+  ctx: CanvasRenderingContext2D,
+  el: Pick<CanvasElement, 'type' | 'letterSpacing'>,
+  fontSizePx: number,
+): void {
+  ctx.letterSpacing = `${resolvedLayerLetterSpacing(el) * fontSizePx}px`;
+}
+export const LINE_HEIGHT_MIN = 0.9;
+export const LINE_HEIGHT_MAX = 2.0;
+export function layerLineHeight(el: Pick<CanvasElement, 'type' | 'lineHeight'>): number | undefined {
+  return supportsLayerFont(el.type) && el.lineHeight !== undefined &&
+    Number.isFinite(el.lineHeight) &&
+    el.lineHeight >= LINE_HEIGHT_MIN &&
+    el.lineHeight <= LINE_HEIGHT_MAX
+    ? el.lineHeight : undefined;
+}
+/** Line height actually painted: an override wins; absent
+ * keeps the design judgement (heading 1.15, body 1.4), the
+ * same in preview, type-motion and export — export used to
+ * paint 1.18/1.38, so multi-line type reflowed on export. */
+export function resolvedLayerLineHeight(el: Pick<CanvasElement, 'type' | 'lineHeight'>): number {
+  return layerLineHeight(el) ?? (el.type === 'heading' ? 1.15 : 1.4);
+}
+export function layerCanvasFont(el: Pick<CanvasElement, 'type' | 'fontFamily' | 'fontWeight'>, original: string): string {
   const family = layerFontCss(el);
-  return family ? original.replace(/^(.*?\b\d+(?:\.\d+)?px)\s+.*$/, `$1 ${family}`) : original;
+  const weight = layerFontWeight(el);
+  let out = family ? original.replace(/^(.*?\b\d+(?:\.\d+)?px)\s+.*$/, `$1 ${family}`) : original;
+  if (weight !== undefined)
+    out = out.replace(/^(?:\d{3}\s+)?(\d+(?:\.\d+)?px\s+.*)$/, `${weight} $1`);
+  return out;
 }
 export async function requireLayerFonts(project: Pick<VideoProject, 'scenes'>): Promise<void> {
   const ids = new Set<CaptionFontFamily>();

@@ -1,8 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addedElementPosition,
+  alignElementPosition,
+  anchoredResizePosition,
+  aspectLockedResizeBounds,
+  centreResizeBounds,
   createTimelineIndex,
   clampElementBounds,
+  droppedElementPosition,
+  duplicateElementPosition,
+  elementTransformPatch,
+  elementVisualSize,
   computeElementAnimationState,
   evaluateEasing,
   formatTimecode,
@@ -11,10 +20,22 @@ import {
   getSceneStartTime,
   getTotalDuration,
   layerTimelineInfo,
+  nudgeElementPosition,
   reorderItems,
+  resizeDeltaForRotation,
+  resizeElementBounds,
+  rotateElementPatch,
   sampleEasingCurve,
   snapPosition,
+  snapResizeBounds,
   spinLoopAngleDeg,
+  typedAnimDurationPatch,
+  typedDelayPatch,
+  typedExitDurationPatch,
+  typedFontSizePatch,
+  typedLoopSpeedPatch,
+  typedOpacityPatch,
+  typedRotationPatch,
   typewriterGraphemes,
   typewriterVisibleLength,
 } from './timeline';
@@ -251,6 +272,796 @@ test('snapPosition magnetically centers elements within threshold and clamps bou
   const clamped = clampElementBounds(-10, 95, 50, 20);
   assert.equal(clamped.x, 0);
   assert.equal(clamped.y, 80);
+});
+
+test('owner verdict: full-frame background keeps covering the frame when dragged or resized', () => {
+  // Resizing the backdrop, even outward, must not shrink it off
+  // the frame edge (old cap made it 96x92 instantly).
+  assert.deepEqual(clampElementBounds(0, 0, 102, 102), { x: 0, y: 0, width: 102, height: 102 });
+  assert.deepEqual(clampElementBounds(0, 0, 100, 100), { x: 0, y: 0, width: 100, height: 100 });
+  // The 103% overscan effect layer keeps its size and may only
+  // shift within its overscan, always covering the frame.
+  assert.deepEqual(clampElementBounds(-1.5, -1.5, 103, 103), { x: -1.5, y: -1.5, width: 103, height: 103 });
+  assert.equal(clampElementBounds(2, -9, 103, 103).x, 0);
+  assert.equal(clampElementBounds(2, -9, 103, 103).y, -3);
+  // A 100-wide ground band keeps its width; it can move
+  // vertically but never sideways off the frame.
+  assert.deepEqual(clampElementBounds(0, 49, 100, 51), { x: 0, y: 49, width: 100, height: 51 });
+  const bandMoved = snapPosition(6, 40, 100, 51);
+  assert.equal(bandMoved.x, 0);
+  assert.equal(bandMoved.y, 40);
+  // Dragging the backdrop itself cannot expose a bare edge.
+  const backdropMoved = snapPosition(5, 3, 100, 100);
+  assert.equal(backdropMoved.x, 0);
+  assert.equal(backdropMoved.y, 0);
+  // Small layers resize without jumping bigger: letterbox bar
+  // height and a small badge keep their size.
+  assert.deepEqual(clampElementBounds(0, 95.5, 100, 4.5), { x: 0, y: 95.5, width: 100, height: 4.5 });
+  assert.deepEqual(clampElementBounds(10, 10, 4, 3), { x: 10, y: 10, width: 4, height: 3 });
+  // Ordinary objects still clamp inside the stage as before.
+  assert.deepEqual(clampElementBounds(90, 90, 30, 20), { x: 70, y: 80, width: 30, height: 20 });
+});
+
+test('owner verdict: resize stops at the frame edge, bleed placement survives a drag', () => {
+  // Bottom-right resize anchors the top-left corner: an object
+  // at the right/bottom edge grows only to the edge, never past
+  // it (the old clamp shifted x/y and the caller discarded that,
+  // so x=80 resized to width 35 ended at 115, cropped).
+  assert.deepEqual(
+    resizeElementBounds({ x: 80, y: 75, width: 15, height: 15 }, 35, 35),
+    { x: 80, y: 75, width: 20, height: 25 }
+  );
+  // Interior object resizes freely; small layer keeps its size.
+  assert.deepEqual(
+    resizeElementBounds({ x: 10, y: 10, width: 20, height: 20 }, 34, 28),
+    { x: 10, y: 10, width: 34, height: 28 }
+  );
+  assert.deepEqual(
+    resizeElementBounds({ x: 10, y: 10, width: 4, height: 3 }, 4, 3),
+    { x: 10, y: 10, width: 4, height: 3 }
+  );
+  // Frame-covering layers still grow into overscan: backdrop
+  // outward, 103% effect, 100-wide ground band.
+  assert.deepEqual(
+    resizeElementBounds({ x: 0, y: 0, width: 100, height: 100 }, 102, 102),
+    { x: 0, y: 0, width: 102, height: 102 }
+  );
+  assert.deepEqual(
+    resizeElementBounds({ x: -1.5, y: -1.5, width: 103, height: 103 }, 105, 104),
+    { x: -1.5, y: -1.5, width: 105, height: 104 }
+  );
+  assert.equal(resizeElementBounds({ x: 0, y: 49, width: 100, height: 51 }, 104, 60).width, 104);
+  // A layer already overflowing does not jump smaller on a
+  // shrink drag, and cannot grow further past its own size.
+  assert.deepEqual(
+    resizeElementBounds({ x: 80, y: 40, width: 30, height: 20 }, 29, 20),
+    { x: 80, y: 40, width: 29, height: 20 }
+  );
+  assert.equal(resizeElementBounds({ x: 80, y: 40, width: 30, height: 20 }, 40, 20).width, 30);
+  // A partly off-frame bleed object keeps its placement on a
+  // small drag instead of jumping inside, and can still be
+  // dragged back in; an ordinary object still clamps inside.
+  assert.equal(snapPosition(-4, 30, 20, 20, 2.2, { x: -5, y: 30 }).x, -4);
+  // Dragged back in beyond the magnet it rests where dropped;
+  // inside the magnet it rests flush on the frame edge.
+  assert.equal(snapPosition(3, 30, 20, 20, 2.2, { x: -5, y: 30 }).x, 3);
+  assert.equal(snapPosition(2, 30, 20, 20, 2.2, { x: -5, y: 30 }).x, 0);
+  assert.equal(snapPosition(-4, 30, 20, 20).x, 0);
+  assert.equal(snapPosition(95, 30, 20, 20, 2.2, { x: 85, y: 30 }).x, 85);
+  // The backdrop still cannot be dragged off the frame even
+  // with a preserved start.
+  assert.equal(snapPosition(5, 3, 100, 100, 2.2, { x: 0, y: 0 }).x, 0);
+});
+
+test('owner verdict: align, nudge and duplicate never expose the frame or jump a layer', () => {
+  const backdrop = { x: 0, y: 0, width: 100, height: 100 };
+  const effect = { x: -1.5, y: -1.5, width: 103, height: 103 };
+  // Align-left used to put the backdrop at x=6, baring the left
+  // strip; a covering layer aligns within its overscan only.
+  assert.deepEqual(alignElementPosition(backdrop, 'left'), { x: 0 });
+  assert.deepEqual(alignElementPosition(backdrop, 'right'), { x: 0 });
+  assert.deepEqual(alignElementPosition(backdrop, 'center-v'), { y: 0 });
+  assert.deepEqual(alignElementPosition(effect, 'left'), { x: 0 });
+  assert.deepEqual(alignElementPosition(effect, 'right'), { x: -3 });
+  assert.deepEqual(alignElementPosition(effect, 'center-h'), { x: -1.5 });
+  // A 100-wide ground band aligns sideways nowhere; vertically
+  // it centres as asked.
+  assert.deepEqual(alignElementPosition({ x: 0, y: 49, width: 100, height: 51 }, 'left'), { x: 0 });
+  assert.deepEqual(alignElementPosition({ x: 0, y: 49, width: 100, height: 51 }, 'center-v'), { y: 24.5 });
+  // Ordinary objects keep the old margins; a wide one stops at
+  // the frame edge instead of overflowing it.
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'left'), { x: 6 });
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'right'), { x: 74 });
+  assert.deepEqual(alignElementPosition({ x: 0, y: 40, width: 96, height: 20 }, 'left'), { x: 4 });
+  // Nudging the overscan effect moves one step inside its
+  // overscan (the old arithmetic jumped -1.5 to -3 or 0), and
+  // the backdrop does not move at all.
+  assert.equal(nudgeElementPosition(effect, 1, 0).x, -0.5);
+  assert.equal(nudgeElementPosition(effect, -1, 0).x, -2.5);
+  assert.equal(nudgeElementPosition(backdrop, 1, 0).x, 0);
+  assert.equal(nudgeElementPosition(backdrop, 0, -3).y, 0);
+  // A bleed/overflow object nudges by the step, not back inside,
+  // and can never be nudged completely off stage.
+  assert.equal(nudgeElementPosition({ x: -5, y: 30, width: 20, height: 20 }, -1, 0).x, -6);
+  assert.equal(nudgeElementPosition({ x: 80, y: 30, width: 30, height: 20 }, 1, 0).x, 81);
+  assert.equal(nudgeElementPosition({ x: -19, y: 30, width: 20, height: 20 }, -3, 0).x, -19);
+  assert.equal(nudgeElementPosition({ x: 98, y: 30, width: 20, height: 20 }, 3, 0).x, 99);
+  // Duplicating the backdrop used to place the copy at (-8,-10);
+  // covering layers duplicate in place, ordinary ones step
+  // down-right, and a bleed layer steps back toward the frame
+  // instead of landing exactly under the original.
+  assert.deepEqual(duplicateElementPosition(backdrop), { x: 0, y: 0 });
+  assert.deepEqual(duplicateElementPosition(effect), { x: 0, y: 0 });
+  assert.deepEqual(duplicateElementPosition({ x: 10, y: 10, width: 20, height: 20 }), { x: 14, y: 14 });
+  assert.deepEqual(duplicateElementPosition({ x: 70, y: 68, width: 20, height: 20 }), { x: 74, y: 72 });
+  assert.deepEqual(duplicateElementPosition({ x: -5, y: 30, width: 20, height: 20 }), { x: -1, y: 34 });
+  assert.deepEqual(duplicateElementPosition({ x: 80, y: 30, width: 30, height: 20 }), { x: 76, y: 34 });
+});
+
+test('owner verdict: duplicate never lands hidden under the original at the margin', () => {
+  // The old margin cap (92/90) made a layer near the
+  // right/bottom margin duplicate exactly in place: edge at
+  // the cap copied to itself, edge past it kept its placement,
+  // so Duplicate looked broken and repeated paste stacked
+  // every copy on one spot once the cascade reached the cap.
+  // The copy now steps down-right while its visual edge stays
+  // inside the frame, else back up-left — always visibly
+  // offset, never pushed off frame, covering layers in place.
+  assert.deepEqual(duplicateElementPosition({ x: 72, y: 70, width: 20, height: 20 }), { x: 76, y: 74 });
+  assert.deepEqual(duplicateElementPosition({ x: 76, y: 76, width: 20, height: 20 }), { x: 80, y: 80 });
+  assert.deepEqual(duplicateElementPosition({ x: 78, y: 10, width: 20, height: 20 }), { x: 74, y: 14 });
+  // A near-frame-wide layer steps back only to the frame edge,
+  // never into new bleed; the other axis still offsets it.
+  assert.deepEqual(duplicateElementPosition({ x: 2, y: 10, width: 96, height: 20 }), { x: 0, y: 14 });
+  // Paste cascade keeps moving instead of stacking at the cap.
+  let spot = { x: 60, y: 60, width: 20, height: 20 };
+  const seen = new Set<string>();
+  for (let i = 0; i < 5; i++) {
+    spot = { ...spot, ...duplicateElementPosition(spot) };
+    seen.add(`${spot.x},${spot.y}`);
+  }
+  assert.equal(seen.size, 5);
+  // Covering layers still duplicate in place within overscan.
+  assert.deepEqual(duplicateElementPosition({ x: 0, y: 0, width: 100, height: 100 }), { x: 0, y: 0 });
+  assert.deepEqual(duplicateElementPosition({ x: -1.5, y: -1.5, width: 103, height: 103 }), { x: 0, y: 0 });
+});
+
+test('owner verdict: align moves the rotated edge she sees, not the unrotated box', () => {
+  // Align used the unrotated box: a 60x10 bar turned 90° is a thin
+  // vertical strip on stage, but align-left put its visual left
+  // edge at 33 and align-right its visual right edge at 67 — the
+  // buttons looked broken. The visual edge now lands on the same
+  // 6/94 margins an unrotated layer gets.
+  const visualEdges = (el: { width: number; height: number; rotation: number }, x: number, aspect: number) => {
+    const vw = elementVisualSize(el, aspect).width;
+    const cx = x + el.width / 2;
+    return { left: cx - vw / 2, right: cx + vw / 2 };
+  };
+  for (const aspect of [16 / 9, 9 / 16, 1]) {
+    for (const el of [
+      { x: 20, y: 45, width: 60, height: 10, rotation: 90 },
+      { x: 20, y: 45, width: 60, height: 10, rotation: 45 },
+      { x: 40, y: 40, width: 20, height: 20, rotation: -30 },
+    ]) {
+      const left = alignElementPosition(el, 'left', aspect);
+      assert.ok(Math.abs(visualEdges(el, left.x!, aspect).left - 6) < 0.01,
+        `left ${JSON.stringify({ el, aspect, left })}`);
+      const right = alignElementPosition(el, 'right', aspect);
+      assert.ok(Math.abs(visualEdges(el, right.x!, aspect).right - 94) < 0.01,
+        `right ${JSON.stringify({ el, aspect, right })}`);
+    }
+  }
+  // Centre modes turn about the centre, so they are unchanged.
+  assert.deepEqual(
+    alignElementPosition({ x: 20, y: 45, width: 60, height: 10, rotation: 90 }, 'center-h'),
+    { x: 20 },
+  );
+  // A frame-covering layer she rotated keeps the overscan rule:
+  // align never bares the frame behind the backdrop.
+  assert.deepEqual(
+    alignElementPosition({ x: 0, y: 0, width: 100, height: 100, rotation: 10 }, 'left'),
+    { x: 0 },
+  );
+  assert.deepEqual(
+    alignElementPosition({ x: -1.5, y: -1.5, width: 103, height: 103, rotation: 10 }, 'right'),
+    { x: -3 },
+  );
+  // Unrotated layers keep the old margins exactly.
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20, rotation: 0 }, 'left'), { x: 6 });
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'right'), { x: 74 });
+});
+
+test('owner verdict: align top and bottom mirror left and right, covering layer never bares frame', () => {
+  // The align row offered left/centre/right horizontally but only
+  // centre vertically — top/bottom placement meant dragging or
+  // nudging by eye, and the modes fell through to centre-x.
+  const backdrop = { x: 0, y: 0, width: 100, height: 100 };
+  const effect = { x: -1.5, y: -1.5, width: 103, height: 103 };
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'top'), { y: 6 });
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'bottom'), { y: 74 });
+  // A tall layer stops at the frame edge instead of overflowing.
+  assert.deepEqual(alignElementPosition({ x: 40, y: 0, width: 20, height: 96 }, 'top'), { y: 4 });
+  assert.deepEqual(alignElementPosition({ x: 40, y: 0, width: 20, height: 96 }, 'bottom'), { y: 0 });
+  // Covering layers align within overscan only, rotated or not.
+  assert.deepEqual(alignElementPosition(backdrop, 'top'), { y: 0 });
+  assert.deepEqual(alignElementPosition(backdrop, 'bottom'), { y: 0 });
+  assert.deepEqual(alignElementPosition(effect, 'top'), { y: 0 });
+  assert.deepEqual(alignElementPosition(effect, 'bottom'), { y: -3 });
+  assert.deepEqual(
+    alignElementPosition({ x: 0, y: 0, width: 100, height: 100, rotation: 10 }, 'bottom'),
+    { y: 0 },
+  );
+  // A 100-wide ground band aligns vertically as asked.
+  assert.deepEqual(alignElementPosition({ x: 0, y: 20, width: 100, height: 51 }, 'top'), { y: 6 });
+  assert.deepEqual(alignElementPosition({ x: 0, y: 20, width: 100, height: 51 }, 'bottom'), { y: 43 });
+  // Rotated: the visual top/bottom edge lands on the 6/94 margin
+  // at every aspect, like left/right.
+  const visualEdges = (el: { width: number; height: number; rotation: number }, y: number, aspect: number) => {
+    const vh = elementVisualSize(el, aspect).height;
+    const cy = y + el.height / 2;
+    return { top: cy - vh / 2, bottom: cy + vh / 2 };
+  };
+  for (const aspect of [16 / 9, 9 / 16, 1]) {
+    for (const el of [
+      { x: 45, y: 20, width: 10, height: 60, rotation: 90 },
+      { x: 20, y: 45, width: 60, height: 10, rotation: 45 },
+      { x: 40, y: 40, width: 20, height: 20, rotation: -30 },
+    ]) {
+      const top = alignElementPosition(el, 'top', aspect);
+      assert.ok(Math.abs(visualEdges(el, top.y!, aspect).top - 6) < 0.01,
+        `top ${JSON.stringify({ el, aspect, top })}`);
+      const bottom = alignElementPosition(el, 'bottom', aspect);
+      assert.ok(Math.abs(visualEdges(el, bottom.y!, aspect).bottom - 94) < 0.01,
+        `bottom ${JSON.stringify({ el, aspect, bottom })}`);
+    }
+  }
+});
+
+test('owner verdict: align lands exact on fractional and odd sizes, never integer-rounded', () => {
+  // Align targets used to Math.round: a 33.33-wide layer
+  // align-right put its edge at 94.33 instead of the 94
+  // margin, a 33-wide layer centred at 50.5, a 33.33-tall
+  // layer align-bottom at 94.33, and the 103% overscan effect
+  // centred at -1 instead of -1.5. Most generated layers are
+  // fractional or odd-sized, so the buttons visibly missed
+  // the margin/centre they promise.
+  const frac = { x: 0, y: 0, width: 33.33, height: 33.33 };
+  assert.deepEqual(alignElementPosition(frac, 'right'), { x: 60.67 });
+  assert.deepEqual(alignElementPosition(frac, 'bottom'), { y: 60.67 });
+  assert.equal(alignElementPosition(frac, 'right').x! + frac.width, 94);
+  assert.equal(alignElementPosition(frac, 'bottom').y! + frac.height, 94);
+  const odd = { x: 0, y: 0, width: 33, height: 33 };
+  assert.deepEqual(alignElementPosition(odd, 'center-h'), { x: 33.5 });
+  assert.deepEqual(alignElementPosition(odd, 'center-v'), { y: 33.5 });
+  assert.equal(alignElementPosition(odd, 'center-h').x! + odd.width / 2, 50);
+  assert.equal(alignElementPosition(odd, 'center-v').y! + odd.height / 2, 50);
+  // Fractional centre keeps 2dp storage precision.
+  assert.deepEqual(
+    alignElementPosition({ x: 0, y: 0, width: 20.25, height: 20.25 }, 'center-h'),
+    { x: 39.88 },
+  );
+  // Covering layers centre within their overscan exactly and
+  // still never bare the frame.
+  const effect = { x: -1.5, y: -1.5, width: 103, height: 103 };
+  assert.deepEqual(alignElementPosition(effect, 'center-h'), { x: -1.5 });
+  assert.deepEqual(alignElementPosition(effect, 'center-v'), { y: -1.5 });
+  // Even sizes and the 6 margin are unchanged.
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'right'), { x: 74 });
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'center-h'), { x: 40 });
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'left'), { x: 6 });
+  assert.deepEqual(alignElementPosition({ x: 40, y: 40, width: 20, height: 20 }, 'top'), { y: 6 });
+  // A wide fractional layer still stops at the frame edge.
+  assert.deepEqual(alignElementPosition({ x: 0, y: 40, width: 96.5, height: 20 }, 'right'), { x: 0 });
+  assert.deepEqual(alignElementPosition({ x: 0, y: 40, width: 96.5, height: 20 }, 'left'), { x: 3.5 });
+});
+
+test('owner verdict: drag, nudge and duplicate follow the rotated box she sees', () => {
+  // Click-cycle, resize and align already read the rotated box;
+  // drag clamp, nudge and duplicate still read the unrotated
+  // one. A 60x10 bar turned 90° is a thin vertical strip
+  // (visual 5.6 wide, 106.7 tall at 16:9), but dragging it
+  // stopped its visual left edge at 27 and its visual right
+  // edge at 73 — it could never reach either frame edge — and
+  // nudging it walked the strip completely off stage.
+  const aspect = 16 / 9;
+  const bar = { x: 20, y: 45, width: 60, height: 10, rotation: 90 };
+  const vs = elementVisualSize(bar, aspect);
+  const edges = (x: number, y: number) => ({
+    left: x + bar.width / 2 - vs.width / 2,
+    right: x + bar.width / 2 + vs.width / 2,
+    top: y + bar.height / 2 - vs.height / 2,
+    bottom: y + bar.height / 2 + vs.height / 2,
+  });
+  const drag = (x: number, y: number) =>
+    snapPosition(x, y, bar.width, bar.height, 2.2, { x: bar.x, y: bar.y }, bar.rotation, aspect);
+  assert.ok(Math.abs(edges(drag(-50, 45).x, 45).left) < 0.01);
+  assert.ok(Math.abs(edges(drag(150, 45).x, 45).right - 100) < 0.01);
+  // Vertically the strip is frame-sized, so it covers: dragging
+  // up/down stops with the visual box still spanning the frame.
+  assert.ok(Math.abs(edges(20, drag(20, -50).y).bottom - 100) < 0.01);
+  assert.ok(Math.abs(edges(20, drag(20, 150).y).top) < 0.01);
+  // Centre snap still snaps (rotation is about the centre).
+  const snapped = drag(21, 46);
+  assert.equal(snapped.snappedX, true);
+  assert.equal(snapped.x, 20);
+  // A rotated bleed start keeps its placement on a small drag.
+  const bleed = snapPosition(-30, 45, 60, 10, 2.2, { x: -32, y: 45 }, 90, aspect);
+  assert.equal(bleed.x, -30);
+  // Nudging never loses the strip: at least 1% of the visual
+  // box stays on stage in every direction, one step at a time.
+  for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3]] as const) {
+    let el = { ...bar };
+    for (let i = 0; i < 60; i++) el = { ...el, ...nudgeElementPosition(el, dx, dy, aspect) };
+    const e = edges(el.x, el.y);
+    assert.ok(e.right >= 1 - 0.01 && e.left <= 99 + 0.01 && e.bottom >= 1 - 0.01 && e.top <= 99 + 0.01,
+      `nudge ${dx},${dy} ${JSON.stringify(e)}`);
+  }
+  assert.equal(nudgeElementPosition(bar, 1, 0, aspect).x, 21);
+  // Duplicate steps by the visual edge: the strip copies 4
+  // right while its visual edge stays inside the frame, even
+  // though its unrotated box already overflows the old margin
+  // cap — past that cap it used to duplicate in place, hidden.
+  assert.equal(duplicateElementPosition({ x: 55, y: 45, width: 60, height: 10, rotation: 90 }, aspect).x, 59);
+  assert.equal(duplicateElementPosition({ x: 62, y: 45, width: 60, height: 10, rotation: 90 }, aspect).x, 66);
+  // A rotated square dragged to the corner stops with its
+  // visual box inside the frame, not cropped by it.
+  const square = clampElementBounds(95, 95, 20, 20, undefined, 45, aspect);
+  const sv = elementVisualSize({ width: 20, height: 20, rotation: 45 }, aspect);
+  assert.ok(Math.abs(square.x + 10 + sv.width / 2 - 100) < 0.01);
+  assert.ok(Math.abs(square.y + 10 + sv.height / 2 - 100) < 0.01);
+  // A frame-covering layer she rotated still never bares the
+  // frame on drag or nudge.
+  assert.deepEqual(
+    snapPosition(5, 3, 100, 100, 2.2, { x: 0, y: 0 }, 10, aspect),
+    { x: 0, y: 0, snappedX: false, snappedY: false, guideX: null, guideY: null, guidesX: [], guidesY: [] },
+  );
+  assert.equal(nudgeElementPosition({ x: 0, y: 0, width: 100, height: 100, rotation: 10 }, 3, 0, aspect).x, 0);
+  // Unrotated layers keep the old bounds exactly.
+  assert.deepEqual(clampElementBounds(90, 90, 30, 20), { x: 70, y: 80, width: 30, height: 20 });
+  assert.equal(nudgeElementPosition({ x: 98, y: 30, width: 20, height: 20 }, 3, 0).x, 99);
+  assert.deepEqual(duplicateElementPosition({ x: 10, y: 10, width: 20, height: 20 }), { x: 14, y: 14 });
+});
+
+test('owner verdict: a saved full-frame layer re-added from the vault still covers the frame', () => {
+  // Tap-add used its own margin arithmetic: a vault-saved
+  // 100x100 backdrop landed at (4,8), baring the top/left strip
+  // and cropping right/bottom; the 103% effect and a 100-wide
+  // ground band did the same sideways.
+  for (const offset of [0, 3, 6, 9]) {
+    assert.deepEqual(addedElementPosition(100, 100, offset), { x: 0, y: 0 });
+    const effect = addedElementPosition(103, 103, offset);
+    assert.ok(effect.x <= 0 && effect.x + 103 >= 100, `effect x ${effect.x}`);
+    assert.ok(effect.y <= 0 && effect.y + 103 >= 100, `effect y ${effect.y}`);
+    assert.equal(addedElementPosition(100, 51, offset).x, 0);
+  }
+  // Wide/tall ordinary layers stay inside the frame, rounding
+  // included.
+  const wide = addedElementPosition(95.4, 40, 9);
+  assert.ok(wide.x >= 0 && wide.x + 95.4 <= 100, `wide x ${wide.x}`);
+  const tall = addedElementPosition(40, 92, 9);
+  assert.ok(tall.y >= 0 && tall.y + 92 <= 100, `tall y ${tall.y}`);
+  // Ordinary assets keep the old centred-with-offset placement.
+  assert.deepEqual(addedElementPosition(36, 40, 0), { x: 32, y: 30 });
+  assert.deepEqual(addedElementPosition(36, 40, 9), { x: 41, y: 39 });
+});
+
+test('owner verdict: library placement lands exact on fractional sizes, never integer-rounded', () => {
+  // Tap-add centred a 36.5x40.5 asset at (32,30) instead of
+  // (31.75,29.75), and a 92.6-tall asset at y=7 instead of the
+  // frame-edge y=7.4 — the last placement path still rounding
+  // to an integer grid after align was fixed. A file dropped
+  // on the stage did the same in App, with its own clamp that
+  // also put a wider-than-frame import at x=0 cropped right
+  // instead of covering.
+  assert.deepEqual(addedElementPosition(36.5, 40.5, 0), { x: 31.75, y: 29.75 });
+  assert.deepEqual(addedElementPosition(36.5, 40.5, 3), { x: 34.75, y: 32.75 });
+  assert.equal(addedElementPosition(40, 92.6, 9).y, 7.4);
+  assert.equal(addedElementPosition(95.4, 40, 9).x, 4);
+  // Dropped placement centres on the drop point exactly and
+  // stops at the frame edge, covering layers cover, and a
+  // rotated layer stops by the box she sees.
+  assert.deepEqual(droppedElementPosition(36.5, 40.5, 50.25, 49.75), { x: 32, y: 29.5 });
+  assert.deepEqual(droppedElementPosition(36.5, 40.5, 99, 99), { x: 63.5, y: 59.5 });
+  assert.deepEqual(droppedElementPosition(36.5, 40.5, 0, 0), { x: 0, y: 0 });
+  const cover = droppedElementPosition(103, 103, 90, 90);
+  assert.ok(cover.x <= 0 && cover.x + 103 >= 100 && cover.y <= 0 && cover.y + 103 >= 100);
+  assert.deepEqual(droppedElementPosition(60, 10, 50, 50, 90, 16 / 9), { x: 20, y: 45 });
+  assert.equal(droppedElementPosition(60, 10, 99, 50, 90, 16 / 9).x, 67.19);
+});
+
+test('owner verdict: resizing a rotated layer grows along its own axes, anchor corner still', () => {
+  // The handle rides the rotated corner, but screen dx/dy used to
+  // feed width/height directly: dragging a 90° layer's handle down
+  // (its visual length direction) grew its height across itself.
+  assert.deepEqual(resizeDeltaForRotation(3, 4, 0), { dw: 3, dh: 4 });
+  const down = resizeDeltaForRotation(0, 10, 90, 16 / 9);
+  assert.ok(Math.abs(down.dw - 5.625) < 0.001 && Math.abs(down.dh) < 0.001, JSON.stringify(down));
+  const right = resizeDeltaForRotation(10, 0, 90, 1);
+  assert.ok(Math.abs(right.dw) < 0.001 && Math.abs(right.dh + 10) < 0.001, JSON.stringify(right));
+  // Growing the rotated bar's width keeps its drawn top corner at
+  // the same stage point instead of sliding it.
+  const bar = { x: 10, y: 45, width: 80, height: 10 };
+  assert.deepEqual(anchoredResizePosition(bar, 90, 10, 90, 1), { x: 5, y: 50 });
+  assert.deepEqual(anchoredResizePosition(bar, 90, 20, 0, 1), { x: 10, y: 45 });
+});
+
+test('owner verdict: rotated resize stops at the visual frame edge, not the unrotated box', () => {
+  // The resize cap read the unrotated box: a 45° square near
+  // the corner grew until its visual bottom sat at 113, cropped
+  // by the frame, while a 90° bar growing along its visual
+  // length stopped at width 30 with its visual bottom at 86 —
+  // the cap was x+width, a box that is not on stage.
+  const aspect = 16 / 9;
+  const visualBox = (
+    orig: { x: number; y: number; width: number; height: number },
+    width: number,
+    height: number,
+    rotation: number,
+    ratio = aspect,
+  ) => {
+    const pos = anchoredResizePosition(orig, width, height, rotation, ratio);
+    const visual = elementVisualSize({ width, height, rotation }, ratio);
+    return {
+      left: pos.x + width / 2 - visual.width / 2,
+      right: pos.x + width / 2 + visual.width / 2,
+      top: pos.y + height / 2 - visual.height / 2,
+      bottom: pos.y + height / 2 + visual.height / 2,
+    };
+  };
+  // 90° bar: growing its length now reaches the bottom edge
+  // exactly instead of stopping early at the unrotated cap.
+  const bar = { x: 70, y: 45, width: 20, height: 10 };
+  const grown = resizeElementBounds(bar, 60, 10, 90, aspect);
+  assert.ok(grown.width > 38 && grown.width < 38.3, JSON.stringify(grown));
+  assert.ok(Math.abs(visualBox(bar, grown.width, grown.height, 90).bottom - 100) < 0.05);
+  // Growing its thickness (visual width) is no longer capped
+  // by 100-y: the visual box still has room to the left.
+  const thick = resizeElementBounds(bar, 20, 80, 90, aspect);
+  assert.equal(thick.height, 80);
+  assert.ok(visualBox(bar, thick.width, thick.height, 90).left > 0);
+  // 45° square near the corner: no visual edge past the frame,
+  // and growth really used the room up to an edge.
+  const square = { x: 75, y: 70, width: 20, height: 20 };
+  const capped = resizeElementBounds(square, 40, 40, 45, aspect);
+  const box = visualBox(square, capped.width, capped.height, 45);
+  assert.ok(box.right <= 100.05 && box.bottom <= 100.05, JSON.stringify(box));
+  assert.ok(Math.max(box.right, box.bottom) > 99.9, JSON.stringify(box));
+  assert.ok(capped.width > 20 && capped.height > 20, JSON.stringify(capped));
+  // Same judgement in a vertical project.
+  const tall = { x: 60, y: 70, width: 20, height: 20 };
+  const tallCapped = resizeElementBounds(tall, 45, 45, 45, 9 / 16);
+  const tallBox = visualBox(tall, tallCapped.width, tallCapped.height, 45, 9 / 16);
+  assert.ok(tallBox.right <= 100.05 && tallBox.bottom <= 100.05, JSON.stringify(tallBox));
+  // A rotated bleed object cannot grow further past the edge
+  // it already crosses, but a shrink drag still shrinks it.
+  const bleed = { x: 35, y: 45, width: 60, height: 10 };
+  assert.ok(visualBox(bleed, bleed.width, bleed.height, 90).bottom > 100);
+  assert.equal(resizeElementBounds(bleed, 80, 10, 90, aspect).width, 60);
+  assert.equal(resizeElementBounds(bleed, 40, 10, 90, aspect).width, 40);
+  // A frame-covering layer she rotated still grows into
+  // overscan, and unrotated resize is unchanged.
+  assert.deepEqual(
+    resizeElementBounds({ x: 0, y: 0, width: 100, height: 100 }, 102, 102, 10, aspect),
+    { x: 0, y: 0, width: 102, height: 102 },
+  );
+  assert.deepEqual(
+    resizeElementBounds({ x: 80, y: 75, width: 15, height: 15 }, 35, 35, 0, aspect),
+    { x: 80, y: 75, width: 20, height: 25 },
+  );
+});
+
+test('owner verdict: Shift resize keeps the layer shape, free resize unchanged', () => {
+  // The corner handle took width and height independently, so
+  // an uneven diagonal drag stretched the object she placed —
+  // a 40x20 illustration dragged mostly sideways came out
+  // 60x22 — with no way to grow it true.
+  const orig = { x: 20, y: 30, width: 40, height: 20 };
+  // Dominant axis sets one scale: sideways drag grows both.
+  assert.deepEqual(aspectLockedResizeBounds(orig, 60, 22), { x: 20, y: 30, width: 60, height: 30 });
+  // Mostly-downward drag: height drives, width follows.
+  assert.deepEqual(aspectLockedResizeBounds(orig, 42, 30), { x: 20, y: 30, width: 60, height: 30 });
+  // Shrink keeps shape too.
+  assert.deepEqual(aspectLockedResizeBounds(orig, 20, 18), { x: 20, y: 30, width: 20, height: 10 });
+  // At the frame edge the cap shrinks the scale uniformly
+  // instead of capping one axis and breaking the ratio:
+  // x=50 leaves 50 wide, so 40x20 stops at 50x25, not 50x40.
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 50, y: 30, width: 40, height: 20 }, 80, 40),
+    { x: 50, y: 30, width: 50, height: 25 },
+  );
+  // Rotated, the locked request stays same-ratio through the
+  // visual-edge cap.
+  const bar = { x: 40, y: 40, width: 30, height: 10 };
+  const turned = aspectLockedResizeBounds(bar, 90, 12, 45, 16 / 9);
+  assert.ok(Math.abs(turned.width / turned.height - 3) < 0.01, JSON.stringify(turned));
+  assert.ok(turned.width > 30, JSON.stringify(turned));
+  // Without Shift the free resize is exactly as before.
+  assert.deepEqual(resizeElementBounds(orig, 60, 22), { x: 20, y: 30, width: 60, height: 22 });
+});
+
+test('owner verdict: Shift shrink stops at the size floor in proportion, shape never flattened', () => {
+  // The 1% floor applied per axis after the locked scale, so
+  // shrinking a 40x2 rule bar with Shift held came out 4x1 —
+  // the thin axis hit the floor and stopped while the long
+  // axis kept shrinking, 20:1 flattened to 4:1 (1x1 on a
+  // harder drag), breaking the shape Shift promises to keep.
+  const bar = { x: 30, y: 49, width: 40, height: 2 };
+  // Corner, edge, Shift+Alt and rotated all stop where the
+  // smaller axis reaches 1%, both axes in proportion.
+  assert.deepEqual(aspectLockedResizeBounds(bar, 4, 0.2), { x: 30, y: 49, width: 20, height: 1 });
+  assert.deepEqual(aspectLockedResizeBounds(bar, 0.4, 0.02), { x: 30, y: 49, width: 20, height: 1 });
+  assert.deepEqual(
+    aspectLockedResizeBounds(bar, 4, 2, 0, 16 / 9, 'right'),
+    { x: 30, y: 49.5, width: 20, height: 1 },
+  );
+  assert.deepEqual(
+    centreResizeBounds(bar, 4, 0.2, 0, 16 / 9, 'bottom-right', true),
+    { x: 40, y: 49.5, width: 20, height: 1 },
+  );
+  assert.deepEqual(
+    centreResizeBounds(bar, 4, 2, 0, 16 / 9, 'right', true),
+    { x: 40, y: 49.5, width: 20, height: 1 },
+  );
+  const turned = aspectLockedResizeBounds(bar, 4, 0.2, 30);
+  assert.ok(Math.abs(turned.width / turned.height - 20) < 0.01, JSON.stringify(turned));
+  // A tall thin layer floors on its width the same way, and
+  // the held corner of a top-left drag stays held at the floor.
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 49, y: 30, width: 2, height: 40 }, 0.2, 4),
+    { x: 49, y: 30, width: 1, height: 20 },
+  );
+  assert.deepEqual(
+    aspectLockedResizeBounds(bar, 4, 0.2, 0, 16 / 9, 'top-left'),
+    { x: 50, y: 50, width: 20, height: 1 },
+  );
+  // A generated hair line already below the floor never grows
+  // under Shift; the locked shrink holds its size, and a
+  // locked grow keeps its proportion below the floor too.
+  const hair = { x: 30, y: 49.75, width: 40, height: 0.5 };
+  assert.deepEqual(aspectLockedResizeBounds(hair, 4, 0.05), { x: 30, y: 49.75, width: 40, height: 0.5 });
+  assert.deepEqual(aspectLockedResizeBounds(hair, 48, 0.6), { x: 30, y: 49.75, width: 48, height: 0.6 });
+  assert.deepEqual(
+    centreResizeBounds(hair, 4, 0.05, 0, 16 / 9, 'bottom-right', true),
+    { x: 30, y: 49.75, width: 40, height: 0.5 },
+  );
+  // Above the floor nothing changes, and free resize keeps
+  // its per-axis floor exactly as before.
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 20, y: 30, width: 40, height: 20 }, 20, 10),
+    { x: 20, y: 30, width: 20, height: 10 },
+  );
+  assert.deepEqual(resizeElementBounds(bar, 4, 0.2), { x: 30, y: 49, width: 4, height: 1 });
+});
+
+test('owner verdict: every corner resizes, opposite corner held, caps read the dragged side', () => {
+  // Only a bottom-right handle existed, so a layer could only
+  // grow right/down; growing it to the left with the right edge
+  // held meant drag-left, resize, nudge back. A grow-left
+  // request ran the right edge from 90 to the frame edge.
+  const orig = { x: 60, y: 55, width: 30, height: 25 };
+  // Top-left drag: bottom-right corner (90, 80) held exactly.
+  assert.deepEqual(
+    resizeElementBounds(orig, 50, 40, 0, 16 / 9, 'top-left'),
+    { x: 40, y: 40, width: 50, height: 40 },
+  );
+  // Top-right drag: bottom-left held; bottom-left: top-right held.
+  assert.deepEqual(
+    resizeElementBounds(orig, 35, 40, 0, 16 / 9, 'top-right'),
+    { x: 60, y: 40, width: 35, height: 40 },
+  );
+  assert.deepEqual(
+    resizeElementBounds(orig, 50, 30, 0, 16 / 9, 'bottom-left'),
+    { x: 40, y: 55, width: 50, height: 30 },
+  );
+  // Caps read the side being dragged: top-left growth stops at
+  // the left/top frame edges (90 wide, 80 tall from the held
+  // corner), never past them.
+  assert.deepEqual(
+    resizeElementBounds(orig, 200, 200, 0, 16 / 9, 'top-left'),
+    { x: 0, y: 0, width: 90, height: 80 },
+  );
+  // Shrink from top-left moves x/y in, held corner still fixed.
+  assert.deepEqual(
+    resizeElementBounds(orig, 10, 5, 0, 16 / 9, 'top-left'),
+    { x: 80, y: 75, width: 10, height: 5 },
+  );
+  // Pointer delta signs flip for left/top handles, rotated too:
+  // dragging the top-left handle up-left grows the layer.
+  assert.deepEqual(resizeDeltaForRotation(-4, -3, 0, 16 / 9, 'top-left'), { dw: 4, dh: 3 });
+  assert.deepEqual(resizeDeltaForRotation(4, -3, 0, 16 / 9, 'top-right'), { dw: 4, dh: 3 });
+  const turned = resizeDeltaForRotation(0, -10, 90, 16 / 9, 'top-left');
+  assert.ok(Math.abs(turned.dw - 5.625) < 0.001 && Math.abs(turned.dh) < 0.001, JSON.stringify(turned));
+  // Rotated top-left drag keeps the drawn bottom-right corner
+  // at the same stage point and stops at the visual frame edge.
+  const aspect = 16 / 9;
+  const bar = { x: 30, y: 45, width: 20, height: 10 };
+  const grown = resizeElementBounds(bar, 80, 10, 90, aspect, 'top-left');
+  const pos = anchoredResizePosition(bar, grown.width, grown.height, 90, aspect, 'top-left');
+  const visual = elementVisualSize({ width: grown.width, height: grown.height, rotation: 90 }, aspect);
+  const visualTop = pos.y + grown.height / 2 - visual.height / 2;
+  assert.ok(visualTop >= -0.05 && visualTop < 0.1, JSON.stringify({ grown, pos, visualTop }));
+  assert.ok(grown.width > 20, JSON.stringify(grown));
+  // Shift-lock from top-left keeps shape and the held corner,
+  // including when the frame edge shrinks the scale.
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 60, y: 55, width: 40, height: 20 }, 60, 22, 0, aspect, 'top-left'),
+    { x: 40, y: 45, width: 60, height: 30 },
+  );
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 60, y: 55, width: 40, height: 20 }, 200, 100, 0, aspect, 'top-left'),
+    { x: 0, y: 25, width: 100, height: 50 },
+  );
+  // Bottom-right default is byte-identical to before.
+  assert.deepEqual(resizeElementBounds(orig, 35, 30), { x: 60, y: 55, width: 35, height: 30 });
+  assert.deepEqual(anchoredResizePosition(orig, 35, 30, 0), { x: 60, y: 55 });
+});
+
+test('owner verdict: edge handles resize one axis, opposite edge held, Shift scales from the edge', () => {
+  // Resize handles sat only on the four corners, so changing
+  // one axis meant dragging a corner perfectly straight: a
+  // mostly-sideways widen drag with a little downward drift
+  // grew the height too (30x25 widened by 20 came out 50x28).
+  const orig = { x: 20, y: 40, width: 30, height: 25 };
+  // Each edge moves only its own axis, opposite edge held,
+  // whatever size the other axis asks for.
+  assert.deepEqual(
+    resizeElementBounds(orig, 50, 99, 0, 16 / 9, 'right'),
+    { x: 20, y: 40, width: 50, height: 25 },
+  );
+  assert.deepEqual(
+    resizeElementBounds(orig, 50, 99, 0, 16 / 9, 'left'),
+    { x: 0, y: 40, width: 50, height: 25 },
+  );
+  assert.deepEqual(
+    resizeElementBounds(orig, 99, 50, 0, 16 / 9, 'top'),
+    { x: 20, y: 15, width: 30, height: 50 },
+  );
+  assert.deepEqual(
+    resizeElementBounds(orig, 99, 50, 0, 16 / 9, 'bottom'),
+    { x: 20, y: 40, width: 30, height: 50 },
+  );
+  // Caps read the dragged side: left growth stops at the left
+  // frame edge (right edge 50 held), top at the top (bottom 65
+  // held), bottom at the bottom frame edge.
+  assert.deepEqual(
+    resizeElementBounds(orig, 200, 25, 0, 16 / 9, 'left'),
+    { x: 0, y: 40, width: 50, height: 25 },
+  );
+  assert.deepEqual(
+    resizeElementBounds(orig, 30, 200, 0, 16 / 9, 'top'),
+    { x: 20, y: 0, width: 30, height: 65 },
+  );
+  assert.deepEqual(
+    resizeElementBounds(orig, 30, 200, 0, 16 / 9, 'bottom'),
+    { x: 20, y: 40, width: 30, height: 60 },
+  );
+  // Pointer drift across the drag cannot touch the other axis,
+  // and a rotated edge handle still grows along its own axis.
+  assert.deepEqual(resizeDeltaForRotation(20, 3, 0, 16 / 9, 'right'), { dw: 20, dh: 0 });
+  assert.deepEqual(resizeDeltaForRotation(-20, 3, 0, 16 / 9, 'left'), { dw: 20, dh: 0 });
+  assert.deepEqual(resizeDeltaForRotation(3, -20, 0, 16 / 9, 'top'), { dw: 0, dh: 20 });
+  assert.deepEqual(resizeDeltaForRotation(3, 20, 0, 16 / 9, 'bottom'), { dw: 0, dh: 20 });
+  const turned = resizeDeltaForRotation(0, 10, 90, 16 / 9, 'right');
+  assert.ok(Math.abs(turned.dw - 5.625) < 0.001 && turned.dh === 0, JSON.stringify(turned));
+  // Shift on an edge scales from the opposite edge, the other
+  // axis growing symmetrically about its centre.
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 20, y: 40, width: 40, height: 20 }, 60, 20, 0, 16 / 9, 'right'),
+    { x: 20, y: 35, width: 60, height: 30 },
+  );
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 40, y: 20, width: 20, height: 40 }, 20, 60, 0, 16 / 9, 'top'),
+    { x: 35, y: 0, width: 30, height: 60 },
+  );
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 40, y: 40, width: 40, height: 20 }, 20, 20, 0, 16 / 9, 'left'),
+    { x: 60, y: 45, width: 20, height: 10 },
+  );
+  // The centred axis caps the scale when it runs out of room
+  // first: centre y=20 allows height 40 at most, so the scale
+  // stops at 2 even though the dragged side had room for more.
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 10, y: 10, width: 40, height: 20 }, 200, 20, 0, 16 / 9, 'right'),
+    { x: 10, y: 0, width: 80, height: 40 },
+  );
+  // A backdrop scaled from its right edge still covers.
+  assert.deepEqual(
+    aspectLockedResizeBounds({ x: 0, y: 0, width: 100, height: 100 }, 102, 100, 0, 16 / 9, 'right'),
+    { x: 0, y: -1, width: 102, height: 102 },
+  );
+  // Rotated edge drag stops at the visual frame edge, height
+  // untouched: the 90° bar grows along its visual length until
+  // the visual box spans the frame height.
+  const aspect = 16 / 9;
+  const bar = { x: 30, y: 45, width: 20, height: 10 };
+  const grown = resizeElementBounds(bar, 80, 99, 90, aspect, 'right');
+  assert.equal(grown.height, 10);
+  // The held left-edge midpoint sits at visual top 32.22, so
+  // growth stops when the visual bottom reaches the frame:
+  // width 38.13, not the 56 a centre-held grow would allow.
+  assert.ok(Math.abs(grown.width - 38.13) < 0.05, JSON.stringify(grown));
+  const pos = anchoredResizePosition(bar, grown.width, grown.height, 90, aspect, 'right');
+  const visual = elementVisualSize({ width: grown.width, height: grown.height, rotation: 90 }, aspect);
+  const visualTop = pos.y + grown.height / 2 - visual.height / 2;
+  assert.ok(Math.abs(visualTop - 32.22) < 0.05 && visualTop + visual.height <= 100.05,
+    JSON.stringify({ grown, pos, visualTop, visual }));
+  // Shift on a rotated edge keeps the ratio and the visual cap.
+  const scaled = aspectLockedResizeBounds(bar, 80, 10, 90, aspect, 'right');
+  assert.ok(Math.abs(scaled.width / scaled.height - 2) < 0.01, JSON.stringify(scaled));
+  const scaledVisual = elementVisualSize(
+    { width: scaled.width, height: scaled.height, rotation: 90 }, aspect);
+  const scaledTop = scaled.y + scaled.height / 2 - scaledVisual.height / 2;
+  assert.ok(scaledTop >= -0.05 && scaledTop + scaledVisual.height <= 100.05,
+    JSON.stringify({ scaled, scaledTop, scaledVisual }));
+});
+
+test('owner verdict: rotating keeps the visual box in frame, bleed and backdrop preserved', () => {
+  // The rotation slider changed only the angle: a 60x10 bar
+  // turned 90° cropped top and bottom (visual -3..103), and an
+  // object near an edge rotated out of the frame, while every
+  // other placement path kept the box she sees inside.
+  const aspect = 16 / 9;
+  const box = (
+    el: { x: number; y: number; width: number; height: number },
+    patch: { x: number; y: number; rotation: number },
+    ratio = aspect,
+  ) => {
+    const visual = elementVisualSize({ width: el.width, height: el.height, rotation: patch.rotation }, ratio);
+    return {
+      left: patch.x + el.width / 2 - visual.width / 2,
+      right: patch.x + el.width / 2 + visual.width / 2,
+      top: patch.y + el.height / 2 - visual.height / 2,
+      bottom: patch.y + el.height / 2 + visual.height / 2,
+    };
+  };
+  // Bar rotated 90°: visual box is frame-tall, so it covers
+  // top to bottom instead of cropping at both ends; centre x
+  // is untouched because that axis never crossed an edge.
+  const bar = { x: 20, y: 45, width: 60, height: 10, rotation: 0 };
+  const turned = rotateElementPatch(bar, 90, aspect);
+  const turnedBox = box(bar, turned);
+  assert.ok(turnedBox.top <= 0.05 && turnedBox.bottom >= 99.95, JSON.stringify(turnedBox));
+  assert.equal(turned.x, 20);
+  // Object near the right/bottom edges slides the minimum
+  // needed to stay inside, at 16:9 and in a vertical project.
+  for (const ratio of [aspect, 9 / 16, 1]) {
+    const obj = { x: 72, y: 72, width: 25, height: 20, rotation: 0 };
+    const patch = rotateElementPatch(obj, 45, ratio);
+    const b = box(obj, patch, ratio);
+    assert.ok(b.left >= -0.05 && b.right <= 100.05 && b.top >= -0.05 && b.bottom <= 100.05,
+      `${ratio} ${JSON.stringify(b)}`);
+    assert.ok(patch.x < obj.x || patch.y < obj.y, JSON.stringify(patch));
+  }
+  // A layer with room to turn does not move at all, and
+  // rotating back to 0 restores the exact placement.
+  const free = { x: 40, y: 40, width: 20, height: 15, rotation: 0 };
+  assert.deepEqual(rotateElementPatch(free, 30, aspect), { x: 40, y: 40, rotation: 30 });
+  assert.deepEqual(
+    rotateElementPatch({ ...free, rotation: 30 }, 0, aspect),
+    { x: 40, y: 40, rotation: 0 },
+  );
+  // A bleed placement she made keeps its bleed amount: the
+  // bar already crosses the right edge by 5, so turning it
+  // does not jump it back inside or push it further out.
+  const bleed = { x: 45, y: 45, width: 60, height: 10, rotation: 0 };
+  const bleedPatch = rotateElementPatch(bleed, 20, aspect);
+  const bleedBox = box(bleed, bleedPatch);
+  assert.ok(bleedBox.right > 100 && bleedBox.right <= 105.05, JSON.stringify(bleedBox));
+  assert.ok(bleedBox.top >= -0.05 && bleedBox.bottom <= 100.05, JSON.stringify(bleedBox));
+  // A frame-covering layer scales up about its centre when
+  // turned, so its corners still cover the frame (the exact
+  // coverage judgement has its own guard test below); a
+  // 100-wide ground band keeps covering horizontally while its
+  // visual height is kept in frame.
+  const turnedBackdrop = rotateElementPatch({ x: 0, y: 0, width: 100, height: 100, rotation: 0 }, 15, aspect);
+  assert.equal(turnedBackdrop.rotation, 15);
+  assert.ok((turnedBackdrop.width ?? 0) > 140, JSON.stringify(turnedBackdrop));
+  assert.ok(Math.abs(turnedBackdrop.x + (turnedBackdrop.width ?? 0) / 2 - 50) < 0.01);
+  const band = { x: 0, y: 88, width: 100, height: 12, rotation: 0 };
+  const bandPatch = rotateElementPatch(band, 10, aspect);
+  assert.equal(bandPatch.x, 0);
+  const bandBox = box(band, bandPatch);
+  assert.ok(bandBox.top >= -0.05 && bandBox.bottom <= 100.05, JSON.stringify(bandBox));
 });
 
 test('getCanvasDimensions produces exact social export resolutions', () => {
@@ -805,4 +1616,879 @@ test('owner verdict: same loop kind never moves identically on two objects', () 
   const start = (id: string) => computeElementAnimationState(
     { id, animation: 'slide-left' as const, delay: 0.5, opacity: 1 }, 0.5, 4).translateX;
   assert.notEqual(start('scene1-director-subject'), start('scene7-director-relation'));
+});
+
+test('owner verdict: drag snaps to margin, frame edge and neighbour layers, not only centre', () => {
+  // The magnet knew only the centre axis: a layer dragged near
+  // the align margin (6/94), the frame edge or another layer
+  // landed a fraction off with no guide, so resting two objects
+  // flush or on the Inspector's own margin was guesswork.
+  const near = (x: number, y: number, w = 20, h = 20) => snapPosition(x, y, w, h);
+  assert.deepEqual([near(7.5, 30).x, near(7.5, 30).guideX], [6, 6]);
+  assert.deepEqual([near(72.5, 30).x, near(72.5, 30).guideX], [74, 94]);
+  assert.deepEqual([near(30, 7.5).y, near(30, 7.5).guideY], [6, 6]);
+  assert.deepEqual([near(30, 72.5).y, near(30, 72.5).guideY], [74, 94]);
+  assert.deepEqual([near(1.2, 30).x, near(1.2, 30).guideX], [0, 0]);
+  assert.deepEqual([near(78.8, 30).x, near(78.8, 30).guideX], [80, 100]);
+  // Centre snap is unchanged, and the nearest candidate wins.
+  assert.deepEqual([near(39.5, 30).x, near(39.5, 30).guideX], [40, 50]);
+  assert.equal(near(4.6, 30).x, 6);
+  assert.equal(near(1, 30).x, 0);
+  // Beyond the threshold nothing pulls: it rests where dropped.
+  const free = near(3, 30);
+  assert.deepEqual([free.x, free.snappedX, free.guideX], [3, false, null]);
+  // A neighbour lends its edges and centre as lines: flush
+  // against its left edge, centred on its centre, resting on
+  // its top edge.
+  const neighbour = { x: [60, 70, 80], y: [40, 50, 60] };
+  const flush = snapPosition(58.8, 30, 20, 20, 2.2, undefined, 0, 16 / 9, neighbour);
+  assert.deepEqual([flush.x, flush.guideX], [60, 60]);
+  const centred = snapPosition(54.4, 30, 30, 20, 2.2, undefined, 0, 16 / 9, neighbour);
+  assert.deepEqual([centred.x, centred.guideX], [55, 70]);
+  const resting = snapPosition(30, 18.8, 20, 20, 2.2, undefined, 0, 16 / 9, neighbour);
+  assert.deepEqual([resting.y, resting.guideY], [20, 40]);
+  // A rotated layer snaps by the visual edge she sees.
+  const aspect = 16 / 9;
+  const bar = { width: 30, height: 10, rotation: 90 };
+  const vs = elementVisualSize(bar, aspect);
+  const rotated = snapPosition(
+    7.4 - (bar.width - vs.width) / 2, 30, bar.width, bar.height, 2.2, undefined, 90, aspect
+  );
+  assert.equal(rotated.guideX, 6);
+  assert.ok(Math.abs(rotated.x + (bar.width - vs.width) / 2 - 6) < 0.01);
+  // A frame-covering layer never snaps; it only moves within
+  // its overscan, and no guide is drawn for it.
+  const backdrop = snapPosition(5, 3, 100, 100);
+  assert.deepEqual([backdrop.x, backdrop.y, backdrop.guideX, backdrop.guideY], [0, 0, null, null]);
+  assert.equal(snapPosition(6, 40, 100, 51).guideX, null);
+  // When the clamp moves a layer off its guide, the guide is
+  // gone rather than drawn where nothing rests.
+  const clampedOff = snapPosition(95, 30, 20, 20, 2.2, { x: 85, y: 30 });
+  assert.deepEqual([clampedOff.x, clampedOff.snappedX, clampedOff.guideX], [85, false, null]);
+});
+
+test('owner verdict: Alt resize grows from the centre, Shift+Alt keeps shape about it', () => {
+  // A centred layer could only grow right and down: 30x20 at
+  // centre 50,50 resized to 50x30 ended centred at 60,55, so
+  // keeping it centred meant resize, drag back, nudge. Alt
+  // grows both sides at once and the centre never moves.
+  const orig = { x: 35, y: 40, width: 30, height: 20 };
+  assert.deepEqual(
+    centreResizeBounds(orig, 50, 30),
+    { x: 25, y: 35, width: 50, height: 30 },
+  );
+  // Shrink about the centre too, from any corner.
+  assert.deepEqual(
+    centreResizeBounds(orig, 10, 10, 0, 16 / 9, 'top-left'),
+    { x: 45, y: 45, width: 10, height: 10 },
+  );
+  // Growth stops where the first side reaches the frame: a
+  // centre at x=80 allows width 40 at most, however far the
+  // drag asks, and the centre stays at 80.
+  assert.deepEqual(
+    centreResizeBounds({ x: 65, y: 40, width: 30, height: 20 }, 90, 20),
+    { x: 60, y: 40, width: 40, height: 20 },
+  );
+  // A bleed side cannot grow further out but can shrink: the
+  // layer already crosses the left edge, so width holds at 30
+  // while height still grows about its centre.
+  assert.deepEqual(
+    centreResizeBounds({ x: -10, y: 40, width: 30, height: 20 }, 60, 40),
+    { x: -10, y: 30, width: 30, height: 40 },
+  );
+  assert.deepEqual(
+    centreResizeBounds({ x: -10, y: 40, width: 30, height: 20 }, 10, 20),
+    { x: 0, y: 40, width: 10, height: 20 },
+  );
+  // Alt on an edge handle grows only that axis, symmetrically;
+  // the other axis and both centres are untouched.
+  assert.deepEqual(
+    centreResizeBounds(orig, 60, 99, 0, 16 / 9, 'right'),
+    { x: 20, y: 40, width: 60, height: 20 },
+  );
+  // Shift+Alt keeps the shape about the centre, from a corner
+  // and from an edge (dragged axis sets the scale).
+  assert.deepEqual(
+    centreResizeBounds({ x: 30, y: 40, width: 40, height: 20 }, 60, 22, 0, 16 / 9, 'bottom-right', true),
+    { x: 20, y: 35, width: 60, height: 30 },
+  );
+  assert.deepEqual(
+    centreResizeBounds({ x: 30, y: 40, width: 40, height: 20 }, 60, 20, 0, 16 / 9, 'right', true),
+    { x: 20, y: 35, width: 60, height: 30 },
+  );
+  // The cap shrinks the scale uniformly instead of breaking
+  // the ratio: centre y=20 allows height 40, so scale stops
+  // at 2 even though the width had room.
+  assert.deepEqual(
+    centreResizeBounds({ x: 30, y: 10, width: 40, height: 20 }, 200, 20, 0, 16 / 9, 'right', true),
+    { x: 10, y: 0, width: 80, height: 40 },
+  );
+  // A backdrop grown from its centre still covers the frame.
+  assert.deepEqual(
+    centreResizeBounds({ x: 0, y: 0, width: 100, height: 100 }, 110, 110),
+    { x: -5, y: -5, width: 110, height: 110 },
+  );
+  // Rotated: the visual box grows about the same centre and
+  // stops at the visual frame edge — the 90° bar centred at
+  // 50,50 grows along its visual length until the visual box
+  // spans the frame height, centre unmoved.
+  const aspect = 16 / 9;
+  const bar = { x: 40, y: 45, width: 20, height: 10 };
+  const grown = centreResizeBounds(bar, 80, 10, 90, aspect, 'right');
+  assert.equal(grown.height, 10);
+  assert.ok(Math.abs(grown.x + grown.width / 2 - 50) < 0.01, JSON.stringify(grown));
+  assert.ok(Math.abs(grown.y + grown.height / 2 - 50) < 0.01, JSON.stringify(grown));
+  const visual = elementVisualSize({ width: grown.width, height: grown.height, rotation: 90 }, aspect);
+  assert.ok(Math.abs(visual.height - 100) < 0.1, JSON.stringify({ grown, visual }));
+  // Without Alt the free resize is unchanged.
+  assert.deepEqual(
+    resizeElementBounds(orig, 50, 30),
+    { x: 35, y: 40, width: 50, height: 30 },
+  );
+});
+
+test('owner verdict: resize drag snaps its edge to margin, frame edge and neighbours', () => {
+  // A move drag snapped to the 6/94 margin, the frame edge
+  // and a neighbour layer's line, but a resize drag knew none
+  // of them: the dragged edge stopped a fraction short of
+  // wherever she was aiming, with no guide.
+  const aspect = 16 / 9;
+  // Right edge dragged to 92.5 rests on the 94 margin; to
+  // 98.5 it rests on the frame edge itself.
+  assert.deepEqual(
+    snapResizeBounds({ x: 60, y: 40, width: 20, height: 20 }, 32.5, 20, 0, aspect, 'bottom-right'),
+    { x: 60, y: 40, width: 34, height: 20, guideX: 94, guideY: null, guidesX: [94], guidesY: [] },
+  );
+  assert.deepEqual(
+    snapResizeBounds({ x: 60, y: 40, width: 20, height: 20 }, 38.5, 20, 0, aspect, 'right'),
+    { x: 60, y: 40, width: 40, height: 20, guideX: 100, guideY: null, guidesX: [100], guidesY: [] },
+  );
+  // Left edge dragged to 7.5 rests on the 6 margin, the
+  // anchored right edge unmoved; bottom edge mirrors it.
+  assert.deepEqual(
+    snapResizeBounds({ x: 20, y: 40, width: 20, height: 20 }, 32.5, 20, 0, aspect, 'bottom-left'),
+    { x: 6, y: 40, width: 34, height: 20, guideX: 6, guideY: null, guidesX: [6], guidesY: [] },
+  );
+  assert.deepEqual(
+    snapResizeBounds({ x: 40, y: 60, width: 20, height: 20 }, 20, 32.5, 0, aspect, 'bottom'),
+    { x: 40, y: 60, width: 20, height: 34, guideX: null, guideY: 94, guidesX: [], guidesY: [94] },
+  );
+  // A neighbour layer's line takes the dragged edge flush.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 40, y: 40, width: 20, height: 20 }, 38.6, 20, 0, aspect, 'right',
+      { guides: { x: [80] } },
+    ),
+    { x: 40, y: 40, width: 40, height: 20, guideX: 80, guideY: null, guidesX: [80], guidesY: [] },
+  );
+  // Outside the threshold the edge rests where she left it,
+  // and an edge handle never snaps the axis it does not drag.
+  assert.deepEqual(
+    snapResizeBounds({ x: 60, y: 40, width: 20, height: 20 }, 30, 20, 0, aspect, 'right'),
+    { x: 60, y: 40, width: 30, height: 20, guideX: null, guideY: null, guidesX: [], guidesY: [] },
+  );
+  assert.deepEqual(
+    snapResizeBounds({ x: 40, y: 60, width: 20, height: 20 }, 99, 32.5, 0, aspect, 'bottom'),
+    { x: 40, y: 60, width: 20, height: 34, guideX: null, guideY: 94, guidesX: [], guidesY: [94] },
+  );
+  // A free corner can rest on both guides at once.
+  assert.deepEqual(
+    snapResizeBounds({ x: 60, y: 60, width: 20, height: 20 }, 32.5, 32.5, 0, aspect, 'bottom-right'),
+    { x: 60, y: 60, width: 34, height: 34, guideX: 94, guideY: 94, guidesX: [94], guidesY: [94] },
+  );
+  // Shift keeps the shape while the edge snaps: the width
+  // rests on 94 and the height follows the same scale.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 30, y: 40, width: 40, height: 20 }, 62.5, 20, 0, aspect, 'right',
+      { lockAspect: true },
+    ),
+    { x: 30, y: 34, width: 64, height: 32, guideX: 94, guideY: null, guidesX: [94], guidesY: [] },
+  );
+  // Shift on an edge handle scales the other axis
+  // symmetrically, and that axis's edges can snap too.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 30, y: 40, width: 40, height: 20 }, 40, 43, 0, aspect, 'bottom',
+      { lockAspect: true },
+    ),
+    { x: 6, y: 40, width: 88, height: 44, guideX: 6, guideY: null, guidesX: [6, 94], guidesY: [] },
+  );
+  // Alt grows from the centre and both edges land on the
+  // margins together, centre unmoved; Shift+Alt keeps the
+  // shape about that centre while it snaps.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 35, y: 40, width: 30, height: 20 }, 86, 20, 0, aspect, 'right',
+      { centre: true },
+    ),
+    { x: 6, y: 40, width: 88, height: 20, guideX: 6, guideY: null, guidesX: [6, 94], guidesY: [] },
+  );
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 30, y: 40, width: 40, height: 20 }, 86, 20, 0, aspect, 'right',
+      { centre: true, lockAspect: true },
+    ),
+    { x: 6, y: 28, width: 88, height: 44, guideX: 6, guideY: null, guidesX: [6, 94], guidesY: [] },
+  );
+  // A frame-covering layer is never pulled to a guide inside
+  // the frame, so resizing a backdrop cannot bare the ground.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 0, y: 0, width: 100, height: 100 }, 98, 100, 0, aspect, 'right',
+      { guides: { x: [98] } },
+    ),
+    { x: 0, y: 0, width: 98, height: 100, guideX: null, guideY: null, guidesX: [], guidesY: [] },
+  );
+  // The cap wins over the magnet: a pointer dragged past the
+  // frame rests on the frame edge with its guide, not on a
+  // neighbour line the capped edge never reaches.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 60, y: 40, width: 20, height: 20 }, 50, 20, 0, aspect, 'right',
+      { guides: { x: [99] } },
+    ),
+    { x: 60, y: 40, width: 40, height: 20, guideX: 100, guideY: null, guidesX: [100], guidesY: [] },
+  );
+  // A rotated layer whose visual edges are all outside the
+  // threshold resizes exactly as the free rule already did.
+  const rotated = snapResizeBounds(
+    { x: 40, y: 40, width: 20, height: 20 }, 32.5, 20, 30, aspect, 'right',
+  );
+  assert.equal(rotated.guideX, null);
+  assert.equal(rotated.guideY, null);
+  assert.deepEqual(
+    { width: rotated.width, height: rotated.height },
+    { width: 32.5, height: 20 },
+  );
+});
+
+test('owner verdict: resize snap guides mark every resting edge, not only the winning one', () => {
+  // Alt grows both sides at once, and both edges can land on
+  // a guide together — but only one line was drawn, so a
+  // layer resting centred between the two margins looked
+  // like it merely touched one of them.
+  const aspect = 16 / 9;
+  // Alt corner: all four moving edges rest on the margins.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 35, y: 40, width: 30, height: 20 }, 86, 86, 0, aspect, 'bottom-right',
+      { centre: true },
+    ),
+    {
+      x: 6, y: 6, width: 88, height: 88,
+      guideX: 6, guideY: 6, guidesX: [6, 94], guidesY: [6, 94],
+    },
+  );
+  // Alt between two neighbour lines rests on both of them.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 35, y: 40, width: 30, height: 20 }, 58.6, 20, 0, aspect, 'right',
+      { centre: true, guides: { x: [20, 80] } },
+    ),
+    {
+      x: 20, y: 40, width: 60, height: 20,
+      guideX: 20, guideY: null, guidesX: [20, 80], guidesY: [],
+    },
+  );
+  // Only one side resting marks only that side: centre x=40
+  // snapped to the near margin leaves the far edge at 74.
+  assert.deepEqual(
+    snapResizeBounds(
+      { x: 25, y: 40, width: 30, height: 20 }, 66, 20, 0, aspect, 'right',
+      { centre: true },
+    ),
+    {
+      x: 6, y: 40, width: 68, height: 20,
+      guideX: 6, guideY: null, guidesX: [6], guidesY: [],
+    },
+  );
+  // An anchored edge already on the margin lends no guide:
+  // only the dragged edge that snapped is marked.
+  assert.deepEqual(
+    snapResizeBounds({ x: 6, y: 40, width: 20, height: 20 }, 86.5, 20, 0, aspect, 'right'),
+    {
+      x: 6, y: 40, width: 88, height: 20,
+      guideX: 94, guideY: null, guidesX: [94], guidesY: [],
+    },
+  );
+  // A rotated Alt drag whose visual edges are all outside
+  // the threshold marks nothing.
+  const rotated = snapResizeBounds(
+    { x: 35, y: 40, width: 30, height: 20 }, 86, 20, 30, aspect, 'right',
+    { centre: true },
+  );
+  assert.deepEqual(rotated.guidesX, []);
+  assert.deepEqual(rotated.guidesY, []);
+});
+
+test('owner verdict: rotated resize snaps its visual edge to margin, frame edge and neighbours', () => {
+  // Move drags, align and the resize cap all read the
+  // visual box of a rotated layer, but a resize drag never
+  // snapped: a bottom-right drag leaving the visual right
+  // edge at 92.3 rested there, inside the magnet's reach
+  // of the 94 margin, with no guide.
+  const aspect = 16 / 9;
+  const visualEdges = (
+    bounds: { x: number; y: number; width: number; height: number },
+    rotation: number,
+  ) => {
+    const visual = elementVisualSize(
+      { width: bounds.width, height: bounds.height, rotation }, aspect
+    );
+    const cx = bounds.x + bounds.width / 2;
+    const cy = bounds.y + bounds.height / 2;
+    return {
+      left: cx - visual.width / 2,
+      right: cx + visual.width / 2,
+      top: cy - visual.height / 2,
+      bottom: cy + visual.height / 2,
+    };
+  };
+  const near = (actual: number, expected: number) =>
+    assert.ok(Math.abs(actual - expected) <= 0.02, `${actual} !~= ${expected}`);
+
+  // Bottom-right at 30°: the visual right edge rests on
+  // the 94 margin, the height she dragged unchanged.
+  const corner = snapResizeBounds(
+    { x: 60, y: 40, width: 20, height: 20 }, 32.5, 32.5, 30, aspect, 'bottom-right',
+  );
+  assert.deepEqual(corner.guidesX, [94]);
+  assert.deepEqual(corner.guidesY, []);
+  near(visualEdges(corner, 30).right, 94);
+  assert.equal(corner.height, 32.5);
+
+  // A free corner can rest on both margins at once, the
+  // two sizes solved together so neither snap knocks the
+  // other off its line.
+  const both = snapResizeBounds(
+    { x: 60, y: 40, width: 20, height: 20 }, 33, 36, 30, aspect, 'bottom-right',
+  );
+  assert.deepEqual(both.guidesX, [94]);
+  assert.deepEqual(both.guidesY, [94]);
+  near(visualEdges(both, 30).right, 94);
+  near(visualEdges(both, 30).bottom, 94);
+
+  // A 90° bar grown along its length snaps its visual
+  // bottom to the margin; its side edges do not move with
+  // the size and lend no guide.
+  const bar = snapResizeBounds(
+    { x: 40, y: 45, width: 20, height: 10 }, 35, 10, 90, aspect, 'right',
+  );
+  assert.deepEqual(bar.guidesX, []);
+  assert.deepEqual(bar.guidesY, [94]);
+  near(visualEdges(bar, 90).bottom, 94);
+  near(visualEdges(bar, 90).left, 47.19);
+
+  // A neighbour layer's line takes the visual edge flush.
+  const neighbour = snapResizeBounds(
+    { x: 40, y: 40, width: 20, height: 20 }, 32.5, 20, 30, aspect, 'right',
+    { guides: { x: [72] } },
+  );
+  assert.deepEqual(neighbour.guidesX, [72]);
+  near(visualEdges(neighbour, 30).right, 72);
+
+  // Alt grows from the centre and both visual edges land
+  // on the two margins together, centre unmoved.
+  const centred = snapResizeBounds(
+    { x: 35, y: 45, width: 30, height: 10 }, 96, 10, 30, aspect, 'right',
+    { centre: true },
+  );
+  assert.deepEqual(centred.guidesX, [6, 94]);
+  near(centred.x + centred.width / 2, 50);
+  near(centred.y + centred.height / 2, 50);
+  near(visualEdges(centred, 30).left, 6);
+  near(visualEdges(centred, 30).right, 94);
+
+  // Shift keeps the shape while the visual edge snaps.
+  const shifted = snapResizeBounds(
+    { x: 30, y: 40, width: 40, height: 20 }, 56, 20, 30, aspect, 'right',
+    { lockAspect: true },
+  );
+  assert.deepEqual(shifted.guidesY, [94]);
+  near(visualEdges(shifted, 30).bottom, 94);
+  near(shifted.width / shifted.height, 2);
+
+  // The cap wins over the magnet: dragged past the frame,
+  // the visual bottom rests on the frame edge with its
+  // guide, not on a neighbour line inside it.
+  const capped = snapResizeBounds(
+    { x: 60, y: 40, width: 20, height: 20 }, 80, 80, 30, aspect, 'bottom-right',
+    { guides: { x: [99], y: [99] } },
+  );
+  assert.deepEqual(capped.guidesX, []);
+  assert.deepEqual(capped.guidesY, [100]);
+  near(visualEdges(capped, 30).bottom, 100);
+
+  // An edge the size change does not move lends no guide,
+  // however exactly it sits on the margin: this 90° bar's
+  // visual left edge is at 6 before and after the drag.
+  const stationary = snapResizeBounds(
+    { x: -1.19, y: 45, width: 20, height: 10 }, 30, 10, 90, aspect, 'right',
+  );
+  near(visualEdges(stationary, 90).left, 6);
+  assert.deepEqual(stationary.guidesX, []);
+  assert.deepEqual(stationary.guidesY, []);
+
+  // A frame-covering rotated layer never snaps, so
+  // resizing a backdrop she turned cannot bare the frame.
+  const backdrop = snapResizeBounds(
+    { x: 0, y: 0, width: 100, height: 100 }, 98, 100, 15, aspect, 'right',
+    { guides: { x: [98] } },
+  );
+  assert.equal(backdrop.width, 98);
+  assert.equal(backdrop.height, 100);
+  assert.deepEqual(backdrop.guidesX, []);
+  assert.deepEqual(backdrop.guidesY, []);
+});
+
+test('owner verdict: drag snaps to equal spacing between two neighbours in the same row', () => {
+  // Move drags snapped to margins, frame edges and a
+  // neighbour's edge/centre, but not to equal spacing:
+  // dragged between two layers, this one stopped at 37.4
+  // with gaps of 11.4 and 8.6 and no guide, so resting it
+  // with the same gap on both sides was guesswork by eye.
+  const aspect = 16 / 9;
+  const rowBoxes = [
+    { start: 6, end: 26, crossStart: 40, crossEnd: 60 },
+    { start: 64, end: 84, crossStart: 40, crossEnd: 60 },
+  ];
+  const rowGuides = {
+    x: [6, 16, 26, 64, 74, 84], y: [40, 50, 60],
+    boxes: { x: rowBoxes },
+  };
+  // 18 wide between 26 and 64 rests at 36, gap 10 each side,
+  // guides marking both boundaries of both gaps.
+  const between = snapPosition(37.4, 40, 18, 20, 2.2, undefined, 0, aspect, rowGuides);
+  assert.equal(between.x, 36);
+  assert.equal(between.x - 26, 64 - (between.x + 18));
+  assert.deepEqual(between.guidesX, [26, 36, 54, 64]);
+  assert.equal(between.guideX, 45);
+  assert.equal(between.snappedX, true);
+  // The same judgement down a column.
+  const column = snapPosition(40, 37.4, 20, 18, 2.2, undefined, 0, aspect, {
+    x: [40, 50, 60], y: [6, 16, 26, 64, 74, 84],
+    boxes: { y: rowBoxes },
+  });
+  assert.equal(column.y, 36);
+  assert.deepEqual(column.guidesY, [26, 36, 54, 64]);
+  // Neighbours in a different row lend no spacing magnet:
+  // a pair at the top of the frame must not pull a drag
+  // happening at the bottom.
+  const otherRow = snapPosition(37.4, 40, 18, 20, 2.2, undefined, 0, aspect, {
+    boxes: { x: rowBoxes.map((box) => ({ ...box, crossStart: 0, crossEnd: 15 })) },
+  });
+  assert.deepEqual([otherRow.x, otherRow.snappedX, otherRow.guidesX], [37.4, false, []]);
+  // Beyond the threshold it rests where she dropped it.
+  const far = snapPosition(33, 40, 18, 20, 2.2, undefined, 0, aspect, rowGuides);
+  assert.deepEqual([far.x, far.guideX, far.guidesX], [33, null, []]);
+  // A layer wider than the room between the neighbours
+  // gets no spacing candidate; ordinary anchor snap to a
+  // neighbour line still works exactly as before.
+  const tooWide = snapPosition(24, 40, 40, 20, 2.2, undefined, 0, aspect, rowGuides);
+  assert.deepEqual(tooWide.guidesX, [64]);
+  // An anchor snap nearer than the spacing rest still wins.
+  // Between 26 and 48 the equal-gap rest for an 18-wide
+  // layer is 28 (gap 2 each side): dragged to 26.6 the
+  // flush anchor (0.6 away) beats spacing (1.4 away) and
+  // it rests flush; dragged to 27.2 spacing is nearer and
+  // it rests at 28.
+  const tightGuides = {
+    x: [6, 16, 26, 48, 58, 68], y: [40, 50, 60],
+    boxes: {
+      x: [
+        { start: 6, end: 26, crossStart: 40, crossEnd: 60 },
+        { start: 48, end: 68, crossStart: 40, crossEnd: 60 },
+      ],
+    },
+  };
+  const flush = snapPosition(26.6, 40, 18, 20, 2.2, undefined, 0, aspect, tightGuides);
+  assert.deepEqual([flush.x, flush.guidesX], [26, [26]]);
+  const spaced = snapPosition(27.2, 40, 18, 20, 2.2, undefined, 0, aspect, tightGuides);
+  assert.deepEqual([spaced.x, spaced.guidesX], [28, [26, 28, 46, 48]]);
+  // Overlapping neighbours lend no spacing: there is no
+  // honest "between" when the pair already covers the room.
+  const overlapped = snapPosition(37.4, 40, 18, 20, 2.2, undefined, 0, aspect, {
+    boxes: {
+      x: [
+        { start: 6, end: 40, crossStart: 40, crossEnd: 60 },
+        { start: 30, end: 84, crossStart: 40, crossEnd: 60 },
+      ],
+    },
+  });
+  assert.deepEqual([overlapped.x, overlapped.guidesX], [37.4, []]);
+  // A rotated layer spaces by the visual box she sees: the
+  // 90-degree bar's visual width is what must leave equal
+  // gaps, not its unrotated width.
+  const bar = { width: 30, height: 10, rotation: 90 };
+  const vs = elementVisualSize(bar, aspect);
+  const targetVisualStart = 26 + (38 - vs.width) / 2;
+  const rotated = snapPosition(
+    targetVisualStart + 1.4 - (bar.width - vs.width) / 2, 45,
+    bar.width, bar.height, 2.2, undefined, 90, aspect,
+    { boxes: { x: rowBoxes.map((box) => ({ ...box, crossStart: 40, crossEnd: 60 })) } },
+  );
+  assert.ok(
+    Math.abs(rotated.x + (bar.width - vs.width) / 2 - targetVisualStart) < 0.01,
+    JSON.stringify({ rotated, vs, targetVisualStart }),
+  );
+  assert.equal(rotated.guidesX.length, 4);
+  // A frame-covering layer never spacing-snaps.
+  const backdrop = snapPosition(5, 40, 100, 20, 2.2, undefined, 0, aspect, rowGuides);
+  assert.deepEqual([backdrop.x, backdrop.guidesX], [0, []]);
+});
+
+test('owner verdict: drag repeats a neighbour pair gap and spaces evenly to the margin', () => {
+  // Equal spacing only worked between two neighbours:
+  // dragged beside a pair already sitting a gap apart, or
+  // between the align margin and one neighbour, the layer
+  // stopped wherever the pointer did — a row of three
+  // evenly spaced, or one object centred in the space left
+  // beside another, was guesswork by eye.
+  const aspect = 16 / 9;
+  const row = (boxes: Array<[number, number]>) => ({
+    x: boxes.flatMap(([start, end]) => [start, (start + end) / 2, end]),
+    y: [40, 50, 60],
+    boxes: {
+      x: boxes.map(([start, end]) => ({ start, end, crossStart: 40, crossEnd: 60 })),
+    },
+  });
+  // Pair 6-26 and 36-56 sit gap 10 apart; an 18-wide third
+  // dragged to 67.4 rests at 66, repeating the gap, guides
+  // marking both gaps.
+  const dupRight = snapPosition(67.4, 40, 18, 20, 2.2, undefined, 0, aspect,
+    row([[6, 26], [36, 56]]));
+  assert.deepEqual([dupRight.x, dupRight.guidesX], [66, [26, 36, 56, 66]]);
+  assert.equal(dupRight.x - 56, 36 - 26);
+  // The same judgement on the pair's other side, and down
+  // a column.
+  const dupLeft = snapPosition(17.4, 40, 18, 20, 2.2, undefined, 0, aspect,
+    row([[44, 64], [74, 94]]));
+  assert.deepEqual([dupLeft.x, dupLeft.guidesX], [16, [34, 44, 64, 74]]);
+  const dupColumn = snapPosition(40, 67.4, 20, 18, 2.2, undefined, 0, aspect, {
+    x: [40, 50, 60], y: [6, 16, 26, 36, 46, 56],
+    boxes: {
+      y: [
+        { start: 6, end: 26, crossStart: 40, crossEnd: 60 },
+        { start: 36, end: 56, crossStart: 40, crossEnd: 60 },
+      ],
+    },
+  });
+  assert.deepEqual([dupColumn.y, dupColumn.guidesY], [66, [26, 36, 56, 66]]);
+  // Between the 6 margin and a neighbour at 64, an 18-wide
+  // layer rests at 26 with gap 20 to each; mirrored at 94.
+  const marginLeft = snapPosition(27.4, 40, 18, 20, 2.2, undefined, 0, aspect,
+    row([[64, 84]]));
+  assert.deepEqual([marginLeft.x, marginLeft.guidesX], [26, [6, 26, 44, 64]]);
+  const marginRight = snapPosition(57.4, 40, 18, 20, 2.2, undefined, 0, aspect,
+    row([[16, 36]]));
+  assert.deepEqual([marginRight.x, marginRight.guidesX], [56, [36, 56, 74, 94]]);
+  // A pair in a different row lends no duplicate magnet,
+  // and beyond the threshold the layer rests where dropped.
+  const otherRow = snapPosition(67.4, 40, 18, 20, 2.2, undefined, 0, aspect, {
+    boxes: {
+      x: [
+        { start: 6, end: 26, crossStart: 0, crossEnd: 15 },
+        { start: 36, end: 56, crossStart: 0, crossEnd: 15 },
+      ],
+    },
+  });
+  assert.deepEqual([otherRow.x, otherRow.guidesX], [67.4, []]);
+  const far = snapPosition(62, 40, 18, 20, 2.2, undefined, 0, aspect,
+    row([[6, 26], [36, 56]]));
+  assert.deepEqual([far.x, far.guidesX], [62, []]);
+  // A duplicate rest that would land on another layer in
+  // the row lends nothing: pair gap 10 repeats to x=66,
+  // but a third neighbour already sits at 70-90.
+  const blocked = snapPosition(67.4, 40, 18, 20, 2.2, undefined, 0, aspect,
+    row([[6, 26], [36, 56], [70, 90]]));
+  assert.deepEqual([blocked.x, blocked.guidesX], [67.4, []]);
+  // A duplicate rest partly outside the frame lends
+  // nothing either: pair 52-68 and 78-94, gap 10, repeats
+  // to x=104.
+  const outside = snapPosition(85, 40, 18, 20, 2.2, undefined, 0, aspect,
+    row([[52, 68], [78, 94]]));
+  assert.equal(outside.guidesX.includes(104), false);
+  // An anchor snap nearer than the spacing rest still
+  // wins: dragged to 57.4 beside the 36-56 neighbour the
+  // flush anchor (1.4 away) beats repeating the gap at 66.
+  const flush = snapPosition(57.4, 40, 18, 20, 2.2, undefined, 0, aspect,
+    row([[6, 26], [36, 56]]));
+  assert.deepEqual([flush.x, flush.guidesX], [56, [56]]);
+  // A rotated layer repeats the gap by its visual box.
+  const bar = { width: 30, height: 10, rotation: 90 };
+  const vs = elementVisualSize(bar, aspect);
+  const rotated = snapPosition(
+    66 + 1.4 - (bar.width - vs.width) / 2, 45,
+    bar.width, bar.height, 2.2, undefined, 90, aspect,
+    row([[6, 26], [36, 56]]),
+  );
+  assert.ok(
+    Math.abs(rotated.x + (bar.width - vs.width) / 2 - 66) < 0.01,
+    JSON.stringify({ rotated, vs }),
+  );
+  assert.deepEqual(rotated.guidesX, [26, 36, 56, 66]);
+});
+
+test('owner verdict: typed X/Y/W/H lands exact, backdrop stays covering, layer never typed off stage', () => {
+  const aspect = 16 / 9;
+  const boat = { x: 60, y: 40, width: 30, height: 25 };
+  // Exact typed placement and size, corner held.
+  assert.deepEqual(elementTransformPatch(boat, 'x', 12.5, aspect), { x: 12.5, y: 40, width: 30, height: 25 });
+  assert.deepEqual(elementTransformPatch(boat, 'y', 8.25, aspect), { x: 60, y: 8.25, width: 30, height: 25 });
+  assert.equal(elementTransformPatch(boat, 'width', 35, aspect)?.width, 35);
+  assert.equal(elementTransformPatch(boat, 'height', 20, aspect)?.height, 20);
+  // Growth stops at the frame edge instead of cropping past it.
+  assert.equal(elementTransformPatch(boat, 'width', 50, aspect)?.width, 40);
+  assert.equal(elementTransformPatch(boat, 'height', 90, aspect)?.height, 60);
+  assert.equal(elementTransformPatch(boat, 'width', 0, aspect)?.width, 1);
+  // A deliberate bleed placement is allowed, but the layer
+  // cannot be typed so far out that it is lost.
+  assert.equal(elementTransformPatch(boat, 'x', -10, aspect)?.x, -10);
+  assert.equal(elementTransformPatch(boat, 'x', -80, aspect)?.x, -29);
+  assert.equal(elementTransformPatch(boat, 'x', 140, aspect)?.x, 99);
+  // Already bleeding past the right edge: shrink works,
+  // growing further out does not.
+  const bleed = { x: 85, y: 40, width: 30, height: 25 };
+  assert.equal(elementTransformPatch(bleed, 'width', 45, aspect)?.width, 30);
+  assert.equal(elementTransformPatch(bleed, 'width', 12, aspect)?.width, 12);
+  // Frame-covering backdrop: typed shrink/position can never
+  // bare the frame; overscan growth re-settles covering.
+  const backdrop = { x: 0, y: 0, width: 100, height: 100 };
+  assert.equal(elementTransformPatch(backdrop, 'width', 80, aspect)?.width, 100);
+  assert.equal(elementTransformPatch(backdrop, 'height', 60, aspect)?.height, 100);
+  assert.equal(elementTransformPatch(backdrop, 'x', 10, aspect)?.x, 0);
+  const effect = { x: -1.5, y: -1.5, width: 103, height: 103 };
+  assert.equal(elementTransformPatch(effect, 'x', -10, aspect)?.x, -3);
+  assert.deepEqual(elementTransformPatch(effect, 'width', 110, aspect), { x: -1.5, y: -1.5, width: 110, height: 103 });
+  // Rotated layer is judged by the box she sees: a 90-degree
+  // bar typed wider grows along its visual length and stops
+  // where its visual top reaches the frame; typed position
+  // keeps 1% of the visual strip on stage, not the raw box.
+  const bar = { x: 40, y: 40, width: 20, height: 10, rotation: 90 };
+  const grown = elementTransformPatch(bar, 'width', 90, aspect);
+  assert.ok(grown && grown.width > 50 && grown.width < 51, JSON.stringify(grown));
+  const vs = elementVisualSize(bar, aspect);
+  const moved = elementTransformPatch(bar, 'x', 140, aspect);
+  assert.ok(moved && Math.abs(moved.x + (bar.width - vs.width) / 2 - 99) < 0.01, JSON.stringify({ moved, vs }));
+  // Non-numeric input changes nothing.
+  assert.equal(elementTransformPatch(boat, 'x', Number.NaN, aspect), null);
+});
+
+test('owner verdict: typed rotation lands exact, wraps into slider range, same rotate judgement', () => {
+  const aspect = 16 / 9;
+  const free = { x: 40, y: 40, width: 20, height: 15, rotation: 0 };
+  // Exact fractional angle the 1-degree slider could not set,
+  // centre untouched because the layer has room to turn.
+  assert.deepEqual(typedRotationPatch(free, 12.5, aspect), { x: 40, y: 40, rotation: 12.5 });
+  assert.deepEqual(typedRotationPatch(free, -33.25, aspect), { x: 40, y: 40, rotation: -33.25 });
+  // Angles already inside the slider range are kept as typed,
+  // including both ends.
+  assert.equal(typedRotationPatch(free, 180, aspect)?.rotation, 180);
+  assert.equal(typedRotationPatch(free, -180, aspect)?.rotation, -180);
+  // Outside the range the orientation she asked for is kept by
+  // wrapping, never stored where the slider shows it clamped.
+  assert.equal(typedRotationPatch(free, 270, aspect)?.rotation, -90);
+  assert.equal(typedRotationPatch(free, -270, aspect)?.rotation, 90);
+  assert.equal(typedRotationPatch(free, 360, aspect)?.rotation, 0);
+  assert.equal(typedRotationPatch(free, 540, aspect)?.rotation, 180);
+  assert.equal(typedRotationPatch(free, 181, aspect)?.rotation, -179);
+  // Same judgement as the slider: an object near the edge
+  // slides the minimum needed to stay inside when typed to
+  // turn, and a frame-covering layer stays covering.
+  const edge = { x: 72, y: 72, width: 25, height: 20, rotation: 0 };
+  const turned = typedRotationPatch(edge, 405, aspect);
+  assert.equal(turned?.rotation, 45);
+  assert.ok(turned && (turned.x < edge.x || turned.y < edge.y), JSON.stringify(turned));
+  const vs = elementVisualSize({ width: edge.width, height: edge.height, rotation: 45 }, aspect);
+  assert.ok(turned && turned.x + edge.width / 2 + vs.width / 2 <= 100.05, JSON.stringify({ turned, vs }));
+  const typedBackdrop = typedRotationPatch({ x: 0, y: 0, width: 100, height: 100, rotation: 0 }, 15, aspect);
+  assert.equal(typedBackdrop?.rotation, 15);
+  assert.ok((typedBackdrop?.width ?? 0) > 140, JSON.stringify(typedBackdrop));
+  // Non-numeric input changes nothing.
+  assert.equal(typedRotationPatch(free, Number.NaN, aspect), null);
+  assert.equal(typedRotationPatch(free, Number.POSITIVE_INFINITY, aspect), null);
+});
+
+test('owner verdict: rotating a backdrop scales it to keep every frame corner covered, placement paths keep it covered', () => {
+  // A 100x100 backdrop turned 15° bared all four frame corners
+  // at every position — overscan position alone cannot cover a
+  // rotated rectangle — in landscape, vertical, square and
+  // portrait projects alike. The rotate patch now scales the
+  // covering layer up about its centre by exactly what the
+  // corners need, and drag/align/nudge/duplicate/typed paths
+  // keep that coverage instead of shrinking or sliding it bare.
+  const covers = (
+    el: { x: number; y: number; width: number; height: number; rotation?: number },
+    aspect: number,
+  ) => {
+    const rad = ((el.rotation ?? 0) * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const cx = ((el.x + el.width / 2) / 100) * aspect;
+    const cy = (el.y + el.height / 2) / 100;
+    const hw = (el.width / 100) * aspect / 2;
+    const hh = el.height / 200;
+    return [[0, 0], [aspect, 0], [0, 1], [aspect, 1]].every(([px, py]) => {
+      const dx = px - cx;
+      const dy = py - cy;
+      return Math.abs(dx * cos + dy * sin) <= hw + 0.001
+        && Math.abs(-dx * sin + dy * cos) <= hh + 0.001;
+    });
+  };
+  for (const aspect of [16 / 9, 9 / 16, 1, 4 / 5]) {
+    const bg = { x: 0, y: 0, width: 100, height: 100, rotation: 0 };
+    const patch = rotateElementPatch(bg, 15, aspect);
+    const turned = { ...bg, ...patch };
+    assert.ok(covers(turned, aspect), `${aspect} ${JSON.stringify(turned)}`);
+    assert.ok(Math.abs(turned.x + turned.width / 2 - 50) < 0.01, JSON.stringify(turned));
+    assert.ok(Math.abs(turned.y + turned.height / 2 - 50) < 0.01, JSON.stringify(turned));
+    // The slider walks degree by degree; coverage holds at the
+    // end of the walk, not only for a typed jump.
+    let walked: typeof turned = { ...bg };
+    for (let angle = 1; angle <= 15; angle++) {
+      walked = { ...walked, ...rotateElementPatch(walked, angle, aspect) };
+    }
+    assert.ok(covers(walked, aspect), `${aspect} walk ${JSON.stringify(walked)}`);
+    // Dragging preserves the enlarged size and stops where a
+    // corner would bare; align/nudge/duplicate likewise, and
+    // align/typed X move only their own axis.
+    const dragged = { ...turned, ...clampElementBounds(30, 30, turned.width, turned.height, undefined, 15, aspect) };
+    assert.equal(dragged.width, turned.width);
+    assert.ok(covers(dragged, aspect), `${aspect} drag ${JSON.stringify(dragged)}`);
+    for (const mode of ['left', 'right', 'top', 'bottom', 'center-h', 'center-v'] as const) {
+      const aligned = { ...turned, ...alignElementPosition(turned, mode, aspect) };
+      assert.ok(covers(aligned, aspect), `${aspect} align ${mode} ${JSON.stringify(aligned)}`);
+      if (mode === 'left' || mode === 'right' || mode === 'center-h') assert.equal(aligned.y, turned.y);
+      else assert.equal(aligned.x, turned.x);
+    }
+    const nudged = { ...turned, ...nudgeElementPosition(turned, 3, 3, aspect) };
+    assert.ok(covers(nudged, aspect), `${aspect} nudge ${JSON.stringify(nudged)}`);
+    const copy = { ...turned, ...duplicateElementPosition(turned, aspect) };
+    assert.ok(covers(copy, aspect), `${aspect} duplicate ${JSON.stringify(copy)}`);
+    const typedX = elementTransformPatch(turned, 'x', 0, aspect);
+    assert.ok(typedX && covers({ ...turned, ...typedX }, aspect), `${aspect} typed x ${JSON.stringify(typedX)}`);
+    assert.equal(typedX?.y, turned.y);
+    const typedW = elementTransformPatch(turned, 'width', 100, aspect);
+    assert.ok(typedW && covers({ ...turned, ...typedW }, aspect), `${aspect} typed w ${JSON.stringify(typedW)}`);
+    const typedH = elementTransformPatch(turned, 'height', 80, aspect);
+    assert.ok(typedH && covers({ ...turned, ...typedH }, aspect), `${aspect} typed h ${JSON.stringify(typedH)}`);
+    // Alt centre-resize at the same size does not shrink it
+    // back under the old 120 cap.
+    const centred = centreResizeBounds(turned, turned.width, turned.height, 15, aspect);
+    assert.equal(centred.width, turned.width);
+    assert.equal(centred.height, turned.height);
+    // A half turn needs no scale-up, and turning back to 0
+    // keeps the enlarged size covering rather than baring.
+    assert.deepEqual(rotateElementPatch(bg, 180, aspect), { x: 0, y: 0, rotation: 180 });
+    const back = { ...turned, ...rotateElementPatch(turned, 0, aspect) };
+    assert.ok(covers(back, aspect), `${aspect} back ${JSON.stringify(back)}`);
+    // An already-bare rotated backdrop is repaired by typing
+    // the same angle again.
+    const repaired = typedRotationPatch({ ...bg, rotation: 15 }, 15, aspect);
+    assert.ok(repaired && covers({ ...bg, ...repaired }, aspect), `${aspect} repair ${JSON.stringify(repaired)}`);
+  }
+  // Controls: an ordinary object with room to turn does not
+  // resize, and a 100-wide ground band is not scaled up.
+  assert.deepEqual(
+    rotateElementPatch({ x: 40, y: 40, width: 20, height: 15, rotation: 0 }, 30, 16 / 9),
+    { x: 40, y: 40, rotation: 30 },
+  );
+  const band = rotateElementPatch({ x: 0, y: 88, width: 100, height: 12, rotation: 0 }, 10, 16 / 9);
+  assert.equal(band.width, undefined);
+  assert.equal(band.x, 0);
+});
+
+test('owner verdict: typed opacity lands exact below the old slider floor, clamped to the visible range', () => {
+  // Exact percents the 20-100% slider in 5% steps could not
+  // set — including the faint values generated layers already
+  // carry (9-18%), which the old slider showed clamped at its
+  // floor and jumped away from on the first drag.
+  assert.deepEqual(typedOpacityPatch(12.5), { opacity: 0.125 });
+  assert.deepEqual(typedOpacityPatch(37), { opacity: 0.37 });
+  assert.deepEqual(typedOpacityPatch(9), { opacity: 0.09 });
+  assert.deepEqual(typedOpacityPatch(99.75), { opacity: 0.9975 });
+  // Both ends of the visible range are reachable exactly.
+  assert.deepEqual(typedOpacityPatch(0), { opacity: 0 });
+  assert.deepEqual(typedOpacityPatch(100), { opacity: 1 });
+  // Outside the range clamps to the end she pointed past,
+  // never stored where the slider would show it clamped.
+  assert.deepEqual(typedOpacityPatch(140), { opacity: 1 });
+  assert.deepEqual(typedOpacityPatch(-20), { opacity: 0 });
+  // Non-numeric input changes nothing.
+  assert.equal(typedOpacityPatch(Number.NaN), null);
+  assert.equal(typedOpacityPatch(Number.POSITIVE_INFINITY), null);
+});
+
+test('owner verdict: typed text scale lands exact beyond the old slider range, clamped to the visible range', () => {
+  // Generated typography already lives outside the old
+  // 14-64px slider: headlines 76-128px, counters 110px, a
+  // question mark at 230px, decorative rules at 10px, and
+  // fractional headline sizes from the world scale. The old
+  // slider showed all of those clamped at an end and jumped
+  // the layer to 14 or 64 on the first drag.
+  assert.deepEqual(typedFontSizePatch(104), { fontSize: 104 });
+  assert.deepEqual(typedFontSizePatch(230), { fontSize: 230 });
+  assert.deepEqual(typedFontSizePatch(10), { fontSize: 10 });
+  assert.deepEqual(typedFontSizePatch(69.92), { fontSize: 69.92 });
+  assert.deepEqual(typedFontSizePatch(12.5), { fontSize: 12.5 });
+  // Both ends of the visible range are reachable exactly.
+  assert.deepEqual(typedFontSizePatch(8), { fontSize: 8 });
+  assert.deepEqual(typedFontSizePatch(240), { fontSize: 240 });
+  // Outside the range clamps to the end she pointed past,
+  // never stored where the slider would show it clamped,
+  // and never zero or negative text.
+  assert.deepEqual(typedFontSizePatch(400), { fontSize: 240 });
+  assert.deepEqual(typedFontSizePatch(0), { fontSize: 8 });
+  assert.deepEqual(typedFontSizePatch(-20), { fontSize: 8 });
+  // Non-numeric input changes nothing.
+  assert.equal(typedFontSizePatch(Number.NaN), null);
+  assert.equal(typedFontSizePatch(Number.POSITIVE_INFINITY), null);
+});
+
+test('owner verdict: typed motion timing lands exact beyond the old slider ranges, exit duration editable at last', () => {
+  // Motion timing was slider-only, and the sliders did not
+  // cover the values generation itself produces: entrances
+  // fitted to the 0.18s floor (slider floor 0.2s), loop
+  // speeds of 0.24-0.45x on living objects (slider floor
+  // 0.5x, shown rounded to one decimal), start delays on the
+  // spoken word (1.37s shown as 1.4s, first drag snapped to
+  // the 0.1s grid), and exit durations of 0.24-0.75s with
+  // no Inspector control at all. Typed values land exactly,
+  // fractional included, inside the range the renderer
+  // actually honours.
+  assert.deepEqual(typedAnimDurationPatch(0.18), { animDuration: 0.18 });
+  assert.deepEqual(typedAnimDurationPatch(0.633), { animDuration: 0.633 });
+  assert.deepEqual(typedAnimDurationPatch(2.5), { animDuration: 2.5 });
+  assert.deepEqual(typedAnimDurationPatch(0.05), { animDuration: 0.18 });
+  assert.deepEqual(typedAnimDurationPatch(9), { animDuration: 2.5 });
+  assert.deepEqual(typedLoopSpeedPatch(0.35), { loopSpeed: 0.35 });
+  assert.deepEqual(typedLoopSpeedPatch(0.267), { loopSpeed: 0.267 });
+  assert.deepEqual(typedLoopSpeedPatch(2.5), { loopSpeed: 2.5 });
+  // The renderer floors loop speed at 0.25x; typing below it
+  // clamps there instead of storing a speed never played.
+  assert.deepEqual(typedLoopSpeedPatch(0.1), { loopSpeed: 0.25 });
+  assert.deepEqual(typedLoopSpeedPatch(9), { loopSpeed: 2.5 });
+  // Start delay is the spoken-word cue: exact inside the
+  // scene, never typed past the cut it must arrive before.
+  assert.deepEqual(typedDelayPatch(1.37, 4), { delay: 1.37 });
+  assert.deepEqual(typedDelayPatch(0, 4), { delay: 0 });
+  assert.deepEqual(typedDelayPatch(3.9, 4), { delay: 3.9 });
+  assert.deepEqual(typedDelayPatch(9, 4), { delay: 4 });
+  assert.deepEqual(typedDelayPatch(-1, 4), { delay: 0 });
+  assert.equal(typedDelayPatch(1, 0), null);
+  // Exit duration ends at the cut and the renderer caps it
+  // at 40% of the scene, so the typed range is that cap:
+  // a grief exit of 0.75s in a 4s scene is exact, typing
+  // 2s in a 2s scene lands on the 0.8s the render plays.
+  assert.deepEqual(typedExitDurationPatch(0.75, 4), { exitDuration: 0.75 });
+  assert.deepEqual(typedExitDurationPatch(0.267, 4), { exitDuration: 0.267 });
+  assert.deepEqual(typedExitDurationPatch(2, 2), { exitDuration: 0.8 });
+  assert.deepEqual(typedExitDurationPatch(0.05, 4), { exitDuration: 0.2 });
+  assert.equal(typedExitDurationPatch(0.5, 0), null);
+  // Non-numeric input changes nothing.
+  assert.equal(typedAnimDurationPatch(Number.NaN), null);
+  assert.equal(typedLoopSpeedPatch(Number.POSITIVE_INFINITY), null);
+  assert.equal(typedDelayPatch(Number.NaN, 4), null);
+  assert.equal(typedExitDurationPatch(Number.NaN, 4), null);
 });

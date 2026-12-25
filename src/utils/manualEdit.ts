@@ -24,7 +24,10 @@ export function markManualFields(element: CanvasElement, patch: Partial<CanvasEl
   const wholeLayer = element.manualAdded || (element.manualEdit && !element.manualFields?.length);
   const alreadyMarked = wholeLayer || keys.every(key => element.manualFields?.includes(key));
   const unchanged = keys.every(key => JSON.stringify(patch[key]) === JSON.stringify(element[key]));
-  if (unchanged && alreadyMarked) return element;
+  // Not identity when the layer is agent-worked: applying the same
+  // value herself is still her choice, and it must stop being
+  // agent-revisable (the return below clears agentEdited).
+  if (unchanged && alreadyMarked && !element.agentEdited) return element;
   return {
     ...element,
     ...patch,
@@ -87,7 +90,11 @@ const FIELD_LEVEL_HAND_FIELDS = new Set<keyof CanvasElement>([
   // zIndex patch must not behave differently. Identity/content
   // (text, geometry, icon, accent value, art) stays whole-layer.
   'opacity', 'rotation', 'color', 'bgColor',
-  'fontSize', 'fontFamily', 'badgeStyle', 'zIndex',
+  'fontSize', 'fontFamily', 'fontWeight', 'textCase', 'letterSpacing', 'lineHeight', 'badgeStyle', 'zIndex',
+  // Flip is the same style-tweak class: mirroring a generated
+  // object to face the other way must not freeze its stale
+  // art/position whole.
+  'flipX', 'flipY',
 ]);
 
 export function applyHandElementPatch(element: CanvasElement, patch: Partial<CanvasElement>): CanvasElement {
@@ -104,17 +111,140 @@ export function applyHandElementPatch(element: CanvasElement, patch: Partial<Can
   };
 }
 
+/**
+ * A copy she makes by hand belongs to the scene she made it in.
+ * Duplicating a rescued layer parked on a neighbour (its own line
+ * vanished, manualRescuedFrom stamped) used to copy the stamp too,
+ * so when the lost line returned BOTH the original and her copy
+ * travelled home — the carrier scene lost the copy she had just
+ * made there and the returning scene got the sticker twice
+ * (probe). The copy is hers in this scene: stamp cleared. The
+ * same for duplicating the carrier scene whole — the duplicate
+ * is her scene, its layers stay in it. (Duplicating the whole
+ * project is different: the stamp still names a lost line inside
+ * the copied project, so it rides along there.)
+ */
+export function duplicateHandLayer(element: CanvasElement, patch: Partial<CanvasElement>): CanvasElement {
+  return {
+    ...element,
+    ...patch,
+    manualEdit: true,
+    manualAdded: true,
+    agentEdited: undefined,
+    manualRescuedFrom: undefined,
+  };
+}
+
+/**
+ * Same verdict through the vault door: she saves a rescued layer
+ * (parked on a neighbour, manualRescuedFrom stamped) to the asset
+ * vault and later adds it to a scene she chose. The template
+ * carried the stamp (and agent/manual provenance), so the placed
+ * copy went home to the lost line when it returned and left the
+ * scene she put it in (probe). A library layer placed by hand
+ * belongs where she placed it: provenance cleared, hers whole.
+ * Clearing here too covers vault assets saved before the template
+ * itself stopped carrying provenance (assetVault.layerToAsset).
+ */
+export function placeLibraryLayer(
+  template: Omit<CanvasElement, 'id' | 'x' | 'y' | 'zIndex'>,
+  patch: Partial<CanvasElement>,
+): CanvasElement {
+  return {
+    ...template,
+    ...patch,
+    manualEdit: true,
+    manualAdded: true,
+    manualRescuedFrom: undefined,
+    manualOrigin: undefined,
+    manualFields: undefined,
+    agentEdited: undefined,
+  } as CanvasElement;
+}
+
+/**
+ * Copy/paste a layer into another scene (Ctrl+C / Ctrl+V).
+ * Duplicate only ever copied inside the same scene, so reusing
+ * one object/typography layer in a later scene meant rebuilding
+ * it or saving it to the vault first. A pasted copy is hers in
+ * the scene she pasted it into — provenance cleared like a
+ * vault placement, so a rescued layer's stamp cannot send the
+ * paste home when its lost line returns — and it lands usable:
+ * unlocked and visible even if the copied layer was locked or
+ * hidden, on top (caller sets zIndex/position). Two things a
+ * plain spread would break across scenes: a layerLink parent
+ * that does not exist in the target scene (dead link; kept only
+ * when the parent is really there, e.g. pasting back into the
+ * same scene), and scene-relative timing from a longer scene —
+ * a delay or clip window past the target scene's cut would make
+ * the paste never appear, so timing is pulled inside the target
+ * duration, preserving the clip window's length where it fits.
+ */
+export function pasteHandLayer(
+  clipboard: CanvasElement,
+  targetElements: readonly CanvasElement[],
+  targetDuration: number,
+  patch: Partial<CanvasElement>,
+): CanvasElement {
+  const duration = Number.isFinite(targetDuration) && targetDuration > 0 ? targetDuration : undefined;
+  let clipWindow = clipboard.clipWindow;
+  if (clipWindow && duration !== undefined) {
+    const length = Math.max(0, clipWindow.end - clipWindow.start);
+    if (length >= duration) clipWindow = { start: 0, end: duration };
+    else {
+      const start = Math.min(Math.max(0, clipWindow.start), duration - length);
+      clipWindow = { start, end: start + length };
+    }
+  }
+  const parentThere = clipboard.layerLink
+    && clipboard.layerLink.parentId !== patch.id
+    && targetElements.some(el => el.id === clipboard.layerLink!.parentId);
+  return {
+    ...clipboard,
+    ...patch,
+    manualEdit: true,
+    manualAdded: true,
+    manualRescuedFrom: undefined,
+    manualOrigin: undefined,
+    manualFields: undefined,
+    agentEdited: undefined,
+    locked: undefined,
+    hidden: undefined,
+    layerLink: parentThere ? clipboard.layerLink : undefined,
+    delay: duration !== undefined
+      ? Math.min(Math.max(0, clipboard.delay || 0), Math.max(0, duration - 0.1))
+      : clipboard.delay,
+    clipWindow,
+  };
+}
+
+export function duplicateSceneLayers(elements: readonly CanvasElement[]): CanvasElement[] {
+  return elements.map(element => element.manualRescuedFrom
+    ? { ...element, manualRescuedFrom: undefined }
+    : element);
+}
+
 /** Scene-level twin: mark the fields a bulk tool chose for her. */
 export function markManualSceneFields(scene: Scene, patch: Partial<Scene>): Scene {
   const keys = Object.keys(patch) as (keyof Scene)[];
   if (!keys.length) return scene;
   const alreadyMarked = keys.every(key => scene.manualFields?.includes(key));
   const unchanged = keys.every(key => JSON.stringify(patch[key]) === JSON.stringify(scene[key]));
-  if (unchanged && alreadyMarked) return scene;
+  // A field the agent set on her earlier command stays
+  // agent-revisable only until she applies her own choice over it
+  // (visual-style background, smart/director bridge): leaving the
+  // agentFields marker let a later agent command revise HER
+  // applied background/transition/duration as if it were still
+  // the agent's own work. Her hand scene patch in App already
+  // cleared the marker; this shared door did not. Applying the
+  // same value is still her choice, so it clears too.
+  const agentFields = scene.agentFields?.filter(field => !keys.includes(field as keyof Scene));
+  if (unchanged && alreadyMarked && agentFields?.length === scene.agentFields?.length) return scene;
   return {
     ...scene,
     ...patch,
     manualFields: [...new Set([...(scene.manualFields ?? []), ...keys])],
+    ...(scene.agentFields ? { agentFields: agentFields?.length ? agentFields : undefined } : {}),
   };
 }
 

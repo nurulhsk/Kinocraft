@@ -2445,3 +2445,1982 @@ test('round 18: new subjects four accessories, BN/HI four of eight colours, long
   assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
   assert.ok(drawn.some(p => /tube snout/.test(p.name)), 'echidna staged');
 });
+
+test('round 19: new blind subjects okapi/mudskipper/snow groomer/hurdy-gurdy/hovercraft/grain silo + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [prompt, part] of [
+    ['an okapi', /white stocking/], ['a mudskipper', /eye stalk/],
+    ['a snow groomer', /corduroy groove/], ['a piste basher', /tiller/],
+    ['a hurdy-gurdy', /keybox/], ['a hovercraft', /fan duct|skirt/],
+    ['a grain silo', /corrugation band/],
+  ] as [string, RegExp][]) assert.ok(paths(prompt).some(p => part.test(p.name)), prompt);
+  for (const prompt of ['ওকাপি', 'मडस्किपर', 'স্নো গ্রুমার', 'हर्डी-गर्डी', 'হোভারক্রাফট', 'अनाज साइलो', 'শস্য সাইলো', 'ओकापी', 'মাডস্কিপার', 'स्नो ग्रूमर', 'হার্ডি-গার্ডি', 'होवरक्राफ्ट'])
+    assert.ok(paths(prompt).length >= 20, prompt);
+  for (const caption of ['ওকাপিটা বনে ছিল।', 'मडस्किपर कीचड़ पर था।', 'স্নো গ্রুমার বরফে চলছিল।', 'हर्डी-गर्डी बज रहा था।', 'হোভারক্রাফট পানির ওপর ভাসছিল।', 'अनाज साइलो खेत में था।', 'The hurdy-gurdy player turned the crank.', 'A hovercraft crossed the river.', 'The grain silo stood by the field.']) {
+    const drawn = directPulseVectorGraphic({ caption, durationSec: 4 });
+    assert.ok(drawn && drawn.graphic.paths.length >= 20, caption);
+    assert.equal(drawn.graphic.paths.filter(p => /Accessory/.test(p.name)).length, 0, caption + ' no stray accessory');
+  }
+  // 105 protected: telescope/lighthouse/bare windmill unchanged.
+  assert.equal(vectorForgeBrainKnows('a telescope'), false);
+  assert.equal(vectorForgeBrainKnows('a lighthouse'), false);
+  assert.equal(vectorForgeBrainKnows('a windmill'), false);
+  assert.equal(vectorForgeBrainKnows('a dragon'), false);
+});
+
+test('round 19: flaws numbat face, nautilus hood, combine reel, water tower tank, echidna weight, harmonica-echidna gap', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const ms = list.filter(p => re.test(p.name));
+    const xs = ms.flatMap(p => p.nodes.map(n => n.x)), ys = ms.flatMap(p => p.nodes.map(n => n.y));
+    return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
+  const numbat = paths('a numbat');
+  assert.ok(numbat.some(p => /narrow face/.test(p.name)), 'numbat narrow face');
+  const stripe = numbat.find(p => /eye stripe/.test(p.name));
+  assert.ok(stripe && stripe.width <= 7, 'numbat eye stripe softer/thinner');
+  const hood = span(paths('a nautilus'), /Head \/ hood$/);
+  assert.ok(hood.h >= 300, 'nautilus hood bigger, height ' + hood.h.toFixed(0));
+  const reel = span(paths('a combine harvester'), /reel ring/);
+  assert.ok(reel.w >= 240, 'combine reel bigger, width ' + reel.w.toFixed(0));
+  const header = span(paths('a combine harvester'), /header beam/);
+  assert.ok(header.w >= 280, 'combine header wider, width ' + header.w.toFixed(0));
+  const tank = span(paths('a water tower'), /Body \/ tank$/);
+  assert.ok(tank.h >= 280 && tank.w <= 490, `water tower tank taller cylinder ${tank.w.toFixed(0)}x${tank.h.toFixed(0)}`);
+  assert.ok(paths('an echidna').length < 70, 'echidna lighter than round 18 (84)');
+  const thirteen = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf and an echidna sniffs the grass.';
+  const staged = extractStagedSubjects(thirteen);
+  const harm = staged.find(e => e.subject === 'harmonica');
+  const ech = staged.find(e => e.subject === 'echidna');
+  assert.ok(harm && ech);
+  const ov = Math.max(0, Math.min(harm.slot.right, ech.slot.right) - Math.max(harm.slot.left, ech.slot.left))
+    * Math.max(0, Math.min(harm.slot.bottom, ech.slot.bottom) - Math.max(harm.slot.top, ech.slot.top));
+  const ratio = ov / Math.min((harm.slot.right - harm.slot.left) * (harm.slot.bottom - harm.slot.top),
+    (ech.slot.right - ech.slot.left) * (ech.slot.bottom - ech.slot.top));
+  assert.ok(ratio < 0.1, 'harmonica-echidna slot overlap ' + ratio.toFixed(3));
+});
+
+test('round 19: poses digging deeper, jetting, auger raised, bellows pressed, spraying, glowing', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('an echidna digging deeper').pose, 'digging');
+  assert.ok(paths('an echidna digging deeper').some(p => /deep burrow shadow/.test(p.name)));
+  assert.ok(paths('an echidna digging deeper').some(p => /claw rake/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a nautilus jetting').pose, 'jetting');
+  assert.ok(paths('a nautilus jetting').filter(p => /jet stream/.test(p.name)).length >= 3);
+  assert.equal(planVectorForgeBrain('a combine harvester auger raised').pose, 'raised');
+  assert.ok(paths('a combine harvester auger raised').some(p => /auger lift arc/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a concertina bellows pressed').pose, 'pressed');
+  assert.ok(paths('a concertina bellows pressed').some(p => /press arrow/.test(p.name)));
+  assert.ok(paths('a concertina bellows pressed').some(p => /air puff/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a jet ski spraying').pose, 'spraying');
+  assert.ok(paths('a jet ski spraying').filter(p => /rooster tail/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('a water tower glowing').pose, 'glowing');
+  assert.equal(planVectorForgeBrain('a water tower at night').pose, 'glowing');
+  assert.ok(paths('a water tower glowing').some(p => /hatch glow/.test(p.name)));
+  assert.ok(paths('a water tower glowing').some(p => /beacon glow/.test(p.name)));
+});
+
+test('round 19: count fifteen EN/BN/HI, eleven mixed groups, BN/HI count+pose+four accessories, nine colours', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['fifteen gorillas', 'পনেরোটি গরিলা', 'पंद्रह गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 15, prompt);
+  for (const prompt of [
+    'two gorillas, two koalas, two scooters, two pangolins, two violins, two capybaras, two wombats, two ukuleles, two numbats, two harmonicas and two echidnas',
+    'দুটি গরিলা আর দুটি কোয়ালা আর দুটি স্কুটার আর দুটি প্যাঙ্গোলিন আর দুটি বেহালা আর দুটি ক্যাপিবারা আর দুটি ওমব্যাট আর দুটি উকুলেলে আর দুটি নামবাট আর দুটি হারমোনিকা আর দুটি একিডনা',
+    'दो गोरिल्ला और दो कोआला और दो स्कूटर और दो पैंगोलिन और दो वायलिन और दो कैपीबारा और दो वॉम्बैट और दो उकुलेले और दो नंबैट और दो हारमोनिका और दो एकिडना',
+  ]) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.length > 700 && drawn.length <= 960, prompt.slice(0, 20) + ' ' + drawn.length);
+    assert.equal(drawn.filter(p => /tube snout/.test(p.name)).length, 2, 'echidna pair inside eleven groups');
+  }
+  for (const subject of ['একিডনা', 'নটিলাস', 'কম্বাইন হারভেস্টার', 'কনসার্টিনা', 'জেট স্কি', 'পানির টাওয়ার']) {
+    const prompt = `তিনটি ঘুমন্ত ${subject} লাল বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি হার পরা`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+  }
+  for (const subject of ['एकिडना', 'नॉटिलस', 'कंबाइन हार्वेस्टर', 'कॉन्सर्टिना', 'जेट स्की', 'पानी की टंकी']) {
+    const prompt = `तीन सोया ${subject} लाल रिबन, नीला चश्मा, हरा मफलर और बैंगनी हार पहना`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+  }
+  // Nine accessory colours across BN/HI choices (silver রুপালি/रूपहला is the ninth).
+  for (const prompt of [
+    'তিনটি গরিলা রুপালি বো, নীল চশমা, সবুজ স্কার্ফ আর গোলাপি হার পরা',
+    'तीन गोरिल्ला रूपहला रिबन, नीला चश्मा, हरा मफलर और गुलाबी हार पहना',
+  ]) assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#a4b5bd').length, 6, prompt);
+  const scene = directPulseVectorScene({ caption: 'Fifteen gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 15 && scene.quality.totalPaths <= 300, 'fifteen producer copies fit budget');
+});
+
+test('round 19: long fourteen subjects overlap, EN long count fourteen+accessory, BN/HI long ten ownership', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const fourteen = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass and a grain silo rises behind the fence.';
+  const staged = extractStagedSubjects(fourteen);
+  assert.equal(staged.length, 14);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'fourteen-subject max overlap ' + maxOv.toFixed(3));
+  const drawn14 = paths(fourteen);
+  assert.ok(drawn14.length <= 960, 'fourteen paths ' + drawn14.length);
+  assert.ok(drawn14.some(p => /corrugation/.test(p.name)), 'grain silo staged');
+  assert.ok(!drawn14.some(p => /Print grain/.test(p.name)), 'grain silo is not print grain');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Fourteen gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 14);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 28);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, আর একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, और एक ओकापी बाड़ के पास खड़ा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 10, prompt.slice(0, 20));
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(drawn.some(p => /tube snout/.test(p.name)), prompt.slice(0, 20) + ' echidna');
+    assert.ok(drawn.some(p => /white stocking/.test(p.name)), prompt.slice(0, 20) + ' okapi');
+  }
+});
+
+test('round 19: new subjects four accessories, BN/HI four of nine colours, long count+pose+accessory ownership', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const subject of ['okapi', 'mudskipper', 'snow groomer', 'hurdy-gurdy', 'hovercraft', 'grain silo']) {
+    const drawn = paths(`a ${subject} with a red bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#c84b54'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  for (const prompt of [
+    'রুপালি বো, নীল চশমা, সবুজ স্কার্ফ আর গোলাপি হার পরা ওকাপি',
+    'रूपहला रिबन, नीला चश्मा, हरा मफलर और गुलाबी हार पहना ओकापी',
+  ]) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#a4b5bd'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / lens ring' && p.stroke === '#4379c8'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#4d9161'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with red bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and an okapi stands by the trees.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /white stocking/.test(p.name)), 'okapi staged');
+});
+
+test('round 20: new blind subjects tapir/fennec fox/road sweeper/cherry picker/dulcimer/kalimba + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [prompt, part] of [
+    ['a tapir', /saddle blanket|trunk snout/], ['a fennec fox', /huge ear/],
+    ['a road sweeper', /gutter brush/], ['a street sweeper', /suction hose/],
+    ['a cherry picker', /basket/], ['a boom lift', /boom/],
+    ['a dulcimer', /zigzag bridge/], ['a hammered dulcimer', /hammer head/],
+    ['a kalimba', /metal tine/], ['a thumb piano', /sound hole/],
+  ] as [string, RegExp][]) assert.ok(paths(prompt).some(p => part.test(p.name)), prompt);
+  for (const prompt of ['টাপির', 'टापिर', 'ফেনেক শিয়াল', 'फेनेक लोमड़ी', 'রোড সুইপার', 'रोड स्वीपर', 'চেরি পিকার', 'चेरी पिकर', 'ডালসিমার', 'डलसीमर', 'কালিম্বা', 'कलिंबा'])
+    assert.ok(paths(prompt).length >= 20, prompt);
+  for (const caption of ['টাপিরটা জঙ্গলে ছিল।', 'फेनेक लोमड़ी रेगिस्तान में थी।', 'রোড সুইপার রাস্তা পরিষ্কার করছিল।', 'चेरी पिकर ऊपर उठा था।', 'ডালসিমার বাজছিল।', 'कलिंबा बज रहा था।', 'The tapir walked through the jungle.', 'The road sweeper cleaned the street.', 'The cherry picker rose above the roof.']) {
+    const drawn = directPulseVectorGraphic({ caption, durationSec: 4 });
+    assert.ok(drawn && drawn.graphic.paths.length >= 20, caption);
+    assert.equal(drawn.graphic.paths.filter(p => /Accessory/.test(p.name)).length, 0, caption + ' no stray accessory');
+  }
+  // 105 protected: telescope/lighthouse/bare windmill unchanged.
+  assert.equal(vectorForgeBrainKnows('a telescope'), false);
+  assert.equal(vectorForgeBrainKnows('a lighthouse'), false);
+  assert.equal(vectorForgeBrainKnows('a windmill'), false);
+  assert.equal(vectorForgeBrainKnows('a dragon'), false);
+});
+
+test('round 20: flaws okapi neck/face, hurdy-gurdy grain/sound hole, groomer cab, echidna mound, size variance', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const ms = list.filter(p => re.test(p.name));
+    const xs = ms.flatMap(p => p.nodes.map(n => n.x)), ys = ms.flatMap(p => p.nodes.map(n => n.y));
+    return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
+  const okapi = paths('an okapi');
+  const neck = span(okapi, /Body \/ neck$/);
+  assert.ok(neck.h >= 170, 'okapi neck longer, height ' + neck.h.toFixed(0));
+  const face = span(okapi, /Head \/ pale face$/);
+  assert.ok(face.h > face.w * 1.4, `okapi face narrower than round: ${face.w.toFixed(0)}x${face.h.toFixed(0)}`);
+  const hurdy = paths('a hurdy-gurdy');
+  assert.ok(hurdy.filter(p => /wood grain/.test(p.name)).length >= 7, 'hurdy-gurdy wood grain');
+  const hole = span(hurdy, /Detail \/ sound hole$/);
+  assert.ok(hole.w >= 110 && hole.h >= 110, `hurdy-gurdy sound hole clearer ${hole.w.toFixed(0)}x${hole.h.toFixed(0)}`);
+  const groomer = paths('a snow groomer');
+  const cab = groomer.find(p => p.name.endsWith('Body / cab'));
+  const body = groomer.find(p => p.name.endsWith(': Body') || p.name === 'Body');
+  assert.ok(cab && body && cab.fill !== body.fill, 'groomer cab reads separate from body');
+  assert.ok(groomer.some(p => /cab pillar/.test(p.name)), 'groomer cab pillar');
+  const mound = span(paths('an echidna digging'), /soil mound$/);
+  assert.ok(mound.w >= 400 && mound.h >= 150, `echidna soil mound bigger ${mound.w.toFixed(0)}x${mound.h.toFixed(0)}`);
+  const fifteen = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence and a tapir walks by the trees.';
+  const staged = extractStagedSubjects(fifteen);
+  assert.equal(staged.length, 15);
+  const areas = staged.map(e => (e.slot.right - e.slot.left) * (e.slot.bottom - e.slot.top));
+  const ratio = Math.max(...areas) / Math.min(...areas);
+  assert.ok(ratio <= 1.35, 'fifteen-subject slot size variance ratio ' + ratio.toFixed(3));
+});
+
+test('round 20: poses neck stretching, jumping, blade lowered, crank turning, skirt inflating, grain pouring', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('an okapi neck stretching').pose, 'stretched');
+  assert.ok(paths('an okapi neck stretching').some(p => /leaf branch/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a mudskipper jumping').pose, 'jumping');
+  assert.ok(paths('a mudskipper jumping').filter(p => /mud splash/.test(p.name)).length >= 4);
+  assert.equal(planVectorForgeBrain('a snow groomer blade lowered').pose, 'lowering');
+  const bladeBottom = (list: ReturnType<typeof paths>) => Math.max(...list.filter(p => /front blade/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(bladeBottom(paths('a snow groomer blade lowered')) > bladeBottom(paths('a snow groomer')) + 30, 'blade lowered to the snow');
+  assert.equal(planVectorForgeBrain('a hurdy-gurdy crank turning').pose, 'rotating');
+  assert.ok(paths('a hurdy-gurdy crank turning').filter(p => /crank arc/.test(p.name)).length >= 3);
+  assert.ok(paths('a hurdy-gurdy crank turning').some(p => /wheel spoke/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a hovercraft skirt inflating').pose, 'inflating');
+  assert.ok(paths('a hovercraft skirt inflating').filter(p => /inflation arrow/.test(p.name)).length >= 3);
+  assert.equal(planVectorForgeBrain('a grain silo grain pouring').pose, 'pouring');
+  assert.ok(paths('a grain silo grain pouring').filter(p => /grain stream/.test(p.name)).length >= 12);
+});
+
+test('round 20: count sixteen EN/BN/HI, twelve mixed groups, BN/HI count+pose+four accessories, ten colours', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['sixteen gorillas', 'ষোলোটি গরিলা', 'सोलह गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 16, prompt);
+  for (const prompt of [
+    'two gorillas, two koalas, two scooters, two pangolins, two violins, two capybaras, two wombats, two ukuleles, two numbats, two harmonicas, two echidnas and two okapis',
+    'দুটি গরিলা আর দুটি কোয়ালা আর দুটি স্কুটার আর দুটি প্যাঙ্গোলিন আর দুটি বেহালা আর দুটি ক্যাপিবারা আর দুটি ওমব্যাট আর দুটি উকুলেলে আর দুটি নামবাট আর দুটি হারমোনিকা আর দুটি একিডনা আর দুটি ওকাপি',
+    'दो गोरिल्ला और दो कोआला और दो स्कूटर और दो पैंगोलिन और दो वायलिन और दो कैपीबारा और दो वॉम्बैट और दो उकुलेले और दो नंबैट और दो हारमोनिका और दो एकिडना और दो ओकापी',
+  ]) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.length > 700 && drawn.length <= 960, prompt.slice(0, 20) + ' ' + drawn.length);
+    assert.equal(drawn.filter(p => /white stocking/.test(p.name)).length, 4, 'okapi pair inside twelve groups');
+  }
+  for (const subject of ['ওকাপি', 'মাডস্কিপার', 'স্নো গ্রুমার', 'হার্ডি-গার্ডি', 'হোভারক্রাফট', 'শস্য সাইলো']) {
+    const prompt = `তিনটি ঘুমন্ত ${subject} লাল বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি হার পরা`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+  }
+  for (const subject of ['ओकापी', 'मडस्किपर', 'स्नो ग्रूमर', 'हर्डी-गर्डी', 'होवरक्राफ्ट', 'अनाज साइलो']) {
+    const prompt = `तीन सोया ${subject} लाल रिबन, नीला चश्मा, हरा मफलर और बैंगनी हार पहना`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+  }
+  // Tenth accessory colour across BN/HI choices (brown বাদামি/भूरा).
+  for (const prompt of [
+    'তিনটি গরিলা বাদামি বো, নীল চশমা, সবুজ স্কার্ফ আর গোলাপি হার পরা',
+    'तीन गोरिल्ला भूरा रिबन, नीला चश्मा, हरा मफलर और गुलाबी हार पहना',
+  ]) assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#9a6a42').length, 6, prompt);
+  const scene = directPulseVectorScene({ caption: 'Sixteen gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 16 && scene.quality.totalPaths <= 300, 'sixteen producer copies fit budget');
+});
+
+test('round 20: long fifteen subjects overlap, EN long count fifteen+accessory, BN/HI long eleven ownership', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const fifteen = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence and a tapir walks by the trees.';
+  const staged = extractStagedSubjects(fifteen);
+  assert.equal(staged.length, 15);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'fifteen-subject max overlap ' + maxOv.toFixed(3));
+  const drawn15 = paths(fifteen);
+  assert.ok(drawn15.length <= 960, 'fifteen paths ' + drawn15.length);
+  assert.ok(drawn15.some(p => /saddle blanket/.test(p.name)), 'tapir staged');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Fifteen gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 15);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 30);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, আর একটি টাপির ঝোপের পাশে হাঁটছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, और एक टापिर झाड़ी के पास चल रहा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 11, prompt.slice(0, 20));
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(drawn.some(p => /tube snout/.test(p.name)), prompt.slice(0, 20) + ' echidna');
+    assert.ok(drawn.some(p => /saddle blanket/.test(p.name)), prompt.slice(0, 20) + ' tapir');
+  }
+});
+
+test('round 20: new subjects four accessories, BN/HI four of ten colours, long count+pose+accessory ownership', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const subject of ['tapir', 'fennec fox', 'road sweeper', 'cherry picker', 'dulcimer', 'kalimba']) {
+    const drawn = paths(`a ${subject} with a red bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#c84b54'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  for (const prompt of [
+    'বাদামি বো, নীল চশমা, সবুজ স্কার্ফ আর গোলাপি হার পরা টাপির',
+    'भूरा रिबन, नीला चश्मा, हरा मफलर और गुलाबी हार पहना टापिर',
+  ]) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#9a6a42'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / lens ring' && p.stroke === '#4379c8'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#4d9161'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with red bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a tapir walks by the trees.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /saddle blanket/.test(p.name)), 'tapir staged');
+});
+
+test('round 21: flaw fixes okapi head, hurdy holes, fennec far ear, sweeper brushes, cherry basket, kalimba bands', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys) };
+  };
+  assert.ok(planVectorForgeBrain('an okapi').proportions.includes('head a step bigger'));
+  const holes = span(paths('a hurdy-gurdy'), /sound hole/i), cover = span(paths('a hurdy-gurdy'), /wheel cover/i);
+  assert.ok(holes.n >= 2 && holes.bot > cover.bot, 'sound holes clear below wheel cover');
+  assert.ok(span(paths('a fennec fox'), /far ear/i).h >= 150, 'fennec far ear visible');
+  assert.ok(span(paths('a road sweeper'), /brush/i).w >= 240, 'sweeper brushes bigger');
+  assert.ok(span(paths('a cherry picker'), /basket/i).w >= 220, 'cherry basket bigger');
+  assert.ok(span(paths('a cherry picker basket raised'), /basket/i).top < span(paths('a cherry picker'), /basket/i).top, 'basket raised higher');
+  const kal = paths('a kalimba with a green scarf and a purple necklace');
+  assert.ok(span(kal, /Accessory \/ scarf/).top > span(kal, /tine/i).bot, 'kalimba bands clear of tines');
+});
+
+test('round 21: blind subjects binturong, serval, water truck, scissor lift, erhu, steelpan + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['binturong', /white ear tuft|prehensile curl/], ['serval', /huge ear|ear white spot/],
+    ['water truck', /tank|spray/i], ['scissor lift', /scissor|platform/i], ['erhu', /soundbox|bow stick/], ['steelpan', /note dent|mallet/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি বিণ্টুরং', /white ear tuft/], ['একটি সার্ভাল', /huge ear/], ['একটি পানির ট্রাক', /tank|spray/i],
+    ['একটি সিজার লিফট', /scissor|platform/i], ['একটি এরহু', /soundbox/], ['একটি স্টিলপ্যান', /note dent/],
+    ['एक बिंटुरोंग', /white ear tuft/], ['एक सर्वाल', /huge ear/], ['एक पानी का ट्रक', /tank|spray/i],
+    ['एक सीज़र लिफ्ट', /scissor|platform/i], ['एक एरहू', /soundbox/], ['एक स्टीलपैन', /note dent/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 21: poses trunk sniffing, ear listening, brush spinning, basket raised, hammer striking, thumb plucking', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a tapir trunk sniffing').pose, 'probing');
+  assert.equal(planVectorForgeBrain('a fennec fox ear listening').pose, 'alert');
+  assert.ok(paths('a fennec fox ear listening').some(p => /listening arc/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a road sweeper brush spinning').pose, 'rotating');
+  assert.equal(planVectorForgeBrain('a cherry picker basket raised').pose, 'raised');
+  assert.equal(planVectorForgeBrain('a dulcimer hammer striking').pose, 'playing');
+  assert.equal(planVectorForgeBrain('a kalimba thumb plucking').pose, 'playing');
+  assert.ok(paths('a kalimba thumb plucking').some(p => /thumb/i.test(p.name)));
+});
+
+test('round 21: count seventeen EN/BN/HI, thirteen mixed groups, BN/HI count+pose+four accessories, eleventh colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['seventeen gorillas', 'সতেরোটি গরিলা', 'सत्रह गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 17, prompt);
+  const thirteen = paths('two gorillas, two koalas, two scooters, two pangolins, two violins, two capybaras, two wombats, two ukuleles, two numbats, two harmonicas, two echidnas, two okapis and two tapirs');
+  assert.ok(thirteen.length > 700 && thirteen.length <= 960, 'thirteen groups ' + thirteen.length);
+  assert.ok(thirteen.some(p => /saddle blanket/.test(p.name)), 'tapir pair inside thirteen groups');
+  for (const subject of ['টাপির', 'ফেনেক শিয়াল', 'রোড সুইপার', 'চেরি পিকার', 'ডালসিমার', 'কালিম্বা']) {
+    const prompt = `তিনটি ঘুমন্ত ${subject} মেরুন বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি হার পরা`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7e3542').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+  }
+  for (const subject of ['टापिर', 'फेनेक लोमड़ी', 'रोड स्वीपर', 'चेरी पिकर', 'डलसीमर', 'कलिंबा']) {
+    const prompt = `तीन सोया ${subject} मैरून रिबन, नीला चश्मा, हरा मफलर और बैंगनी हार पहना`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7e3542').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+  }
+  const scene = directPulseVectorScene({ caption: 'Seventeen gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 17 && scene.quality.totalPaths <= 300, 'seventeen producer copies fit budget');
+});
+
+test('round 21: long sixteen subjects overlap, EN long count sixteen+accessory, BN/HI long twelve ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const sixteen = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees and a binturong rests on a branch.';
+  const staged = extractStagedSubjects(sixteen);
+  assert.equal(staged.length, 16);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'sixteen-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(sixteen).length <= 960, 'sixteen paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Sixteen gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 16);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 32);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, আর একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, और एक बिंटुरोंग डाल पर आराम कर रहा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 12, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /prehensile curl/.test(p.name)), prompt.slice(0, 20) + ' binturong');
+  }
+  for (const subject of ['binturong', 'serval', 'water truck', 'scissor lift', 'erhu', 'steelpan']) {
+    const drawn = paths(`a ${subject} with a maroon bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#7e3542'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with maroon bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a binturong rests on a branch.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7e3542').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+});
+
+test('round 22: flaw fixes sweeper brush, cherry arc, kalimba glasses, serval head, dulcimer bridges, tapir trunk', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys) };
+  };
+  const sweeper = paths('a road sweeper brush spinning');
+  assert.ok(span(sweeper, /brush/i).w >= 240, 'sweeper brush span kept');
+  assert.equal(sweeper.filter(p => /brush bristle/.test(p.name)).length, 9, 'one broom-skirt brush, not a splash');
+  assert.ok(sweeper.filter(p => /spin arc/.test(p.name)).length <= 2, 'spin arcs quiet');
+  const cherry = paths('a cherry picker basket raised');
+  assert.ok(!cherry.some(p => /lift arc/.test(p.name)), 'no blue arc over the basket');
+  assert.ok(span(cherry, /basket/i).top < span(paths('a cherry picker'), /basket/i).top, 'basket raised higher');
+  const kal = paths('a kalimba with a maroon bow, blue glasses, a green scarf and a purple necklace');
+  assert.ok(span(kal, /Accessory \/ lens/).bot <= span(kal, /tine/i).top + 4, 'glasses perch clear above the tines');
+  assert.ok(span(kal, /Accessory \/ (scarf|band)/).top > span(kal, /tine/i).bot, 'kalimba bands still clear of tines');
+  assert.ok(planVectorForgeBrain('a serval').proportions.includes('head a step bigger'));
+  const dul = paths('a dulcimer hammer striking');
+  assert.ok(dul.some(p => /zigzag bridge/.test(p.name) && p.stroke === '#5a3a22'), 'bridges dark wood, not muddy yellow');
+  assert.ok(!dul.some(p => /zigzag bridge/.test(p.name) && p.stroke === '#e8c84a'), 'no yellow zigzag');
+  assert.ok(dul.some(p => /hammer head/.test(p.name) && p.fill === '#e8dcc0'), 'hammer head pale wood');
+  assert.ok(span(paths('a tapir trunk sniffing'), /trunk/i).w >= 130, 'tapir trunk reaches clear of the face');
+});
+
+test('round 22: blind subjects fossa, caracal, vacuum truck, telehandler, shamisen, cajon + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['fossa', /body-length tail|long whisker/], ['caracal', /black ear tuft/],
+    ['vacuum truck', /debris tank|suction hose/], ['telehandler', /telescopic boom|fork carriage/],
+    ['shamisen', /skin membrane|bachi/], ['cajon', /tapa panel|sound hole/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি ফোসা', /body-length tail/], ['একটি কারাকাল', /black ear tuft/],
+    ['একটি ভ্যাকুয়াম ট্রাক', /debris tank/], ['একটি টেলিহ্যান্ডলার', /telescopic boom/],
+    ['একটি শামিসেন', /skin membrane/], ['একটি কাহোন', /tapa panel/],
+    ['एक फोसा', /body-length tail/], ['एक काराकल', /black ear tuft/],
+    ['एक वैक्यूम ट्रक', /debris tank/], ['एक टेलीहैंडलर', /telescopic boom/],
+    ['एक शमिसेन', /skin membrane/], ['एक काहोन', /tapa panel/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 22: poses tail curling, ear swivelling, spraying, platform rising, bow playing, mallet striking', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a binturong tail curling').pose, 'curled');
+  assert.ok(paths('a binturong tail curling').some(p => /curling spiral/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a serval ear swivelling').pose, 'alert');
+  assert.ok(paths('a serval ear swivelling').some(p => /ear swivel arc/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a water truck spraying').pose, 'spraying');
+  assert.ok(paths('a water truck spraying').filter(p => /water spray fan/.test(p.name)).length
+    > paths('a water truck').filter(p => /water spray fan/.test(p.name)).length, 'spraying fans wider than resting');
+  assert.equal(planVectorForgeBrain('a scissor lift platform rising').pose, 'raised');
+  const platTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /platform/i.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(platTop('a scissor lift platform rising') < platTop('a scissor lift'), 'rising platform higher than standing');
+  assert.equal(planVectorForgeBrain('an erhu bow playing').pose, 'playing');
+  assert.ok(paths('an erhu bow playing').some(p => /bow arc/.test(p.name)));
+  assert.ok(!paths('an erhu bow playing').some(p => /Accessory \/ bow/.test(p.name)), 'instrument bow is not a hair bow');
+  assert.equal(planVectorForgeBrain('a steelpan mallet striking').pose, 'playing');
+  assert.ok(paths('a steelpan mallet striking').some(p => /mallet impact star/.test(p.name)));
+});
+
+test('round 22: count eighteen EN/BN/HI, fourteen mixed groups, BN/HI count+pose+four accessories, twelfth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['eighteen gorillas', 'আঠারোটি গরিলা', 'अट्ठारह गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 18, prompt);
+  const fourteen = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas and two caracals');
+  assert.ok(fourteen.length > 700 && fourteen.length <= 960, 'fourteen groups ' + fourteen.length);
+  assert.ok(fourteen.some(p => /black ear tuft/.test(p.name)), 'caracal pair inside fourteen groups');
+  for (const [subject, pose, signal] of [['বিণ্টুরং', 'লেজ গুটাচ্ছে', /curling spiral/], ['সার্ভাল', 'কান ঘোরাচ্ছে', /ear swivel arc/],
+    ['পানির ট্রাক', 'পানি ছিটাচ্ছে', /spray arc/], ['সিজার লিফট', 'প্ল্যাটফর্ম উঠছে', /lift arrow/],
+    ['এরহু', 'ছড়ি বাজাচ্ছে', /bow arc/], ['স্টিলপ্যান', 'ম্যালেট মারছে', /mallet impact/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি জলপাই বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7d8c4f').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['बिंटुरोंग', 'पूंछ लपेट', /curling spiral/], ['सर्वाल', 'कान घुमा', /ear swivel arc/],
+    ['पानी का ट्रक', 'पानी छिड़क', /spray arc/], ['सीज़र लिफ्ट', 'प्लेटफ़ॉर्म उठ', /lift arrow/],
+    ['एरहू', 'गज बजा', /bow arc/], ['स्टीलपैन', 'मैलेट मार', /mallet impact/]] as [string, string, RegExp][]) {
+    const prompt = `तीन जैतूनी धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7d8c4f').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Eighteen gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 18 && scene.quality.totalPaths <= 300, 'eighteen producer copies fit budget');
+});
+
+test('round 22: long seventeen subjects overlap, EN long count seventeen+accessory, BN/HI long thirteen ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const seventeen = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch and a fossa prowls by the fence.';
+  const staged = extractStagedSubjects(seventeen);
+  assert.equal(staged.length, 17);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'seventeen-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(seventeen).length <= 960, 'seventeen paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Seventeen gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 17);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 34);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, আর একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, और एक सर्वाल घास में खड़ा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 13, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /huge ear/.test(p.name)), prompt.slice(0, 20) + ' serval');
+  }
+  for (const subject of ['fossa', 'caracal', 'vacuum truck', 'telehandler', 'shamisen', 'cajon']) {
+    const drawn = paths(`a ${subject} with an olive bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#7d8c4f'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with olive bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a fossa prowls by the fence.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7d8c4f').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /body-length tail/.test(p.name)), 'fossa inside long scene');
+});
+
+test('round 23: flaw fixes caracal ears, fossa head, shamisen bachi, dulcimer arc, vacuum door, cajon hole', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys), right: Math.max(...xs) };
+  };
+  assert.ok(planVectorForgeBrain('a caracal').proportions.includes('wider shorter ears'));
+  const ear = span(paths('a caracal'), /wide ear/);
+  assert.ok(ear.w > ear.h, 'caracal ears wider than tall, not deer-like');
+  assert.ok(span(paths('a caracal'), /black ear tuft/).h < 130, 'caracal tufts shorter');
+  assert.ok(planVectorForgeBrain('a fossa').proportions.includes('head a step bigger'));
+  const bachi = paths('a shamisen bachi striking');
+  assert.ok(bachi.some(p => /bachi grip/.test(p.name)), 'bachi is held, not a flag');
+  assert.ok(span(bachi, /bachi plectrum/).h >= 200, 'bachi fan reads at thumbnail size');
+  const dul = paths('a dulcimer hammer striking');
+  assert.ok(dul.filter(p => /hammer arc/.test(p.name)).length <= 1, 'one quiet strike arc');
+  assert.ok(dul.filter(p => /impact star/.test(p.name)).length <= 3, 'impact ticks quiet');
+  const vac = paths('a vacuum truck');
+  assert.ok(!vac.some(p => /door hub|clamp ring/.test(p.name)), 'rear door is not a wheel');
+  assert.ok(vac.some(p => /door hinge/.test(p.name)) && vac.some(p => /latch bar/.test(p.name)), 'hinged door with latch');
+  assert.ok(span(vac, /tank stripe/).h <= 30, 'tank stripe half as thick');
+  const caj = paths('a cajon hand slapping');
+  assert.ok(span(caj, /sound hole/).w <= 90, 'sound hole inside the side face');
+  assert.ok(span(caj, /sound hole rim/).right < 830, 'sound hole rim unclipped');
+});
+
+test('round 23: blind subjects civet, margay, hydro excavator, rough-terrain crane, koto, djembe + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['civet', /black mask|neck band|ringed tail/], ['margay', /long ringed tail|ear white spot/],
+    ['hydro excavator', /spray wand|dug hole|water tank/], ['rough-terrain crane', /operator cab|off-road tyre|crate load/],
+    ['koto', /movable bridge/], ['djembe', /rope tension|skin head/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি সিভেট', /black mask/], ['একটি মার্গে', /long ringed tail/],
+    ['একটি হাইড্রো এক্সকাভেটর', /spray wand/], ['একটি রাফ-টেরেইন ক্রেন', /operator cab/],
+    ['একটি কোতো', /movable bridge/], ['একটি জেম্বে', /rope tension/],
+    ['एक सिवेट', /black mask/], ['एक मारगे', /long ringed tail/],
+    ['एक हाइड्रो एक्सकेवेटर', /spray wand/], ['एक रफ-टेरेन क्रेन', /operator cab/],
+    ['एक कोतो', /movable bridge/], ['एक जेम्बे', /rope tension/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 23: poses fossa tail curling/sniffing, caracal ears erect, vacuum hose lowering, telehandler boom raised, shamisen bachi striking, cajon hand slapping', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a fossa tail curling').pose, 'curled');
+  assert.ok(paths('a fossa tail curling').some(p => /curling spiral/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a fossa sniffing').pose, 'probing');
+  assert.ok(paths('a fossa sniffing').some(p => /sniff arc/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a caracal ears erect').pose, 'alert');
+  assert.ok(paths('a caracal ears erect').some(p => /erect ear arc/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a vacuum truck hose lowering').pose, 'lowering');
+  const nozzleBot = (prompt: string) => Math.max(...paths(prompt).filter(p => /suction nozzle/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(nozzleBot('a vacuum truck hose lowering') > nozzleBot('a vacuum truck'), 'lowering nozzle reaches the grate');
+  assert.equal(planVectorForgeBrain('a telehandler boom raised').pose, 'raised');
+  const crateTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /Detail \/ crate$/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(crateTop('a telehandler boom raised') < crateTop('a telehandler'), 'raised pallet higher than standing');
+  assert.equal(planVectorForgeBrain('a shamisen bachi striking').pose, 'playing');
+  assert.ok(paths('a shamisen bachi striking').some(p => /bachi impact star/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a cajon hand slapping').pose, 'playing');
+  assert.ok(paths('a cajon hand slapping').some(p => /slap impact star/.test(p.name)));
+});
+
+test('round 23: count nineteen EN/BN/HI, fifteen mixed groups, BN/HI count+pose+four accessories, thirteenth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['nineteen gorillas', 'ঊনিশটি গরিলা', 'उन्नीस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 19, prompt);
+  const fifteen = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals and two civets');
+  assert.ok(fifteen.length > 700 && fifteen.length <= 960, 'fifteen groups ' + fifteen.length);
+  assert.ok(fifteen.some(p => /black mask/.test(p.name)), 'civet pair inside fifteen groups');
+  const fifteenBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল আর দুটি সিভেট');
+  assert.ok(fifteenBn.length <= 960 && fifteenBn.some(p => /black mask/.test(p.name)), 'fifteen BN groups ' + fifteenBn.length);
+  for (const [subject, pose, signal] of [['ফোসা', 'লেজ গুটাচ্ছে', /curling spiral/], ['কারাকাল', 'কান খাড়া', /erect ear arc/],
+    ['ভ্যাকুয়াম ট্রাক', 'হোস নামাচ্ছে', /suction dust/], ['টেলিহ্যান্ডলার', 'বুম তোলা', /lift arrow/],
+    ['শামিসেন', 'বাচি মারছে', /bachi impact/], ['কাহোন', 'হাতে চাপড়', /slap impact/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি ল্যাভেন্ডার বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#a58fd0').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['फोसा', 'पूंछ लपेट', /curling spiral/], ['काराकल', 'कान खड़े', /erect ear arc/],
+    ['वैक्यूम ट्रक', 'होज़ उतार', /suction dust/], ['टेलीहैंडलर', 'बूम उठा', /lift arrow/],
+    ['शमिसेन', 'बाची मार', /bachi impact/], ['काहोन', 'हाथ थाप', /slap impact/]] as [string, string, RegExp][]) {
+    const prompt = `तीन लैवेंडर धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#a58fd0').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Nineteen gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 19 && scene.quality.totalPaths <= 300, 'nineteen producer copies fit budget');
+});
+
+test('round 23: long eighteen subjects overlap, EN long count eighteen+accessory, BN/HI long fourteen ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const eighteen = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence and a civet walks by the hedge.';
+  const staged = extractStagedSubjects(eighteen);
+  assert.equal(staged.length, 18);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'eighteen-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(eighteen).length <= 960, 'eighteen paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Eighteen gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 18);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 36);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, আর একটি সিভেট ঝোপের পাশে হাঁটছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, और एक सिवेट झाड़ी के पास चल रहा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 14, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /black mask/.test(p.name)), prompt.slice(0, 20) + ' civet');
+  }
+  for (const subject of ['civet', 'margay', 'hydro excavator', 'rough-terrain crane', 'koto', 'djembe']) {
+    const drawn = paths(`a ${subject} with a lavender bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#a58fd0'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with lavender bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a fossa tail curling by the fence.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#a58fd0').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /curling spiral/.test(p.name)), 'fossa pose inside long scene');
+});
+
+test('round 24: flaw fixes koto board/bridges, margay eye, shamisen grip, hydro boiler, crane pads, fossa arc', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs) };
+  };
+  assert.ok(span(paths('a koto'), /^Body$/).h < 210, 'koto board thinner, not a log');
+  const bridgeH = paths('a koto').filter(p => /movable bridge/.test(p.name))
+    .map(p => Math.max(...p.nodes.map(n => n.y)) - Math.min(...p.nodes.map(n => n.y)));
+  assert.ok(new Set(bridgeH.map(h => Math.round(h / 6))).size >= 4, 'bridge heights vary: ' + bridgeH.map(h => Math.round(h)).join(','));
+  const eye = span(paths('a margay'), /Head \/ eye$/);
+  assert.ok(eye.h >= 34, 'margay eye bigger: ' + eye.h);
+  const grip = span(paths('a shamisen bachi striking'), /bachi grip/);
+  assert.ok(grip.w > 180 && grip.right > 640, 'bachi grip arm comes from the right, off the neck');
+  assert.ok(span(paths('a hydro excavator'), /boiler cabinet/).w > 100, 'boiler cabinet wider');
+  const pads = paths('a rough-terrain crane').filter(p => /outrigger pad/.test(p.name));
+  assert.ok(pads.length === 2 && pads.every(p => Math.max(...p.nodes.map(n => n.x)) - Math.min(...p.nodes.map(n => n.x)) > 120), 'outrigger pads bigger');
+  assert.ok(span(paths('a fossa sniffing'), /sniff arc/).right < 840, 'sniff arc clear of the right leaf');
+});
+
+test('round 24: blind subjects genet, ocelot, crawler crane, suction dredger, conga, gayageum + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['genet', /dorsal stripe|genet spot/], ['ocelot', /chain rosette|cheek stripe/],
+    ['crawler crane', /lattice boom|crawler track/], ['suction dredger', /suction ladder|cutter head/],
+    ['conga', /side lug|stand leg/], ['gayageum', /curved head|tassel/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি জেনেট', /dorsal stripe/], ['একটি ওসেলট', /chain rosette/],
+    ['একটি ক্রলার ক্রেন', /lattice boom/], ['একটি সাকশন ড্রেজার', /suction ladder/],
+    ['একটি কঙ্গা', /side lug/], ['একটি গায়াগেউম', /curved head/],
+    ['एक जेनेट', /dorsal stripe/], ['एक ओसेलॉट', /chain rosette/],
+    ['एक क्रॉलर क्रेन', /lattice boom/], ['एक सक्शन ड्रेजर', /suction ladder/],
+    ['एक कोंगा', /side lug/], ['एक गायागुम', /curved head/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 24: poses civet crest raised, margay climbing, hydro wand spraying, crane hook lowering, koto plucking, djembe bass slap', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a civet crest raised').pose, 'alert');
+  assert.ok(paths('a civet crest raised').some(p => /crest arc/.test(p.name)));
+  const crestH = (prompt: string) => { const m = paths(prompt).filter(p => /dorsal crest/.test(p.name)); return Math.max(...m.flatMap(p => p.nodes.map(n => n.y))) - Math.min(...m.flatMap(p => p.nodes.map(n => n.y))); };
+  assert.ok(crestH('a civet crest raised') > crestH('a civet') * 1.6, 'raised crest taller');
+  assert.equal(planVectorForgeBrain('a margay climbing').pose, 'climbing');
+  assert.ok(paths('a margay climbing').some(p => /climbing branch/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a hydro excavator wand spraying').pose, 'spraying');
+  assert.ok(paths('a hydro excavator wand spraying').some(p => /wand spray arc/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a rough-terrain crane hook lowering').pose, 'lowering');
+  const crateTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /crate load/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(crateTop('a rough-terrain crane hook lowering') > crateTop('a rough-terrain crane'), 'lowering crate nearer the ground');
+  assert.ok(paths('a rough-terrain crane hook lowering').some(p => /lower arrow/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a koto plucking').pose, 'playing');
+  assert.ok(paths('a koto plucking').some(p => /pluck ring/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a djembe bass slap').pose, 'playing');
+  assert.ok(paths('a djembe bass slap').some(p => /bass ring/.test(p.name)));
+});
+
+test('round 24: count twenty EN/BN/HI, sixteen mixed groups, BN/HI count+pose+four accessories, fourteenth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty gorillas', 'কুড়িটি গরিলা', 'बीस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 20, prompt);
+  const sixteen = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets and two genets');
+  assert.ok(sixteen.length > 700 && sixteen.length <= 960, 'sixteen groups ' + sixteen.length);
+  assert.ok(sixteen.some(p => /dorsal stripe/.test(p.name)), 'genet pair inside sixteen groups');
+  const sixteenBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট আর দুটি জেনেট');
+  assert.ok(sixteenBn.length <= 960 && sixteenBn.some(p => /dorsal stripe/.test(p.name)), 'sixteen BN groups ' + sixteenBn.length);
+  for (const [subject, pose, signal] of [['সিভেট', 'ঝুঁটি খাড়া', /crest arc/], ['মার্গে', 'ডালে উঠছে', /climbing branch/],
+    ['হাইড্রো এক্সকাভেটর', 'ওয়ান্ডে পানি', /wand spray arc/], ['রাফ-টেরেইন ক্রেন', 'হুক নামাচ্ছে', /lower arrow/],
+    ['কোতো', 'তার টোকা', /pluck ring/], ['জেম্বে', 'বেস চাপড়', /bass ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি মিন্ট বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7fc8a9').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['सिवेट', 'कलगी खड़ी', /crest arc/], ['मारगे', 'चढ़ रही', /climbing branch/],
+    ['हाइड्रो एक्सकेवेटर', 'वैंड छिड़क', /wand spray arc/], ['रफ-टेरेन क्रेन', 'हुक उतार', /lower arrow/],
+    ['कोतो', 'तार छेड़', /pluck ring/], ['जेम्बे', 'बास थाप', /bass ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन मिंट धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7fc8a9').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Twenty gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 20 && scene.quality.totalPaths <= 300, 'twenty producer copies fit budget');
+});
+
+test('round 24: long nineteen subjects overlap, EN long count nineteen+accessory, BN/HI long fifteen ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const nineteen = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge and a genet slips past the gate.';
+  const staged = extractStagedSubjects(nineteen);
+  assert.equal(staged.length, 19);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'nineteen-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(nineteen).length <= 960, 'nineteen paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Nineteen gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 19);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 38);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, আর একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, और एक जेनेट गेट के पास से जा रहा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 15, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /dorsal stripe/.test(p.name)), prompt.slice(0, 20) + ' genet');
+  }
+  for (const subject of ['genet', 'ocelot', 'crawler crane', 'suction dredger', 'conga', 'gayageum']) {
+    const drawn = paths(`a ${subject} with a mint bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#7fc8a9'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with mint bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a civet crest raised by the hedge.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#7fc8a9').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /crest arc/.test(p.name)), 'civet pose inside long scene');
+});
+
+test('round 25: flaw fixes genet ears, ocelot chain, crawler lattice, dredger spud, gayageum head, margay branch', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs) };
+  };
+  assert.equal(paths('a genet').filter(p => /pointed ear/.test(p.name)).length, 2, 'genet two ears, no crown spike');
+  assert.ok(span(paths('a genet'), /pointed ear/).h < 130, 'genet ears shorter');
+  assert.ok(paths('an ocelot').filter(p => /chain link/.test(p.name)).length === 2, 'ocelot rosettes linked in chains');
+  assert.ok(span(paths('an ocelot'), /chain rosette/).w > 340, 'chain rosettes span the flank');
+  assert.equal(paths('a crawler crane').filter(p => /lattice brace/.test(p.name)).length, 4, 'one open diagonal per bay');
+  assert.ok(span(paths('a suction dredger'), /spud pole/).w < 40, 'spud pole thinner');
+  assert.ok(span(paths('a gayageum'), /curved head$/).h > 150, 'gayageum curved head taller');
+  assert.ok(paths('a gayageum').some(p => /curved head rim/.test(p.name)), 'curved head rim traces the hook');
+  assert.ok(span(paths('a margay climbing'), /climbing branch/).top > 780, 'margay branch under the feet');
+});
+
+test('round 25: blind subjects kinkajou, jaguarundi, reach stacker, bucket-wheel excavator, berimbau, geomungo + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['kinkajou', /prehensile curl/], ['jaguarundi', /plain long tail|plain fur/],
+    ['reach stacker', /spreader|shipping container/], ['bucket-wheel excavator', /bucket wheel|bucket tooth/],
+    ['berimbau', /gourd resonator|steel string/], ['geomungo', /raised fret|plectrum stick/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি কিঙ্কাজু', /prehensile curl/], ['একটি জাগুয়ারুন্ডি', /plain long tail/],
+    ['একটি রিচ স্ট্যাকার', /spreader/], ['একটি বাকেট-হুইল এক্সকাভেটর', /bucket wheel/],
+    ['একটি বেরিম্বাউ', /gourd resonator/], ['একটি গেওমুঙ্গো', /raised fret/],
+    ['एक किंकाजू', /prehensile curl/], ['एक जगुआरुंडी', /plain long tail/],
+    ['एक रीच स्टैकर', /spreader/], ['एक बकेट-व्हील एक्सकेवेटर', /bucket wheel/],
+    ['एक बेरिंबाउ', /gourd resonator/], ['एक गेओमुंगो', /raised fret/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 25: poses genet tail raised, ocelot prowling, crawler hook lowering, dredger spoil spraying, conga slap, gayageum plucking', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a genet tail raised').pose, 'alert');
+  assert.ok(paths('a genet tail raised').some(p => /raised ringed tail/.test(p.name)));
+  const tailTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /ringed tail/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(tailTop('a genet tail raised') < tailTop('a genet') - 120, 'raised tail arcs up');
+  assert.equal(planVectorForgeBrain('an ocelot prowling').pose, 'prowling');
+  assert.ok(paths('an ocelot prowling').some(p => /prowl paw/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a crawler crane hook lowering').pose, 'lowering');
+  const crateTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /crate load/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(crateTop('a crawler crane hook lowering') > crateTop('a crawler crane'), 'lowering crate nearer the ground');
+  assert.ok(paths('a crawler crane hook lowering').some(p => /lower arrow/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a suction dredger spoil spraying').pose, 'spraying');
+  assert.ok(paths('a suction dredger spoil spraying').filter(p => /spoil spray/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('a conga slap').pose, 'playing');
+  assert.ok(paths('a conga slap').some(p => /slap impact star/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a gayageum plucking').pose, 'playing');
+  assert.ok(paths('a gayageum plucking').some(p => /pluck ring/.test(p.name)));
+});
+
+test('round 25: count twenty-one EN/BN/HI, seventeen mixed groups, BN/HI count+pose+four accessories, fifteenth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty-one gorillas', 'একুশটি গরিলা', 'इक्कीस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 21, prompt);
+  const seventeen = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets, two genets and two kinkajous');
+  assert.ok(seventeen.length > 700 && seventeen.length <= 960, 'seventeen groups ' + seventeen.length);
+  assert.ok(seventeen.some(p => /prehensile curl/.test(p.name)), 'kinkajou pair inside seventeen groups');
+  const seventeenBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট, দুটি জেনেট আর দুটি কিঙ্কাজু');
+  assert.ok(seventeenBn.length <= 960 && seventeenBn.some(p => /prehensile curl/.test(p.name)), 'seventeen BN groups ' + seventeenBn.length);
+  for (const [subject, pose, signal] of [['জেনেট', 'লেজ তোলা', /raised ringed tail/], ['ওসেলট', 'গুঁড়ি মেরে', /prowl paw/],
+    ['ক্রলার ক্রেন', 'হুক নামাচ্ছে', /lower arrow/], ['সাকশন ড্রেজার', 'মাটি ছিটাচ্ছে', /spoil spray/],
+    ['কঙ্গা', 'চাপড়', /slap impact star/], ['গায়াগেউম', 'তার টোকা', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি পীচ বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#f2a56b').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['जेनेट', 'पूंछ उठी', /raised ringed tail/], ['ओसेलॉट', 'दबे पाँव', /prowl paw/],
+    ['क्रॉलर क्रेन', 'हुक उतार', /lower arrow/], ['सक्शन ड्रेजर', 'मिट्टी छिड़क', /spoil spray/],
+    ['कोंगा', 'थाप', /slap impact star/], ['गायागुम', 'तार छेड़', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन पीच धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#f2a56b').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Twenty-one gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 21 && scene.quality.totalPaths <= 300, 'twenty-one producer copies fit budget');
+});
+
+test('round 25: long twenty subjects overlap, EN long count twenty+accessory, BN/HI long sixteen ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const twenty = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge, a genet slips past the gate and an ocelot prowling by the grass.';
+  const staged = extractStagedSubjects(twenty);
+  assert.equal(staged.length, 20);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'twenty-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(twenty).length <= 960, 'twenty paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Twenty gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 20);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 40);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে, আর একটি ওসেলট ঘাসের পাশে আছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, एक जेनेट गेट के पास से जा रहा है, और एक ओसेलॉट घास के पास है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 16, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /chain rosette/.test(p.name)), prompt.slice(0, 20) + ' ocelot');
+  }
+  for (const subject of ['kinkajou', 'jaguarundi', 'reach stacker', 'bucket-wheel excavator', 'berimbau', 'geomungo']) {
+    const drawn = paths(`a ${subject} with a peach bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#f2a56b'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  // BN/HI four of the fifteen colours on a new subject.
+  for (const prompt of ['একটি পীচ বো, মিন্ট চশমা, ল্যাভেন্ডার স্কার্ফ আর জলপাই গলার হার পরা কিঙ্কাজু',
+    'एक पीच धनुष, मिंट चश्मा, लैवेंडर मफलर और जैतूनी हार पहना किंकाजू']) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#f2a56b'), prompt);
+    assert.ok(drawn.some(p => /lens ring/.test(p.name) && p.stroke === '#7fc8a9'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#a58fd0'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / collar' && p.fill === '#7d8c4f'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with peach bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a genet tail raised by the hedge.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#f2a56b').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /raised ringed tail/.test(p.name)), 'genet pose inside long scene');
+});
+
+test('round 26: flaw fixes kinkajou curl+fur, jaguarundi flat head, reach pivot, berimbau hand, geomungo frets, bucket bench', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs) };
+  };
+  assert.ok(span(paths('a kinkajou'), /prehensile curl/).w > 130, 'kinkajou curl bigger');
+  assert.ok(paths('a kinkajou').filter(p => /fur mark/.test(p.name)).length >= 10, 'kinkajou fur marks on body');
+  assert.ok(paths('a jaguarundi').some(p => /flat crown/.test(p.name)), 'jaguarundi flat crown');
+  assert.ok(span(paths('a jaguarundi'), /flat crown/).h < 70, 'flat crown is flat');
+  const pivot = span(paths('a reach stacker'), /boom pivot$/);
+  const cab = span(paths('a reach stacker'), /operator cab/);
+  assert.ok(pivot.right < cab.left + 10, 'boom pivot separate from cab');
+  assert.ok(paths('a reach stacker').some(p => /pivot tower/.test(p.name)), 'pivot on its own tower');
+  assert.ok(paths('a berimbau playing').some(p => /shaker hand/.test(p.name)), 'berimbau shaker in hand');
+  assert.ok(paths('a berimbau').some(p => /shaker arm/.test(p.name)), 'shaker arm even at rest');
+  assert.ok(span(paths('a geomungo'), /raised fret/).h > 76, 'geomungo frets taller');
+  assert.ok(paths('a geomungo').filter(p => /fret cap/.test(p.name)).length >= 8, 'fret caps read');
+  assert.ok(paths('a bucket-wheel excavator digging').filter(p => /bite notch/.test(p.name)).length >= 3, 'wheel bites bench');
+  assert.ok(span(paths('a bucket-wheel excavator'), /dirt bench/).h > 330, 'bench face tall against wheel');
+});
+
+test('round 26: blind subjects tayra, oncilla, straddle carrier, dragline excavator, kora, balafon + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['tayra', /pale head|throat patch/], ['oncilla', /dense rosette|big round ear/],
+    ['straddle carrier', /gantry leg|top beam/], ['dragline excavator', /drag bucket|drag cable/],
+    ['kora', /calabash body|tuning ring/], ['balafon', /wooden key|gourd resonator/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি টায়রা', /pale head/], ['একটি অনসিলা', /dense rosette/],
+    ['একটি স্ট্র্যাডল ক্যারিয়ার', /gantry leg/], ['একটি ড্র্যাগলাইন এক্সকাভেটর', /drag bucket/],
+    ['একটি কোরা', /calabash body/], ['একটি বালাফন', /wooden key/],
+    ['एक टायरा', /pale head/], ['एक ऑन्सिला', /dense rosette/],
+    ['एक स्ट्रैडल कैरियर', /gantry leg/], ['एक ड्रैगलाइन एक्सकेवेटर', /drag bucket/],
+    ['एक कोरा', /calabash body/], ['एक बालाफ़ोन', /wooden key/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 26: poses kinkajou tail curling, jaguarundi prowling, reach container raised, bucket digging, berimbau/geomungo playing', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a kinkajou tail curling').pose, 'curled');
+  assert.ok(paths('a kinkajou tail curling').some(p => /branch stub/.test(p.name)), 'curl wraps branch');
+  const curlW = (prompt: string) => {
+    const m = paths(prompt).filter(p => /prehensile curl/.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x));
+    return Math.max(...xs) - Math.min(...xs);
+  };
+  assert.ok(curlW('a kinkajou tail curling') > curlW('a kinkajou'), 'curling curl bigger still');
+  assert.equal(planVectorForgeBrain('a jaguarundi prowling').pose, 'prowling');
+  assert.ok(paths('a jaguarundi prowling').some(p => /prowl paw/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a reach stacker container raised').pose, 'raised');
+  const contTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /shipping container/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(contTop('a reach stacker container raised') < contTop('a reach stacker') - 60, 'container raised higher');
+  assert.equal(planVectorForgeBrain('a bucket-wheel excavator digging').pose, 'digging');
+  assert.ok(paths('a bucket-wheel excavator digging').filter(p => /flying dirt|bite streak/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('a berimbau playing').pose, 'playing');
+  assert.ok(paths('a berimbau playing').filter(p => /shaker shake arc/.test(p.name)).length >= 3);
+  assert.equal(planVectorForgeBrain('a geomungo playing').pose, 'playing');
+  assert.ok(paths('a geomungo playing').some(p => /pluck ring/.test(p.name)));
+});
+
+test('round 26: count twenty-two EN/BN/HI, eighteen mixed groups, BN/HI count+pose+four accessories, sixteenth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty-two gorillas', 'বাইশটি গরিলা', 'बाईस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 22, prompt);
+  const eighteen = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets, two genets, two kinkajous and two tayras');
+  assert.ok(eighteen.length > 700 && eighteen.length <= 960, 'eighteen groups ' + eighteen.length);
+  assert.ok(eighteen.some(p => /pale head|throat patch/.test(p.name)), 'tayra pair inside eighteen groups');
+  const eighteenBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট, দুটি জেনেট, দুটি কিঙ্কাজু আর দুটি টায়রা');
+  assert.ok(eighteenBn.length <= 960 && eighteenBn.some(p => /pale head|throat patch/.test(p.name)), 'eighteen BN groups ' + eighteenBn.length);
+  for (const [subject, pose, signal] of [['কিঙ্কাজু', 'লেজ পেঁচাচ্ছে', /branch stub/], ['জাগুয়ারুন্ডি', 'গুঁড়ি মেরে', /prowl paw/],
+    ['রিচ স্ট্যাকার', 'কন্টেইনার তোলা', /lift arrow/], ['বাকেট-হুইল এক্সকাভেটর', 'খুঁড়ছে', /bite streak/],
+    ['বেরিম্বাউ', 'বাজাচ্ছে', /shaker shake arc/], ['গেওমুঙ্গো', 'বাজাচ্ছে', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি প্রবাল বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#e86a5a').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['किंकाजू', 'पूंछ लपेट', /branch stub/], ['जगुआरुंडी', 'दबे पाँव', /prowl paw/],
+    ['रीच स्टैकर', 'कंटेनर उठा', /lift arrow/], ['बकेट-व्हील एक्सकेवेटर', 'खोद रहा', /bite streak/],
+    ['बेरिंबाउ', 'बजा रहा', /shaker shake arc/], ['गेओमुंगो', 'बजा रहा', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन मूंगा धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#e86a5a').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Twenty-two gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 22 && scene.quality.totalPaths <= 300, 'twenty-two producer copies fit budget');
+});
+
+test('round 26: long twenty-one subjects overlap, EN long count twenty-one+accessory, BN/HI long seventeen ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const twentyOne = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge, a genet slips past the gate, an ocelot prowling by the grass and a kinkajou rests by the leaves.';
+  const staged = extractStagedSubjects(twentyOne);
+  assert.equal(staged.length, 21);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'twenty-one-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(twentyOne).length <= 960, 'twenty-one paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Twenty-one gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 21);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 42);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে, একটি ওসেলট ঘাসের পাশে আছে, আর একটি কিঙ্কাজু পাতার পাশে আছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, एक जेनेट गेट के पास से जा रहा है, एक ओसेलॉट घास के पास है, और एक किंकाजू पत्तों के पास है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 17, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /prehensile curl/.test(p.name)), prompt.slice(0, 20) + ' kinkajou');
+  }
+  for (const subject of ['tayra', 'oncilla', 'straddle carrier', 'dragline excavator', 'kora', 'balafon']) {
+    const drawn = paths(`a ${subject} with a coral bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#e86a5a'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  // BN/HI four of the sixteen colours on a new subject.
+  for (const prompt of ['একটি প্রবাল বো, মিন্ট চশমা, ল্যাভেন্ডার স্কার্ফ আর জলপাই গলার হার পরা টায়রা',
+    'एक मूंगा धनुष, मिंट चश्मा, लैवेंडर मफलर और जैतूनी हार पहना टायरा']) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#e86a5a'), prompt);
+    assert.ok(drawn.some(p => /lens ring/.test(p.name) && p.stroke === '#7fc8a9'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#a58fd0'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / collar' && p.fill === '#7d8c4f'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with coral bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a kinkajou tail curling by the hedge.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#e86a5a').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /branch stub/.test(p.name)), 'kinkajou pose inside long scene');
+});
+
+test('round 27: flaw fixes tayra bushier+contrast, oncilla rosettes, straddle brace, dragline bucket, kora fan, balafon steps', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs) };
+  };
+  assert.ok(span(paths('a tayra'), /bushy tail$/).h > 110, 'tayra tail bushier');
+  assert.ok(paths('a tayra').some(p => /pale head/.test(p.name) && p.fill === '#ecd9b8'), 'tayra head paler against dark body');
+  assert.ok(paths('an oncilla').filter(p => /dense rosette/.test(p.name)).length >= 18, 'oncilla rosettes denser');
+  assert.ok(span(paths('an oncilla'), /dense rosette/).w > 0 && paths('an oncilla').filter(p => /dense rosette/.test(p.name)).every(p => {
+    const xs = p.nodes.map(n => n.x); return Math.max(...xs) - Math.min(...xs) < 52;
+  }), 'oncilla rosettes smaller');
+  assert.ok(paths('a straddle carrier').filter(p => /cross brace/.test(p.name)).every(p => p.stroke === '#8fa8bc' && p.width <= 7), 'straddle brace lighter');
+  assert.ok(span(paths('a dragline excavator digging'), /drag bucket/).right > 880, 'dragline bucket deeper into bench');
+  assert.ok(paths('a kora').filter(p => /string fan/.test(p.name)).length >= 13, 'kora fan thirteen strings');
+  assert.ok(paths('a kora').filter(p => /fan edge/.test(p.name)).length >= 2, 'kora fan edges read');
+  const keyTops = paths('a balafon').filter(p => /wooden key/.test(p.name))
+    .map(p => Math.min(...p.nodes.map(n => n.y))).sort((a, b) => a - b);
+  assert.ok(keyTops.length === 8 && keyTops[7] - keyTops[0] > 130, 'balafon key steps readable ' + (keyTops[7] - keyTops[0]));
+  assert.ok(paths('a balafon').filter(p => /key step/.test(p.name)).length >= 8, 'balafon step edges highlighted');
+});
+
+test('round 27: blind subjects olinguito, kodkod, rubber-tyred gantry crane, rope shovel, ngoni, mbira + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['olinguito', /round face|woolly fur/], ['kodkod', /dark spot|short thick tail/],
+    ['rubber-tyred gantry crane', /top girder|bogie|stacked container/], ['rope shovel', /dipper stick|dipper bucket/],
+    ['ngoni', /boat body|skin face/], ['mbira', /metal key|bottlecap buzzer/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি অলিঙ্গুইতো', /round face/], ['একটি কডকড', /dark spot/],
+    ['একটি রাবার-টায়ার গ্যান্ট্রি ক্রেন', /top girder/], ['একটি রোপ শোভেল', /dipper bucket/],
+    ['একটি ঙোনি', /boat body/], ['একটি এমবিরা', /metal key/],
+    ['एक ओलिंगुइतो', /round face/], ['एक कोडकोड', /dark spot/],
+    ['एक रबर-टायर गैंट्री क्रेन', /top girder/], ['एक रोप शॉवेल', /dipper bucket/],
+    ['एक न्गोनी', /boat body/], ['एक एम्बिरा', /metal key/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 27: poses tayra tail raised, oncilla prowling, straddle container raised, dragline digging, kora/balafon playing', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a tayra tail raised').pose, 'alert');
+  assert.ok(paths('a tayra tail raised').some(p => /raised plume tip/.test(p.name)), 'tayra plume up');
+  const tailTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /bushy tail$/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(tailTop('a tayra tail raised') < tailTop('a tayra') - 120, 'raised tail far higher');
+  assert.equal(planVectorForgeBrain('an oncilla prowling').pose, 'prowling');
+  assert.ok(paths('an oncilla prowling').some(p => /prowl paw/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a straddle carrier container raised').pose, 'raised');
+  const contTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /shipping container/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(contTop('a straddle carrier container raised') < contTop('a straddle carrier') - 60, 'container raised higher');
+  assert.equal(planVectorForgeBrain('a dragline excavator digging').pose, 'digging');
+  assert.ok(paths('a dragline excavator digging').filter(p => /flying dirt|drag streak/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('a kora playing').pose, 'playing');
+  assert.ok(paths('a kora playing').some(p => /pluck ring/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a balafon playing').pose, 'playing');
+  assert.ok(paths('a balafon playing').filter(p => /strike ring/.test(p.name)).length >= 3);
+});
+
+test('round 27: count twenty-three EN/BN/HI, nineteen mixed groups, BN/HI count+pose+four accessories, seventeenth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty-three gorillas', 'তেইশটি গরিলা', 'तेईस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 23, prompt);
+  const nineteen = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets, two genets, two kinkajous, two tayras and two oncillas');
+  assert.ok(nineteen.length > 700 && nineteen.length <= 960, 'nineteen groups ' + nineteen.length);
+  assert.ok(nineteen.some(p => /dense rosette|big round ear/.test(p.name)), 'oncilla pair inside nineteen groups');
+  const nineteenBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট, দুটি জেনেট, দুটি কিঙ্কাজু, দুটি টায়রা আর দুটি অনসিলা');
+  assert.ok(nineteenBn.length <= 960 && nineteenBn.some(p => /dense rosette|big round ear/.test(p.name)), 'nineteen BN groups ' + nineteenBn.length);
+  for (const [subject, pose, signal] of [['টায়রা', 'লেজ তোলা', /raised plume tip/], ['অনসিলা', 'গুঁড়ি মেরে', /prowl paw/],
+    ['স্ট্র্যাডল ক্যারিয়ার', 'কন্টেইনার তোলা', /lift arrow/], ['ড্র্যাগলাইন এক্সকাভেটর', 'খুঁড়ছে', /drag streak/],
+    ['কোরা', 'বাজাচ্ছে', /pluck ring/], ['বালাফন', 'বাজাচ্ছে', /strike ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি ফিরোজা-সবুজ বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#3aa6a0').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['टायरा', 'पूंछ उठी', /raised plume tip/], ['ऑन्सिला', 'दबे पाँव', /prowl paw/],
+    ['स्ट्रैडल कैरियर', 'कंटेनर उठा', /lift arrow/], ['ड्रैगलाइन एक्सकेवेटर', 'खोद रहा', /drag streak/],
+    ['कोरा', 'बजा रहा', /pluck ring/], ['बालाफ़ोन', 'बजा रहा', /strike ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन फ़िरोज़ी-हरा धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#3aa6a0').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  // Turquoise never eats teal: bare ফিরোজা/फ़िरोज़ी stays teal.
+  for (const prompt of ['একটি ফিরোজা বো পরা টায়রা', 'एक फ़िरोज़ी धनुष पहना टायरा'])
+    assert.ok(paths(prompt).some(p => p.name === 'Accessory / bow' && p.fill === '#398f91'), prompt);
+  const scene = directPulseVectorScene({ caption: 'Twenty-three gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 23 && scene.quality.totalPaths <= 300, 'twenty-three producer copies fit budget');
+});
+
+test('round 27: long twenty-two subjects overlap, EN long count twenty-two+accessory, BN/HI long eighteen ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const twentyTwo = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge, a genet slips past the gate, an ocelot prowling by the grass, a kinkajou rests by the leaves and a tayra walks by the hedge.';
+  const staged = extractStagedSubjects(twentyTwo);
+  assert.equal(staged.length, 22);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'twenty-two-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(twentyTwo).length <= 960, 'twenty-two paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Twenty-two gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 22);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 44);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে, একটি ওসেলট ঘাসের পাশে আছে, একটি কিঙ্কাজু পাতার পাশে আছে, আর একটি টায়রা ঝোপের পাশে হাঁটছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, एक जेनेट गेट के पास से जा रहा है, एक ओसेलॉट घास के पास है, एक किंकाजू पत्तों के पास है, और एक टायरा झाड़ी के पास चल रहा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 18, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /pale head|throat patch/.test(p.name)), prompt.slice(0, 20) + ' tayra');
+  }
+  for (const subject of ['olinguito', 'kodkod', 'rubber-tyred gantry crane', 'rope shovel', 'ngoni', 'mbira']) {
+    const drawn = paths(`a ${subject} with a turquoise bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#3aa6a0'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  // BN/HI four of the seventeen colours on a new subject.
+  for (const prompt of ['একটি ফিরোজা-সবুজ বো, প্রবাল চশমা, মিন্ট স্কার্ফ আর ল্যাভেন্ডার গলার হার পরা অলিঙ্গুইতো',
+    'एक फ़िरोज़ी-हरा धनुष, मूंगा चश्मा, मिंट मफलर और लैवेंडर हार पहना ओलिंगुइतो']) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#3aa6a0'), prompt);
+    assert.ok(drawn.some(p => /lens ring/.test(p.name) && p.stroke === '#e86a5a'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#7fc8a9'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / collar' && p.fill === '#a58fd0'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with turquoise bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a kinkajou tail curling by the hedge.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#3aa6a0').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /branch stub/.test(p.name)), 'kinkajou pose inside long scene');
+});
+
+test('round 28: flaw fixes olinguito fur+face, kodkod smaller darker, RTG trolley cab separate, rope bucket, ngoni boat, mbira rows', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs) };
+  };
+  assert.ok(paths('an olinguito').filter(p => /irregular woolly fur/.test(p.name)).length >= 14, 'olinguito fur irregular');
+  assert.ok(span(paths('an olinguito'), /round face/).w > 230, 'olinguito teddy face bigger');
+  assert.ok(paths('a kodkod').some(p => /Body/.test(p.name) && p.fill === '#5f4f40'), 'kodkod darker');
+  assert.ok(span(paths('a kodkod'), /dark spot/).w < span(paths('an oncilla'), /dense rosette/).w, 'kodkod smaller than oncilla');
+  const rtg = paths('a rubber-tyred gantry crane');
+  assert.ok(span(rtg, /Detail \/ trolley$/).bot <= span(rtg, /top girder/).top + 4, 'RTG trolley rides on girder, separate');
+  assert.ok(rtg.filter(p => /trolley wheel/.test(p.name)).length >= 2, 'RTG trolley wheels read');
+  assert.ok(span(rtg, /operator cab/).right < span(rtg, /stacked container/).left - 20, 'RTG cab clear of stack');
+  assert.ok(span(paths('a rope shovel digging'), /dipper bucket/).right > 920, 'rope shovel bucket deeper into bench');
+  assert.ok(span(paths('a ngoni'), /boat body/).bot > 750, 'ngoni boat body deeper');
+  assert.ok(paths('a ngoni').some(p => /small sound hole/.test(p.name)), 'ngoni sound holes unequal, not eyes');
+  const upper = span(paths('a mbira'), /upper metal key/), lower = span(paths('a mbira'), /lower metal key/);
+  assert.ok(upper.n === 8 && lower.n === 9 && lower.top - upper.bot > 24, 'mbira two key rows separate');
+});
+
+test('round 28: blind subjects olingo, pampas cat, terminal tractor, bucket chain excavator, xalam, sansa + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['olingo', /plain long tail|sleek fur/], ['pampas cat', /grey spot|leg stripe/],
+    ['terminal tractor', /fifth wheel|rear door/], ['bucket chain excavator', /chain bucket|ladder boom/],
+    ['xalam', /oval boat body|long neck/], ['sansa', /calabash bowl|metal key/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি অলিঙ্গো', /plain long tail/], ['একটি পাম্পাস বিড়াল', /grey spot/],
+    ['একটি টার্মিনাল ট্রাক্টর', /fifth wheel/], ['একটি বাকেট চেইন এক্সকাভেটর', /chain bucket/],
+    ['একটি জালাম', /oval boat body/], ['একটি সানসা', /calabash bowl/],
+    ['एक ओलिंगो', /plain long tail/], ['एक पम्पास बिल्ली', /grey spot/],
+    ['एक टर्मिनल ट्रैक्टर', /fifth wheel/], ['एक बकेट चेन एक्सकेवेटर', /chain bucket/],
+    ['एक ख़ालाम', /oval boat body/], ['एक सांसा', /calabash bowl/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 28: poses olinguito tail raised, kodkod prowling, RTG container raised, rope shovel digging, ngoni/mbira playing', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('an olinguito tail raised').pose, 'alert');
+  assert.ok(paths('an olinguito tail raised').some(p => /raised plume tip/.test(p.name)), 'olinguito plume up');
+  const tailTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /bushy tail$/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(tailTop('an olinguito tail raised') < tailTop('an olinguito') - 120, 'raised tail far higher');
+  assert.equal(planVectorForgeBrain('a kodkod prowling').pose, 'prowling');
+  assert.ok(paths('a kodkod prowling').some(p => /prowl paw/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a rubber-tyred gantry crane container raised').pose, 'raised');
+  const contTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /shipping container/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(contTop('a rubber-tyred gantry crane container raised') < contTop('a rubber-tyred gantry crane') - 60, 'container raised higher');
+  assert.equal(planVectorForgeBrain('a rope shovel digging').pose, 'digging');
+  assert.ok(paths('a rope shovel digging').filter(p => /flying dirt|dig streak/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('a ngoni playing').pose, 'playing');
+  assert.ok(paths('a ngoni playing').some(p => /pluck ring/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a mbira playing').pose, 'playing');
+  assert.ok(paths('a mbira playing').some(p => /key ring/.test(p.name)));
+});
+
+test('round 28: count twenty-four EN/BN/HI, twenty mixed groups, BN/HI count+pose+four accessories, eighteenth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty-four gorillas', 'চব্বিশটি গরিলা', 'चौबीस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 24, prompt);
+  const twenty = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets, two genets, two kinkajous, two tayras, two oncillas and two olinguitos');
+  assert.ok(twenty.length > 700 && twenty.length <= 960, 'twenty groups ' + twenty.length);
+  assert.ok(twenty.some(p => /irregular woolly fur|round face/.test(p.name)), 'olinguito pair inside twenty groups');
+  const twentyBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট, দুটি জেনেট, দুটি কিঙ্কাজু, দুটি টায়রা, দুটি অনসিলা আর দুটি অলিঙ্গুইতো');
+  assert.ok(twentyBn.length <= 960 && twentyBn.some(p => /irregular woolly fur|round face/.test(p.name)), 'twenty BN groups ' + twentyBn.length);
+  for (const [subject, pose, signal] of [['অলিঙ্গুইতো', 'লেজ তোলা', /raised plume tip/], ['কডকড', 'গুঁড়ি মেরে', /prowl paw/],
+    ['রাবার-টায়ার গ্যান্ট্রি ক্রেন', 'কন্টেইনার তোলা', /lift arrow/], ['রোপ শোভেল', 'খুঁড়ছে', /dig streak/],
+    ['ঙোনি', 'বাজাচ্ছে', /pluck ring/], ['এমবিরা', 'বাজাচ্ছে', /key ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি অ্যাম্বার বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#e8a33d').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['ओलिंगुइतो', 'पूंछ उठी', /raised plume tip/], ['कोडकोड', 'दबे पाँव', /prowl paw/],
+    ['रबर-टायर गैंट्री क्रेन', 'कंटेनर उठा', /lift arrow/], ['रोप शॉवेल', 'खोद रहा', /dig streak/],
+    ['न्गोनी', 'बजा रहा', /pluck ring/], ['एम्बिरा', 'बजा रहा', /key ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन एम्बर धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#e8a33d').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  // Amber never eats mbira: অ্যাম্বার/एम्बर colour, এমবিরা/एम्बिरা subject.
+  for (const prompt of ['একটি অ্যাম্বার বো পরা এমবিরা', 'एक एम्बर धनुष पहना एम्बिरा']) {
+    assert.ok(paths(prompt).some(p => p.name === 'Accessory / bow' && p.fill === '#e8a33d'), prompt);
+    assert.ok(paths(prompt).some(p => /lower metal key/.test(p.name)), prompt + ' mbira kept');
+  }
+  const scene = directPulseVectorScene({ caption: 'Twenty-four gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 24 && scene.quality.totalPaths <= 300, 'twenty-four producer copies fit budget');
+});
+
+test('round 28: long twenty-three subjects overlap, EN long count twenty-three+accessory, BN/HI long nineteen ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const twentyThree = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge, a genet slips past the gate, an ocelot prowling by the grass, a kinkajou rests by the leaves, an olinguito walks by the hedge and a tayra walks by the hedge.';
+  const staged = extractStagedSubjects(twentyThree);
+  assert.equal(staged.length, 23);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'twenty-three-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(twentyThree).length <= 960, 'twenty-three paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Twenty-three gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 23);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 46);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে, একটি ওসেলট ঘাসের পাশে আছে, একটি কিঙ্কাজু পাতার পাশে আছে, একটি অনসিলা ঝোপের পাশে আছে, আর একটি টায়রা ঝোপের পাশে হাঁটছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, एक जेनेट गेट के पास से जा रहा है, एक ओसेलॉट घास के पास है, एक किंकाजू पत्तों के पास है, एक ऑन्सिला झाड़ी के पास है, और एक टायरा झाड़ी के पास चल रहा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 19, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /pale head|throat patch/.test(p.name)), prompt.slice(0, 20) + ' tayra');
+  }
+  for (const subject of ['olingo', 'pampas cat', 'terminal tractor', 'bucket chain excavator', 'xalam', 'sansa']) {
+    const drawn = paths(`a ${subject} with an amber bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#e8a33d'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  // BN/HI four of the eighteen colours on a new subject.
+  for (const prompt of ['একটি অ্যাম্বার বো, ফিরোজা-সবুজ চশমা, প্রবাল স্কার্ফ আর মিন্ট গলার হার পরা অলিঙ্গো',
+    'एक एम्बर धनुष, फ़िरोज़ी-हरा चश्मा, मूंगा मफलर और मिंट हार पहना ओलिंगो']) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#e8a33d'), prompt);
+    assert.ok(drawn.some(p => /lens ring/.test(p.name) && p.stroke === '#3aa6a0'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#e86a5a'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / collar' && p.fill === '#7fc8a9'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with amber bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a kinkajou tail curling by the hedge.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#e8a33d').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /branch stub/.test(p.name)), 'kinkajou pose inside long scene');
+});
+
+test('round 29: flaw fixes olingo sleeker, pampas tail bushier, terminal fifth-wheel+door, bucket chain buckets+return, xalam pegs, sansa bowl+fan', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs) };
+  };
+  assert.ok(paths('an olingo').some(p => /sleek flank line/.test(p.name)), 'olingo sleek flank');
+  assert.ok(span(paths('an olingo'), /plain long tail/).h < span(paths('an olinguito'), /bushy tail$/).h, 'olingo tail thinner than olinguito plume');
+  assert.ok(span(paths('a pampas cat'), /bushy ringed tail/).h > 120, 'pampas tail bushier');
+  assert.ok(paths('a pampas cat').filter(p => /Tail \/ fur stroke/.test(p.name)).length >= 5, 'pampas tail fur');
+  const term = paths('a terminal tractor');
+  assert.ok(span(term, /fifth wheel plate/).w > 260, 'fifth wheel plate bigger');
+  assert.ok(term.some(p => /rear door outline/.test(p.name)) && term.some(p => /door glass/.test(p.name)), 'cab door clearer');
+  const chain = paths('a bucket chain excavator');
+  assert.ok(span(chain, /chain bucket/).w > 100, 'chain buckets bigger');
+  assert.ok(chain.some(p => /return run chain/.test(p.name)) && chain.filter(p => /return bucket$/.test(p.name)).length >= 6, 'return run visible');
+  const xalam = paths('a xalam');
+  assert.ok(xalam.filter(p => /peg knob/.test(p.name)).length >= 10, 'xalam peg knobs');
+  assert.ok(xalam.some(p => /neck highlight/.test(p.name)), 'xalam neck clearer');
+  const sansa = paths('a sansa');
+  assert.ok(span(sansa, /calabash bowl/).bot > 820, 'sansa bowl deeper');
+  assert.ok(span(sansa, /metal key/).w > span(sansa, /bridge bar/).w, 'sansa keys fan wider than bridge');
+});
+
+test('round 29: blind subjects ringtail, geoffroy cat, mobile harbour crane, continuous miner, akonting, kundi + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['ringtail', /banded bushy tail|black band/], ["geoffroy's cat", /solid spot|cheek stripe/],
+    ['mobile harbour crane', /pedestal|harbour boom/], ['continuous miner', /pick drum|coal face/],
+    ['akonting', /round gourd body|through stick/], ['kundi', /arched neck|boat resonator/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি রিংটেইল', /banded bushy tail/], ['একটি জিওফ্রে বিড়াল', /solid spot/],
+    ['একটি মোবাইল হারবার ক্রেন', /harbour boom/], ['একটি কন্টিনিউয়াস মাইনার', /pick drum/],
+    ['একটি আকোন্টিং', /round gourd body/], ['একটি কুন্ডি', /arched neck/],
+    ['एक रिंगटेल', /banded bushy tail/], ['एक जियोफ्रे बिल्ली', /solid spot/],
+    ['एक मोबाइल हार्बर क्रेन', /harbour boom/], ['एक कंटीन्यूअस माइनर', /pick drum/],
+    ['एक अकोंटिंग', /round gourd body/], ['एक कुंडी', /arched neck/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 29: poses olingo tail raised, pampas prowling, terminal fifth-wheel raised, bucket chain digging, xalam/sansa playing', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('an olingo tail raised').pose, 'alert');
+  assert.ok(paths('an olingo tail raised').some(p => /raised sleek tip/.test(p.name)), 'olingo sleek tip up');
+  const tailTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /plain long tail/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(tailTop('an olingo tail raised') < tailTop('an olingo') - 120, 'raised tail far higher');
+  assert.equal(planVectorForgeBrain('a pampas cat prowling').pose, 'prowling');
+  assert.ok(paths('a pampas cat prowling').some(p => /prowl paw/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a terminal tractor fifth-wheel raised').pose, 'raised');
+  const fwTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /fifth wheel plate/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(fwTop('a terminal tractor fifth-wheel raised') < fwTop('a terminal tractor') - 30, 'fifth wheel raised higher');
+  assert.ok(paths('a terminal tractor fifth-wheel raised').some(p => /lift arrow/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a bucket chain excavator digging').pose, 'digging');
+  assert.ok(paths('a bucket chain excavator digging').filter(p => /flying dirt|dig streak/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('a xalam playing').pose, 'playing');
+  assert.ok(paths('a xalam playing').some(p => /pluck ring/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a sansa playing').pose, 'playing');
+  assert.ok(paths('a sansa playing').some(p => /key ring/.test(p.name)));
+});
+
+test('round 29: count twenty-five EN/BN/HI, twenty-one mixed groups, BN/HI count+pose+four accessories, nineteenth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty-five gorillas', 'পঁচিশটি গরিলা', 'पच्चीस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 25, prompt);
+  const twentyOne = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets, two genets, two kinkajous, two tayras, two oncillas, two olinguitos and two olingos');
+  assert.ok(twentyOne.length > 700 && twentyOne.length <= 960, 'twenty-one groups ' + twentyOne.length);
+  assert.ok(twentyOne.some(p => /sleek flank|plain long tail/.test(p.name)), 'olingo pair inside twenty-one groups');
+  const twentyOneBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট, দুটি জেনেট, দুটি কিঙ্কাজু, দুটি টায়রা, দুটি অনসিলা, দুটি অলিঙ্গুইতো আর দুটি অলিঙ্গো');
+  assert.ok(twentyOneBn.length <= 960 && twentyOneBn.some(p => /sleek flank|plain long tail/.test(p.name)), 'twenty-one BN groups ' + twentyOneBn.length);
+  for (const [subject, pose, signal] of [['অলিঙ্গো', 'লেজ তোলা', /raised sleek tip/], ['পাম্পাস বিড়াল', 'গুঁড়ি মেরে', /prowl paw/],
+    ['টার্মিনাল ট্রাক্টর', 'চাকা তোলা', /lift arrow/], ['বাকেট চেইন এক্সকাভেটর', 'খুঁড়ছে', /dig streak/],
+    ['জালাম', 'বাজাচ্ছে', /pluck ring/], ['সানসা', 'বাজাচ্ছে', /key ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি ম্যাজেন্টা বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c74b9b').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['ओलिंगो', 'पूंछ उठी', /raised sleek tip/], ['पम्पास बिल्ली', 'दबे पाँव', /prowl paw/],
+    ['टर्मिनल ट्रैक्टर', 'पहिया उठा', /lift arrow/], ['बकेट चेन एक्सकेवेटर', 'खोद रहा', /dig streak/],
+    ['ख़ालाम', 'बजा रहा', /pluck ring/], ['सांसा', 'बजा रहा', /key ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन मैजेंटा धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c74b9b').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Twenty-five gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 25 && scene.quality.totalPaths <= 300, 'twenty-five producer copies fit budget');
+});
+
+test('round 29: long twenty-four subjects overlap, EN long count twenty-four+accessory, BN/HI long twenty ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const twentyFour = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge, a genet slips past the gate, an ocelot prowling by the grass, a kinkajou rests by the leaves, an olinguito walks by the hedge, a ringtail rests by the rocks and a tayra walks by the hedge.';
+  const staged = extractStagedSubjects(twentyFour);
+  assert.equal(staged.length, 24);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'twenty-four-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(twentyFour).length <= 960, 'twenty-four paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Twenty-four gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 24);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 48);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে, একটি ওসেলট ঘাসের পাশে আছে, একটি কিঙ্কাজু পাতার পাশে আছে, একটি অনসিলা ঝোপের পাশে আছে, একটি অলিঙ্গো ঝোপের পাশে আছে, আর একটি টায়রা ঝোপের পাশে হাঁটছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, एक जेनेट गेट के पास से जा रहा है, एक ओसेलॉट घास के पास है, एक किंकाजू पत्तों के पास है, एक ऑन्सिला झाड़ी के पास है, एक ओलिंगो झाड़ी के पास है, और एक टायरा झाड़ी के पास चल रहा है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 20, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /pale head|throat patch/.test(p.name)), prompt.slice(0, 20) + ' tayra');
+  }
+  for (const subject of ['ringtail', "geoffroy's cat", 'mobile harbour crane', 'continuous miner', 'akonting', 'kundi']) {
+    const drawn = paths(`a ${subject} with a magenta bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#c74b9b'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  // BN/HI four of the nineteen colours on a new subject.
+  for (const prompt of ['একটি ম্যাজেন্টা বো, অ্যাম্বার চশমা, ফিরোজা-সবুজ স্কার্ফ আর প্রবাল গলার হার পরা রিংটেইল',
+    'एक मैजेंटा धनुष, एम्बर चश्मा, फ़िरोज़ी-हरा मफलर और मूंगा हार पहना रिंगटेल']) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#c74b9b'), prompt);
+    assert.ok(drawn.some(p => /lens ring/.test(p.name) && p.stroke === '#e8a33d'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#3aa6a0'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / collar' && p.fill === '#e86a5a'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with magenta bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a kinkajou tail curling by the hedge.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c74b9b').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /branch stub/.test(p.name)), 'kinkajou pose inside long scene');
+});
+
+test('round 30: flaw fixes ringtail eye-ring, geoffroy cheek stripes, harbour lattice+quay, miner drum+face, akonting stick, kundi pegs+fan', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), top: Math.min(...ys), bot: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs) };
+  };
+  const ring = paths('a ringtail');
+  assert.ok(ring.some(p => /eye ring outline/.test(p.name)) && ring.some(p => /pale eye ring/.test(p.name)) && ring.some(p => /pale brow patch/.test(p.name)), 'ringtail eye ring, no mask');
+  assert.ok(span(ring, /banded bushy tail/).h > 90, 'ringtail tail bushier');
+  assert.ok(paths("a geoffroy's cat").filter(p => /cheek stripe/.test(p.name)).length >= 3, 'geoffroy three cheek stripes');
+  const harbour = paths('a mobile harbour crane');
+  assert.ok(harbour.filter(p => /boom lattice brace/.test(p.name)).length >= 10, 'harbour boom lattice');
+  assert.ok(harbour.some(p => /quay edge/.test(p.name)) && harbour.filter(p => /quay bollard/.test(p.name)).length >= 2, 'quay bollards');
+  assert.ok(harbour.filter(p => /harbour wave/.test(p.name)).length >= 2, 'harbour water waves');
+  const miner = paths('a continuous miner');
+  assert.ok(span(miner, /pick drum/).w > 220, 'miner drum bigger');
+  assert.ok(miner.filter(p => /drum pick/.test(p.name)).length >= 14, 'miner picks');
+  assert.ok(miner.some(p => /coal cut notch/.test(p.name)) && miner.filter(p => /coal strata/.test(p.name)).length >= 3, 'coal face notch+strata');
+  const akon = paths('an akonting');
+  assert.ok(span(akon, /through stick$/).h > 260 && akon.some(p => /through stick knob/.test(p.name)), 'akonting through-stick clear');
+  const kundi = paths('a kundi');
+  assert.ok(kundi.filter(p => /arch peg/.test(p.name)).length >= 5 && kundi.filter(p => /peg knob/.test(p.name)).length >= 5, 'kundi arch pegs');
+  assert.ok(kundi.filter(p => /fan string/.test(p.name)).length >= 5, 'kundi string fan in order');
+});
+
+test('round 30: blind subjects andean mountain cat, fishing cat, ship-to-shore crane, longwall shearer, bolon, seperewa + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['andean mountain cat', /long thick ringed tail|andean ring/], ['fishing cat', /fishing spot|pond ripple/],
+    ['ship-to-shore crane', /portal leg|horizontal boom/], ['longwall shearer', /twin pick drum|roof shield/],
+    ['bolon', /huge bass gourd|bass string/], ['seperewa', /tall arched neck|fan string/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি আন্দিয়ান পাহাড়ি বিড়াল', /long thick ringed tail/], ['একটি মেছো বিড়াল', /fishing spot/],
+    ['একটি শিপ-টু-শোর ক্রেন', /horizontal boom/], ['একটি লংওয়াল শিয়ারার', /twin pick drum/],
+    ['একটি বোলোন', /huge bass gourd/], ['একটি সেপেরেওয়া', /tall arched neck/],
+    ['एक एंडियन पहाड़ी बिल्ली', /long thick ringed tail/], ['एक मछुआ बिल्ली', /fishing spot/],
+    ['एक शिप-टू-शोर क्रेन', /horizontal boom/], ['एक लॉन्गवॉल शियरर', /twin pick drum/],
+    ['एक बोलोन', /huge bass gourd/], ['एक सेपेरेवा', /tall arched neck/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 30: poses ringtail tail raised, geoffroy prowling, harbour container raised, miner cutting, akonting/kundi playing', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a ringtail tail raised').pose, 'alert');
+  assert.ok(paths('a ringtail tail raised').some(p => /raised plume tip/.test(p.name)), 'ringtail plume up');
+  const tailTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /banded bushy tail/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(tailTop('a ringtail tail raised') < tailTop('a ringtail') - 120, 'raised tail far higher');
+  assert.equal(planVectorForgeBrain("a geoffroy's cat prowling").pose, 'prowling');
+  assert.ok(paths("a geoffroy's cat prowling").some(p => /prowl paw/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a mobile harbour crane container raised').pose, 'raised');
+  assert.ok(paths('a mobile harbour crane container raised').some(p => /lift arrow/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a continuous miner cutting').pose, 'digging');
+  assert.ok(paths('a continuous miner cutting').filter(p => /flying coal|dig streak/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('an akonting playing').pose, 'playing');
+  assert.ok(paths('an akonting playing').some(p => /pluck ring/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a kundi playing').pose, 'playing');
+  assert.ok(paths('a kundi playing').some(p => /pluck ring/.test(p.name)));
+});
+
+test('round 30: count twenty-six EN/BN/HI, twenty-two mixed groups, BN/HI count+pose+four accessories, twentieth colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty-six gorillas', 'ছাব্বিশটি গরিলা', 'छब्बीस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 26, prompt);
+  const twentyTwo = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets, two genets, two kinkajous, two tayras, two oncillas, two olinguitos, two olingos and two ringtails');
+  assert.ok(twentyTwo.length > 700 && twentyTwo.length <= 960, 'twenty-two groups ' + twentyTwo.length);
+  assert.ok(twentyTwo.some(p => /banded bushy tail|desert rock/.test(p.name)), 'ringtail pair inside twenty-two groups');
+  const twentyTwoBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট, দুটি জেনেট, দুটি কিঙ্কাজু, দুটি টায়রা, দুটি অনসিলা, দুটি অলিঙ্গুইতো, দুটি অলিঙ্গো আর দুটি রিংটেইল');
+  assert.ok(twentyTwoBn.length <= 960 && twentyTwoBn.some(p => /banded bushy|desert rock/.test(p.name)), 'twenty-two BN groups ' + twentyTwoBn.length);
+  for (const [subject, pose, signal] of [['রিংটেইল', 'লেজ তোলা', /raised plume/], ['জিওফ্রে বিড়াল', 'গুঁড়ি মেরে', /prowl paw/],
+    ['মোবাইল হারবার ক্রেন', 'কন্টেইনার তোলা', /lift arrow/], ['কন্টিনিউয়াস মাইনার', 'কয়লা কাটছে', /dig streak/],
+    ['আকোন্টিং', 'বাজাচ্ছে', /pluck ring/], ['কুন্ডি', 'বাজাচ্ছে', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি ইন্ডিগো বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#4b5cc4').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['रिंगटेल', 'पूंछ उठी', /raised plume/], ['जियोफ्रे बिल्ली', 'दबे पाँव', /prowl paw/],
+    ['मोबाइल हार्बर क्रेन', 'कंटेनर उठा', /lift arrow/], ['कंटीन्यूअस माइनर', 'कोयला काट', /dig streak/],
+    ['अकोंटिंग', 'बजा रहा', /pluck ring/], ['कुंडी', 'बजा रहा', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन इंडिगो धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#4b5cc4').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Twenty-six gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 26 && scene.quality.totalPaths <= 300, 'twenty-six producer copies fit budget');
+});
+
+test('round 30: long twenty-five subjects overlap, EN long count twenty-five+accessory, BN/HI long twenty-one ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const twentyFive = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge, a genet slips past the gate, an ocelot prowling by the grass, a kinkajou rests by the leaves, an olinguito walks by the hedge, a ringtail rests by the rocks, a tayra walks by the hedge and a fishing cat waits by the reeds.';
+  const staged = extractStagedSubjects(twentyFive);
+  assert.equal(staged.length, 25);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'twenty-five-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(twentyFive).length <= 960, 'twenty-five paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Twenty-five gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 25);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 50);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে, একটি ওসেলট ঘাসের পাশে আছে, একটি কিঙ্কাজু পাতার পাশে আছে, একটি অনসিলা ঝোপের পাশে আছে, একটি অলিঙ্গো ঝোপের পাশে আছে, একটি টায়রা ঝোপের পাশে হাঁটছে, আর একটি রিংটেইল পাথরের পাশে আছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, एक जेनेट गेट के पास से जा रहा है, एक ओसेलॉट घास के पास है, एक किंकाजू पत्तों के पास है, एक ऑन्सिला झाड़ी के पास है, एक ओलिंगो झाड़ी के पास है, एक टायरा झाड़ी के पास चल रहा है, और एक रिंगटेल पत्थर के पास है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 21, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /desert rock|cactus/.test(p.name)), prompt.slice(0, 20) + ' ringtail');
+  }
+  for (const subject of ['andean mountain cat', 'fishing cat', 'ship-to-shore crane', 'longwall shearer', 'bolon', 'seperewa']) {
+    const drawn = paths(`a ${subject} with an indigo bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#4b5cc4'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  // BN/HI four of the twenty colours on a new subject.
+  for (const prompt of ['একটি ইন্ডিগো বো, ম্যাজেন্টা চশমা, অ্যাম্বার স্কার্ফ আর ফিরোজা-সবুজ গলার হার পরা আন্দিয়ান পাহাড়ি বিড়াল',
+    'एक इंडिगो धनुष, मैजेंटा चश्मा, एम्बर मफलर और फ़िरोज़ी-हरा हार पहना एंडियन पहाड़ी बिल्ली']) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#4b5cc4'), prompt);
+    assert.ok(drawn.some(p => /lens ring/.test(p.name) && p.stroke === '#c74b9b'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#e8a33d'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / collar' && p.fill === '#3aa6a0'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with indigo bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a ringtail tail raised by the rocks.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#4b5cc4').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /raised plume|desert rock/.test(p.name)), 'ringtail pose inside long scene');
+});
+
+test('round 31: flaw fixes andean tail+rocks, fishing reeds+pond, sts hull+cab, longwall shields, bolon strings+pegs, seperewa fan', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
+  const andean = paths('an andean mountain cat');
+  assert.ok(span(andean, /long thick ringed tail/).h > 110, 'andean tail fatter');
+  assert.ok(andean.filter(p => /andean ring band/.test(p.name)).length >= 5, 'andean five ring bands');
+  assert.ok(andean.some(p => /rocky slope/.test(p.name)) && andean.filter(p => /rock facet/.test(p.name)).length >= 2, 'angular rocks on slope');
+  const fishing = paths('a fishing cat');
+  assert.ok(fishing.filter(p => /cattail head/.test(p.name)).length >= 4, 'fishing cattail reeds');
+  assert.ok(span(fishing, /pond ripple/).w > 260, 'fishing wide pond');
+  const sts = paths('a ship-to-shore crane');
+  assert.ok(sts.some(p => /ship deck/.test(p.name)) && sts.some(p => /waterline stripe/.test(p.name)), 'sts hull deck+waterline');
+  assert.ok(sts.filter(p => /porthole/.test(p.name)).length >= 5, 'sts portholes');
+  assert.ok(span(sts, /cab glass/).h > 60, 'sts cab glass wraps down');
+  const lw = paths('a longwall shearer');
+  assert.ok(lw.filter(p => /roof shield/.test(p.name)).length >= 5, 'longwall five shields');
+  assert.ok(lw.filter(p => /shield canopy/.test(p.name)).length >= 5 && lw.filter(p => /shield base shoe/.test(p.name)).length >= 5, 'shield canopies+shoes');
+  const bolon = paths('a bolon');
+  assert.ok(bolon.filter(p => /bass string/.test(p.name)).length >= 4 && bolon.filter(p => /string anchor/.test(p.name)).length >= 4, 'bolon spread strings');
+  assert.ok(bolon.filter(p => /peg knob/.test(p.name)).length >= 8, 'bolon peg knobs both ends');
+  const sep = paths('a seperewa');
+  assert.ok(sep.filter(p => /fan string/.test(p.name)).length >= 10, 'seperewa ten fan strings');
+  assert.ok(span(sep, /fan string/).w > 300, 'seperewa fan radiates wide');
+});
+
+test('round 31: blind subjects rusty-spotted cat, flat-headed cat, empty container handler, roadheader, likembe, soku + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['rusty-spotted cat', /rust spot|rusty ringed/], ['flat-headed cat', /flat cranium|white chin/],
+    ['empty container handler', /outer mast|top-lift spreader/], ['roadheader', /conical cutting head|head pick/],
+    ['likembe', /box resonator|iron tongue/], ['soku', /single string|curved bow/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি মরচে-দাগি বিড়াল', /rust spot/], ['একটি চ্যাপ্টা-মাথা বিড়াল', /flat cranium/],
+    ['একটি খালি কন্টেইনার হ্যান্ডলার', /top-lift spreader/], ['একটি রোডহেডার', /conical cutting head/],
+    ['একটি লিকেম্বে', /box resonator/], ['একটি সোকু', /single string/],
+    ['एक जंग-धब्बेदार बिल्ली', /rust spot/], ['एक चपटे सिर वाली बिल्ली', /flat cranium/],
+    ['एक खाली कंटेनर हैंडलर', /top-lift spreader/], ['एक रोडहेडर', /conical cutting head/],
+    ['एक लिकेम्बे', /box resonator/], ['एक सोकु', /single string/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 31: poses andean tail raised, fishing prowling, sts container raised, longwall cutting, bolon/seperewa playing', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('an andean mountain cat tail raised').pose, 'alert');
+  assert.ok(paths('an andean mountain cat tail raised').some(p => /raised plume tip/.test(p.name)), 'andean plume up');
+  const tailTop = (prompt: string) => Math.min(...paths(prompt).filter(p => /long thick ringed tail/.test(p.name)).flatMap(p => p.nodes.map(n => n.y)));
+  assert.ok(tailTop('an andean mountain cat tail raised') < tailTop('an andean mountain cat') - 120, 'raised tail far higher');
+  assert.equal(planVectorForgeBrain('a fishing cat prowling').pose, 'prowling');
+  assert.ok(paths('a fishing cat prowling').some(p => /prowl paw/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a ship-to-shore crane container raised').pose, 'raised');
+  assert.ok(paths('a ship-to-shore crane container raised').some(p => /lift arrow/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a longwall shearer cutting').pose, 'digging');
+  assert.ok(paths('a longwall shearer cutting').filter(p => /flying coal|dig streak/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('a bolon playing').pose, 'playing');
+  assert.ok(paths('a bolon playing').some(p => /pluck ring/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a seperewa playing').pose, 'playing');
+  assert.ok(paths('a seperewa playing').some(p => /pluck ring/.test(p.name)));
+  // New-subject poses ride along for the next round.
+  assert.equal(planVectorForgeBrain('a rusty-spotted cat tail raised').pose, 'alert');
+  assert.equal(planVectorForgeBrain('a flat-headed cat prowling').pose, 'prowling');
+  assert.equal(planVectorForgeBrain('an empty container handler container raised').pose, 'raised');
+  assert.equal(planVectorForgeBrain('a roadheader cutting').pose, 'digging');
+  assert.equal(planVectorForgeBrain('a likembe playing').pose, 'playing');
+  assert.equal(planVectorForgeBrain('a soku playing').pose, 'playing');
+});
+
+test('round 31: count twenty-seven EN/BN/HI, twenty-three mixed groups, BN/HI count+pose+four accessories, twenty-first colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty-seven gorillas', 'সাতাশটি গরিলা', 'सत्ताईस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 27, prompt);
+  const twentyThree = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets, two genets, two kinkajous, two tayras, two oncillas, two olinguitos, two olingos, two ringtails and two andean mountain cats');
+  assert.ok(twentyThree.length > 700 && twentyThree.length <= 960, 'twenty-three groups ' + twentyThree.length);
+  assert.ok(twentyThree.some(p => /long thick ringed tail|andean rock/.test(p.name)), 'andean pair inside twenty-three groups');
+  const twentyThreeBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট, দুটি জেনেট, দুটি কিঙ্কাজু, দুটি টায়রা, দুটি অনসিলা, দুটি অলিঙ্গুইতো, দুটি অলিঙ্গো, দুটি রিংটেইল আর দুটি আন্দিয়ান পাহাড়ি বিড়াল');
+  assert.ok(twentyThreeBn.length <= 960 && twentyThreeBn.some(p => /long thick|andean rock/.test(p.name)), 'twenty-three BN groups ' + twentyThreeBn.length);
+  for (const [subject, pose, signal] of [['আন্দিয়ান পাহাড়ি বিড়াল', 'লেজ তোলা', /raised plume/], ['মেছো বিড়াল', 'গুঁড়ি মেরে', /prowl paw/],
+    ['শিপ-টু-শোর ক্রেন', 'কন্টেইনার তোলা', /lift arrow/], ['লংওয়াল শিয়ারার', 'কয়লা কাটছে', /dig streak/],
+    ['বোলোন', 'বাজাচ্ছে', /pluck ring/], ['সেপেরেওয়া', 'বাজাচ্ছে', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি সায়ান বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#35b6c9').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['एंडियन पहाड़ी बिल्ली', 'पूंछ उठी', /raised plume/], ['मछुआ बिल्ली', 'दबे पाँव', /prowl paw/],
+    ['शिप-टू-शोर क्रेन', 'कंटेनर उठा', /lift arrow/], ['लॉन्गवॉल शियरर', 'कोयला काट', /dig streak/],
+    ['बोलोन', 'बजा रहा', /pluck ring/], ['सेपेरेवा', 'बजा रहा', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन सियान धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#35b6c9').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Twenty-seven gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 27 && scene.quality.totalPaths <= 300, 'twenty-seven producer copies fit budget');
+});
+
+test('round 31: long twenty-six subjects overlap, EN long count twenty-six+accessory, BN/HI long twenty-two ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const twentySix = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge, a genet slips past the gate, an ocelot prowling by the grass, a kinkajou rests by the leaves, an olinguito walks by the hedge, a ringtail rests by the rocks, a tayra walks by the hedge, a fishing cat waits by the reeds and a rusty-spotted cat slips past the leaves.';
+  const staged = extractStagedSubjects(twentySix);
+  assert.equal(staged.length, 26);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'twenty-six-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(twentySix).length <= 960, 'twenty-six paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Twenty-six gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 26);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 52);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে, একটি ওসেলট ঘাসের পাশে আছে, একটি কিঙ্কাজু পাতার পাশে আছে, একটি অনসিলা ঝোপের পাশে আছে, একটি অলিঙ্গো ঝোপের পাশে আছে, একটি টায়রা ঝোপের পাশে হাঁটছে, একটি রিংটেইল পাথরের পাশে আছে, আর একটি আন্দিয়ান পাহাড়ি বিড়াল পাথরের পাশে আছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, एक जेनेट गेट के पास से जा रहा है, एक ओसेलॉट घास के पास है, एक किंकाजू पत्तों के पास है, एक ऑन्सिला झाड़ी के पास है, एक ओलिंगो झाड़ी के पास है, एक टायरा झाड़ी के पास चल रहा है, एक रिंगटेल पत्थर के पास है, और एक एंडियन पहाड़ी बिल्ली पत्थर के पास है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 22, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /andean rock|long thick/.test(p.name)), prompt.slice(0, 20) + ' andean');
+  }
+  for (const subject of ['rusty-spotted cat', 'flat-headed cat', 'empty container handler', 'roadheader', 'likembe', 'soku']) {
+    const drawn = paths(`a ${subject} with a cyan bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#35b6c9'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  // BN/HI four of the twenty-one colours on a new subject.
+  for (const prompt of ['একটি সায়ান বো, ম্যাজেন্টা চশমা, অ্যাম্বার স্কার্ফ আর ফিরোজা-সবুজ গলার হার পরা মরচে-দাগি বিড়াল',
+    'एक सियान धनुष, मैजेंटा चश्मा, एम्बर मफलर और फ़िरोज़ी-हरा हार पहना जंग-धब्बेदार बिल्ली']) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#35b6c9'), prompt);
+    assert.ok(drawn.some(p => /lens ring/.test(p.name) && p.stroke === '#c74b9b'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#e8a33d'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / collar' && p.fill === '#3aa6a0'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with cyan bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and an andean mountain cat tail raised by the rocks.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#35b6c9').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /raised plume|andean rock/.test(p.name)), 'andean pose inside long scene');
+});
+
+test('round 32: flaw fixes rusty bands, flat cranium, ech mast gap, roadheader cone, likembe V, soku bow+scarf', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const span = (list: ReturnType<typeof paths>, re: RegExp) => {
+    const m = list.filter(p => re.test(p.name));
+    const xs = m.flatMap(p => p.nodes.map(n => n.x)), ys = m.flatMap(p => p.nodes.map(n => n.y));
+    return { n: m.length, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), minX: Math.min(...xs), maxY: Math.max(...ys) };
+  };
+  const rusty = paths('a rusty-spotted cat');
+  assert.ok(rusty.filter(p => /rust ring band/.test(p.name)).length >= 3, 'rusty three bands on tail');
+  const flat = paths('a flat-headed cat');
+  assert.ok(flat.some(p => /flat top line/.test(p.name)), 'flat cranium top line');
+  assert.ok(span(flat, /small low ear/).w > 60, 'flat ears bigger');
+  const ech = paths('an empty container handler');
+  assert.ok(ech.some(p => /mast carriage/.test(p.name)), 'ech carriage bridges mast to box');
+  assert.ok(span(ech, /empty container/).minX < 620, 'ech container butts the mast');
+  const rh = paths('a roadheader');
+  assert.ok(rh.filter(p => /head pick/.test(p.name)).length >= 11, 'roadheader eleven picks');
+  assert.ok(span(rh, /conical cutting head/).h > 200, 'roadheader cone bigger');
+  assert.ok(rh.filter(p => /rock crack/.test(p.name)).length >= 3, 'rock face cracks');
+  const lik = paths('a likembe');
+  const tongues = lik.filter(p => /iron tongue/.test(p.name));
+  const lens = tongues.map(p => Math.max(...p.nodes.map(n => n.y)) - Math.min(...p.nodes.map(n => n.y)));
+  assert.ok(Math.max(...lens) - Math.min(...lens) > 90, 'likembe deep V ' + lens.join(','));
+  assert.ok(lik.filter(p => /rattle ring$/.test(p.name)).length >= 5, 'likembe rattle rings');
+  const soku = paths('a soku with a scarlet bow, blue glasses, a green scarf and a purple necklace');
+  assert.ok(soku.some(p => /curved bow/.test(p.name)) && soku.some(p => /single string/.test(p.name)), 'soku bow+string');
+  const scarf = soku.filter(p => p.name === 'Accessory / scarf' || /scarf tail/.test(p.name));
+  assert.ok(scarf.length && Math.min(...scarf.flatMap(p => p.nodes.map(n => n.y))) > 700, 'soku scarf at gourd foot, off the face');
+});
+
+test('round 32: blind subjects marbled cat, bay cat, laden container handler, tunnel boring machine, krar, masenqo + BN/HI aliases', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const [subject, signal] of [['marbled cat', /marbled blotch|blotched tail/], ['bay cat', /plain chestnut|plain back/],
+    ['laden container handler', /laden container|twin tyre/], ['tunnel boring machine', /cutterhead disc|disc cutter/],
+    ['krar', /lyre arm|crossbar|bowl resonator/], ['masenqo', /diamond soundbox|single string/]] as [string, RegExp][]) {
+    assert.equal(planVectorForgeBrain('a ' + subject).subject, subject);
+    assert.ok(paths('a ' + subject).some(p => signal.test(p.name)), subject);
+  }
+  for (const [prompt, signal] of [['একটি মার্বেল-দাগি বিড়াল', /marbled blotch/], ['একটি খয়েরি বিড়াল', /plain chestnut/],
+    ['একটি লোডেড কন্টেইনার হ্যান্ডলার', /laden container/], ['একটি টানেল বোরিং মেশিন', /cutterhead disc/],
+    ['একটি ক্রার', /bowl resonator/], ['একটি মাসেনকো', /diamond soundbox/],
+    ['एक संगमरमरी बिल्ली', /marbled blotch/], ['एक खैरी बिल्ली', /plain chestnut/],
+    ['एक लदा कंटेनर हैंडलर', /laden container/], ['एक सुरंग बोरिंग मशीन', /cutterhead disc/],
+    ['एक क्रार', /bowl resonator/], ['एक मासेंको', /diamond soundbox/]] as [string, RegExp][])
+    assert.ok(paths(prompt).some(p => signal.test(p.name)), prompt);
+});
+
+test('round 32: poses rusty tail raised, flat prowling, ech container raised, roadheader cutting, likembe/soku playing', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  assert.equal(planVectorForgeBrain('a rusty-spotted cat tail raised').pose, 'alert');
+  assert.ok(paths('a rusty-spotted cat tail raised').some(p => /raised plume tip/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a flat-headed cat prowling').pose, 'prowling');
+  assert.ok(paths('a flat-headed cat prowling').some(p => /prowl paw/.test(p.name)));
+  assert.equal(planVectorForgeBrain('an empty container handler container raised').pose, 'raised');
+  assert.ok(paths('an empty container handler container raised').some(p => /lift arrow/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a roadheader cutting').pose, 'digging');
+  assert.ok(paths('a roadheader cutting').filter(p => /flying rock|dig streak/.test(p.name)).length >= 5);
+  assert.equal(planVectorForgeBrain('a likembe playing').pose, 'playing');
+  assert.ok(paths('a likembe playing').some(p => /pluck ring/.test(p.name)));
+  assert.equal(planVectorForgeBrain('a soku playing').pose, 'playing');
+  assert.ok(paths('a soku playing').some(p => /pluck ring/.test(p.name)));
+  // New-subject poses ride along for the next round.
+  assert.equal(planVectorForgeBrain('a marbled cat tail raised').pose, 'alert');
+  assert.equal(planVectorForgeBrain('a bay cat prowling').pose, 'prowling');
+  assert.equal(planVectorForgeBrain('a laden container handler container raised').pose, 'raised');
+  assert.equal(planVectorForgeBrain('a tunnel boring machine cutting').pose, 'digging');
+  assert.equal(planVectorForgeBrain('a krar playing').pose, 'playing');
+  assert.equal(planVectorForgeBrain('a masenqo playing').pose, 'playing');
+});
+
+test('round 32: count twenty-eight EN/BN/HI, twenty-four mixed groups, BN/HI count+pose+four accessories, twenty-second colour', async () => {
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['twenty-eight gorillas', 'আটাশটি গরিলা', 'अट्ठाईस गोरिल्ला'])
+    assert.equal(paths(prompt).filter(p => p.name.endsWith(': Head')).length, 28, prompt);
+  const twentyFour = paths('two gorillas, two koalas, two capybaras, two pangolins, two quokkas, two wombats, two numbats, two echidnas, two okapis, two tapirs, two servals, two binturongs, two fossas, two caracals, two civets, two genets, two kinkajous, two tayras, two oncillas, two olinguitos, two olingos, two ringtails, two andean mountain cats and two marbled cats');
+  assert.ok(twentyFour.length <= 960, 'twenty-four groups ' + twentyFour.length);
+  assert.equal(twentyFour.filter(p => p.name.endsWith(': Head')).length, 48, 'twenty-four pairs staged');
+  assert.ok(twentyFour.some(p => /marbled blotch/.test(p.name)), 'marbled pair inside twenty-four groups');
+  const twentyFourBn = paths('দুটি গরিলা, দুটি কোয়ালা, দুটি ক্যাপিবারা, দুটি প্যাঙ্গোলিন, দুটি কোয়োকা, দুটি ওমব্যাট, দুটি নামবাট, দুটি একিডনা, দুটি ওকাপি, দুটি টাপির, দুটি সার্ভাল, দুটি বিণ্টুরং, দুটি ফোসা, দুটি কারাকাল, দুটি সিভেট, দুটি জেনেট, দুটি কিঙ্কাজু, দুটি টায়রা, দুটি অনসিলা, দুটি অলিঙ্গুইতো, দুটি অলিঙ্গো, দুটি রিংটেইল, দুটি আন্দিয়ান পাহাড়ি বিড়াল আর দুটি মার্বেল-দাগি বিড়াল');
+  assert.ok(twentyFourBn.length <= 960 && twentyFourBn.some(p => /marbled blotch/.test(p.name)), 'twenty-four BN groups ' + twentyFourBn.length);
+  for (const [subject, pose, signal] of [['মরচে-দাগি বিড়াল', 'লেজ তোলা', /raised plume/], ['চ্যাপ্টা-মাথা বিড়াল', 'গুঁড়ি মেরে', /prowl paw/],
+    ['খালি কন্টেইনার হ্যান্ডলার', 'কন্টেইনার তোলা', /lift arrow/], ['রোডহেডার', 'কয়লা কাটছে', /dig streak/],
+    ['লিকেম্বে', 'বাজাচ্ছে', /pluck ring/], ['সোকু', 'বাজাচ্ছে', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `তিনটি স্কারলেট বো, নীল চশমা, সবুজ স্কার্ফ আর বেগুনি গলার হার পরা ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#d64541').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  for (const [subject, pose, signal] of [['जंग-धब्बेदार बिल्ली', 'पूंछ उठी', /raised plume/], ['चपटे सिर वाली बिल्ली', 'दबे पाँव', /prowl paw/],
+    ['खाली कंटेनर हैंडलर', 'कंटेनर उठा', /lift arrow/], ['रोडहेडर', 'कोयला काट', /dig streak/],
+    ['लिकेम्बे', 'बजा रहा', /pluck ring/], ['सोकु', 'बजा रहा', /pluck ring/]] as [string, string, RegExp][]) {
+    const prompt = `तीन स्कारलेट धनुष, नीला चश्मा, हरा मफलर और बैंगनी हार पहने ${pose} ${subject}`;
+    const drawn = paths(prompt);
+    assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#d64541').length, 6, prompt);
+    assert.ok(drawn.filter(p => /lens/.test(p.name)).length >= 3, prompt);
+    assert.ok(drawn.some(p => signal.test(p.name)), prompt + ' pose');
+  }
+  const scene = directPulseVectorScene({ caption: 'Twenty-eight gorillas stand in a row in the field.', durationSec: 4 });
+  assert.ok(scene && scene.subjects.length === 28 && scene.quality.totalPaths <= 300, 'twenty-eight producer copies fit budget');
+});
+
+test('round 32: long twenty-seven subjects overlap, EN long count twenty-seven+accessory, BN/HI long twenty-three ownership, new-subject accessories', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const twentySeven = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the fields. A watermill stands at the back, a pangolin walks in front, a gorilla beats its chest, a scooter waits nearby, a violin rests on a stone, a saxophone gleams, a kiwi probes the soil, an alpaca grazes, a capybara rests by the pond, a wombat digs near the fence, a ukulele rests on a mat, a harmonica gleams on a leaf, an echidna sniffs the grass, a grain silo rises behind the fence, a tapir walks by the trees, a binturong rests on a branch, a fossa prowls by the fence, a civet walks by the hedge, a genet slips past the gate, an ocelot prowling by the grass, a kinkajou rests by the leaves, an olinguito walks by the hedge, a ringtail rests by the rocks, a tayra walks by the hedge, a fishing cat waits by the reeds, a rusty-spotted cat slips past the leaves and a marbled cat rests by the hedge.';
+  const staged = extractStagedSubjects(twentySeven);
+  assert.equal(staged.length, 27);
+  let maxOv = 0;
+  for (let i = 0; i < staged.length; i++) for (let j = i + 1; j < staged.length; j++) {
+    const a = staged[i].slot, b = staged[j].slot;
+    const ov = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+      * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    maxOv = Math.max(maxOv, ov / Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top)));
+  }
+  assert.ok(maxOv < 0.62, 'twenty-seven-subject max overlap ' + maxOv.toFixed(3));
+  assert.ok(paths(twentySeven).length <= 960, 'twenty-seven paths');
+  const longEn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Twenty-seven gorillas with red bows stand near the fence, a koala rests on a branch, and a scooter waits beside the path.';
+  assert.equal(extractStagedSubjects(longEn).find(e => e.subject === 'gorilla')?.count, 27);
+  assert.equal(paths(longEn).filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#c84b54').length, 54);
+  for (const prompt of [
+    'একটি বিস্তারিত ভেক্টর দৃশ্য ইলাস্ট্রেশন, গ্রামের মাঠে সকালের নরম আলো আর শান্ত আকাশের নিচে সবুজ ক্ষেত আর নীরব পথ। একটি লাল স্কার্ফ পরা গরিলা বেড়ার কাছে দাঁড়িয়ে আছে, একটি ঘুমন্ত কোয়ালা ডালে বিশ্রাম নিচ্ছে, একটি স্কুটার পথের পাশে অপেক্ষা করছে, একটি ক্যাপিবারা পুকুর পাড়ে বসে আছে, একটি বেহালা পাথরের ওপর রাখা আছে, একটি ওমব্যাট মাটি খুঁড়ছে, একটি উকুলেলে মাদুরের ওপর রাখা আছে, একটি হারমোনিকা পাতার ওপর ঝলমল করছে, একটি একিডনা ঘাসে শুঁকছে, একটি ওকাপি বেড়ার পাশে দাঁড়িয়ে আছে, একটি টাপির ঝোপের পাশে হাঁটছে, একটি বিণ্টুরং ডালে বিশ্রাম নিচ্ছে, একটি সার্ভাল ঘাসে দাঁড়িয়ে আছে, একটি সিভেট ঝোপের পাশে হাঁটছে, একটি জেনেট গেটের পাশ দিয়ে যাচ্ছে, একটি ওসেলট ঘাসের পাশে আছে, একটি কিঙ্কাজু পাতার পাশে আছে, একটি অনসিলা ঝোপের পাশে আছে, একটি অলিঙ্গো ঝোপের পাশে আছে, একটি টায়রা ঝোপের পাশে হাঁটছে, একটি রিংটেইল পাথরের পাশে আছে, একটি আন্দিয়ান পাহাড়ি বিড়াল পাথরের পাশে আছে, আর একটি মার্বেল-দাগি বিড়াল ঝোপের পাশে আছে।',
+    'एक विस्तृत वेक्टर दृश्य इलस्ट्रेशन, गाँव के मैदान में सुबह की नरम रोशनी और शांत आकाश के नीचे हरे खेत और शांत रास्ते। एक लाल मफलर पहना गोरिल्ला बाड़ के पास खड़ा है, एक सोया कोआला डाल पर आराम कर रहा है, एक स्कूटर रास्ते के पास खड़ा है, एक कैपीबारा तालाब किनारे बैठा है, एक वायलिन पत्थर पर रखा है, एक वॉम्बैट मिट्टी खोद रहा है, एक उकुलेले चटाई पर रखा है, एक हारमोनिका पत्ते पर चमक रहा है, एक एकिडना घास सूंघ रहा है, एक ओकापी बाड़ के पास खड़ा है, एक टापिर झाड़ी के पास चल रहा है, एक बिंटुरोंग डाल पर आराम कर रहा है, एक सर्वाल घास में खड़ा है, एक सिवेट झाड़ी के पास चल रहा है, एक जेनेट गेट के पास से जा रहा है, एक ओसेलॉट घास के पास है, एक किंकाजू पत्तों के पास है, एक ऑन्सिला झाड़ी के पास है, एक ओलिंगो झाड़ी के पास है, एक टायरा झाड़ी के पास चल रहा है, एक रिंगटेल पत्थर के पास है, एक एंडियन पहाड़ी बिल्ली पत्थर के पास है, और एक संगमरमरी बिल्ली झाड़ी के पास है।',
+  ]) {
+    assert.equal(extractStagedSubjects(prompt).length, 23, prompt.slice(0, 20));
+    assert.equal(paths(prompt).filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#c84b54').length, 1, prompt.slice(0, 20));
+    assert.ok(paths(prompt).some(p => /marbled blotch/.test(p.name)), prompt.slice(0, 20) + ' marbled');
+  }
+  for (const subject of ['marbled cat', 'bay cat', 'laden container handler', 'tunnel boring machine', 'krar', 'masenqo']) {
+    const drawn = paths(`a ${subject} with a scarlet bow, blue glasses, a green scarf and a purple necklace`);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#d64541'), subject);
+    assert.ok(drawn.filter(p => p.name.startsWith('Accessory')).length >= 8, subject);
+  }
+  // BN/HI four of the twenty-two colours on a new subject.
+  for (const prompt of ['একটি স্কারলেট বো, ম্যাজেন্টা চশমা, অ্যাম্বার স্কার্ফ আর ফিরোজা-সবুজ গলার হার পরা মার্বেল-দাগি বিড়াল',
+    'एक स्कारलेट धनुष, मैजेंटा चश्मा, एम्बर मफलर और फ़िरोज़ी-हरा हार पहना संगमरमरी बिल्ली']) {
+    const drawn = paths(prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / bow' && p.fill === '#d64541'), prompt);
+    assert.ok(drawn.some(p => /lens ring/.test(p.name) && p.stroke === '#c74b9b'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / scarf' && p.fill === '#e8a33d'), prompt);
+    assert.ok(drawn.some(p => p.name === 'Accessory / collar' && p.fill === '#3aa6a0'), prompt);
+  }
+  const longOwn = 'A detailed vector scene illustration in a village clearing with soft morning light and a calm sky above the green fields and quiet lanes. Three sleeping gorillas with scarlet bows rest near the fence, a koala with blue glasses rests on a branch, a capybara with a green scarf rests by the pond, and a rusty-spotted cat tail raised by the leaves.';
+  const drawn = paths(longOwn);
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / bow') && p.fill === '#d64541').length, 6);
+  assert.ok(drawn.some(p => /arm pillow/.test(p.name)), 'sleeping pose kept');
+  assert.equal(drawn.filter(p => p.name.endsWith('Accessory / scarf') && p.fill === '#4d9161').length, 1);
+  assert.ok(drawn.some(p => /raised plume|rust spot/.test(p.name)), 'rusty pose inside long scene');
+});

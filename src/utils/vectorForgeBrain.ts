@@ -37,7 +37,7 @@ import type { VectorDrawingDirection, VectorDrawingInstruction, VectorPartDirect
  */
 
 export type BrainFamily = 'quadruped' | 'bird' | 'aquatic' | 'object' | 'plant-food' | 'insect' | 'vehicle';
-export type BrainPose = 'standing' | 'sitting' | 'running' | 'sleeping' | 'jumping' | 'flying' | 'swimming' | 'alert' | 'chest-beating' | 'digging' | 'climbing' | 'yawning' | 'raised' | 'rotating' | 'tongue-out' | 'kneeling' | 'stitching' | 'ejecting' | 'carrying' | 'swinging' | 'lowering' | 'probing' | 'curled' | 'flattening' | 'drifting' | 'playing' | 'breaching' | 'spraying' | 'pronking' | 'glissando' | 'stretched' | 'open' | 'growing' | 'galloping' | 'glowing' | 'pumping' | 'bumping' | 'tremolo' | 'jetting' | 'colour-change' | 'angled' | 'bending' | 'pressed';
+export type BrainPose = 'standing' | 'sitting' | 'running' | 'sleeping' | 'jumping' | 'flying' | 'swimming' | 'alert' | 'chest-beating' | 'digging' | 'climbing' | 'yawning' | 'raised' | 'rotating' | 'tongue-out' | 'kneeling' | 'stitching' | 'ejecting' | 'carrying' | 'swinging' | 'lowering' | 'probing' | 'curled' | 'flattening' | 'drifting' | 'playing' | 'breaching' | 'spraying' | 'pronking' | 'glissando' | 'stretched' | 'open' | 'growing' | 'galloping' | 'glowing' | 'pumping' | 'bumping' | 'tremolo' | 'jetting' | 'colour-change' | 'angled' | 'bending' | 'pressed' | 'inflating' | 'pouring' | 'prowling';
 export type BrainMood = 'happy' | 'calm' | 'sad' | 'sleepy';
 
 export interface BrainPalette {
@@ -84,6 +84,11 @@ const COLOR_WORDS: Record<string, string> = {
   silver: '#a4b5bd', gold: '#c7a05b', golden: '#c7a05b', brown: '#9a6a42', grey: '#8b98a3',
   gray: '#8b98a3', cream: '#f2e3c2', navy: '#2c4066', coral: '#e86a5a', turquoise: '#3aa6a0',
   peach: '#f2a56b', lavender: '#a58fd0', mint: '#7fc8a9', maroon: '#7e3542', olive: '#7d8c4f',
+  amber: '#e8a33d', // round 28: amber, the eighteenth accessory colour (no subject/colour collision)
+  magenta: '#c74b9b', // round 29: magenta, the nineteenth accessory colour (no subject/colour collision)
+  indigo: '#4b5cc4', // round 30: indigo, the twentieth accessory colour (no subject/colour collision)
+  cyan: '#35b6c9', // round 31: cyan, the twenty-first accessory colour (no subject/colour collision: সায়ান/सियान name no subject)
+  scarlet: '#d64541', // round 32: scarlet, the twenty-second accessory colour (no collision: স্কারলেট/स्कारलेट name no subject)
 };
 
 /* ------------------------------------------------------------------ */
@@ -183,7 +188,96 @@ const QUADRUPEDS: Record<string, QuadrupedSpec> = {
   // Round 19 blind subject (checked against the 105: not there;
   // zebra/giraffe are brain/105, the okapi's velvet chestnut body
   // + white leg stockings are its own).
-  okapi: { aliases: ['okapi'], body: '#6e3a2e', accent: '#f2e8d4', detail: '#3d2c1e', len: .54, depth: .26, leg: .34, head: .19, snout: .11, neck: .15, ear: 'round', tail: 'tuft', marking: 'none', proportions: 'Giraffe cousin in velvet chestnut: long neck, pale face with dark muzzle, big oval ears, two small skin-covered ossicones, white stockings with dark bands on all four legs, white rump stripes, thin tail with a dark tuft.' },
+  okapi: { aliases: ['okapi'], body: '#6e3a2e', accent: '#f2e8d4', detail: '#3d2c1e', len: .54, depth: .26, leg: .34, head: .188, snout: .13, neck: .22, ear: 'round', tail: 'tuft', marking: 'none', proportions: 'Giraffe cousin in velvet chestnut (round 21: head a step bigger than round 20, face still narrow, neck still long, never a round bear head): long neck, pale face with dark muzzle, big oval ears, two small skin-covered ossicones, white stockings with dark bands on all four legs, white rump stripes, thin tail with a dark tuft.' },
+  // Round 20 blind subjects (checked against the 105 AND the
+  // existing 186: neither is there; fox is brain, the fennec's
+  // enormous ears are its own; hippo/rhino are brain, the tapir's
+  // short trunk + pale saddle are its own).
+  tapir: { aliases: ['tapir', 'malayan tapir'], body: '#3d3a42', accent: '#e8e2d4', detail: '#26232c', len: .56, depth: .29, leg: .24, head: .20, snout: .12, neck: .06, ear: 'round', tail: 'short', marking: 'none', proportions: 'Stocky dark body with one broad pale saddle blanket over the middle (Malayan tapir), flexible trunk snout reaching well clear of the face and curling down (round 22: longer trunk, round 21 read as a stub), round ears with pale rims, short legs with pale toes, almost no tail, jungle leaves at its feet.' },
+  'fennec fox': { aliases: ['fennec fox', 'fennec'], body: '#e3c493', accent: '#f6eedd', detail: '#8a6a42', len: .42, depth: .21, leg: .24, head: .19, snout: .10, neck: .06, ear: 'pointed', tail: 'bushy', marking: 'belly', proportions: 'Tiny desert fox: two ENORMOUS oval ears taller than the head is wide with pink inners, cream-sand coat, pointed muzzle, big dark eyes, bushy tail, sand dune and dry grass at its feet — never a plain fox.' },
+  // Round 21 blind subjects (checked against the 105 AND the
+  // existing 192: neither is there; raccoon/otter are brain, the
+  // binturong's white ear tufts + prehensile tail are its own;
+  // cheetah/leopard are brain, the serval's huge ears + very
+  // long legs + short ringed tail are its own).
+  binturong: { aliases: ['binturong', 'bearcat'], body: '#3d3630', accent: '#d8cdb8', detail: '#241f1a', len: .52, depth: .28, leg: .20, head: .20, snout: .08, neck: .04, ear: 'round', tail: 'bushy', marking: 'none', proportions: 'Shaggy near-black civet: coarse grizzled fur strokes, pale speckled face, round ears each with one long WHITE tuft, long white whiskers, and a very long thick prehensile tail curling at the tip, jungle leaves at its feet — never a bear, never a cat.' },
+  serval: { aliases: ['serval'], body: '#dfa94e', accent: '#f6eedd', detail: '#3d2c1e', len: .48, depth: .22, leg: .38, head: .20, snout: .06, neck: .09, ear: 'round', tail: 'ringed', marking: 'spots', proportions: 'Tall slim savanna cat (round 22: head a step bigger, round 21 head read small beside the huge ears) on the longest legs of any small cat: enormous round ears with black backs and one white spot each, golden coat with solid black spots merging to stripes on the neck, pale belly, short ringed tail with a black tip, tall grass at its feet — never a cheetah.' },
+  // Round 22 blind subjects (checked against the 105 AND the
+  // existing 198: neither is there; cat/fox are brain, the fossa's
+  // mongoose-cat body + body-length tail are its own; serval/
+  // cheetah are brain, the caracal's long black ear tufts are its own).
+  fossa: { aliases: ['fossa'], body: '#a8683c', accent: '#e8cfa8', detail: '#4a2e1a', len: .54, depth: .25, leg: .26, head: .23, snout: .10, neck: .07, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Madagascar forest hunter between cat and mongoose (round 23: head a step bigger, round 22 head read small): sleek reddish-brown body, small round ears, pointed muzzle with long whiskers, and one enormous tail as long as the body trailing behind as a balance pole, semi-retractable claws, jungle leaves at its feet — never a cat, never a fox.' },
+  caracal: { aliases: ['caracal', 'desert lynx'], body: '#c98d54', accent: '#f6eedd', detail: '#2c2018', len: .50, depth: .26, leg: .28, head: .235, snout: .06, neck: .06, ear: 'pointed', tail: 'short', marking: 'belly', proportions: 'Sandy desert cat (round 23: bigger head, wider shorter ears and tufts, shorter legs — round 22 read deer-like): two wide pointed ears each crowned with one black tuft, white eye patches with black tear lines to the nose, plain unspotted coat, pale belly, short tail with a black tip, dry grass at its feet — never a serval, never a lynx.' },
+  // Round 23 blind subjects (checked against the 105 AND the
+  // existing 204: neither is there; binturong/raccoon are brain,
+  // the civet's black mask + neck bands + ringed tail are its
+  // own; leopard/cheetah are brain, the margay's huge eyes +
+  // very long ringed tail on a small body are its own).
+  civet: { aliases: ['civet', 'african civet'], body: '#9a8f7d', accent: '#e8e2d4', detail: '#2c2620', len: .52, depth: .26, leg: .22, head: .20, snout: .11, neck: .05, ear: 'round', tail: 'ringed', marking: 'belly', proportions: 'Coarse grey civet: black spots over the flank merging into bands on the neck, a black mask across the eyes, a short erectile dorsal crest, white-edged round ears, and a thick tail ringed in black and white — never a raccoon, never a cat.' },
+  margay: { aliases: ['margay'], body: '#c98d4a', accent: '#f6eedd', detail: '#3d2c1e', len: .44, depth: .23, leg: .24, head: .23, snout: .05, neck: .05, ear: 'round', tail: 'long', marking: 'rosettes', proportions: 'Small tree cat of the rainforest: enormous dark eyes in a round head, rosette coat, white spot on the back of each round ear, and one very long tail ringed toward the tip trailing behind as a balance pole, jungle leaves at its feet — never a leopard, never an ocelot-sized cat.' },
+  // Round 24 blind subjects (checked against the 105 AND the
+  // existing 210: neither is there; civet is brain, the genet's
+  // slender spotted body + enormous ringed tail are its own;
+  // margay/leopard are brain, the ocelot's chain rosettes +
+  // shorter ringed tail on a bigger body are its own).
+  genet: { aliases: ['genet', 'common genet'], body: '#b8ab94', accent: '#f2ede2', detail: '#2c2620', len: .50, depth: .21, leg: .22, head: .20, snout: .12, neck: .06, ear: 'pointed', tail: 'ringed', marking: 'belly', proportions: 'Slender grey genet: rows of black spots along the flank under one dark dorsal stripe, pointed muzzle with a white spot under each eye, big pointed ears, and one enormous tail as long as the body ringed in black and white — never a civet, never a cat.' },
+  ocelot: { aliases: ['ocelot'], body: '#c9903f', accent: '#f6eedd', detail: '#3d2c1e', len: .54, depth: .26, leg: .26, head: .21, snout: .06, neck: .07, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Bigger tree cat than the margay: elongated chain rosettes merging into stripes on the neck, two black cheek stripes, white throat, round ears with a white spot, and a shorter thick tail ringed to a dark tip, jungle leaves at its feet — never a leopard, never a margay.' },
+  // Round 25 blind subjects (checked against the 105 AND the
+  // existing 216: neither is there; binturong/raccoon are brain,
+  // the kinkajou's round golden head + prehensile curl are its
+  // own; fossa/ocelot are brain, the jaguarundi's plain coat +
+  // small head + short legs are its own).
+  kinkajou: { aliases: ['kinkajou', 'honey bear'], body: '#c9974e', accent: '#f2e2c8', detail: '#5a4230', len: .44, depth: .26, leg: .20, head: .24, snout: .05, neck: .04, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Golden rainforest kinkajou: round head with big dark eyes and a short muzzle, round ears set low, dense golden-brown coat, and one long prehensile tail curling up at the tip, jungle leaves at its feet — never a bear, never a monkey.' },
+  jaguarundi: { aliases: ['jaguarundi'], body: '#9a5a3c', accent: '#e8d8c4', detail: '#4a2e1a', len: .56, depth: .22, leg: .20, head: .16, snout: .07, neck: .06, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Long low plain-coated wild cat (round 26: head flatter and a step smaller, flat crown): unspotted reddish-brown fur, small flattened head with tiny round ears, short legs, and one long plain tail trailing low — never an ocelot, never a fossa.' },
+  // Round 26 blind subjects (checked against the 105 AND the
+  // existing 222: neither is there; fossa/kinkajou are brain, the
+  // tayra's pale head + throat patch on a near-black body are its
+  // own; margay/ocelot are brain, the oncilla's tiny body + dense
+  // small rosettes + big ears are its own).
+  tayra: { aliases: ['tayra'], body: '#2b1f18', accent: '#ecd9b8', detail: '#241a14', len: .56, depth: .23, leg: .21, head: .19, snout: .09, neck: .05, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Long dark weasel-cat of the rainforest: near-black brown body, one pale grey-brown head with round ears, a pale throat patch, short strong legs with claws, and one long thick bushy tail trailing behind, jungle leaves at its feet — never a fossa, never an otter.' },
+  oncilla: { aliases: ['oncilla', 'little spotted cat'], body: '#c9903f', accent: '#f6eedd', detail: '#3d2c1e', len: .43, depth: .22, leg: .23, head: .205, snout: .05, neck: .05, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Tiny spotted tree cat, smaller than the margay: dense small dark rosettes over a golden coat, big round ears with white spots, white belly and throat, and one long tail ringed toward the tip, jungle leaves at its feet — never a margay, never a house cat.' },
+  // Round 27 blind subjects (checked against the 105 AND the
+  // existing 228: neither is there; kinkajou/raccoon are brain,
+  // the olinguito's round teddy face + dense woolly coat + plain
+  // bushy tail are its own; oncilla/margay are brain, the
+  // kodkod's tiny dark-grey body + short thick tail are its own).
+  olinguito: { aliases: ['olinguito'], body: '#b5793e', accent: '#f2e2c8', detail: '#5a3a20', len: .42, depth: .27, leg: .18, head: .295, snout: .04, neck: .03, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Tiny cloud-forest teddy (round 28: bigger round teddy face, irregular wool): one big round face with huge dark eyes and small round ears, dense woolly orange-brown coat, short blunt muzzle, and one plain bushy tail trailing behind — never a kinkajou (no curl), never a raccoon (no mask).' },
+  kodkod: { aliases: ['kodkod', 'guina'], body: '#5f4f40', accent: '#f2ede2', detail: '#2a2118', len: .37, depth: .21, leg: .18, head: .195, snout: .05, neck: .04, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Smallest wild cat of the Americas (round 28: smaller and darker): tiny dark grey-brown body with small dark spots, round ears with a white spot, white belly, and one SHORT thick bushy tail ringed to a dark tip, jungle leaves at its feet — never an oncilla, never a house cat.' },
+  // Round 28 blind subjects (checked against the 105 AND the
+  // existing 234: neither is there; olinguito is brain, the
+  // olingo's sleeker grey body + pointed muzzle + longer plain
+  // tail are its own; kodkod/oncilla are brain, the pampas cat's
+  // grey coat + leg stripes + bushy ringed tail are its own).
+  olingo: { aliases: ['olingo'], body: '#8a7a5e', accent: '#e8dcc0', detail: '#4a3a26', len: .53, depth: .20, leg: .19, head: .165, snout: .125, neck: .06, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Sleeker grey-brown cousin of the olinguito (round 29: longer, shallower, smaller head, longer pointed muzzle — less cat-like): long low body, small round ears, pale belly, and one long thin plain tail tapering behind, jungle leaves at its feet — never the teddy-faced olinguito, never a kinkajou.' },
+  'pampas cat': { aliases: ['pampas cat', 'colocolo'], body: '#9a8f7d', accent: '#f2ede2', detail: '#3d3428', len: .46, depth: .24, leg: .24, head: .20, snout: .06, neck: .05, ear: 'pointed', tail: 'long', marking: 'belly', proportions: 'Grey grassland cat: grizzled grey coat with dark spots merging to stripes on the legs, pointed ears, white belly, and one very bushy tail ringed to a dark tip (round 29: tail thicker still), dry pampas grass at its feet — never a kodkod, never a house cat.' },
+  // Round 29 blind subjects (checked against the 105 AND the
+  // existing 240: neither is there; raccoon is brain, the
+  // ringtail's slim desert body + huge black-ringed tail are its
+  // own; kodkod/pampas cat are brain, Geoffroy's cat's small
+  // spotted body + ringed tail + white ear spots are its own).
+  ringtail: { aliases: ['ringtail', 'ring-tailed cat', 'cacomistle'], body: '#a89a82', accent: '#f2ede2', detail: '#2e2a24', len: .50, depth: .21, leg: .20, head: .185, snout: .085, neck: .05, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Slim desert cousin of the raccoon: grizzled buff-grey body, big round ears, pointed muzzle with pale eye rings, white belly, and one enormous bushy tail banded black and white to the tip, desert rocks and a small cactus at its feet — never a raccoon (no mask), never a cat.' },
+  "geoffroy's cat": { aliases: ["geoffroy's cat", 'geoffroys cat', 'geoffroy cat'], body: '#b09a72', accent: '#f2ede2', detail: '#3d2e1e', len: .44, depth: .22, leg: .23, head: .195, snout: .055, neck: .05, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Small South American spotted cat: tawny-grey coat with solid dark spots in rows, round ears with white spots, dark cheek stripes, white belly, and one medium tail ringed to a dark tip, dry grass at its feet — never a kodkod, never a house cat.' },
+  // Round 30 blind subjects (checked against the 105 AND the
+  // existing 246: neither is there; geoffroy's/pampas cats are
+  // brain, the Andean mountain cat's ash-grey coat + very long
+  // thick ringed tail are its own; the fishing cat's stocky
+  // olive body + short tail + waterside reeds are its own).
+  'andean mountain cat': { aliases: ['andean mountain cat', 'andean cat'], body: '#9aa0a4', accent: '#f2ede2', detail: '#33302c', len: .46, depth: .23, leg: .24, head: .20, snout: .055, neck: .05, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Ash-grey Andean cat: pale grey coat with dark spots merging to leg stripes, round ears, white belly, and one VERY long thick tail ringed black to a blunt dark tip, rocky slope and tuft grass at its feet — never a pampas cat, never a house cat.' },
+  'fishing cat': { aliases: ['fishing cat'], body: '#8a8a72', accent: '#f2ede2', detail: '#3a3626', len: .48, depth: .25, leg: .20, head: .21, snout: .055, neck: .04, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Stocky waterside cat (round 31: cattail reeds + wide pond): olive-grey coat with dark spots in rows, broad head with round ears, white belly, one SHORT thick tail ringed to a dark tip, reeds and a pond ripple at its feet — never a geoffroy cat, never a house cat.' },
+  // Round 31 blind subjects (checked against the 105 AND the
+  // existing 252: neither is there; kodkod/oncilla are brain, the
+  // rusty-spotted cat's tiny rusty-grey body + huge eyes are its
+  // own; fishing cat is brain, the flat-headed cat's long flat
+  // skull + small low ears + white chin are its own).
+  'rusty-spotted cat': { aliases: ['rusty-spotted cat', 'rusty spotted cat'], body: '#a89a8a', accent: '#f6eedd', detail: '#8a4a2e', len: .38, depth: .20, leg: .19, head: .215, snout: .045, neck: .04, ear: 'round', tail: 'long', marking: 'belly', proportions: 'One of the smallest wild cats: tiny rusty-grey body with small rust spots and faint leg bars, huge dark eyes in a round face, round ears, white belly, one medium tail faintly ringed to a rusty tip, dry leaves at its feet — never a kodkod, never a house cat.' },
+  'flat-headed cat': { aliases: ['flat-headed cat', 'flat headed cat'], body: '#7a5a44', accent: '#f6eedd', detail: '#3d2c1e', len: .47, depth: .22, leg: .18, head: .22, snout: .09, neck: .05, ear: 'tiny', tail: 'long', marking: 'belly', proportions: 'Waterside cat with a long FLAT skull: reddish-brown coat, small ears set low and wide, long muzzle with a white chin and throat, close-set eyes, short legs, one short thick tail, reeds and a stream ripple at its feet — never a fishing cat, never a house cat.' },
+  // Round 32 blind subjects (checked against the 105 AND the
+  // existing 258: neither is there; rusty-spotted cat is brain,
+  // the marbled cat's big dark marbled blotches + very long
+  // thick tail are its own; the bay cat's plain chestnut coat
+  // with NO markings is its own).
+  'marbled cat': { aliases: ['marbled cat'], body: '#b5793e', accent: '#f2e2c8', detail: '#4a2e1a', len: .46, depth: .22, leg: .20, head: .20, snout: .055, neck: .05, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Golden-brown forest cat: large irregular dark marbled blotches over the flanks, round ears, pale belly, and one VERY long thick tail blotched to a dark tip, jungle leaves at its feet — never a rusty-spotted cat, never a house cat.' },
+  'bay cat': { aliases: ['bay cat', 'borneo bay cat'], body: '#9a4a2e', accent: '#f6eedd', detail: '#5a2c1a', len: .47, depth: .22, leg: .20, head: .195, snout: .06, neck: .05, ear: 'round', tail: 'long', marking: 'belly', proportions: 'Plain chestnut-red Borneo cat: rich bay coat with NO spots or stripes, pale muzzle and belly, round ears, one long plain tail pale underneath, jungle leaves at its feet — never a marbled cat, never a house cat.' },
   chameleon: { aliases: ['chameleon'], body: '#5da85f', accent: '#e8c84a', len: .48, depth: .26, leg: .18, head: .20, snout: .08, neck: .03, ear: 'tiny', tail: 'curled', marking: 'none', proportions: 'Perched on a branch: tall casque crest on the head, one turret eye, dorsal crest spikes down an arched back, colour bands, gripping feet, tail curled into a tight spiral.' },
 };
 
@@ -268,7 +362,7 @@ const AQUATIC: Record<string, AquaticSpec> = {
 
 interface ObjectSpec {
   aliases: string[]; body: string; accent: string; detail?: string;
-  kind: 'hurdygurdy' | 'grainsilo' | 'concertina' | 'watertower' | 'harmonica' | 'roundhouse' | 'ukulele' | 'yurt' | 'mandolin' | 'teepee' | 'banjo' | 'carousel' | 'igloo' | 'harp' | 'accordion' | 'greenhouse' | 'violin' | 'dutchwindmill' | 'saxophone' | 'watermill' | 'grandfatherclock' | 'wheelbarrow' | 'ferriswheel' | 'umbrella' | 'bicycle' | 'guitar' | 'chair' | 'lamp' | 'teapot' | 'mug' | 'backpack' | 'cap' | 'sneaker' | 'kite' | 'tent' | 'candle' | 'gift' | 'bucket' | 'basket' | 'broom' | 'scissors' | 'bottle' | 'ladder' | 'sewingmachine' | 'typewriter' | 'gramophone' | 'lantern' | 'wateringcan' | 'trafficlight' | 'parachute';
+  kind: 'krar' | 'masenqo' | 'likembe' | 'soku' | 'bolon' | 'seperewa' | 'akonting' | 'kundi' | 'xalam' | 'sansa' | 'ngoni' | 'mbira' | 'kora' | 'balafon' | 'berimbau' | 'geomungo' | 'conga' | 'gayageum' | 'koto' | 'djembe' | 'shamisen' | 'cajon' | 'erhu' | 'steelpan' | 'dulcimer' | 'kalimba' | 'hurdygurdy' | 'grainsilo' | 'concertina' | 'watertower' | 'harmonica' | 'roundhouse' | 'ukulele' | 'yurt' | 'mandolin' | 'teepee' | 'banjo' | 'carousel' | 'igloo' | 'harp' | 'accordion' | 'greenhouse' | 'violin' | 'dutchwindmill' | 'saxophone' | 'watermill' | 'grandfatherclock' | 'wheelbarrow' | 'ferriswheel' | 'umbrella' | 'bicycle' | 'guitar' | 'chair' | 'lamp' | 'teapot' | 'mug' | 'backpack' | 'cap' | 'sneaker' | 'kite' | 'tent' | 'candle' | 'gift' | 'bucket' | 'basket' | 'broom' | 'scissors' | 'bottle' | 'ladder' | 'sewingmachine' | 'typewriter' | 'gramophone' | 'lantern' | 'wateringcan' | 'trafficlight' | 'parachute';
   proportions: string;
 }
 const OBJECTS: Record<string, ObjectSpec> = {
@@ -356,6 +450,93 @@ const OBJECTS: Record<string, ObjectSpec> = {
   // own; a farm silo prop is 105 scenery, the grain silo is its own).
   'hurdy-gurdy': { aliases: ['hurdy-gurdy', 'hurdy gurdy'], body: '#a86a34', accent: '#e8c84a', detail: '#4a3626', kind: 'hurdygurdy', proportions: 'Pear-shaped wooden body with a round wheel cover, a long keybox of tangent keys along the top, strings running to a pegbox, drone strings beside them, and a crank handle at the tail end that turns the wheel (symbol only, no text).' },
   'grain silo': { aliases: ['grain silo'], body: '#b9c8d2', accent: '#c84b54', detail: '#4a4238', kind: 'grainsilo', proportions: 'One very tall corrugated steel cylinder standing on the ground (never a water tower on legs), domed cap roof, vertical seam ribs and horizontal bands, a ladder up the side, a fill pipe and a chute pouring grain onto a pile, fence at the foot (symbol only, no text).' },
+  // Round 20 blind subjects (checked against the 105 AND the
+  // existing 186: neither is there; harp/ukulele are brain, the
+  // dulcimer's trapezoid string bed + hammers are its own, the
+  // kalimba's metal tine fan is its own).
+  dulcimer: { aliases: ['dulcimer', 'hammered dulcimer'], body: '#b07a42', accent: '#e8c84a', detail: '#4a3626', kind: 'dulcimer', proportions: 'Wide trapezoid wooden soundbox on a folding stand, courses of strings running front-to-back over two zigzag bridges, two round rosette sound holes, two light hammers poised above the strings (symbol only, no text).' },
+  kalimba: { aliases: ['kalimba', 'thumb piano'], body: '#a86a34', accent: '#e8c84a', detail: '#4a3626', kind: 'kalimba', proportions: 'Rounded wooden board body with one round sound hole, a fan of flat metal tines of graded length held by a bridge bar and pressure bar, two thumb rests below (symbol only, no text).' },
+  // Round 21 blind subjects (checked against the 105 AND the
+  // existing 192: neither is there; violin is brain, the erhu's
+  // tiny snakeskin soundbox + two strings + bow between them are
+  // its own; dulcimer/kalimba are brain, the steelpan's concave
+  // note-dented drum bowl is its own).
+  erhu: { aliases: ['erhu'], body: '#8a4a2e', accent: '#e8c84a', detail: '#3d2c1e', kind: 'erhu', proportions: 'One very long slim neck rising from a tiny round snakeskin soundbox with a pale membrane face, two tuning pegs at the top, two strings running the whole length, and a long bow threaded between the strings with its hair touching them (symbol only, no text).' },
+  steelpan: { aliases: ['steelpan', 'steel pan', 'steel drum'], body: '#7d94a8', accent: '#e8c84a', detail: '#353d4d', kind: 'steelpan', proportions: 'One wide shallow concave steel drum bowl on a stand, its playing surface hammered into oval note dents of graded size in rings, a rolled rim, the skirt of the cut oil drum below, two rubber-tipped mallets poised above (symbol only, no text).' },
+  // Round 22 blind subjects (checked against the 105 AND the
+  // existing 198: neither is there; banjo/erhu are brain, the
+  // shamisen's square skin body + three strings + bachi are its
+  // own; the cajon is a box you sit on and strike, no other brain
+  // subject is a plain wooden box drum).
+  shamisen: { aliases: ['shamisen'], body: '#8a4a2e', accent: '#e8c84a', detail: '#3d2c1e', kind: 'shamisen', proportions: 'One square rounded wooden body faced with pale skin membrane, a very long slim neck rising diagonally to a bent-back pegbox with three big pegs, three strings running the whole length over a tiny bridge, and a broad triangular bachi plectrum poised at the body (symbol only, no text).' },
+  cajon: { aliases: ['cajón', 'cajon', 'box drum'], body: '#b07a42', accent: '#e8c84a', detail: '#4a3626', kind: 'cajon', proportions: 'One plain wooden box drum standing on small rubber feet: a paler front tapa panel screwed at the corners with a darker strike zone at its top centre, a round sound hole on the side face, wood grain down the sides, two hands striking the tapa (symbol only, no text).' },
+  // Round 23 blind subjects (checked against the 105 AND the
+  // existing 204: neither is there; shamisen/harp are brain, the
+  // koto's long low board + row of movable bridges are its own;
+  // cajon/steelpan are brain, the djembe's goblet shell + rope
+  // tension zigzag are its own).
+  koto: { aliases: ['koto'], body: '#c9a05e', accent: '#8a5f3d', detail: '#4a3626', kind: 'koto', proportions: 'One very long low paulownia board resting on short feet, thirteen strings running its whole length over a row of small movable bridges standing in a gentle arc, tuning pegs at the far end, a carved end cap, finger picks resting beside it (symbol only, no text).' },
+  djembe: { aliases: ['djembe', 'jembe'], body: '#8a5a34', accent: '#e8cfa8', detail: '#4a2e1a', kind: 'djembe', proportions: 'Goblet drum: one wide pale goatskin head laced with rope zigzagging down the carved bowl to a ring at the waist, a narrow stem flaring to a round foot, carved bands on the shell, two hands slapping the skin (symbol only, no text).' },
+  // Round 24 blind subjects (checked against the 105 AND the
+  // existing 210: neither is there; djembe is brain, the conga's
+  // tall barrel shell on a stand with side lugs is its own; koto
+  // is brain, the gayageum's curved head + twelve strings over
+  // small bridges on a dark board are its own).
+  // Round 25 blind subjects (checked against the 105 AND the
+  // existing 216: neither is there; gayageum/koto are brain, the
+  // geomungo's frets + plectrum stick are its own).
+  // Round 26 blind subjects (checked against the 105 AND the
+  // existing 222: neither is there; harp/berimbau are brain, the
+  // kora's calabash body + string fan up a long neck are its own;
+  // djembe/conga are brain, the balafon's graduated wooden keys
+  // over a row of gourd resonators are its own).
+  kora: { aliases: ['kora'], body: '#b07a42', accent: '#c84b54', detail: '#4a3626', kind: 'kora', proportions: 'One enormous round calabash gourd body faced with skin, a long wooden neck rising from it with leather tuning rings, and a fan of strings from a tall bridge up the neck (symbol only, no text).' },
+  // Round 27 blind subjects (checked against the 105 AND the
+  // existing 228: neither is there; kora is brain, the ngoni's
+  // boat-shaped trough body is its own; kalimba is brain, the
+  // mbira's board + two rows of metal keys + bottlecap buzzers
+  // are its own).
+  // Round 28 blind subjects (checked against the 105 AND the
+  // existing 234: neither is there; ngoni is brain, the xalam's
+  // small oval body + very long neck are its own; mbira/kalimba
+  // are brain, the sansa's keys over a calabash bowl are its own).
+  // Round 29 blind subjects (checked against the 105 AND the
+  // existing 240: neither is there; ngoni/xalam are brain, the
+  // akonting's round gourd + three strings + through-stick are its
+  // own; kora is brain, the kundi's arched harp neck over a boat
+  // resonator is its own).
+  // Round 30 blind subjects (checked against the 105 AND the
+  // existing 246: neither is there; akonting is brain, the
+  // bolon's huge bass gourd + four strings are its own; kundi
+  // is brain, the seperewa's tall arch + many-string fan are
+  // its own).
+  // Round 31 blind subjects (checked against the 105 AND the
+  // existing 252: neither is there; mbira/sansa are brain, the
+  // likembe's box resonator + V of iron tongues + rattle rings
+  // are its own; erhu is brain, the soku's single string over a
+  // small gourd fiddle body + bow are its own).
+  likembe: { aliases: ['likembe', 'dikembe'], body: '#8a5a34', accent: '#c7a05b', detail: '#4a3626', kind: 'likembe', proportions: 'Congolese thumb piano: one hollow BOX resonator with a sound hole, ten iron tongues in a V over a U-shaped bridge and pressure bar, metal rattle rings around the tongues (symbol only, no text).' },
+  soku: { aliases: ['soku'], body: '#9a6a3a', accent: '#e8d3a8', detail: '#4a3626', kind: 'soku', proportions: 'Wassoulou single-string fiddle: one small round gourd body faced with skin, a long slim neck with ONE string over a small bridge to a single peg, a curved bow resting across the string (symbol only, no text).' },
+  // Round 32 blind subjects (checked against the 105 AND the
+  // existing 258: neither is there; kundi/seperewa are brain,
+  // the krar's bowl + two arms + crossbar lyre frame is its
+  // own; soku is brain, the masenqo's DIAMOND soundbox is its
+  // own).
+  krar: { aliases: ['krar'], body: '#8a5a34', accent: '#e8c84a', detail: '#4a3626', kind: 'krar', proportions: 'Ethiopian lyre: one round bowl resonator faced with skin, two arms rising to a crossbar, five strings running from the bowl over a bridge to pegs on the crossbar (symbol only, no text).' },
+  masenqo: { aliases: ['masenqo', 'masenko'], body: '#9a6a3a', accent: '#e8d3a8', detail: '#4a3626', kind: 'masenqo', proportions: 'Ethiopian single-string fiddle: one DIAMOND-shaped soundbox faced with skin, a long slim neck through it with ONE string to a single peg, a curved bow across the string (symbol only, no text).' },
+  bolon: { aliases: ['bolon', 'bolombata'], body: '#8a5a34', accent: '#e8d3a8', detail: '#4a3626', kind: 'bolon', proportions: 'West African bass harp-lute: one HUGE round calabash gourd faced with skin, a thick fretless neck rising diagonally with four strings over a tall bridge and big side pegs, no through-stick (symbol only, no text).' },
+  seperewa: { aliases: ['seperewa'], body: '#7a4a26', accent: '#e8c84a', detail: '#4a3626', kind: 'seperewa', proportions: 'Akan arched harp-lute: one long boat resonator with a skin face and two sound holes, a tall curved neck arching over it, ten strings fanning in order to pegs along the arch (symbol only, no text).' },
+  akonting: { aliases: ['akonting', 'ekonting'], body: '#9a6a3a', accent: '#e8d3a8', detail: '#4a3626', kind: 'akonting', proportions: 'One round calabash gourd body faced with skin, a long fretless neck with three strings over a small bridge, the neck stick passing through the gourd and out the bottom (symbol only, no text).' },
+  kundi: { aliases: ['kundi'], body: '#7a4a26', accent: '#e8c84a', detail: '#4a3626', kind: 'kundi', proportions: 'Azande arched harp: one boat-shaped wooden resonator with a skin face, a strongly curved neck arching up and over it, five strings fanning from the resonator to tuning pegs along the arch (symbol only, no text).' },
+  xalam: { aliases: ['xalam', 'khalam'], body: '#6e4526', accent: '#e8c84a', detail: '#4a3626', kind: 'xalam', proportions: 'One small oval boat body faced with skin, a very long slim neck rising steeply with side pegs, five strings over a small bridge, one round sound hole (symbol only, no text).' },
+  sansa: { aliases: ['sansa'], body: '#a87f52', accent: '#c7a05b', detail: '#4a3626', kind: 'sansa', proportions: 'One wide calabash gourd bowl resonator with a wooden board across its mouth carrying a fan of flat metal keys over a bridge bar, bottlecap buzzers on the bowl rim (symbol only, no text).' },
+  ngoni: { aliases: ['ngoni'], body: '#7a4a26', accent: '#e8c84a', detail: '#4a3626', kind: 'ngoni', proportions: 'One long boat-shaped wooden trough body faced with skin, a slim neck rising diagonally with tuning pegs, strings running the whole length over a small bridge, sound holes in the skin (symbol only, no text).' },
+  mbira: { aliases: ['mbira', 'thumb piano mbira'], body: '#8a5a34', accent: '#c7a05b', detail: '#4a3626', kind: 'mbira', proportions: 'One rounded wooden board with a fan of flat metal keys in two staggered rows held by a bridge bar, two round sound holes, and a row of bottlecap buzzers along the top edge (symbol only, no text).' },
+  balafon: { aliases: ['balafon', 'bala'], body: '#a86a34', accent: '#e8c84a', detail: '#4a3626', kind: 'balafon', proportions: 'One long wooden frame carrying graduated slat keys, longest at the left, each key over its own round gourd resonator hanging below, two padded mallets resting on the keys (symbol only, no text).' },
+  berimbau: { aliases: ['berimbau'], body: '#a87f52', accent: '#c84b54', detail: '#4a3626', kind: 'berimbau', proportions: 'One tall curved wooden bow with a taut steel string, a round gourd resonator low on the bow, a thin striking stick and a woven caxixi shaker (symbol only, no text).' },
+  geomungo: { aliases: ['geomungo', 'komungo'], body: '#5a3a26', accent: '#e8cfa8', detail: '#2c1c10', kind: 'geomungo', proportions: 'One long dark board with six silk strings over sixteen raised frets and movable bridges, played with a short bamboo plectrum stick (symbol only, no text).' },
+  conga: { aliases: ['conga', 'conga drum', 'tumbadora'], body: '#a85a36', accent: '#e8c84a', detail: '#4a2e1a', kind: 'conga', proportions: 'Tall narrow barrel drum tilted on a splayed stand: one pale skin head held by a metal rim, five side lugs with tuning bolts down the shell, a belly band, two hands slapping the skin (symbol only, no text).' },
+  gayageum: { aliases: ['gayageum', 'kayagum'], body: '#7a4a2e', accent: '#e8cfa8', detail: '#3d2416', kind: 'gayageum', proportions: 'One long dark paulownia board with a curved raised head at the left, twelve silk strings over a row of small movable bridges, two crescent sound holes, a tassel at the far end, fingers plucking (symbol only, no text).' },
   concertina: { aliases: ['concertina'], body: '#7e3542', accent: '#e8c84a', detail: '#353d4d', kind: 'concertina', proportions: 'Two hexagonal wooden end boxes with fretwork grilles and rows of pearl buttons on BOTH ends (no piano keyboard), pleated bellows stretched between them, hand straps (symbol only, no text).' },
   'water tower': { aliases: ['water tower', 'watertower'], body: '#7d9bb5', accent: '#c84b54', detail: '#4a4238', kind: 'watertower', proportions: 'One enormous riveted tank with a conical roof and finial, raised on four splayed steel legs with cross bracing, a ladder up one leg, a fat down pipe from the tank belly, grass and a fence at the foot (symbol only, no text).' },
   harmonica: { aliases: ['harmonica', 'mouth organ'], body: '#c7a05b', accent: '#8a5f3d', detail: '#353d4d', kind: 'harmonica', proportions: 'Long rounded cover plates top and bottom, a comb of ten square holes along the front edge, end screws, engraved cover lines (symbol only, no text).' },
@@ -409,7 +590,7 @@ const INSECTS: Record<string, InsectSpec> = {
 
 interface VehicleSpec {
   aliases: string[]; body: string; accent: string; detail?: string;
-  kind: 'snowgroomer' | 'hovercraft' | 'combineharvester' | 'jetski' | 'motorgrader' | 'snowmobile' | 'asphaltpaver' | 'gokart' | 'concretepump' | 'bumpercar' | 'towtruck' | 'dumptruck' | 'snowplow' | 'cablecar' | 'roadroller' | 'airship' | 'bulldozer' | 'bus' | 'helicopter' | 'truck' | 'scooter' | 'ambulance' | 'tractor' | 'firetruck' | 'policecar' | 'icecreamvan' | 'cementmixer' | 'excavator' | 'hotdogcart' | 'garbagetruck' | 'cranetruck' | 'forklift';
+  kind: 'ladencontainerhandler' | 'tunnelboringmachine' | 'emptycontainerhandler' | 'roadheader' | 'stscrane' | 'longwallshearer' | 'mobileharbourcrane' | 'continuousminer' | 'terminaltractor' | 'bucketchain' | 'rtgcrane' | 'ropeshovel' | 'straddlecarrier' | 'dragline' | 'reachstacker' | 'bucketwheel' | 'crawlercrane' | 'suctiondredger' | 'hydroexcavator' | 'roughterraincrane' | 'vacuumtruck' | 'telehandler' | 'watertruck' | 'scissorlift' | 'roadsweeper' | 'cherrypicker' | 'snowgroomer' | 'hovercraft' | 'combineharvester' | 'jetski' | 'motorgrader' | 'snowmobile' | 'asphaltpaver' | 'gokart' | 'concretepump' | 'bumpercar' | 'towtruck' | 'dumptruck' | 'snowplow' | 'cablecar' | 'roadroller' | 'airship' | 'bulldozer' | 'bus' | 'helicopter' | 'truck' | 'scooter' | 'ambulance' | 'tractor' | 'firetruck' | 'policecar' | 'icecreamvan' | 'cementmixer' | 'excavator' | 'hotdogcart' | 'garbagetruck' | 'cranetruck' | 'forklift';
   proportions: string;
 }
 const VEHICLES: Record<string, VehicleSpec> = {
@@ -476,6 +657,98 @@ const VEHICLES: Record<string, VehicleSpec> = {
   // fan duct are its own).
   'snow groomer': { aliases: ['snow groomer', 'piste basher', 'snowcat'], body: '#c84b54', accent: '#e8c84a', detail: '#2c3542', kind: 'snowgroomer', proportions: 'Tracked piste machine: wide rubber tracks, glass cab high at the front with roof lights, a wide front blade pushing snow, and a rear tiller comb trailing behind leaving corduroy grooves in the snow (symbol only, no text).' },
   hovercraft: { aliases: ['hovercraft', 'air cushion vehicle'], body: '#4379c8', accent: '#e8a83c', detail: '#2c3542', kind: 'hovercraft', proportions: 'Inflated black skirt ring lifting a flat hull over water, cabin with a window band, one enormous rear fan duct with blades and guard rings, twin rudders behind it, spray bursting from under the skirt (symbol only, no text).' },
+  // Round 20 blind subjects (checked against the 105 AND the
+  // existing 186: neither is there; garbage truck/crane truck are
+  // brain, the sweeper's rotary gutter brushes + suction hose and
+  // the cherry picker's basket on an articulated boom are their own).
+  'road sweeper': { aliases: ['road sweeper', 'street sweeper', 'sweeper truck'], body: '#4d9161', accent: '#e8c84a', detail: '#2c3542', kind: 'roadsweeper', proportions: 'Cab-over truck with a big debris hopper body, two rotary gutter brushes spinning at the front corners throwing dust, a wide suction hose under the middle, water spray jets damping the road, beacon on the cab (symbol only, no text).' },
+  'cherry picker': { aliases: ['cherry picker', 'boom lift', 'aerial lift'], body: '#e8a83c', accent: '#c84b54', detail: '#2c3542', kind: 'cherrypicker', proportions: 'Truck base on outrigger legs, a turntable pedestal, one long articulated boom rising in two sections to a railed work basket high at the top right, control box on the basket (symbol only, no text).' },
+  // Round 21 blind subjects (checked against the 105 AND the
+  // existing 192: neither is there; cement mixer/garbage truck
+  // are brain, the water truck's horizontal tank + rear spray
+  // bar are its own; cherry picker/forklift are brain, the
+  // scissor lift's crossed X arms under a platform are its own).
+  'water truck': { aliases: ['water truck', 'water tanker', 'tanker truck'], body: '#4379c8', accent: '#e8c84a', detail: '#2c3542', kind: 'watertruck', proportions: 'Cab in front, one enormous horizontal cylindrical water tank behind with end cap rings, a top hatch and walkway, a hose reel at the side, and a rear spray bar fanning water onto the road (symbol only, no text).' },
+  'scissor lift': { aliases: ['scissor lift', 'scissor platform'], body: '#e8763a', accent: '#353d4d', detail: '#2c3542', kind: 'scissorlift', proportions: 'Low wheeled base chassis, three crossed X scissor arms stacked and pinned at their centres, and a railed work platform with a control box carried level on top — no boom, no truck cab (symbol only, no text).' },
+  // Round 22 blind subjects (checked against the 105 AND the
+  // existing 198: neither is there; water truck/garbage truck are
+  // brain, the vacuum truck's domed debris tank + fat suction
+  // hose boom are its own; forklift/crane truck are brain, the
+  // telehandler's telescopic boom reaching forward to forks is
+  // its own — no mast, no hook).
+  'vacuum truck': { aliases: ['vacuum truck', 'vacuum tanker', 'hydrovac truck', 'sewer vacuum truck'], body: '#398f91', accent: '#e8c84a', detail: '#2c3542', kind: 'vacuumtruck', proportions: 'Cab in front, one enormous cylindrical debris tank behind with a domed rear door and clamp ring, a fat ribbed suction hose coiled along the flank and a boom arm on top carrying the hose down to a drain grate, mud flaps and beacon (symbol only, no text).' },
+  telehandler: { aliases: ['telehandler', 'telescopic handler', 'reach forklift'], body: '#e8763a', accent: '#353d4d', detail: '#2c3542', kind: 'telehandler', proportions: 'Chunky tractor body on four big wheels with a side glass cab and rear counterweight, one long telescopic boom pivoting from the back and reaching forward over the cab to a fork carriage carrying a pallet of crates high at the front — no vertical mast, no hook (symbol only, no text).' },
+  // Round 23 blind subjects (checked against the 105 AND the
+  // existing 204: neither is there; excavator/vacuum truck are
+  // brain, the hydro excavator's water wand spraying into a dug
+  // hole beside its tanks is its own; crane truck is brain, the
+  // rough-terrain crane's ONE rotating cab on huge off-road
+  // tyres is its own — no second driving cab).
+  'hydro excavator': { aliases: ['hydro excavator', 'hydrovac excavator', 'hydro excavation truck'], body: '#4379c8', accent: '#e8a83c', detail: '#2c3542', kind: 'hydroexcavator', proportions: 'Truck chassis carrying a water tank and a debris tank side by side, a boiler cabinet behind the cab, a boom hose reaching over the side, and a hand wand spraying a water jet into a muddy dug hole with slurry puddling around it (symbol only, no text).' },
+  'rough-terrain crane': { aliases: ['rough-terrain crane', 'rough terrain crane', 'rt crane'], body: '#e8a83c', accent: '#353d4d', detail: '#2c3542', kind: 'roughterraincrane', proportions: 'One rotating operator cab on a turntable over a short chassis with four enormous deep-tread off-road tyres, a counterweight behind the cab, one long telescopic boom angled up with cable and hook lifting a crate, outrigger beams planted (symbol only, no text).' },
+  // Round 24 blind subjects (checked against the 105 AND the
+  // existing 210: neither is there; rough-terrain crane is
+  // brain, the crawler crane's lattice boom on tracks is its
+  // own — no tyres; vacuum/hydro trucks are brain, the suction
+  // dredger's hull + ladder pipe into the water are its own).
+  // Round 25 blind subjects (checked against the 105 AND the
+  // existing 216: neither is there; telehandler/forklift are
+  // brain, the reach stacker's spreader + container are its own;
+  // excavator is brain, the bucket wheel is its own).
+  // Round 26 blind subjects (checked against the 105 AND the
+  // existing 222: neither is there; reach stacker is brain, the
+  // straddle carrier's tall gantry frame standing OVER the
+  // container is its own; crawler/bucket-wheel are brain, the
+  // dragline's lattice boom + cable-dragged bucket are its own).
+  'straddle carrier': { aliases: ['straddle carrier', 'straddlecarrier'], body: '#4379c8', accent: '#e8a83c', detail: '#2c3542', kind: 'straddlecarrier', proportions: 'Tall portal gantry on four wheeled legs standing over a ribbed shipping container, top beam with a spreader gripping the container, operator cab hanging at one side (symbol only, no text).' },
+  'dragline excavator': { aliases: ['dragline excavator', 'dragline'], body: '#7d8c4f', accent: '#e8a83c', detail: '#2c3542', kind: 'dragline', proportions: 'Mining dragline on crawler tracks: rotating house and counterweight, one very long lattice boom angled up, hoist and drag cables running to a wide toothed bucket dragging through a dirt bench (symbol only, no text).' },
+  // Round 27 blind subjects (checked against the 105 AND the
+  // existing 228: neither is there; straddle carrier is brain,
+  // the RTG's wide girder on rubber-tyred bogies spanning a
+  // container stack is its own; dragline is brain, the rope
+  // shovel's rigid dipper stick + open bucket are its own).
+  // Round 28 blind subjects (checked against the 105 AND the
+  // existing 234: neither is there; tractor/truck are brain, the
+  // terminal tractor's short chassis + fifth wheel + rear cab
+  // door are its own; bucket-wheel excavator is brain, the
+  // bucket chain's ladder of buckets on a loop is its own).
+  // Round 29 blind subjects (checked against the 105 AND the
+  // existing 240: neither is there; RTG/crawler crane are brain,
+  // the mobile harbour crane's tyre pedestal + tower + long boom
+  // over a container are its own; bucket chain is brain, the
+  // continuous miner's pick drum biting a coal face is its own).
+  // Round 30 blind subjects (checked against the 105 AND the
+  // existing 246: neither is there; mobile harbour/RTG cranes
+  // are brain, the ship-to-shore crane's rail portal + horizontal
+  // boom over a ship are its own; continuous miner is brain,
+  // the longwall shearer's twin drums on a conveyor pan line
+  // under roof shields are its own).
+  // Round 31 blind subjects (checked against the 105 AND the
+  // existing 252: neither is there; reach stacker/forklift are
+  // brain, the empty container handler's tall front mast +
+  // top-lift spreader are its own; continuous miner is brain,
+  // the roadheader's conical pick head on a boom is its own).
+  'empty container handler': { aliases: ['empty container handler', 'empty handler'], body: '#e8a83c', accent: '#4379c8', detail: '#2c3542', kind: 'emptycontainerhandler', proportions: 'Port truck for EMPTY boxes: one tall two-stage mast at the front with lift chains, a top-lift spreader gripping a ribbed container high on the mast, side cab, counterweight rear and four big tyres — never a reach stacker (no boom), never a forklift (no forks) (symbol only, no text).' },
+  roadheader: { aliases: ['roadheader', 'road header'], body: '#d9763a', accent: '#e8c84a', detail: '#2c3542', kind: 'roadheader', proportions: 'Tunnel machine on crawler tracks: one boom ending in a conical cutting head studded with picks biting a rock face, loading apron with gathering arms, conveyor trailing behind, canopied cab (symbol only, no text).' },
+  // Round 32 blind subjects (checked against the 105 AND the
+  // existing 258: neither is there; empty handler is brain,
+  // the laden handler's LOW heavy container + twin tyres are
+  // its own; roadheader is brain, the tunnel boring machine's
+  // huge circular cutterhead disc is its own).
+  'laden container handler': { aliases: ['laden container handler', 'laden handler', 'loaded container handler'], body: '#4379c8', accent: '#e8a83c', detail: '#2c3542', kind: 'ladencontainerhandler', proportions: 'Port truck for LOADED boxes: one thick mast at the front, a spreader gripping a ribbed container carried LOW and heavy just off the ground, big counterweight, side cab and twin rear tyres — never an empty handler (box never high), never a reach stacker (no boom) (symbol only, no text).' },
+  'tunnel boring machine': { aliases: ['tunnel boring machine', 'tunnel borer'], body: '#c84b54', accent: '#e8c84a', detail: '#2c3542', kind: 'tunnelboringmachine', proportions: 'Tunnel machine: one enormous circular cutterhead disc studded with disc cutters biting a rock face, a cylindrical shield body behind it, segment rings and a conveyor trailing back (symbol only, no text).' },
+  'ship-to-shore crane': { aliases: ['ship-to-shore crane', 'ship to shore crane', 'sts crane', 'quayside crane'], body: '#4379c8', accent: '#e8a83c', detail: '#2c3542', kind: 'stscrane', proportions: 'Quayside container crane: four portal legs on rails, one long horizontal boom reaching over a container ship on the water, trolley and spreader lifting a ribbed container, tie rods to an A-frame tower (symbol only, no text).' },
+  'longwall shearer': { aliases: ['longwall shearer', 'longwall mining machine'], body: '#398f91', accent: '#e8c84a', detail: '#2c3542', kind: 'longwallshearer', proportions: 'Low longwall machine riding a conveyor pan line: one long body with a ranging arm and pick drum at EACH end biting a coal face, a row of roof shield supports behind it (symbol only, no text).' },
+  'mobile harbour crane': { aliases: ['mobile harbour crane', 'mobile harbor crane', 'harbour crane', 'harbor crane'], body: '#4379c8', accent: '#e8a83c', detail: '#2c3542', kind: 'mobileharbourcrane', proportions: 'Port crane on a rubber-tyred pedestal: many small tyres under a slew ring, operator cab and machinery house, one tall tower and a very long boom angled up with tie bars, hoist cable and spreader lifting a ribbed shipping container, quay and water at its foot (symbol only, no text).' },
+  'continuous miner': { aliases: ['continuous miner', 'continuous mining machine'], body: '#c84b54', accent: '#e8c84a', detail: '#2c3542', kind: 'continuousminer', proportions: 'Low underground mining machine on crawler tracks: one wide rotating drum studded with picks biting a black coal face at the front, gathering arms and a conveyor boom trailing behind, canopied operator cab and roof bolts (symbol only, no text).' },
+  'terminal tractor': { aliases: ['terminal tractor', 'yard hostler', 'yard tractor', 'shunt truck'], body: '#e8a83c', accent: '#4379c8', detail: '#2c3542', kind: 'terminaltractor', proportions: 'Short yard hostler: tall cab at the front with a rear sliding door and steps, low chassis behind it carrying one round fifth-wheel coupling plate over the rear axle, big rear tyres and smaller front tyres, exhaust stack and beacon (symbol only, no text).' },
+  'bucket chain excavator': { aliases: ['bucket chain excavator', 'bucket-chain excavator', 'chain excavator'], body: '#c84b54', accent: '#e8c84a', detail: '#2c3542', kind: 'bucketchain', proportions: 'Mining excavator on crawler tracks: rotating house and counterweight, one long ladder boom angled down carrying an endless chain loop of toothed buckets biting the bench, spoil conveyor along the boom (symbol only, no text).' },
+  'rubber-tyred gantry crane': { aliases: ['rubber-tyred gantry crane', 'rubber tyred gantry crane', 'rubber-tired gantry crane', 'rtg crane'], body: '#c84b54', accent: '#e8a83c', detail: '#2c3542', kind: 'rtgcrane', proportions: 'Wide portal gantry on rubber-tyred bogies spanning a stack of ribbed shipping containers, one long top girder with a travelling trolley and spreader, operator cab hanging from the trolley (symbol only, no text).' },
+  'rope shovel': { aliases: ['rope shovel', 'electric rope shovel', 'mining shovel'], body: '#d9763a', accent: '#e8c84a', detail: '#2c3542', kind: 'ropeshovel', proportions: 'Mining rope shovel on crawler tracks: rotating house and counterweight, one lattice boom, a rigid dipper stick reaching forward to a huge open toothed bucket, hoist rope from boom tip to bucket (symbol only, no text).' },
+  'reach stacker': { aliases: ['reach stacker', 'container handler'], body: '#398f91', accent: '#e8a83c', detail: '#2c3542', kind: 'reachstacker', proportions: 'Heavy container handler on four enormous tyres: side cab, counterweight rear, one telescopic boom reaching forward to a spreader gripping a ribbed shipping container (symbol only, no text).' },
+  'bucket-wheel excavator': { aliases: ['bucket-wheel excavator', 'bucket wheel excavator'], body: '#d9763a', accent: '#353d4d', detail: '#2c3542', kind: 'bucketwheel', proportions: 'Mining giant on crawler tracks: rotating house and counterweight, one long boom ending in an enormous wheel ringed with toothed buckets, conveyor along the boom (symbol only, no text).' },
+  'crawler crane': { aliases: ['crawler crane', 'lattice boom crane'], body: '#d9763a', accent: '#353d4d', detail: '#2c3542', kind: 'crawlercrane', proportions: 'Rotating cab and counterweight on two wide crawler tracks, one long lattice boom angled up with pendant cables to a gantry mast, hoist cable and hook lifting a crate — no tyres, no outriggers (symbol only, no text).' },
+  'suction dredger': { aliases: ['suction dredger', 'cutter suction dredger', 'dredger'], body: '#398f91', accent: '#e8a83c', detail: '#2c3542', kind: 'suctiondredger', proportions: 'Work boat hull on the water: cabin and A-frame amidships, one long suction ladder pipe angled down into the water to a cutter head, a discharge pipe arcing spoil ashore, a spud pole planted through the stern (symbol only, no text).' },
   'combine harvester': { aliases: ['combine harvester', 'harvester machine'], body: '#4d9161', accent: '#e8c84a', detail: '#353d4d', kind: 'combineharvester', proportions: 'Enormous harvester: glass cab high at the front, grain tank behind it, one long unloading auger pipe angled out over the side, a wide cutter header with a spinning reel and teeth low at the front, huge front wheel and small rear wheel, wheat stubble and a grain stream (symbol only, no text).' },
   'jet ski': { aliases: ['jet ski', 'jetski', 'personal watercraft'], body: '#4379c8', accent: '#e8a83c', detail: '#2c3542', kind: 'jetski', proportions: 'Low pointed hull riding on water with a bow splash and wake, stepped seat, handlebar on a steering column, jet spray bursting from the stern (symbol only, no text).' },
   'motor grader': { aliases: ['motor grader', 'road grader', 'grader'], body: '#e8a83c', accent: '#4379c8', detail: '#353d4d', kind: 'motorgrader', proportions: 'Very long frame: front wheels on a leaning axle, one enormous angled moldboard blade slung under the middle grading gravel, glass cab over tandem rear wheels, ripper at the back, exhaust stack and beacon (symbol only, no text).' },
@@ -524,6 +797,9 @@ export function vectorForgeBrainSubject(prompt: string): { subject: string; fami
     // own part, not a second subject (round 7).
     if (found.subject === 'excavator' && e.subject === 'bucket') return false;
     if (found.subject === 'garbage truck' && e.subject === 'bucket') return false;
+    // "cherry picker basket raised": the basket is the picker's
+    // own part, not a second subject (round 21).
+    if (found.subject === 'cherry picker' && e.subject === 'basket') return false;
     // "pelican with a fish in its pouch": the fish is cargo, not a
     // second subject (round 9).
     const m = e.rx.exec(prompt);
@@ -533,7 +809,10 @@ export function vectorForgeBrainSubject(prompt: string): { subject: string; fami
   const rest = prompt.replace(found.rx, '').replace(/\bfish\b[^.]*\bpouch\b|\bpouch\b[^.]*\bfish\b/i, '');
   // Round 14: "tow truck towing a car" — the car is the cargo
   // on the hook, not a second subject (like the pelican's fish).
-  const rest2 = found.subject === 'tow truck' ? rest.replace(/\b(towing|lifting|hooking)\s+(a\s+|the\s+)?(broken[- ]down\s+)?car\b/i, '') : rest;
+  const rest2 = (found.subject === 'tow truck' ? rest.replace(/\b(towing|lifting|hooking)\s+(a\s+|the\s+)?(broken[- ]down\s+)?car\b/i, '') : rest)
+    // Round 26: "coral bow" is the sixteenth accessory colour,
+    // not the 105 coral subject beside the brain subject.
+    .replace(/\bcoral\s+(bow|glasses|sunglasses|scarf|necklace|collar|hat|cap|bandana|ribbon)\b/i, '');
   if (PLANNER_SUBJECT_WORDS.test(rest2)) return null;
   return { subject: found.subject, family: found.family };
 }
@@ -557,7 +836,11 @@ export function vectorForgeBrainSubjectMatches(prompt: string): { subject: strin
     if (kept.some(k => k.subject === hit.subject)) continue;
     kept.push(hit);
   }
-  return kept.sort((a, b) => a.at - b.at);
+  // Round 21: a cherry picker's basket is its own part, never a
+  // second staged basket beside it.
+  const staged = kept.some(k => k.subject === 'cherry picker')
+    ? kept.filter(k => k.subject !== 'basket') : kept;
+  return staged.sort((a, b) => a.at - b.at);
 }
 
 function readPose(prompt: string, family: BrainFamily, subject = ''): BrainPose {
@@ -611,6 +894,110 @@ function readPose(prompt: string, family: BrainFamily, subject = ''): BrainPose 
   if (/\b(pumping|pouring concrete|concrete pouring|boom raised)\b/.test(p) && subject === 'concrete pump') return 'pumping';
   if (/\b(bumping|crashing|bumped|colliding)\b/.test(p) && subject === 'bumper car') return 'bumping';
   if (/\b(drifting|floating past)\b/.test(p) && subject === 'leafy seadragon') return 'drifting';
+  // Round 27 poses: each is the picture, subject-guarded.
+  if (/\b(tail raised|raised tail|tail up|bushy tail raised)\b/.test(p) && subject === 'tayra') return 'alert';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === 'oncilla') return 'prowling';
+  // Round 29 poses: each is the picture, subject-guarded.
+  if (/\b(tail raised|raised tail|tail up|bushy tail raised)\b/.test(p) && subject === 'olingo') return 'alert';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === 'pampas cat') return 'prowling';
+  if (/\b(fifth[- ]wheel raised|raised fifth[- ]wheel|fifth[- ]wheel up)\b/.test(p) && subject === 'terminal tractor') return 'raised';
+  if (/\b(digging|digging into the bench|chain digging)\b/.test(p) && subject === 'bucket chain excavator') return 'digging';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && subject === 'xalam') return 'playing';
+  if (/\b(playing|being played|music playing|thumb plucking)\b/.test(p) && subject === 'sansa') return 'playing';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && subject === 'akonting') return 'playing';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && subject === 'kundi') return 'playing';
+  if (/\b(container raised|raised container|lifting (a |the )?container)\b/.test(p) && subject === 'mobile harbour crane') return 'raised';
+  if (/\b(cutting|cutting coal|drum cutting|digging)\b/.test(p) && subject === 'continuous miner') return 'digging';
+  if (/\b(tail raised|raised tail|tail up)\b/.test(p) && subject === 'ringtail') return 'alert';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === "geoffroy's cat") return 'prowling';
+  // Round 30 poses: each is the picture, subject-guarded.
+  if (/\b(tail raised|raised tail|tail up)\b/.test(p) && subject === 'andean mountain cat') return 'alert';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === 'fishing cat') return 'prowling';
+  if (/\b(container raised|raised container|lifting (a |the )?container)\b/.test(p) && subject === 'ship-to-shore crane') return 'raised';
+  if (/\b(cutting|cutting coal|drum cutting|digging)\b/.test(p) && subject === 'longwall shearer') return 'digging';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && subject === 'bolon') return 'playing';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && subject === 'seperewa') return 'playing';
+  // Round 31 poses: each is the picture, subject-guarded.
+  if (/\b(tail raised|raised tail|tail up)\b/.test(p) && subject === 'rusty-spotted cat') return 'alert';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === 'flat-headed cat') return 'prowling';
+  if (/\b(container raised|raised container|lifting (a |the )?container)\b/.test(p) && subject === 'empty container handler') return 'raised';
+  if (/\b(cutting|cutting rock|head cutting|digging)\b/.test(p) && subject === 'roadheader') return 'digging';
+  if (/\b(playing|being played|music playing|thumb plucking)\b/.test(p) && subject === 'likembe') return 'playing';
+  if (/\b(playing|being played|music playing|bow playing|bowing)\b/.test(p) && subject === 'soku') return 'playing';
+  // Round 32 poses: each is the picture, subject-guarded.
+  if (/\b(tail raised|raised tail|tail up)\b/.test(p) && subject === 'marbled cat') return 'alert';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === 'bay cat') return 'prowling';
+  if (/\b(container raised|raised container|lifting (a |the )?container)\b/.test(p) && subject === 'laden container handler') return 'raised';
+  if (/\b(cutting|boring|cutting rock|head cutting|digging)\b/.test(p) && subject === 'tunnel boring machine') return 'digging';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && subject === 'krar') return 'playing';
+  if (/\b(playing|being played|music playing|bow playing|bowing)\b/.test(p) && subject === 'masenqo') return 'playing';
+  // Round 28 poses: each is the picture, subject-guarded.
+  if (/\b(tail raised|raised tail|tail up|bushy tail raised)\b/.test(p) && subject === 'olinguito') return 'alert';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === 'kodkod') return 'prowling';
+  if (/\b(container raised|raised container|lifting (a |the )?container)\b/.test(p) && subject === 'rubber-tyred gantry crane') return 'raised';
+  if (/\b(digging|digging into the bench|bucket digging)\b/.test(p) && subject === 'rope shovel') return 'digging';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && subject === 'ngoni') return 'playing';
+  if (/\b(playing|being played|music playing|thumb plucking)\b/.test(p) && subject === 'mbira') return 'playing';
+  // Round 26 poses: each is the picture, subject-guarded.
+  if (/\b(tail curling|curling (its|the) tail|tail curled|prehensile tail curling)\b/.test(p) && subject === 'kinkajou') return 'curled';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === 'jaguarundi') return 'prowling';
+  if (/\b(container raised|raised container|lifting (a |the )?container)\b/.test(p) && subject === 'straddle carrier') return 'raised';
+  if (/\b(digging|dragging (its|the) bucket|bucket dragging)\b/.test(p) && subject === 'dragline excavator') return 'digging';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && subject === 'kora') return 'playing';
+  if (/\b(playing|being played|music playing|mallet striking|mallets striking)\b/.test(p) && subject === 'balafon') return 'playing';
+  // Round 25 poses: each is the picture, subject-guarded.
+  if (/\b(tail raised|raised tail|tail up)\b/.test(p) && subject === 'genet') return 'alert';
+  if (/\b(prowling|prowls|stalking low|low stalk)\b/.test(p) && subject === 'ocelot') return 'prowling';
+  if (/\b(spoil spraying|spraying spoil|spoil spray)\b/.test(p) && subject === 'suction dredger') return 'spraying';
+  if (/\b(slap|slapping|hand slap)\b/.test(p) && subject === 'conga') return 'playing';
+  if (/\b(playing|being played|music playing)\b/.test(p) && (subject === 'berimbau' || subject === 'geomungo')) return 'playing';
+  if (/\b(container raised|raised container|lifting (a |the )?container)\b/.test(p) && subject === 'reach stacker') return 'raised';
+  if (/\b(digging|wheel turning|rotating)\b/.test(p) && subject === 'bucket-wheel excavator') return 'digging';
+  // Round 24 poses: each is the picture, subject-guarded.
+  if (/\b(crest raised|raised crest|crest up|dorsal crest raised)\b/.test(p) && subject === 'civet') return 'alert';
+  if (/\b(climbing|climbing a (tree|branch)|up a tree)\b/.test(p) && subject === 'margay') return 'climbing';
+  if (/\b(wand spraying|spraying (with )?(the )?wand|spray wand)\b/.test(p) && subject === 'hydro excavator') return 'spraying';
+  if (/\b(hook lowering|lowering (the )?hook|hook (going )?down)\b/.test(p) && (subject === 'rough-terrain crane' || subject === 'crawler crane')) return 'lowering';
+  if (/\b(plucking|plucking the strings)\b/.test(p) && (subject === 'koto' || subject === 'gayageum')) return 'playing';
+  if (/\b(bass slap|bass tone|slapping the bass)\b/.test(p) && (subject === 'djembe' || subject === 'conga')) return 'playing';
+  if (/\b(playing|being played|music playing|hand slapping|slapping)\b/.test(p) && (subject === 'conga' || subject === 'gayageum')) return 'playing';
+  if (/\b(digging|spraying|dredging|suction dredging)\b/.test(p) && subject === 'suction dredger') return 'digging';
+  if (/\b(boom raised|raised boom|lifting|lifting a crate|hook lifting)\b/.test(p) && subject === 'crawler crane') return 'raised';
+  // Round 23 poses: each is the picture, subject-guarded.
+  if (/\b(tail curling|curling (its|the) tail|tail curled)\b/.test(p) && subject === 'fossa') return 'curled';
+  if (/\b(sniffing|sniffing the ground|nose down sniffing)\b/.test(p) && subject === 'fossa') return 'probing';
+  if (/\b(ears erect|erect ears|ears up|ears pricked)\b/.test(p) && subject === 'caracal') return 'alert';
+  if (/\b(bachi striking|striking with (a |the )?bachi|bachi hitting)\b/.test(p) && subject === 'shamisen') return 'playing';
+  if (/\b(hand slapping|slapping|hands slapping)\b/.test(p) && (subject === 'cajon' || subject === 'djembe')) return 'playing';
+  if (/\b(playing|being played|music playing|plucking)\b/.test(p) && (subject === 'koto' || subject === 'djembe')) return 'playing';
+  if (/\b(spraying|water spraying)\b/.test(p) && subject === 'hydro excavator') return 'spraying'; // round 24
+  if (/\b(digging|hydro digging)\b/.test(p) && subject === 'hydro excavator') return 'digging';
+  if (/\b(boom raised|raised boom|lifting|lifting a crate|hook lifting)\b/.test(p) && subject === 'rough-terrain crane') return 'raised';
+  // Round 22 poses: each is the picture, subject-guarded.
+  if (/\b(tail curling|curling (its|the) tail|tail curled|prehensile tail curling)\b/.test(p) && subject === 'binturong') return 'curled';
+  if (/\b(ear swivelling|ear swiveling|swivelling (its|the) ears|swiveling (its|the) ears|ears swivelling|ears swiveling)\b/.test(p) && subject === 'serval') return 'alert';
+  if (/\b(spraying|spraying water|water spraying)\b/.test(p) && subject === 'water truck') return 'spraying';
+  if (/\b(platform rising|rising platform|platform raised|lift rising)\b/.test(p) && subject === 'scissor lift') return 'raised';
+  if (/\b(bow playing|playing with (a |the )?bow|bow moving)\b/.test(p) && subject === 'erhu') return 'playing';
+  if (/\b(mallet striking|mallets striking|striking the pan|mallet hitting)\b/.test(p) && subject === 'steelpan') return 'playing';
+  if (/\b(boom raised|raised boom|boom up|lifting (a |the )?pallet|pallet raised)\b/.test(p) && subject === 'telehandler') return 'raised';
+  if (/\b(hose lowering|lowering (the )?hose|sucking|vacuuming)\b/.test(p) && subject === 'vacuum truck') return 'lowering';
+  if (/\b(playing|being played|music playing|strumming)\b/.test(p) && (subject === 'shamisen' || subject === 'cajon')) return 'playing';
+  // Round 21 poses: each is the picture, subject-guarded.
+  if (/\b(trunk sniffing|sniffing with its trunk|sniffing the air|trunk raised sniffing)\b/.test(p) && subject === 'tapir') return 'probing';
+  if (/\b(ear listening|listening with its ears|ears listening|listening hard)\b/.test(p) && subject === 'fennec fox') return 'alert';
+  if (/\b(brush spinning|brushes spinning|spinning brushes|brushes turning)\b/.test(p) && subject === 'road sweeper') return 'rotating';
+  if (/\b(basket raised|raised basket|basket up|basket lifted)\b/.test(p) && subject === 'cherry picker') return 'raised';
+  if (/\b(hammer striking|hammers striking|striking the strings|hammering)\b/.test(p) && subject === 'dulcimer') return 'playing';
+  if (/\b(thumb plucking|plucking with its thumbs|thumbs plucking|plucking the tines)\b/.test(p) && subject === 'kalimba') return 'playing';
+  if (/\b(playing|being played|music playing)\b/.test(p) && (subject === 'erhu' || subject === 'steelpan' || subject === 'dulcimer' || subject === 'kalimba')) return 'playing';
+  // Round 20 poses: each is the picture, subject-guarded.
+  if (/\b(neck stretching|stretching (its|his|her) neck|neck stretched|reaching for leaves)\b/.test(p) && subject === 'okapi') return 'stretched';
+  if (/\b(blade lowered|lowering (its|the) blade|blade down|blade on the snow)\b/.test(p) && subject === 'snow groomer') return 'lowering';
+  if (/\b(skirt inflating|inflating (its|the) skirt|skirt inflated|inflating)\b/.test(p) && subject === 'hovercraft') return 'inflating';
+  if (/\b(grain pouring|pouring grain|grain flowing)\b/.test(p) && subject === 'grain silo') return 'pouring';
+  if (/\b(crank turning|turning the crank|crank spinning)\b/.test(p) && subject === 'hurdy-gurdy') return 'rotating';
+  if (/\b(jumping|leaping|hopping)\b/.test(p) && subject === 'mudskipper') return 'jumping';
   // Round 19 poses: each is the picture, subject-guarded.
   if (/\b(auger raised|raised auger|auger up|unloading auger raised)\b/.test(p) && subject === 'combine harvester') return 'raised';
   if (/\b(bellows pressed|pressed bellows|bellows closed|bellows squeezed|squeezed shut)\b/.test(p) && subject === 'concertina') return 'pressed';
@@ -682,7 +1069,13 @@ function readAccessories(prompt: string): string[] {
   ];
   const hits: { at: number; name: string }[] = [];
   for (const [word, name] of forms) {
-    const m = new RegExp('\\b' + word + '\\b').exec(p);
+    // Round 22: "erhu bow playing" — that bow is the instrument's
+    // bow, never a hair bow; a later real bow still counts.
+    let m: RegExpExecArray | null = null;
+    for (const hit of p.matchAll(new RegExp('\\b' + word + '\\b', 'g'))) {
+      if (name === 'bow' && /^ (playing|moving)\b/.test(p.slice(hit.index + word.length))) continue;
+      m = hit; break;
+    }
     if (m && !hits.some(h => h.name === name)) hits.push({ at: m.index, name });
   }
   return hits.sort((a, b) => a.at - b.at).slice(0, 4).map(h => h.name); // round 12: four accessories
@@ -694,7 +1087,10 @@ function readAccessory(prompt: string): string | undefined {
   const plural: Record<string, string> = { scarves: 'scarf', bows: 'bow', collars: 'collar', bandanas: 'bandana', necklaces: 'necklace' };
   for (const [word, singular] of Object.entries(plural))
     if (new RegExp('\\b' + word + '\\b').test(p)) return singular;
-  return ACCESSORIES.find(a => new RegExp('\\b' + a + '\\b').test(p));
+  // Round 22: instrument bow ("bow playing") is not an accessory.
+  return ACCESSORIES.find(a => a === 'bow'
+    ? [...p.matchAll(/\bbow\b/g)].some(m => !/^ (playing|moving)\b/.test(p.slice(m.index! + 3)))
+    : new RegExp('\\b' + a + '\\b').test(p));
 }
 function readColors(prompt: string): string[] {
   // Colours in prompt order: first named is the body, second the accent.
@@ -728,7 +1124,12 @@ export function planVectorForgeBrain(prompt: string): VectorForgeBrainPlan {
   // position — "red bow and blue glasses" draws a red bow AND blue
   // glasses (before, only the first colour survived as accent).
   const accessoryColors: (string | null)[] = accessories.map(acc => {
-    const at = prompt.toLowerCase().indexOf(acc);
+    // Round 22: skip the instrument bow in "bow playing" so the
+    // real bow keeps its own colour.
+    const lower = prompt.toLowerCase();
+    let at = lower.indexOf(acc);
+    while (acc === 'bow' && at >= 0 && /^ (playing|moving)\b/.test(lower.slice(at + 3)))
+      at = lower.indexOf(acc, at + 3);
     if (at < 0) return null;
     const before = prompt.toLowerCase().slice(Math.max(0, at - 26), at);
     const near = readColors(before.split(/\s+/).slice(-3).join(' '));
@@ -888,9 +1289,10 @@ function drawQuadruped(c: BrainCanvas, spec: QuadrupedSpec) {
   const bodyL = spec.len * 1000, bodyD = spec.depth * 1000;
   const legL = spec.leg * 1000;
   const groundY = pronking ? GROUND - 170 : jumping ? GROUND - 90 : GROUND;
-  const bodyCx = 460, bodyCy = sleeping ? groundY - bodyD * 0.42
+  const prowling = pose === 'prowling'; // round 25: ocelot belly low
+  const bodyCx = 460, bodyCy = (sleeping ? groundY - bodyD * 0.42
     : sitting ? groundY - legL * 0.30 - bodyD * 0.58
-    : groundY - legL - bodyD * 0.42;
+    : groundY - legL - bodyD * 0.42) + (prowling ? 46 : 0);
   const tilt = pronking ? -6 : running ? -26 : jumping ? -40 : sitting ? -150 : kneeling ? 64 : 0;
   const bx = (t: number) => bodyCx + (t - 0.5) * bodyL;
   const by = (t: number, v: number) => bodyCy + v * bodyD + tilt * (t - 0.5);
@@ -898,8 +1300,9 @@ function drawQuadruped(c: BrainCanvas, spec: QuadrupedSpec) {
 
   const headR = spec.head * 500;
   const neckX = bx(0.94), neckY = by(0.94, -0.18) - spec.neck * 420;
-  const headCx = sleeping ? bx(1.02) : neckX + headR * 0.72;
-  const headCy = sleeping ? groundY - headR * 0.72 : kneeling ? groundY - legL * 0.52 : neckY - headR * 0.42 - (plan.subject === 'alpaca' ? 86 : 0); // round 13 eye: alpaca neck must read long
+  const okapiStretch = plan.subject === 'okapi' && pose === 'stretched';
+  const headCx = sleeping ? bx(1.02) : neckX + headR * 0.72 + (okapiStretch ? 52 : 0);
+  const headCy = sleeping ? groundY - headR * 0.72 : kneeling ? groundY - legL * 0.52 : neckY - headR * 0.42 + (prowling ? 38 : 0) - (plan.subject === 'alpaca' ? 86 : plan.subject === 'okapi' ? 46 : 0) - (okapiStretch ? 72 : 0); // round 13/20 eye: alpaca/okapi necks must read long
 
   // Tail first (behind body), species-shaped.
   if (plan.subject !== 'numbat') drawTail(c, spec, bx(0.02), by(0.02, -0.28), plan.mood === 'happy' || running); // round 18: numbat plume replaces the generic tail (two tails read fox)
@@ -1007,6 +1410,17 @@ function drawQuadruped(c: BrainCanvas, spec: QuadrupedSpec) {
         c.oval('markings', 'Markings / flying dirt', pawX + dx, groundY + dy, rr, rr * 0.8, '#6e5138');
       c.line('markings', 'Markings / dirt streak', [[pawX - 40, groundY - 110], [pawX - 200, groundY - 190]], '#8a6a4a', 9);
       if (plan.subject === 'echidna') {
+        // Round 20: the soil mound is BIGGER — a tall spoil heap
+        // fanning behind the claws, burrow shadow redrawn over it.
+        c.shape('markings', 'Markings / soil mound', [
+          [pawX - 190, groundY], [pawX - 40, groundY - 178], [pawX + 110, groundY - 150],
+          [pawX + 220, groundY - 70], [pawX + 260, groundY],
+        ], '#7a5a36');
+        c.shape('markings', 'Markings / soil mound shade', [
+          [pawX - 40, groundY - 178], [pawX + 110, groundY - 150], [pawX + 220, groundY - 70], [pawX + 60, groundY - 40],
+        ], '#5f452a', 0.9, 0.7);
+        for (const [dx, dy, rr] of [[-150, -70, 22], [-90, -130, 18], [30, -160, 16], [150, -110, 15]] as [number, number, number][])
+          c.oval('markings', 'Markings / soil clod', pawX + dx, groundY + dy, rr, rr * 0.78, '#8a6a4a');
         // Round 19 digging deeper: second deep mouth shadow, claw
         // rakes on the lip, spoil fan behind the spines.
         c.oval('markings', 'Markings / deep burrow shadow', pawX + 168, groundY - 36, 48, 32, '#241a12');
@@ -1068,9 +1482,466 @@ function drawQuadruped(c: BrainCanvas, spec: QuadrupedSpec) {
         c.line('near-legs', 'Near legs / stocking band', [[fx - 26, groundY - 132 + i * 42], [fx + 26, groundY - 126 + i * 42]], pal.detail, 11);
       c.oval('near-legs', 'Near legs / hoof', fx + 6, groundY - 12, 34, 16, pal.detail);
     }
+    // Round 20: one long neck joining body to the raised narrow
+    // head (round 19's head sat close and round, bear-like);
+    // stretching reaches higher still, to a leafy branch.
+    c.limb('body', 'Body / neck', [[bx(0.82), by(0.82, -0.20)], [headCx - headR * 0.62, (by(0.82, -0.20) + headCy) / 2], [headCx - headR * 0.48, headCy + headR * 0.46]], [104, 88, 70], pal.body);
+    c.limb('markings', 'Markings / neck mane', [[bx(0.80), by(0.80, -0.34)], [headCx - headR * 0.78, headCy + headR * 0.10]], [30, 20], pal.detail);
+    if (okapiStretch) {
+      c.limb('markings', 'Markings / leaf branch', [[headCx + headR * 2.5, headCy - headR * 1.7], [headCx + headR * 1.35, headCy - headR * 0.55]], [20, 13], '#5a4230');
+      for (const [dx, dy, rr] of [[1.55, -0.95, 34], [1.95, -1.25, 40], [2.35, -1.05, 34], [1.75, -0.55, 28]] as [number, number, number][])
+        c.oval('markings', 'Markings / leaf', headCx + dx * headR, headCy + dy * headR, rr, rr * 0.62, '#4d9161');
+      c.line('markings', 'Markings / stretch arc', [[bx(0.86), by(0.86, -0.62)], [headCx - headR * 0.4, headCy - headR * 1.15], [headCx + headR * 0.9, headCy - headR * 0.9]], '#7fc4d8', 9);
+    }
     for (const gx of [84, 896]) {
       c.limb('markings', 'Markings / fern', [[gx, GROUND], [gx + 20, GROUND - 130], [gx + 52, GROUND - 180]], [16, 12, 7], '#2e5d38');
       c.limb('markings', 'Markings / fern', [[gx + 44, GROUND], [gx + 30, GROUND - 104]], [13, 7], '#4d9161');
+    }
+  }
+  if (plan.subject === 'tapir' && !sleeping) {
+    // Round 20: the pale saddle blanket IS the Malayan tapir.
+    c.shape('markings', 'Markings / saddle blanket', [
+      [bx(0.24), by(0.24, -0.46)], [bx(0.58), by(0.58, -0.52)], [bx(0.76), by(0.76, -0.34)],
+      [bx(0.74), by(0.74, 0.40)], [bx(0.36), by(0.36, 0.46)], [bx(0.24), by(0.24, 0.10)],
+    ], '#e8e2d4');
+    for (const fx of [bx(0.13), bx(0.84)]) for (let t = 0; t < 3; t++)
+      c.line('near-legs', 'Near legs / pale toe', [[fx + 14 + t * 15, groundY - 20], [fx + 40 + t * 15, groundY - 8]], '#e8e2d4', 9);
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'fennec fox' && !sleeping) {
+    // Sand dune + dry grass: the desert is part of the subject.
+    c.oval('markings', 'Markings / sand dune', 500, GROUND + 26, 470, 54, '#e8d3a0', 0.9);
+    c.oval('tail', 'Tail / dark tip', bx(-0.44), by(0.02, 0.12), 46, 34, pal.detail, 0.9);
+    for (const gx of [110, 170, 830, 890])
+      c.limb('markings', 'Markings / dry grass', [[gx, GROUND], [gx + 18, GROUND - 84]], [13, 7], '#c9a84e');
+  }
+  if (plan.subject === 'binturong' && !sleeping) {
+    // Round 21: coarse grizzled shag over the dark body + the
+    // long prehensile tail curling at the tip, jungle leaves.
+    for (let i = 0; i < 9; i++)
+      c.line('markings', 'Markings / shag stroke', [[bx(0.08 + i * 0.10), by(0.08 + i * 0.10, -0.34)], [bx(0.13 + i * 0.10), by(0.13 + i * 0.10, -0.10)]], '#8a7a68', 8);
+    for (let i = 0; i < 6; i++)
+      c.line('markings', 'Markings / shag stroke', [[bx(0.14 + i * 0.13), by(0.14 + i * 0.13, 0.06)], [bx(0.19 + i * 0.13), by(0.19 + i * 0.13, 0.30)]], '#6e625a', 7);
+    c.limb('tail', 'Tail / prehensile curl', [[bx(-0.10), by(0.02, -0.02)], [bx(-0.28), by(0.02, -0.52)], [bx(-0.14), by(0.02, -0.86)]], [52, 42, 26], pal.body); // round 21 eye-fix: curl rooted in the tail, not floating
+    if (plan.pose === 'curled') {
+      // Round 22 tail curling: the tip wraps a full tight spiral
+      // around a branch stub — the prehensile grip IS the pose.
+      c.limb('markings', 'Markings / branch stub', [[bx(-0.34), by(0.02, -1.06)], [bx(-0.02), by(0.02, -0.94)]], [30, 24], '#5a4230');
+      const spiral: Pt[] = [];
+      for (let i = 0; i <= 22; i++) {
+        const a = (i / 22) * Math.PI * 3.4, rr = 60 - (i / 22) * 36;
+        spiral.push([bx(-0.16) + Math.cos(a) * rr, by(0.02, -0.98) + Math.sin(a) * rr * 0.82]);
+      }
+      c.line('tail', 'Tail / curling spiral', spiral, pal.body, 26);
+      c.line('tail', 'Tail / curling spiral shade', spiral.slice(8), pal.shade, 16);
+      for (const [dx, dy, rr] of [[-0.40, -1.22, 34], [-0.08, -1.30, 38], [0.16, -1.16, 30]] as [number, number, number][])
+        c.oval('markings', 'Markings / leaf', bx(dx), by(0.02, dy), rr, rr * 0.62, '#4d9161');
+    }
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'serval' && !sleeping) {
+    // Round 21: neck stripes where spots merge + tall savanna
+    // grass the long legs rise out of.
+    for (let i = 0; i < 3; i++)
+      c.line('markings', 'Markings / neck stripe', [[bx(0.80 + i * 0.06), by(0.80 + i * 0.06, -0.42)], [bx(0.83 + i * 0.06), by(0.83 + i * 0.06, 0.10)]], pal.detail, 12);
+    // Denser small spots over flank and legs (generic spots alone
+    // read as three big blobs at thumbnail size).
+    for (const [t, v, rr] of [[0.16, -0.28, 15], [0.30, -0.38, 13], [0.44, -0.24, 16], [0.58, -0.36, 13], [0.70, -0.20, 14], [0.24, 0.02, 12], [0.50, 0.06, 12], [0.66, 0.08, 11]] as [number, number, number][])
+      c.oval('markings', 'Markings / serval spot', bx(t), by(t, v), rr, rr * 0.82, pal.detail, 0.92);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.30, 0.58, 0.84])
+      c.oval('near-legs', 'Near legs / leg spot', fx, groundY - legL * fy, 11, 9, pal.detail, 0.9);
+    for (const gx of [96, 150, 830, 892]) {
+      c.limb('markings', 'Markings / tall grass', [[gx, GROUND], [gx + 20, GROUND - 170], [gx + 48, GROUND - 250]], [15, 10, 6], '#c9a84e');
+      c.limb('markings', 'Markings / tall grass', [[gx + 36, GROUND], [gx + 28, GROUND - 140]], [12, 6], '#a8b86a');
+    }
+  }
+  if (plan.subject === 'fossa' && !sleeping) {
+    // Round 22: sleek forest body, clawed feet, jungle leaves.
+    for (let i = 0; i < 6; i++)
+      c.line('markings', 'Markings / sleek fur stroke', [[bx(0.12 + i * 0.13), by(0.12 + i * 0.13, -0.32)], [bx(0.20 + i * 0.13), by(0.20 + i * 0.13, -0.14)]], pal.shade, 7);
+    for (const fx of [bx(0.13), bx(0.84)]) for (let i = 0; i < 3; i++)
+      c.shape('near-legs', 'Near legs / claw', [
+        [fx + 24 + i * 16, groundY - 26], [fx + 74 + i * 18, groundY - 6], [fx + 36 + i * 16, groundY - 2],
+      ], '#e8dcc0');
+    if (plan.pose === 'probing') {
+      // Round 23 sniffing: scent arcs rising from the ground to
+      // the nose, scent dots along the trail it is reading.
+      // Round 24: arcs pulled left and down, clear of the right
+      // jungle leaf they merged with in round 23.
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / sniff arc', [[bx(1.00) + i * 28, groundY - 40 - i * 46], [bx(1.07) + i * 26, groundY - 88 - i * 48], [bx(1.00) + i * 22, groundY - 128 - i * 44]], '#7fc4d8', 8);
+      for (const [dx, dy, rr] of [[0, -16, 11], [46, -26, 9], [90, -14, 10], [128, -28, 8]] as [number, number, number][])
+        c.oval('markings', 'Markings / scent dot', bx(0.98) + dx, groundY + dy, rr, rr * 0.75, '#cf7299', 0.9);
+    }
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'civet' && !sleeping) {
+    // Round 23: black flank spots merging to neck bands + the
+    // erectile dorsal crest — the civet signal.
+    for (const [t, v, rr] of [[0.14, -0.30, 17], [0.28, -0.12, 15], [0.40, -0.34, 16], [0.52, -0.08, 14], [0.62, -0.30, 15], [0.20, 0.12, 13], [0.46, 0.16, 12], [0.68, 0.02, 12]] as [number, number, number][])
+      c.oval('markings', 'Markings / civet spot', bx(t), by(t, v), rr, rr * 0.82, pal.detail, 0.92);
+    for (let i = 0; i < 3; i++)
+      c.line('markings', 'Markings / neck band', [[bx(0.78 + i * 0.07), by(0.78 + i * 0.07, -0.44)], [bx(0.80 + i * 0.07), by(0.80 + i * 0.07, 0.22)]], pal.detail, 15);
+    // Round 24 crest raised: spikes stand half again as tall
+    // with alert arcs over the back — the crest IS the pose.
+    const crestUp = plan.pose === 'alert';
+    for (let i = 0; i < 7; i++) {
+      const t = 0.16 + i * 0.11;
+      c.shape('markings', 'Markings / dorsal crest', [[bx(t), by(t, -0.48)], [bx(t + 0.04), by(t, crestUp ? -0.94 : -0.66)], [bx(t + 0.08), by(t, -0.48)]], pal.detail, 0.9, 0.85);
+    }
+    if (crestUp)
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / crest arc', [[bx(0.30 + i * 0.18), by(0.30 + i * 0.18, -1.06)], [bx(0.38 + i * 0.18), by(0.38 + i * 0.18, -1.24)], [bx(0.46 + i * 0.18), by(0.46 + i * 0.18, -1.06)]], '#7fc4d8', 8);
+    for (const fx of [bx(0.13), bx(0.84)])
+      c.shape('near-legs', 'Near legs / dark stocking', [[fx - 24, groundY - 96], [fx + 24, groundY - 96], [fx + 22, groundY - 6], [fx - 22, groundY - 6]], pal.detail, 0.9, 0.85);
+    for (const gx of [96, 150, 830, 892])
+      c.limb('markings', 'Markings / grass', [[gx, GROUND], [gx + 18, GROUND - 110]], [14, 7], '#4d9161');
+  }
+  if (plan.subject === 'margay' && !sleeping) {
+    // Round 24 climbing: one thick diagonal branch under the
+    // paws with claw marks and leaves — the climb IS the pose.
+    if (plan.pose === 'climbing') {
+      c.limb('markings', 'Markings / climbing branch', [[56, GROUND + 14], [360, groundY + 4], [700, groundY - 12], [950, groundY - 30]], [46, 42, 36, 28], '#6e5138'); // round 25: branch under the feet
+      c.limb('markings', 'Markings / branch shade', [[120, GROUND - 2], [420, groundY - 14], [780, groundY - 28]], [18, 15, 12], '#543d28');
+      for (const [cx2, cy2] of [[280, groundY - 22], [600, groundY - 34]] as [number, number][])
+        for (let i = 0; i < 3; i++)
+          c.line('markings', 'Markings / claw mark', [[cx2 + i * 22, cy2], [cx2 + 14 + i * 22, cy2 + 34]], '#e8dcc0', 7);
+      for (const [lx, ly] of [[120, groundY - 90], [900, groundY - 110], [800, groundY - 76]] as [number, number][])
+        c.oval('markings', 'Markings / leaf', lx, ly, 46, 26, '#4d9161');
+    }
+    // Round 23: leg rosettes + jungle leaves; the huge eyes and
+    // long ringed tail carry the rest of the signal.
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.36, 0.66])
+      c.oval('near-legs', 'Near legs / leg rosette', fx, groundY - legL * fy, 12, 10, pal.detail, 0.9);
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'genet' && !sleeping) {
+    // Round 24: spot rows under one dark dorsal stripe, leg
+    // spots, dry grass — never the civet's mask and bands.
+    c.line('markings', 'Markings / dorsal stripe', [[bx(0.06), by(0.06, -0.44)], [bx(0.50), by(0.50, -0.52)], [bx(0.92), by(0.92, -0.42)]], pal.detail, 13);
+    for (const [t, v, rr] of [[0.16, -0.22, 13], [0.30, -0.30, 12], [0.44, -0.20, 13], [0.58, -0.30, 12], [0.72, -0.20, 12], [0.22, 0.06, 11], [0.38, 0.10, 11], [0.54, 0.04, 11], [0.68, 0.10, 10], [0.82, -0.08, 10]] as [number, number, number][])
+      c.oval('markings', 'Markings / genet spot', bx(t), by(t, v), rr + 4, (rr + 4) * 0.82, pal.detail, 0.92);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.38, 0.68])
+      c.oval('near-legs', 'Near legs / leg spot', fx, groundY - legL * fy, 10, 8, pal.detail, 0.9);
+    for (const gx of [96, 150, 830, 892])
+      c.limb('markings', 'Markings / grass', [[gx, GROUND], [gx + 18, GROUND - 110]], [14, 7], '#4d9161');
+  }
+  if (plan.subject === 'ocelot' && !sleeping) {
+    // Round 24: elongated chain rosettes (dark rim, deeper
+    // centre) merging to neck stripes, jungle leaves.
+    // Round 25: rosettes LINK into chains — a dark chain line
+    // runs through elongated rosettes that touch nose-to-tail.
+    const chainTop: [number, number][] = [[0.14, -0.28], [0.30, -0.34], [0.46, -0.28], [0.62, -0.34], [0.76, -0.24]];
+    const chainLow: [number, number][] = [[0.22, 0.08], [0.40, 0.14], [0.58, 0.06], [0.74, 0.12]];
+    for (const chain of [chainTop, chainLow])
+      c.line('markings', 'Markings / chain link', chain.map(([t, v]) => [bx(t), by(t, v)] as Pt), pal.detail, 13);
+    for (const [t, v] of [...chainTop, ...chainLow]) {
+      c.oval('markings', 'Markings / chain rosette', bx(t), by(t, v), 54, 24, pal.detail, 0.94);
+      c.oval('markings', 'Markings / rosette centre', bx(t), by(t, v), 40, 13, '#e8b96a', 0.95);
+    }
+    if (plan.pose === 'prowling') {
+      // Round 25 prowling: one front paw reaching low ahead,
+      // quiet streaks behind — the stalk IS the pose.
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(0.98), groundY - 54], [bx(1.10), groundY - 22]], [40, 32, 26], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.13), groundY - 18, 34, 16, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.30) + i * 34], [bx(0.02) - 104 - i * 44, by(0.02, -0.30) + i * 34]], '#7fc4d8', 8);
+    }
+    for (let i = 0; i < 3; i++)
+      c.line('markings', 'Markings / neck stripe', [[bx(0.80 + i * 0.06), by(0.80 + i * 0.06, -0.40)], [bx(0.82 + i * 0.06), by(0.82 + i * 0.06, 0.18)]], pal.detail, 12);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.36, 0.66])
+      c.oval('near-legs', 'Near legs / leg rosette', fx, groundY - legL * fy, 12, 10, pal.detail, 0.9);
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'kinkajou' && !sleeping) {
+    // Round 26: dense fur marks over the golden body (round 25
+    // flank read as one plain slab) + gripping claws + leaves.
+    for (let i = 0; i < 8; i++)
+      c.line('markings', 'Markings / fur mark', [[bx(0.10 + i * 0.11), by(0.10 + i * 0.11, -0.36)], [bx(0.16 + i * 0.11), by(0.16 + i * 0.11, -0.14)]], '#a87a3a', 7);
+    for (let i = 0; i < 6; i++)
+      c.line('markings', 'Markings / fur mark', [[bx(0.16 + i * 0.13), by(0.16 + i * 0.13, 0.02)], [bx(0.22 + i * 0.13), by(0.22 + i * 0.13, 0.24)]], '#b98a48', 6);
+    for (const fx of [bx(0.13), bx(0.84)]) for (let i = 0; i < 3; i++)
+      c.shape('near-legs', 'Near legs / gripping claw', [
+        [fx + 20 + i * 15, groundY - 24], [fx + 66 + i * 16, groundY - 4], [fx + 32 + i * 15, groundY - 2],
+      ], '#e8dcc0');
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'jaguarundi' && !sleeping) {
+    // Round 25: plain coat — soft fur strokes only, NO spots;
+    // dry grass at the short legs.
+    for (let i = 0; i < 7; i++)
+      c.line('markings', 'Markings / plain fur stroke', [[bx(0.12 + i * 0.12), by(0.12 + i * 0.12, -0.32)], [bx(0.19 + i * 0.12), by(0.19 + i * 0.12, -0.12)]], '#b07a52', 6);
+    for (const gx of [96, 150, 830, 892])
+      c.limb('markings', 'Markings / dry grass', [[gx, GROUND], [gx + 18, GROUND - 110]], [14, 7], '#c9a84e');
+    if (plan.pose === 'prowling') {
+      // Round 26 prowling: belly low (generic), one front paw
+      // reaching low ahead, quiet streaks behind.
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(0.98), groundY - 50], [bx(1.10), groundY - 20]], [38, 30, 24], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.13), groundY - 16, 32, 15, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.28) + i * 32], [bx(0.02) - 100 - i * 44, by(0.02, -0.28) + i * 32]], '#7fc4d8', 8);
+    }
+  }
+  if (plan.subject === 'tayra' && !sleeping) {
+    // Round 26: pale throat patch + coarse dark fur strokes +
+    // gripping claws; the pale head carries the rest.
+    c.shape('markings', 'Markings / throat patch', [
+      [bx(0.78), by(0.78, -0.10)], [bx(0.97), by(0.97, 0.02)], [bx(0.92), by(0.92, 0.42)], [bx(0.76), by(0.76, 0.34)],
+    ], pal.accent, 0.95, 0.95);
+    for (let i = 0; i < 8; i++)
+      c.line('markings', 'Markings / fur stroke', [[bx(0.10 + i * 0.10), by(0.10 + i * 0.10, -0.34)], [bx(0.16 + i * 0.10), by(0.16 + i * 0.10, -0.12)]], '#5a4636', 7);
+    for (const fx of [bx(0.13), bx(0.84)]) for (let i = 0; i < 3; i++)
+      c.shape('near-legs', 'Near legs / gripping claw', [
+        [fx + 18 + i * 14, groundY - 22], [fx + 60 + i * 15, groundY - 4], [fx + 30 + i * 14, groundY - 2],
+      ], '#e8dcc0');
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'oncilla' && !sleeping) {
+    // Round 26: DENSE small rosettes (more, smaller than the
+    // margay's) + leg spots; big ears in the head block.
+    // Round 27: rosettes DENSER and SMALLER (round 26 read as
+    // ocelot-sized rings) — eighteen tight rings in three rows.
+    for (const [t, v] of [[0.10, -0.32], [0.24, -0.38], [0.38, -0.32], [0.52, -0.38], [0.66, -0.32], [0.80, -0.36], [0.17, -0.08], [0.31, -0.14], [0.45, -0.08], [0.59, -0.14], [0.73, -0.08], [0.86, -0.12], [0.14, 0.14], [0.30, 0.18], [0.46, 0.14], [0.62, 0.18], [0.78, 0.14], [0.90, 0.10]] as [number, number][]) {
+      c.oval('markings', 'Markings / dense rosette', bx(t), by(t, v), 21, 12, pal.detail, 0.94);
+      c.oval('markings', 'Markings / rosette centre', bx(t), by(t, v), 12, 6, '#e8b96a', 0.95);
+    }
+    if (plan.pose === 'prowling') {
+      // Round 27 prowling: one front paw reaching low ahead,
+      // quiet streaks behind — the tiny cat stalking.
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(0.98), groundY - 50], [bx(1.10), groundY - 20]], [36, 28, 22], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.13), groundY - 16, 30, 14, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.28) + i * 32], [bx(0.02) - 100 - i * 44, by(0.02, -0.28) + i * 32]], '#7fc4d8', 8);
+    }
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.36, 0.66])
+      c.oval('near-legs', 'Near legs / leg spot', fx, groundY - legL * fy, 10, 8, pal.detail, 0.9);
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'olinguito' && !sleeping) {
+    // Round 28: IRREGULAR wool — strokes of uneven length, angle
+    // and spacing (round 27 rows read as a ribbed sweater).
+    for (const [t, v, dx, dy, w] of [[0.06, -0.34, 0.05, 0.20, 8], [0.15, -0.42, 0.09, 0.16, 7], [0.24, -0.30, 0.04, 0.26, 9], [0.33, -0.40, 0.10, 0.14, 7], [0.44, -0.28, 0.05, 0.22, 8], [0.54, -0.38, 0.08, 0.18, 7], [0.64, -0.26, 0.04, 0.24, 9], [0.73, -0.36, 0.09, 0.15, 7], [0.84, -0.30, 0.06, 0.20, 8], [0.12, 0.02, 0.07, 0.18, 7], [0.27, 0.10, 0.04, 0.22, 8], [0.40, 0.0, 0.09, 0.16, 7], [0.55, 0.08, 0.05, 0.20, 8], [0.69, 0.02, 0.08, 0.17, 7], [0.82, 0.08, 0.05, 0.19, 7]] as [number, number, number, number, number][])
+      c.line('markings', 'Markings / irregular woolly fur', [[bx(t), by(t, v)], [bx(t + dx), by(t + dx, v + dy)]], w > 7 ? '#8a5a2e' : '#c98d54', w);
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'kodkod' && !sleeping) {
+    // Round 27: small dark spots on a dark grey-brown coat —
+    // plainer and darker than the oncilla's golden rosettes.
+    for (const [t, v] of [[0.16, -0.30], [0.34, -0.36], [0.52, -0.30], [0.70, -0.36], [0.84, -0.26], [0.25, 0.0], [0.43, 0.06], [0.61, 0.0], [0.79, 0.06]] as [number, number][])
+      c.oval('markings', 'Markings / dark spot', bx(t), by(t, v), 17, 11, pal.detail, 0.92);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.36, 0.66])
+      c.oval('near-legs', 'Near legs / leg spot', fx, groundY - legL * fy, 9, 7, pal.detail, 0.9);
+    if (plan.pose === 'prowling') {
+      // Round 28 prowling: belly low (generic), one front paw
+      // reaching low ahead, quiet streaks behind.
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(0.98), groundY - 46], [bx(1.10), groundY - 18]], [34, 27, 21], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.13), groundY - 14, 28, 13, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.28) + i * 32], [bx(0.02) - 100 - i * 44, by(0.02, -0.28) + i * 32]], '#7fc4d8', 8);
+    }
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'olingo' && !sleeping) {
+    // Round 28: sleek grey-brown fur strokes (never woolly
+    // teddy), pale belly, jungle leaves. Round 29: strokes run
+    // LONG and low along the flank (round 28 read cat-like) —
+    // one sleek horizontal sweep, no spots, no stripes.
+    for (let i = 0; i < 6; i++)
+      c.line('markings', 'Markings / sleek fur stroke', [[bx(0.06 + i * 0.15), by(0.06 + i * 0.15, -0.36)], [bx(0.24 + i * 0.15), by(0.24 + i * 0.15, -0.20)]], '#6e5c42', 6);
+    c.line('markings', 'Markings / sleek flank line', [[bx(0.04), by(0.04, -0.06)], [bx(0.52), by(0.52, -0.10)], [bx(0.94), by(0.94, -0.04)]], '#7a6a4e', 7);
+    for (const gx of [84, 896]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 26, GROUND - 140], [gx + 70, GROUND - 196]], [18, 13, 8], '#2e5d38');
+      c.oval('markings', 'Markings / leaf', gx + 74, GROUND - 204, 42, 24, '#4d9161');
+    }
+  }
+  if (plan.subject === 'pampas cat' && !sleeping) {
+    // Round 28: grizzled grey spots merging to leg stripes,
+    // dry pampas grass — never a golden oncilla.
+    for (const [t, v] of [[0.14, -0.30], [0.32, -0.36], [0.50, -0.30], [0.68, -0.36], [0.84, -0.26], [0.23, 0.02], [0.41, 0.08], [0.59, 0.02], [0.77, 0.08]] as [number, number][])
+      c.oval('markings', 'Markings / grey spot', bx(t), by(t, v), 19, 12, pal.detail, 0.88);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.30, 0.52, 0.74])
+      c.line('near-legs', 'Near legs / leg stripe', [[fx - 24, groundY - legL * fy], [fx + 26, groundY - legL * fy - 8]], pal.detail, 11);
+    if (plan.pose === 'prowling') {
+      // Round 29 prowling: belly low (generic), one front paw
+      // reaching low ahead through the dry grass, quiet streaks.
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(1.02), groundY - 40], [bx(1.18), groundY - 16]], [38, 30, 23], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.21), groundY - 12, 34, 15, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.28) + i * 32], [bx(0.02) - 100 - i * 44, by(0.02, -0.28) + i * 32]], '#7fc4d8', 8);
+    }
+    for (const gx of [96, 150, 830, 892])
+      c.limb('markings', 'Markings / dry grass', [[gx, GROUND], [gx + 18, GROUND - 120]], [14, 7], '#c9a84e');
+  }
+  if (plan.subject === 'ringtail' && !sleeping) {
+    // Round 29: grizzled buff back, desert rocks + one small
+    // cactus — never jungle leaves, never a raccoon mask.
+    for (let i = 0; i < 7; i++)
+      c.line('markings', 'Markings / grizzled fur stroke', [[bx(0.08 + i * 0.13), by(0.08 + i * 0.13, -0.36)], [bx(0.16 + i * 0.13), by(0.16 + i * 0.13, -0.18)]], '#8a7c62', 6);
+    for (const [rx, ry, rr] of [[120, GROUND - 26, 62], [862, GROUND - 20, 48]] as [number, number, number][])
+      c.oval('markings', 'Markings / desert rock', rx, ry, rr, rr * 0.52, '#b09a7a');
+    c.limb('markings', 'Markings / cactus', [[912, GROUND], [912, GROUND - 216]], [46, 40], '#4d9161');
+    c.limb('markings', 'Markings / cactus arm', [[912, GROUND - 128], [848, GROUND - 128], [848, GROUND - 196]], [32, 29, 26], '#4d9161');
+  }
+  if (plan.subject === "geoffroy's cat" && !sleeping) {
+    // Round 29: solid dark spots in rows over tawny-grey, leg
+    // bars, dry grass — plainer than the oncilla's rosettes.
+    for (const [t, v] of [[0.12, -0.32], [0.28, -0.38], [0.44, -0.32], [0.60, -0.38], [0.76, -0.32], [0.88, -0.24], [0.20, 0.0], [0.36, 0.06], [0.52, 0.0], [0.68, 0.06], [0.82, 0.04]] as [number, number][])
+      c.oval('markings', 'Markings / solid spot', bx(t), by(t, v), 18, 13, pal.detail, 0.92);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.34, 0.62])
+      c.line('near-legs', 'Near legs / leg bar', [[fx - 22, groundY - legL * fy], [fx + 24, groundY - legL * fy - 6]], pal.detail, 10);
+    if (plan.pose === 'prowling') {
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(0.98), groundY - 46], [bx(1.10), groundY - 18]], [34, 27, 21], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.13), groundY - 14, 28, 13, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.28) + i * 32], [bx(0.02) - 100 - i * 44, by(0.02, -0.28) + i * 32]], '#7fc4d8', 8);
+    }
+    for (const gx of [96, 150, 830, 892])
+      c.limb('markings', 'Markings / dry grass', [[gx, GROUND], [gx + 18, GROUND - 118]], [14, 7], '#c9a84e');
+  }
+  if (plan.subject === 'andean mountain cat' && !sleeping) {
+    // Round 30: ash-grey spots merging to leg stripes, rocky
+    // slope + tuft grass — never pampas dry grass alone.
+    for (const [t, v] of [[0.14, -0.30], [0.32, -0.36], [0.50, -0.30], [0.68, -0.36], [0.84, -0.26], [0.23, 0.02], [0.41, 0.08], [0.59, 0.02], [0.77, 0.08]] as [number, number][])
+      c.oval('markings', 'Markings / ash spot', bx(t), by(t, v), 20, 13, pal.detail, 0.88);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.30, 0.52, 0.74])
+      c.line('near-legs', 'Near legs / leg stripe', [[fx - 24, groundY - legL * fy], [fx + 26, groundY - legL * fy - 8]], pal.detail, 12);
+    if (plan.pose === 'alert')
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / alert streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.40) + i * 30], [bx(0.02) - 100 - i * 44, by(0.02, -0.40) + i * 30]], '#7fc4d8', 8);
+    // Round 31: angular boulders on a rocky slope (round 30's
+    // flat grey ovals read as puddles), facet lines on each.
+    c.shape('markings', 'Markings / rocky slope', [[40, GROUND], [240, GROUND - 64], [760, GROUND - 64], [960, GROUND]], '#b8bcc0', 0.85);
+    for (const [rx, ry, rr] of [[130, GROUND - 44, 96], [868, GROUND - 36, 74]] as [number, number, number][]) {
+      c.shape('markings', 'Markings / andean rock', [[rx - rr, GROUND - 6], [rx - rr * 0.55, ry - rr * 0.52], [rx + rr * 0.18, ry - rr * 0.78], [rx + rr, ry - rr * 0.18], [rx + rr * 0.72, GROUND - 6]], '#8b98a3');
+      c.line('markings', 'Markings / rock facet', [[rx - rr * 0.55, ry - rr * 0.52], [rx + rr * 0.10, ry + rr * 0.10], [rx + rr, ry - rr * 0.18]], '#6e7d8c', 8);
+    }
+    for (const gx of [250, 726, 786])
+      c.limb('markings', 'Markings / tuft grass', [[gx, GROUND], [gx + 18, GROUND - 118]], [17, 8], '#c9a84e');
+  }
+  if (plan.subject === 'fishing cat' && !sleeping) {
+    // Round 30: olive spots in rows, reeds + pond ripple at the
+    // feet — the waterside signal, never dry grass.
+    for (const [t, v] of [[0.12, -0.32], [0.28, -0.38], [0.44, -0.32], [0.60, -0.38], [0.76, -0.32], [0.88, -0.24], [0.20, 0.0], [0.36, 0.06], [0.52, 0.0], [0.68, 0.06], [0.82, 0.04]] as [number, number][])
+      c.oval('markings', 'Markings / fishing spot', bx(t), by(t, v), 18, 13, pal.detail, 0.92);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.34, 0.62])
+      c.line('near-legs', 'Near legs / leg bar', [[fx - 22, groundY - legL * fy], [fx + 24, groundY - legL * fy - 6]], pal.detail, 10);
+    if (plan.pose === 'prowling') {
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(0.98), groundY - 46], [bx(1.10), groundY - 18]], [36, 28, 22], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.13), groundY - 14, 30, 14, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.28) + i * 32], [bx(0.02) - 100 - i * 44, by(0.02, -0.28) + i * 32]], '#7fc4d8', 8);
+    }
+    // Round 31: a WIDE pond under the front paws with ripple
+    // rings, and cattail reeds (round 30's sliver + hair lines
+    // vanished at sheet size).
+    c.oval('markings', 'Markings / pond ripple', 806, GROUND - 22, 168, 34, '#7fc4d8', 0.9);
+    c.oval('markings', 'Markings / ripple ring', 806, GROUND - 22, 104, 20, '#a8dcea', 0.9);
+    c.line('markings', 'Markings / ripple line', [[716, GROUND - 22], [896, GROUND - 22]], '#e8f4f8', 8);
+    for (const gx of [88, 148, 676, 934]) {
+      c.limb('markings', 'Markings / reed', [[gx, GROUND], [gx + 16, GROUND - 210]], [20, 10], '#4d9161');
+      c.limb('markings', 'Markings / cattail head', [[gx + 13, GROUND - 176], [gx + 17, GROUND - 238]], [26, 22], '#7a5233');
+      c.limb('markings', 'Markings / reed leaf', [[gx, GROUND - 60], [gx - 44, GROUND - 168]], [15, 7], '#5da85f');
+    }
+  }
+  if (plan.subject === 'rusty-spotted cat' && !sleeping) {
+    // Round 31: small RUST spots + faint leg bars on rusty-grey,
+    // dry leaves — never the kodkod's dark coat.
+    for (const [t, v] of [[0.14, -0.30], [0.32, -0.38], [0.50, -0.30], [0.68, -0.38], [0.84, -0.26], [0.23, 0.02], [0.41, 0.08], [0.59, 0.02], [0.77, 0.08]] as [number, number][])
+      c.oval('markings', 'Markings / rust spot', bx(t), by(t, v), 15, 10, '#b35a34', 0.92);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.34, 0.62])
+      c.line('near-legs', 'Near legs / faint leg bar', [[fx - 20, groundY - legL * fy], [fx + 22, groundY - legL * fy - 6]], '#b35a34', 9);
+    if (plan.pose === 'alert')
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / alert streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.40) + i * 30], [bx(0.02) - 100 - i * 44, by(0.02, -0.40) + i * 30]], '#7fc4d8', 8);
+    for (const [lx, lr] of [[120, 44], [862, 38], [742, 30]] as [number, number][])
+      c.oval('markings', 'Markings / dry leaf', lx, GROUND - 16, lr, lr * 0.36, '#c98d54');
+  }
+  if (plan.subject === 'flat-headed cat' && !sleeping) {
+    // Round 31: faint spots, white throat, stream + reeds — the
+    // flat skull (head block) carries it, never fishing spots.
+    for (const [t, v] of [[0.16, -0.30], [0.38, -0.36], [0.60, -0.30], [0.80, -0.26], [0.28, 0.04], [0.52, 0.08], [0.72, 0.04]] as [number, number][])
+      c.oval('markings', 'Markings / faint spot', bx(t), by(t, v), 16, 11, pal.detail, 0.55);
+    if (plan.pose === 'prowling') {
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(0.98), groundY - 42], [bx(1.10), groundY - 16]], [34, 27, 21], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.13), groundY - 12, 29, 13, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.28) + i * 32], [bx(0.02) - 100 - i * 44, by(0.02, -0.28) + i * 32]], '#7fc4d8', 8);
+    }
+    c.oval('markings', 'Markings / stream ripple', 812, GROUND - 20, 150, 30, '#7fc4d8', 0.9);
+    c.line('markings', 'Markings / ripple line', [[726, GROUND - 20], [898, GROUND - 20]], '#e8f4f8', 8);
+    for (const gx of [92, 150, 930]) {
+      c.limb('markings', 'Markings / reed', [[gx, GROUND], [gx + 15, GROUND - 196]], [19, 9], '#4d9161');
+      c.limb('markings', 'Markings / cattail head', [[gx + 12, GROUND - 164], [gx + 16, GROUND - 222]], [24, 20], '#7a5233');
+    }
+  }
+  if (plan.subject === 'marbled cat' && !sleeping) {
+    // Round 32: LARGE irregular marbled blotches (never small
+    // rust spots), jungle leaves.
+    for (const [t, v, w, h] of [[0.16, -0.30, 34, 22], [0.38, -0.38, 42, 26], [0.62, -0.30, 38, 24], [0.84, -0.24, 28, 18], [0.27, 0.04, 30, 19], [0.52, 0.08, 34, 20], [0.74, 0.04, 26, 16]] as [number, number, number, number][])
+      c.oval('markings', 'Markings / marbled blotch', bx(t), by(t, v), w, h, pal.detail, 0.92);
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.34, 0.62])
+      c.line('near-legs', 'Near legs / leg bar', [[fx - 22, groundY - legL * fy], [fx + 24, groundY - legL * fy - 6]], pal.detail, 10);
+    if (plan.pose === 'alert')
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / alert streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.40) + i * 30], [bx(0.02) - 100 - i * 44, by(0.02, -0.40) + i * 30]], '#7fc4d8', 8);
+    for (const gx of [96, 880]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 34, GROUND - 150]], [24, 12], '#4d9161');
+      c.limb('markings', 'Markings / jungle leaf', [[gx + 44, GROUND], [gx + 20, GROUND - 104]], [18, 9], '#5da85f');
+    }
+  }
+  if (plan.subject === 'bay cat' && !sleeping) {
+    // Round 32: PLAIN chestnut — no spots at all, only a darker
+    // back saddle line; the plainness IS the signal.
+    c.line('markings', 'Markings / plain back line', [[bx(0.08), by(0.08, -0.46)], [bx(0.50), by(0.50, -0.52)], [bx(0.90), by(0.90, -0.42)]], pal.detail, 12);
+    if (plan.pose === 'prowling') {
+      c.limb('near-legs', 'Near legs / prowl paw', [[bx(0.84), by(0.84, 0.36)], [bx(0.98), groundY - 42], [bx(1.10), groundY - 16]], [34, 27, 21], pal.body);
+      c.oval('near-legs', 'Near legs / prowl pad', bx(1.13), groundY - 12, 29, 13, pal.light);
+      for (let i = 0; i < 3; i++)
+        c.line('markings', 'Markings / prowl streak', [[bx(0.02) - 30 - i * 44, by(0.02, -0.28) + i * 32], [bx(0.02) - 100 - i * 44, by(0.02, -0.28) + i * 32]], '#7fc4d8', 8);
+    }
+    for (const gx of [96, 880]) {
+      c.limb('markings', 'Markings / jungle leaf', [[gx, GROUND], [gx + 34, GROUND - 150]], [24, 12], '#4d9161');
+      c.limb('markings', 'Markings / jungle leaf', [[gx + 44, GROUND], [gx + 20, GROUND - 104]], [18, 9], '#5da85f');
+    }
+  }
+  if (plan.subject === 'caracal' && !sleeping) {
+    // Round 22: faint leg spots only (the coat is plain), dry
+    // grass the long legs rise out of.
+    for (const fx of [bx(0.13), bx(0.84)]) for (const fy of [0.34, 0.62])
+      c.oval('near-legs', 'Near legs / faint spot', fx, groundY - legL * fy, 10, 8, pal.shade, 0.7);
+    for (const gx of [96, 150, 830, 892]) {
+      c.limb('markings', 'Markings / dry grass', [[gx, GROUND], [gx + 20, GROUND - 150], [gx + 46, GROUND - 220]], [14, 10, 6], '#c9a84e');
+      c.limb('markings', 'Markings / dry grass', [[gx + 36, GROUND], [gx + 28, GROUND - 122]], [11, 6], '#a8b86a');
     }
   }
   if (plan.subject === 'wombat' && !sleeping) {
@@ -2170,6 +3041,35 @@ function drawTail(c: BrainCanvas, spec: QuadrupedSpec, x: number, y: number, wag
       c.limb('tail', 'Tail / shade', [[x - 150, y + 122], [x - 272, y + 176]], [40, 18], pal.shade);
       break;
     case 'ringed': {
+      if (c.plan.subject === 'genet' && c.plan.pose === 'alert') {
+        // Round 25 tail raised: the ringed tail arcs UP over
+        // the back — the raised tail IS the pose.
+        c.limb('tail', 'Tail / raised ringed tail', [[x + 44, y + 10], [x - 120, y - 90], [x - 280, y - 190], [x - 420, y - 170]], [46, 40, 34, 26], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-96, -66, -76, -18], [-196, -138, -180, -92], [-306, -182, -296, -136], [-392, -178, -384, -134]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 24);
+        c.oval('tail', 'Tail / dark tip', x - 428, y - 168, 24, 20, pal.detail);
+        for (let i = 0; i < 3; i++)
+          c.line('tail', 'Tail / raised tail arc', [[x - 150 - i * 110, y - 230 - i * 8], [x - 196 - i * 110, y - 282 - i * 8], [x - 246 - i * 110, y - 232 - i * 8]], '#7fc4d8', 8);
+        break;
+      }
+      if (c.plan.subject === 'genet') {
+        // Round 24: tail as long as the body, many bold rings
+        // to a dark tip, carried low — the genet signal.
+        c.limb('tail', 'Tail / ringed tail', [[x + 44, y + 16], [x - 150, y + 84], [x - 320, y + 120], [x - 452, y + 92]], [46, 40, 34, 26], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-110, 58, -98, 108], [-196, 82, -186, 130], [-278, 100, -270, 144], [-356, 106, -350, 142], [-420, 98, -416, 128]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 24);
+        c.oval('tail', 'Tail / dark tip', x - 460, y + 90, 24, 20, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'civet') {
+        // Round 23: thick tail banded black and white to a dark
+        // tip, carried low — never a raccoon's bushy plume.
+        c.limb('tail', 'Tail / ringed tail', [[x + 52, y + 18], [x - 110, y + 84], [x - 258, y + 128], [x - 348, y + 116]], [62, 54, 44, 30], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-96, 62, -82, 118], [-176, 92, -164, 146], [-248, 108, -238, 154], [-310, 110, -302, 146]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 26);
+        c.oval('tail', 'Tail / dark tip', x - 356, y + 114, 26, 22, pal.detail);
+        break;
+      }
       if (c.plan.subject === 'red panda') {
         // Round 7: red panda rings are ROUND pale bands bowed
         // around a very bushy tail, not straight dark stripes
@@ -2203,6 +3103,254 @@ function drawTail(c: BrainCanvas, spec: QuadrupedSpec, x: number, y: number, wag
       break;
     }
     case 'long':
+      if (c.plan.subject === 'kinkajou') {
+        // Round 26: the grip curl is BIGGER (round 25 read as a
+        // small hook) — a full spiral nearly head-sized; tail
+        // curling wraps it around a branch stub.
+        const curling = c.plan.pose === 'curled';
+        c.limb('tail', 'Tail / prehensile tail', [[x + 40, y + 24], [x - 130, y + 76], [x - 272, y + 34], [x - 352, y - 78]], [52, 46, 38, 30], pal.body);
+        if (curling)
+          c.limb('markings', 'Markings / branch stub', [[x - 520, y - 196], [x - 300, y - 160]], [34, 27], '#5a4230');
+        const grip: Pt[] = [];
+        for (let i = 0; i <= 24; i++) {
+          const a = (i / 24) * Math.PI * (curling ? 3.8 : 3.4), rr = (curling ? 122 : 108) - (i / 24) * 66;
+          grip.push([x - 392 + Math.cos(a) * rr, y - 150 + Math.sin(a) * rr * 0.86]);
+        }
+        c.line('tail', 'Tail / prehensile curl', grip, pal.body, 30);
+        c.line('tail', 'Tail / curl shade', grip.slice(10), pal.shade, 17);
+        break;
+      }
+      if (c.plan.subject === 'tayra') {
+        // Round 27: tail BUSHIER still (round 26 read sleek) and
+        // tail-raised lifts it in a high plume — the pose picture.
+        const raised = c.plan.pose === 'alert';
+        const pts: Pt[] = raised
+          ? [[x + 44, y + 22], [x - 140, y - 60], [x - 300, y - 190], [x - 420, y - 250]]
+          : [[x + 44, y + 22], [x - 150, y + 84], [x - 330, y + 118], [x - 452, y + 88]];
+        c.limb('tail', 'Tail / bushy tail', pts, [92, 88, 72, 44], pal.body);
+        c.limb('tail', 'Tail / tail shade', raised
+          ? [[x - 150, y - 34], [x - 306, y - 160], [x - 418, y - 222]]
+          : [[x - 150, y + 112], [x - 330, y + 144], [x - 450, y + 116]], [32, 26, 15], pal.detail);
+        for (let i = 0; i < 7; i++)
+          c.line('tail', 'Tail / fur stroke', raised
+            ? [[x - 86 - i * 52, y - 18 - i * 34], [x - 118 - i * 52, y + 8 - i * 34]]
+            : [[x - 80 - i * 56, y + 46 + i * 8], [x - 126 - i * 56, y + 98 + i * 8]], '#5a4636', 8);
+        if (raised) c.oval('tail', 'Tail / raised plume tip', x - 428, y - 254, 40, 34, pal.body);
+        break;
+      }
+      if (c.plan.subject === 'olinguito') {
+        // Round 27: one plain BUSHY tail trailing, no curl, no
+        // rings — never the kinkajou's grip spiral. Round 28:
+        // tail raised lifts it in a high woolly plume.
+        const raised = c.plan.pose === 'alert';
+        const pts: Pt[] = raised
+          ? [[x + 40, y + 24], [x - 130, y - 70], [x - 280, y - 200], [x - 396, y - 262]]
+          : [[x + 40, y + 24], [x - 140, y + 96], [x - 300, y + 132], [x - 410, y + 96]];
+        c.limb('tail', 'Tail / bushy tail', pts, [72, 66, 54, 36], pal.body);
+        c.limb('tail', 'Tail / tail shade', raised
+          ? [[x - 140, y - 44], [x - 286, y - 172], [x - 394, y - 232]]
+          : [[x - 140, y + 122], [x - 300, y + 156], [x - 408, y + 122]], [24, 18, 11], pal.shade);
+        for (let i = 0; i < 5; i++)
+          c.line('tail', 'Tail / fur stroke', raised
+            ? [[x - 84 - i * 62, y - 30 - i * 44], [x - 122 - i * 62, y + 2 - i * 44]]
+            : [[x - 90 - i * 66, y + 62 + i * 8], [x - 130 - i * 66, y + 108 + i * 8]], '#8a5a2e', 7);
+        if (raised) c.oval('tail', 'Tail / raised plume tip', x - 402, y - 266, 38, 32, pal.body);
+        break;
+      }
+      if (c.plan.subject === 'olingo') {
+        // Round 28: one long PLAIN tapering tail, sleeker and
+        // thinner than the olinguito's bushy plume. Round 29:
+        // thinner still (round 28 read cat-like) and tail raised
+        // lifts it in one sleek curve — never a plume.
+        const raised = c.plan.pose === 'alert';
+        const pts: Pt[] = raised
+          ? [[x + 40, y + 24], [x - 130, y - 64], [x - 286, y - 176], [x - 420, y - 224]]
+          : [[x + 40, y + 24], [x - 156, y + 88], [x - 336, y + 120], [x - 466, y + 92]];
+        c.limb('tail', 'Tail / plain long tail', pts, [38, 32, 24, 15], pal.body);
+        c.limb('tail', 'Tail / tail shade', raised
+          ? [[x - 140, y - 42], [x - 292, y - 152], [x - 416, y - 202]]
+          : [[x - 156, y + 108], [x - 336, y + 140], [x - 464, y + 112]], [14, 10, 6], pal.shade);
+        if (raised) c.oval('tail', 'Tail / raised sleek tip', x - 426, y - 228, 24, 18, pal.body);
+        break;
+      }
+      if (c.plan.subject === 'ringtail') {
+        // Round 29: ONE enormous bushy tail banded black/white
+        // the whole length — the ringtail signal, never the
+        // raccoon's shorter ringed tail on a masked face.
+        const raised = c.plan.pose === 'alert';
+        const pts: Pt[] = raised
+          ? [[x + 40, y + 24], [x - 120, y - 90], [x - 268, y - 220], [x - 404, y - 286]]
+          : [[x + 40, y + 24], [x - 140, y + 96], [x - 300, y + 140], [x - 428, y + 104]];
+        c.limb('tail', 'Tail / banded bushy tail', pts, [102, 100, 84, 58], '#c9b48e'); // round 30: bushier still — the tail is the signal
+        const bands: [number, number, number, number][] = raised
+          ? [[-128, -104, -104, -52], [-212, -182, -188, -126], [-300, -244, -280, -192], [-372, -282, -356, -236]]
+          : [[-150, 82, -142, 138], [-228, 104, -220, 160], [-308, 116, -302, 168], [-378, 102, -374, 148]];
+        for (const [rx0, ry0, rx1, ry1] of bands)
+          c.line('tail', 'Tail / black band', [[x + rx0, y + ry0 - 8], [x + rx1, y + ry1 + 8]], pal.detail, 38);
+        c.oval('tail', 'Tail / dark tip', raised ? x - 410 : x - 436, raised ? y - 290 : y + 102, 26, 22, pal.detail);
+        if (raised) c.oval('tail', 'Tail / raised plume tip', x - 410, y - 292, 30, 24, pal.detail);
+        break;
+      }
+      if (c.plan.subject === "geoffroy's cat") {
+        // Round 29: medium tail ringed to a dark tip, spotted
+        // at the root — shorter than the oncilla's balance pole.
+        c.limb('tail', 'Tail / ringed tail', [[x + 40, y + 24], [x - 120, y + 88], [x - 240, y + 122], [x - 326, y + 100]], [50, 44, 36, 26], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-172, 96, -164, 142], [-240, 110, -234, 152], [-298, 104, -294, 142]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 21);
+        c.oval('tail', 'Tail / dark tip', x - 334, y + 98, 25, 21, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'andean mountain cat') {
+        // Round 30: VERY long thick tail ringed to a blunt tip —
+        // longer and fatter than the pampas plume.
+        const raised = c.plan.pose === 'alert';
+        const pts: Pt[] = raised
+          ? [[x + 40, y + 24], [x - 140, y - 96], [x - 300, y - 226], [x - 440, y - 292]]
+          : [[x + 40, y + 24], [x - 150, y + 96], [x - 330, y + 142], [x - 466, y + 104]];
+        c.limb('tail', 'Tail / long thick ringed tail', pts, [118, 112, 96, 68], pal.body); // round 31: FATTER still — grey on white read thin
+        const bands: [number, number, number, number][] = raised
+          ? [[-150, -126, -124, -48], [-236, -196, -212, -122], [-322, -250, -302, -180], [-398, -286, -382, -222], [-440, -298, -428, -244]]
+          : [[-166, 72, -154, 158], [-248, 96, -238, 182], [-330, 110, -322, 194], [-404, 104, -398, 180], [-452, 96, -448, 156]];
+        for (const [rx0, ry0, rx1, ry1] of bands)
+          c.line('tail', 'Tail / andean ring band', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 42);
+        c.oval('tail', 'Tail / blunt dark tip', raised ? x - 448 : x - 474, raised ? y - 296 : y + 102, 34, 29, pal.detail);
+        if (raised) c.oval('tail', 'Tail / raised plume tip', x - 448, y - 298, 34, 29, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'fishing cat') {
+        // Round 30: SHORT thick tail ringed to a dark tip — half
+        // the geoffroy length, stockier.
+        c.limb('tail', 'Tail / short thick ringed tail', [[x + 40, y + 24], [x - 104, y + 84], [x - 196, y + 108]], [62, 56, 42], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-128, 82, -120, 132], [-176, 96, -170, 140]] as [number, number, number, number][])
+          c.line('tail', 'Tail / fishing ring band', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 24);
+        c.oval('tail', 'Tail / dark tip', x - 204, y + 106, 28, 24, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'rusty-spotted cat') {
+        // Round 31: medium tail faintly ringed in rust, raised
+        // in a curve when alert — never a plume.
+        const raised = c.plan.pose === 'alert';
+        const pts: Pt[] = raised
+          ? [[x + 40, y + 24], [x - 110, y - 84], [x - 238, y - 196], [x - 356, y - 252]]
+          : [[x + 40, y + 24], [x - 124, y + 88], [x - 260, y + 126], [x - 368, y + 100]];
+        c.limb('tail', 'Tail / rusty ringed tail', pts, [46, 40, 32, 22], pal.body);
+        // Round 32: bands centred ON the tail centreline and
+        // crossing it square (round 31's hung below the tail
+        // like floating dashes).
+        const bands: [number, number, number, number][] = raised
+          ? [[-186, -168, -158, -128], [-278, -228, -252, -192], [-344, -260, -322, -230]]
+          : [[-206, 88, -192, 132], [-292, 102, -280, 144], [-352, 92, -344, 130]];
+        for (const [rx0, ry0, rx1, ry1] of bands)
+          c.line('tail', 'Tail / rust ring band', [[x + rx0, y + ry0], [x + rx1, y + ry1]], '#b35a34', 24);
+        c.oval('tail', 'Tail / rusty tip', raised ? x - 364 : x - 376, raised ? y - 256 : y + 98, 23, 19, '#b35a34');
+        if (raised) c.oval('tail', 'Tail / raised plume tip', x - 364, y - 258, 23, 19, '#b35a34');
+        break;
+      }
+      if (c.plan.subject === 'flat-headed cat') {
+        // Round 31: SHORT thick tail, plain reddish — half the
+        // fishing cat's ringed tail, no rings at all.
+        c.limb('tail', 'Tail / short plain tail', [[x + 40, y + 24], [x - 96, y + 80], [x - 178, y + 102]], [54, 48, 36], pal.body);
+        c.limb('tail', 'Tail / tail shade', [[x - 96, y + 102], [x - 176, y + 122]], [16, 11], pal.shade);
+        c.oval('tail', 'Tail / dark tip', x - 186, y + 100, 25, 21, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'marbled cat') {
+        // Round 32: VERY long thick tail with marbled blotches.
+        const raised = c.plan.pose === 'alert';
+        const pts: Pt[] = raised
+          ? [[x + 40, y + 24], [x - 150, y - 100], [x - 320, y - 232], [x - 464, y - 296]]
+          : [[x + 40, y + 24], [x - 160, y + 96], [x - 350, y + 142], [x - 488, y + 102]];
+        c.limb('tail', 'Tail / long thick blotched tail', pts, [72, 66, 54, 38], pal.body);
+        const blots: [number, number][] = raised ? [[-196, -152], [-322, -238], [-428, -288]] : [[-216, 112], [-356, 132], [-456, 106]];
+        for (const [ox, oy] of blots) c.oval('tail', 'Tail / tail blotch', x + ox, y + oy, 30, 21, pal.detail, 0.92);
+        c.oval('tail', 'Tail / dark tip', raised ? x - 472 : x - 496, raised ? y - 298 : y + 100, 27, 23, pal.detail);
+        if (raised) c.oval('tail', 'Tail / raised plume tip', x - 472, y - 300, 27, 23, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'bay cat') {
+        // Round 32: long PLAIN tail, pale underneath.
+        c.limb('tail', 'Tail / plain chestnut tail', [[x + 40, y + 24], [x - 140, y + 90], [x - 308, y + 128], [x - 428, y + 96]], [50, 44, 34, 24], pal.body);
+        c.limb('tail', 'Tail / pale underside', [[x - 140, y + 112], [x - 308, y + 148], [x - 426, y + 116]], [18, 14, 9], pal.accent);
+        c.oval('tail', 'Tail / dark tip', x - 436, y + 94, 24, 20, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'pampas cat') {
+        // Round 28: bushy tail ringed to a dark tip, thicker
+        // than the kodkod's short tail. Round 29: BUSHIER still
+        // (round 28 read thin) — a fat plume with fur strokes.
+        c.limb('tail', 'Tail / bushy ringed tail', [[x + 40, y + 24], [x - 126, y + 80], [x - 264, y + 112], [x - 366, y + 88]], [90, 86, 72, 50], pal.body);
+        c.limb('tail', 'Tail / tail shade', [[x - 140, y + 116], [x - 278, y + 146], [x - 376, y + 120]], [26, 20, 12], pal.shade);
+        for (const [rx0, ry0, rx1, ry1] of [[-196, 92, -186, 148], [-274, 104, -266, 158], [-340, 96, -334, 142]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 26);
+        for (let i = 0; i < 5; i++)
+          c.line('tail', 'Tail / fur stroke', [[x - 92 - i * 58, y + 62 + i * 6], [x - 132 - i * 58, y + 112 + i * 6]], '#7a6f5c', 8);
+        c.oval('tail', 'Tail / dark tip', x - 388, y + 90, 32, 27, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'kodkod') {
+        // Round 27: SHORT thick bushy tail (half the oncilla's),
+        // ringed to a dark tip.
+        c.limb('tail', 'Tail / short thick tail', [[x + 40, y + 24], [x - 110, y + 84], [x - 210, y + 104]], [58, 52, 40], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-140, 82, -132, 128], [-190, 94, -184, 136]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 20);
+        c.oval('tail', 'Tail / dark tip', x - 218, y + 102, 26, 22, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'oncilla') {
+        // Round 26: long tail ringed toward a dark tip, dense
+        // spots at its root — the tiny cat's balance pole.
+        c.limb('tail', 'Tail / ringed tail', [[x + 40, y + 24], [x - 140, y + 90], [x - 300, y + 130], [x - 404, y + 100]], [44, 38, 30, 22], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-220, 100, -210, 146], [-296, 116, -288, 156], [-362, 110, -356, 142]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 20);
+        c.oval('tail', 'Tail / dark tip', x - 410, y + 98, 23, 19, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'jaguarundi') {
+        // Round 25: one long PLAIN tail trailing low, no rings,
+        // no spots — never the ocelot's ringed tail.
+        c.limb('tail', 'Tail / plain long tail', [[x + 44, y + 22], [x - 150, y + 92], [x - 320, y + 132], [x - 440, y + 104]], [42, 36, 28, 20], pal.body);
+        c.limb('tail', 'Tail / tail shade', [[x - 150, y + 112], [x - 320, y + 150], [x - 438, y + 122]], [18, 14, 9], pal.shade);
+        break;
+      }
+      if (c.plan.subject === 'ocelot') {
+        // Round 24: shorter, thicker tail than the margay's,
+        // ringed toward a dark tip — never a leopard plume.
+        c.limb('tail', 'Tail / ringed tail', [[x + 44, y + 22], [x - 120, y + 88], [x - 244, y + 124], [x - 322, y + 104]], [52, 46, 38, 28], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-176, 92, -166, 140], [-246, 108, -238, 150], [-300, 108, -294, 140]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 22);
+        c.oval('tail', 'Tail / dark tip', x - 330, y + 102, 25, 21, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'margay') {
+        // Round 23: one very long tail trailing low as a balance
+        // pole, dark rings toward the tip — never a cat question mark.
+        c.limb('tail', 'Tail / long ringed tail', [[x + 40, y + 26], [x - 140, y + 92], [x - 300, y + 138], [x - 404, y + 104]], [48, 40, 32, 22], pal.body);
+        for (const [rx0, ry0, rx1, ry1] of [[-216, 104, -204, 152], [-292, 122, -282, 164], [-356, 116, -348, 150]] as [number, number, number, number][])
+          c.line('tail', 'Tail / tail ring', [[x + rx0, y + ry0], [x + rx1, y + ry1]], pal.detail, 20);
+        c.oval('tail', 'Tail / dark tip', x - 410, y + 100, 24, 20, pal.detail);
+        break;
+      }
+      if (c.plan.subject === 'fossa' && c.plan.pose === 'curled') {
+        // Round 23 tail curling: the body-length tail wraps into
+        // a full spiral behind it — the curl IS the pose.
+        c.limb('tail', 'Tail / body-length tail', [[x + 40, y + 30], [x - 130, y + 92], [x - 252, y + 108]], [56, 46, 36], pal.body);
+        const spiral: Pt[] = [];
+        for (let i = 0; i <= 24; i++) {
+          const a = (i / 24) * Math.PI * 3.6, rr = 92 - (i / 24) * 56;
+          spiral.push([x - 316 + Math.cos(a) * rr, y + 66 + Math.sin(a) * rr * 0.86]);
+        }
+        c.line('tail', 'Tail / curling spiral', spiral, pal.body, 30);
+        c.line('tail', 'Tail / curling spiral shade', spiral.slice(9), pal.shade, 18);
+        break;
+      }
+      if (c.plan.subject === 'fossa') {
+        // Round 22: the tail is as long as the body, trailing low
+        // behind as a balance pole with a soft upward curl at the
+        // tip — never a cat's question-mark tail.
+        c.limb('tail', 'Tail / body-length tail', [[x + 40, y + 30], [x - 150, y + 96], [x - 320, y + 150], [x - 430, y + 118]], [56, 46, 36, 24], pal.body);
+        c.limb('tail', 'Tail / tail shade', [[x - 150, y + 118], [x - 320, y + 168], [x - 428, y + 138]], [24, 18, 12], pal.shade);
+        break;
+      }
       if (c.plan.pose === 'sitting') {
         // Sitting cat-family tail wraps around the haunch along
         // the ground, tip resting by the front paws (round 7:
@@ -2226,6 +3374,13 @@ function drawTail(c: BrainCanvas, spec: QuadrupedSpec, x: number, y: number, wag
       c.oval('tail', 'Tail / tuft', x - 62, y + 216, 26, 40, pal.detail);
       break;
     case 'short':
+      if (c.plan.subject === 'caracal') {
+        // Round 22: a real short tail hanging behind, black tip —
+        // the generic oval read as no tail at all.
+        c.limb('tail', 'Tail / short tail', [[x + 30, y + 10], [x - 66, y + 110], [x - 84, y + 196]], [40, 32, 24], pal.body);
+        c.oval('tail', 'Tail / black tip', x - 86, y + 208, 24, 30, pal.detail);
+        break;
+      }
       c.oval('tail', 'Tail', x - 22, y + 16, 34, 30, c.plan.subject === 'rabbit' ? pal.light : pal.body);
       break;
     case 'paddle': {
@@ -2281,7 +3436,7 @@ function drawMarkings(c: BrainCanvas, spec: QuadrupedSpec,
         const r = 7 + jit(i * 7 + 3) * 9;
         c.oval('markings', 'Markings / spot', bx(t), by(t, v), r, r * (0.72 + jit(i * 11 + 4) * 0.4), pal.detail, 0.92);
       }
-    } else {
+    } else if (c.plan.subject !== 'serval') { // round 22: serval spots are its own small scatter below; the generic pair read as two big blobs
       c.oval('markings', 'Markings / spot', bx(0.34), by(0.34, -0.16), bodyL * 0.13, bodyD * 0.30, pal.shade, 0.9);
       c.oval('markings', 'Markings / spot', bx(0.66), by(0.66, 0.02), bodyL * 0.09, bodyD * 0.22, pal.shade, 0.9);
     }
@@ -2289,10 +3444,11 @@ function drawMarkings(c: BrainCanvas, spec: QuadrupedSpec,
   if (spec.marking === 'rosettes') {
     // Leopard rosettes: broken dark rings around a deeper centre.
     const jit = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
-    for (let i = 0; i < 12; i++) {
-      const col = i % 6, row = Math.floor(i / 6);
-      const t = 0.10 + col * 0.155 + (jit(i) - 0.5) * 0.08, v = -0.30 + row * 0.52 + (jit(i + 40) - 0.5) * 0.18;
-      const cxR = bx(t), cyR = by(t, v), rr = 26 + jit(i + 80) * 12;
+    const rosetteN = c.plan.subject === 'margay' ? 8 : 12; // round 23: margay rosettes fewer and larger, not speckle
+    for (let i = 0; i < rosetteN; i++) {
+      const col = i % (rosetteN / 2), row = Math.floor(i / (rosetteN / 2));
+      const t = 0.10 + col * (0.80 / (rosetteN / 2 - 1)) + (jit(i) - 0.5) * 0.08, v = -0.30 + row * 0.52 + (jit(i + 40) - 0.5) * 0.18;
+      const cxR = bx(t), cyR = by(t, v), rr = (c.plan.subject === 'margay' ? 32 : 26) + jit(i + 80) * 12;
       c.oval('markings', 'Markings / rosette centre', cxR, cyR, rr * 0.55, rr * 0.5, pal.shade, 0.85);
       for (let k = 0; k < 5; k++) {
         const a = jit(i * 7 + k) * Math.PI * 2 + k * 1.26;
@@ -2574,7 +3730,7 @@ function drawHead(c: BrainCanvas, spec: QuadrupedSpec, cx: number, cy: number, r
     ], plan.subject === 'unicorn' ? pal.accent : pal.shade);
   // Ear behind skull for pointed/round; floppy ear in front later.
   const earX = cx - r * 0.42, earY = cy - r * 0.72;
-  if (spec.ear === 'pointed' || spec.ear === 'tufted') {
+  if ((spec.ear === 'pointed' || spec.ear === 'tufted') && plan.subject !== 'genet') { // round 25: genet ears are its own pair, no third crown spike
     c.poly('head', 'Head / ear', [[earX - r * 0.34, earY + r * 0.3], [earX + r * 0.06, earY - r * 0.78], [earX + r * 0.44, earY + r * 0.26]], pal.body);
     c.poly('head', 'Head / inner ear', [[earX - r * 0.12, earY + r * 0.16], [earX + r * 0.08, earY - r * 0.42], [earX + r * 0.26, earY + r * 0.14]], pal.accent);
     if (spec.ear === 'tufted') c.line('head', 'Head / ear tuft', [[earX + r * 0.06, earY - r * 0.78], [earX + r * 0.16, earY - r * 1.12]], pal.detail, 7);
@@ -2894,7 +4050,13 @@ function drawHead(c: BrainCanvas, spec: QuadrupedSpec, cx: number, cy: number, r
   }
   if (plan.subject === 'okapi') {
     // Pale face, dark muzzle, skin-covered ossicones, big ears.
-    c.oval('head', 'Head / pale face', cx + r * 0.30, cy + r * 0.08, r * 0.58, r * 0.66, '#e8dcc4', 0.96);
+    // Round 20: face NARROWER and longer (wedge, not a round disc).
+    c.shape('head', 'Head / long face', [
+      [cx - r * 0.30, cy - r * 0.78], [cx + r * 0.46, cy - r * 0.62],
+      [muzzleCx + snoutL * 0.40, muzzleCy - r * 0.18], [muzzleCx + snoutL * 0.42, muzzleCy + r * 0.40],
+      [cx + r * 0.30, cy + r * 0.84], [cx - r * 0.52, cy + r * 0.36],
+    ], pal.body);
+    c.oval('head', 'Head / pale face', cx + r * 0.38, cy + r * 0.10, r * 0.42, r * 0.74, '#e8dcc4', 0.96);
     c.shape('head', 'Head / dark muzzle', [
       [cx + r * 0.44, cy - r * 0.10], [muzzleCx + snoutL * 0.44, muzzleCy - r * 0.22],
       [muzzleCx + snoutL * 0.46, muzzleCy + r * 0.34], [cx + r * 0.48, cy + r * 0.58],
@@ -2906,6 +4068,484 @@ function drawHead(c: BrainCanvas, spec: QuadrupedSpec, cx: number, cy: number, r
     }
     c.oval('head', 'Head / big ear', cx - r * 0.62, cy - r * 0.62, r * 0.34, r * 0.46, pal.body);
     c.oval('head', 'Head / inner ear', cx - r * 0.62, cy - r * 0.62, r * 0.19, r * 0.30, '#e8dcc4');
+  }
+  if (plan.subject === 'tapir') {
+    // Round 20: short flexible trunk curling down from the face,
+    // pale ear rim — never a pig snout, never an elephant trunk.
+    // Round 21 trunk sniffing: the trunk lifts and curls UP to
+    // scent the air, sniff arcs + scent dots at its tip.
+    const sniffing = plan.pose === 'probing';
+    c.oval('head', 'Head / ear rim', cx - r * 0.42, cy - r * 0.72, r * 0.48, r * 0.48, '#e8e2d4');
+    c.oval('head', 'Head / ear', cx - r * 0.42, cy - r * 0.72, r * 0.34, r * 0.34, pal.body);
+    const tip: Pt = sniffing ? [cx + r * 1.86, cy - r * 0.72] : [cx + r * 1.74, cy + r * 1.16]; // round 22: longer trunk, clear of the face
+    c.limb('head', 'Head / trunk snout', [
+      [cx + r * 0.52, cy + r * 0.02], [cx + r * 1.42, cy + r * (sniffing ? -0.10 : 0.44)], tip,
+    ], [r * 0.54, r * 0.40, r * 0.26], pal.body);
+    c.limb('head', 'Head / trunk shade', [
+      [cx + r * 0.58, cy + r * 0.30], [cx + r * 1.44, cy + r * (sniffing ? 0.16 : 0.70)], [tip[0] + r * 0.02, tip[1] + r * 0.12],
+    ], [r * 0.28, r * 0.18, r * 0.12], pal.shade);
+    c.oval('head', 'Head / nostril', tip[0], tip[1] - r * 0.04, r * 0.13, r * 0.11, pal.ink);
+    c.line('head', 'Head / mouth', [[cx + r * 0.78, cy + r * 0.66], [cx + r * 1.08, cy + r * 0.72]], pal.ink, 6);
+    if (sniffing) {
+      for (let i = 0; i < 3; i++)
+        c.line('head', 'Head / sniff arc', [
+          [tip[0] + r * (0.30 + i * 0.34), tip[1] - r * (0.42 + i * 0.16)],
+          [tip[0] + r * (0.62 + i * 0.34), tip[1] - r * (0.10 + i * 0.16)],
+          [tip[0] + r * (0.34 + i * 0.34), tip[1] + r * (0.24 + i * 0.14)],
+        ], '#7fc4d8', 8);
+      for (const [dx, dy] of [[0.9, -0.9], [1.35, -0.55], [1.15, -1.25]] as [number, number][])
+        c.oval('head', 'Head / scent dot', tip[0] + dx * r, tip[1] + dy * r, r * 0.10, r * 0.08, '#cf7299', 0.9);
+      c.oval('head', 'Head / scent flower', tip[0] + r * 1.55, tip[1] - r * 0.95, r * 0.24, r * 0.20, '#cf7299');
+      c.oval('head', 'Head / scent flower centre', tip[0] + r * 1.55, tip[1] - r * 0.95, r * 0.10, r * 0.09, '#e8c84a');
+    }
+  }
+  if (plan.subject === 'fennec fox') {
+    // Round 20: two ENORMOUS ears, taller than the head is wide —
+    // the fennec signal, drawn over the generic pointed ear.
+    // Round 21: the FAR ear stands clear to the left in the shade
+    // tone with its own pink inner, drawn BEFORE the near ear so
+    // the two never merge into one (round 20 eye). Ear listening:
+    // both ears prick higher, sound arcs reach them.
+    const listening = plan.pose === 'alert';
+    const lift = listening ? r * 0.22 : 0;
+    c.oval('head', 'Head / huge far ear', cx - r * 1.04, cy - r * 1.34 - lift, r * 0.50, r * 1.04, pal.shade);
+    c.oval('head', 'Head / inner far ear', cx - r * 1.04, cy - r * 1.34 - lift, r * 0.28, r * 0.72, '#eda9b8', 0.95);
+    c.oval('head', 'Head / huge ear', cx - r * 0.02, cy - r * 1.46 - lift, r * 0.60, r * 1.24, pal.body);
+    c.oval('head', 'Head / inner ear', cx - r * 0.02, cy - r * 1.46 - lift, r * 0.36, r * 0.90, '#eda9b8');
+    c.eye(eyeX, eyeY, r * 0.16, closed);
+    if (listening)
+      for (let i = 0; i < 3; i++)
+        c.line('head', 'Head / listening arc', [
+          [cx + r * (0.95 + i * 0.42), cy - r * (2.15 + i * 0.22)],
+          [cx + r * (1.35 + i * 0.42), cy - r * (1.62 + i * 0.22)],
+          [cx + r * (1.02 + i * 0.42), cy - r * (1.05 + i * 0.20)],
+        ], '#7fc4d8', 9);
+  }
+  if (plan.subject === 'binturong') {
+    // Round 21: pale speckled face, round ears with long WHITE
+    // tufts, long white whiskers — the binturong signal.
+    c.oval('head', 'Head / pale face', cx + r * 0.30, cy + r * 0.06, r * 0.62, r * 0.66, '#a89a86', 0.92);
+    for (const [dx, dy] of [[-0.1, -0.4], [0.35, -0.48], [0.62, -0.2], [0.05, 0.42], [0.55, 0.38]] as [number, number][])
+      c.oval('head', 'Head / face speckle', cx + dx * r, cy + dy * r, r * 0.09, r * 0.07, pal.accent, 0.9);
+    for (const [ox, fill] of [[-r * 0.52, pal.shade], [r * 0.18, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.82, r * 0.34, r * 0.34, fill);
+      c.limb('head', 'Head / white ear tuft', [[cx + ox, cy - r * 1.02],  [cx + ox - r * 0.18, cy - r * 1.62]], [r * 0.24, r * 0.09], '#f6f2e6');
+    }
+    c.eye(eyeX, eyeY, r * 0.13, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / long whisker', [[muzzleCx + snoutL * 0.18, muzzleCy + i * r * 0.14],
+        [muzzleCx + snoutL * 0.18 + r * 1.25, muzzleCy + i * r * 0.42]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'serval') {
+    // Round 21: ENORMOUS round ears, black backs with one white
+    // spot each (far ear clear in shade), tear lines to the nose.
+    c.oval('head', 'Head / huge far ear', cx - r * 1.18, cy - r * 0.98, r * 0.50, r * 0.66, pal.detail); // round 21 eye-fix: far ear clear of near ear
+    c.oval('head', 'Head / far ear white spot', cx - r * 1.18, cy - r * 1.14, r * 0.17, r * 0.19, '#f6f2e6');
+    c.oval('head', 'Head / huge ear', cx - r * 0.08, cy - r * 1.30, r * 0.64, r * 0.82, pal.body);
+    c.oval('head', 'Head / ear black back', cx - r * 0.16, cy - r * 1.44, r * 0.48, r * 0.62, pal.detail);
+    c.oval('head', 'Head / ear white spot', cx - r * 0.16, cy - r * 1.62, r * 0.19, r * 0.21, '#f6f2e6');
+    c.oval('head', 'Head / inner ear', cx + r * 0.14, cy - r * 1.16, r * 0.26, r * 0.44, '#eda9b8');
+    c.line('head', 'Head / tear line', [[eyeX, eyeY + r * 0.10], [muzzleCx + snoutL * 0.16, muzzleCy - r * 0.06]], pal.detail, 7);
+    c.eye(eyeX, eyeY, r * 0.15, closed);
+    if (plan.pose === 'alert') {
+      // Round 22 ear swivelling: both ears turned toward a sound,
+      // swivel arcs over the ear backs, sound arcs at the side.
+      for (let i = 0; i < 3; i++)
+        c.line('head', 'Head / ear swivel arc', [
+          [cx - r * (1.30 - i * 0.34), cy - r * (1.86 + i * 0.20)],
+          [cx - r * (0.72 - i * 0.30), cy - r * (2.22 + i * 0.20)],
+          [cx - r * (0.08 - i * 0.24), cy - r * (1.94 + i * 0.18)],
+        ], '#7fc4d8', 9);
+      for (let i = 0; i < 3; i++)
+        c.line('head', 'Head / listening arc', [
+          [cx + r * (0.92 + i * 0.40), cy - r * (1.96 + i * 0.20)],
+          [cx + r * (1.30 + i * 0.40), cy - r * (1.48 + i * 0.20)],
+          [cx + r * (0.98 + i * 0.40), cy - r * (1.00 + i * 0.18)],
+        ], '#7fc4d8', 9);
+    }
+  }
+  if (plan.subject === 'fossa') {
+    // Round 22: small round ears, pointed muzzle, long whiskers,
+    // amber eye — cat-like but never a cat.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.10, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.80, r * 0.42, r * 0.42, fill);
+      c.oval('head', 'Head / inner ear', cx + ox, cy - r * 0.80, r * 0.19, r * 0.19, '#eda9b8');
+    }
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.10, muzzleCy + r * 0.10, r * 0.44, r * 0.34, pal.accent, 0.95);
+    c.oval('head', 'Head / nose', muzzleCx + snoutL * 0.34, muzzleCy - r * 0.06, r * 0.16, r * 0.12, '#7a3a2e');
+    c.eye(eyeX, eyeY, r * 0.15, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / long whisker', [[muzzleCx + snoutL * 0.16, muzzleCy + i * r * 0.13],
+        [muzzleCx + snoutL * 0.16 + r * 1.10, muzzleCy + i * r * 0.36]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'caracal') {
+    // Round 22: the long black ear tufts ARE the caracal, white
+    // eye patches and tear lines under them.
+    // Round 23: ears WIDER and SHORTER, tufts shorter and
+    // thicker, on a bigger head — round 22's tall thin ears on a
+    // small head read deer-like. Ears erect lifts both tips and
+    // adds listening arcs.
+    const erect = plan.pose === 'alert' ? r * 0.20 : 0;
+    for (const [ox, fill, lean] of [[-r * 0.66, pal.shade, -0.22], [r * 0.06, pal.body, 0.06]] as [number, string, number][]) {
+      c.poly('head', 'Head / wide ear', [
+        [cx + ox - r * 0.58, cy - r * 0.46], [cx + ox + lean * r, cy - r * 1.16 - erect], [cx + ox + r * 0.60, cy - r * 0.42],
+      ], fill);
+      c.poly('head', 'Head / inner ear', [
+        [cx + ox - r * 0.28, cy - r * 0.52], [cx + ox + lean * r * 0.9, cy - r * 0.94 - erect], [cx + ox + r * 0.34, cy - r * 0.48],
+      ], '#eda9b8');
+      c.limb('head', 'Head / black ear tuft', [
+        [cx + ox + lean * r, cy - r * 1.12 - erect], [cx + ox + lean * r * 1.8, cy - r * 1.62 - erect],
+      ], [r * 0.24, r * 0.08], pal.detail);
+    }
+    if (plan.pose === 'alert')
+      for (let i = 0; i < 3; i++)
+        c.line('head', 'Head / erect ear arc', [
+          [cx + r * (0.86 + i * 0.40), cy - r * (1.72 + i * 0.20)],
+          [cx + r * (1.22 + i * 0.40), cy - r * (1.26 + i * 0.20)],
+          [cx + r * (0.90 + i * 0.40), cy - r * (0.82 + i * 0.18)],
+        ], '#7fc4d8', 9);
+    c.oval('head', 'Head / white eye patch', eyeX, eyeY, r * 0.30, r * 0.34, '#f6eedd', 0.95);
+    c.line('head', 'Head / tear line', [[eyeX + r * 0.06, eyeY + r * 0.18], [muzzleCx + snoutL * 0.14, muzzleCy - r * 0.02]], pal.detail, 8);
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.08, muzzleCy + r * 0.14, r * 0.40, r * 0.30, '#f6eedd', 0.95);
+    c.eye(eyeX, eyeY, r * 0.15, closed);
+  }
+  if (plan.subject === 'civet') {
+    // Round 23: black mask across the eyes, white-edged round
+    // ears, pale pointed muzzle — never a raccoon.
+    for (const [ox, fill] of [[-r * 0.54, pal.shade], [r * 0.08, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / ear white edge', cx + ox, cy - r * 0.78, r * 0.42, r * 0.42, '#f2ede2');
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.78, r * 0.32, r * 0.32, fill);
+      c.oval('head', 'Head / inner ear', cx + ox, cy - r * 0.78, r * 0.15, r * 0.15, '#eda9b8');
+    }
+    c.shape('head', 'Head / black mask', [
+      [cx - r * 0.34, cy - r * 0.46], [cx + r * 0.72, cy - r * 0.34],
+      [muzzleCx + snoutL * 0.10, muzzleCy + r * 0.22], [cx - r * 0.10, cy + r * 0.30],
+    ], pal.detail, 0.9, 0.92);
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.14, muzzleCy + r * 0.16, r * 0.40, r * 0.30, pal.accent, 0.95);
+    c.oval('head', 'Head / nose', muzzleCx + snoutL * 0.36, muzzleCy - r * 0.02, r * 0.16, r * 0.12, pal.ink);
+    c.eye(eyeX, eyeY, r * 0.14, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.16, muzzleCy + i * r * 0.13],
+        [muzzleCx + snoutL * 0.16 + r * 0.96, muzzleCy + i * r * 0.32]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'margay') {
+    // Round 23: ENORMOUS dark eye, round ears with a white spot
+    // on the back, small pale muzzle — the tree-cat signal.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.04, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.80, r * 0.40, r * 0.40, fill);
+      c.oval('head', 'Head / ear white spot', cx + ox, cy - r * 0.94, r * 0.17, r * 0.17, '#f6f2e6');
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.08, cy - r * 0.68, r * 0.16, r * 0.16, '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.38, r * 0.28, '#f6eedd', 0.95);
+    c.line('head', 'Head / tear line', [[eyeX + r * 0.08, eyeY + r * 0.24], [muzzleCx + snoutL * 0.10, muzzleCy + r * 0.02]], pal.detail, 7);
+    c.eye(eyeX, eyeY, r * 0.30, closed); // round 24: eye a step bigger, round 23 read small
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.12],
+        [muzzleCx + snoutL * 0.12 + r * 0.92, muzzleCy + i * r * 0.30]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'genet') {
+    // Round 24: big pointed ears, white spot under the eye,
+    // pointed pale muzzle — never the civet's black mask.
+    // Round 25: ears shorter, narrower, leaning outward —
+    // a pair of ears, never a crown.
+    for (const [ox, fill, lean] of [[-r * 0.52, pal.shade, -0.34], [r * 0.10, pal.body, 0.22]] as [number, string, number][]) {
+      c.poly('head', 'Head / pointed ear', [
+        [cx + ox - r * 0.38, cy - r * 0.42], [cx + ox + lean * r, cy - r * 1.14], [cx + ox + r * 0.40, cy - r * 0.40],
+      ], fill);
+      c.poly('head', 'Head / inner ear', [
+        [cx + ox - r * 0.17, cy - r * 0.48], [cx + ox + lean * r * 0.9, cy - r * 0.90], [cx + ox + r * 0.20, cy - r * 0.46],
+      ], '#eda9b8');
+    }
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.16, muzzleCy + r * 0.14, r * 0.42, r * 0.30, pal.accent, 0.95);
+    c.oval('head', 'Head / nose', muzzleCx + snoutL * 0.40, muzzleCy - r * 0.02, r * 0.15, r * 0.11, pal.ink);
+    c.oval('head', 'Head / white eye spot', eyeX + r * 0.04, eyeY + r * 0.34, r * 0.20, r * 0.13, '#f6f2e6');
+    c.eye(eyeX, eyeY, r * 0.16, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.18, muzzleCy + i * r * 0.12],
+        [muzzleCx + snoutL * 0.18 + r * 0.94, muzzleCy + i * r * 0.30]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'ocelot') {
+    // Round 24: round ears with a white spot, two black cheek
+    // stripes, white throat — bigger head than the margay's.
+    for (const [ox, fill] of [[-r * 0.54, pal.shade], [r * 0.06, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.78, r * 0.38, r * 0.38, fill);
+      c.oval('head', 'Head / ear white spot', cx + ox, cy - r * 0.92, r * 0.16, r * 0.16, '#f6f2e6');
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.08, cy - r * 0.66, r * 0.15, r * 0.15, '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.08, muzzleCy + r * 0.18, r * 0.40, r * 0.30, '#f6eedd', 0.95);
+    for (let i = 0; i < 2; i++)
+      c.line('head', 'Head / cheek stripe', [[eyeX - r * 0.10 + i * r * 0.22, eyeY + r * 0.26], [muzzleCx + snoutL * 0.04 + i * r * 0.16, muzzleCy + r * 0.10]], pal.detail, 8);
+    c.eye(eyeX, eyeY, r * 0.19, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.14, muzzleCy + i * r * 0.12],
+        [muzzleCx + snoutL * 0.14 + r * 0.90, muzzleCy + i * r * 0.30]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'kinkajou') {
+    // Round 25: round ears set LOW, big dark eye, short
+    // pale muzzle — never a bear head.
+    for (const [ox, fill] of [[-r * 0.62, pal.shade], [r * 0.18, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.62, r * 0.34, r * 0.34, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.56, r * 0.15, r * 0.15, '#eda9b8');
+    }
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.04, muzzleCy + r * 0.14, r * 0.36, r * 0.27, '#f6eedd', 0.95);
+    c.eye(eyeX, eyeY, r * 0.24, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.08, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.08 + r * 0.86, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'jaguarundi') {
+    // Round 26: head FLATTER — a flat crown cap over the round
+    // skull (round 25 read round), tiny ears set low and wide,
+    // plain face — never the ocelot's cheek stripes.
+    c.shape('head', 'Head / flat crown', [
+      [cx - r * 0.96, cy - r * 0.18], [cx - r * 0.78, cy - r * 0.58], [cx + r * 0.42, cy - r * 0.62],
+      [cx + r * 0.84, cy - r * 0.34], [cx + r * 0.66, cy + r * 0.08], [cx - r * 0.72, cy + r * 0.08],
+    ], pal.body);
+    c.line('head', 'Head / crown line', [[cx - r * 0.72, cy - r * 0.56], [cx + r * 0.44, cy - r * 0.60]], pal.shade, 7);
+    for (const [ox, fill] of [[-r * 0.62, pal.shade], [r * 0.06, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / tiny ear', cx + ox, cy - r * 0.56, r * 0.23, r * 0.23, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.05, cy - r * 0.50, r * 0.10, r * 0.10, '#eda9b8');
+    }
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.36, r * 0.26, pal.accent, 0.92);
+    c.eye(eyeX, eyeY, r * 0.15, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.10, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.10 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'tayra') {
+    // Round 26: one PALE grey-brown head on the near-black body
+    // — the tayra signal; round ears, blunt muzzle.
+    c.oval('head', 'Head / pale head', cx + r * 0.16, cy - r * 0.06, r * 0.86, r * 0.80, pal.accent, 0.97);
+    for (const [ox, fill] of [[-r * 0.56, '#b8a184'], [r * 0.10, pal.accent]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.72, r * 0.32, r * 0.32, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.05, cy - r * 0.66, r * 0.14, r * 0.14, '#eda9b8');
+    }
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.04, muzzleCy + r * 0.14, r * 0.38, r * 0.28, '#e8dcc4', 0.95);
+    c.oval('head', 'Head / nose', muzzleCx + snoutL * 0.34, muzzleCy - r * 0.08, r * 0.16, r * 0.13, pal.ink);
+    c.eye(eyeX, eyeY, r * 0.15, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.10, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.10 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'oncilla') {
+    // Round 26: BIG round ears with white spots on a tiny head,
+    // tear lines, white muzzle — never a margay-sized cat.
+    for (const [ox, fill] of [[-r * 0.58, pal.shade], [r * 0.08, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / big round ear', cx + ox, cy - r * 0.84, r * 0.42, r * 0.42, fill);
+      c.oval('head', 'Head / ear white spot', cx + ox, cy - r * 0.98, r * 0.17, r * 0.17, '#f6f2e6');
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.07, cy - r * 0.72, r * 0.16, r * 0.16, '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.38, r * 0.28, '#f6eedd', 0.95);
+    for (const [dx, dy] of [[-0.36, -0.52], [0.04, -0.66], [0.44, -0.46]] as [number, number][])
+      c.oval('head', 'Head / crown spot', cx + dx * r, cy + dy * r, r * 0.10, r * 0.08, pal.detail, 0.9);
+    c.line('head', 'Head / tear line', [[eyeX - r * 0.04, eyeY + r * 0.20], [muzzleCx + snoutL * 0.02, muzzleCy + r * 0.08]], pal.detail, 7);
+    c.eye(eyeX, eyeY, r * 0.20, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.90, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'olinguito') {
+    // Round 27: one big ROUND teddy face, huge dark eyes, small
+    // round ears, short blunt muzzle — never a raccoon mask.
+    // Round 28: face a step BIGGER still (round 27 read cat-sized).
+    c.oval('head', 'Head / round face', cx + r * 0.10, cy - r * 0.04, r * 1.06, r * 0.98, pal.body, 0.97);
+    for (const [ox, fill] of [[-r * 0.58, pal.shade], [r * 0.16, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.74, r * 0.30, r * 0.30, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.05, cy - r * 0.68, r * 0.13, r * 0.13, '#eda9b8');
+    }
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.02, muzzleCy + r * 0.18, r * 0.40, r * 0.30, pal.accent, 0.95);
+    c.oval('head', 'Head / nose', muzzleCx + snoutL * 0.30, muzzleCy - r * 0.04, r * 0.17, r * 0.13, pal.ink);
+    c.eye(eyeX, eyeY, r * 0.26, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.08, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.08 + r * 0.84, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'kodkod') {
+    // Round 27: round ears with white spots on a dark tiny head,
+    // white muzzle, tear line — smaller/darker than oncilla.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.08, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.78, r * 0.38, r * 0.38, fill);
+      c.oval('head', 'Head / ear white spot', cx + ox, cy - r * 0.92, r * 0.15, r * 0.15, '#f6f2e6');
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.67, r * 0.14, r * 0.14, '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.38, r * 0.28, '#f6eedd', 0.95);
+    for (const [dx, dy] of [[-0.32, -0.48], [0.10, -0.58], [0.44, -0.42]] as [number, number][])
+      c.oval('head', 'Head / crown spot', cx + dx * r, cy + dy * r, r * 0.09, r * 0.07, pal.detail, 0.9);
+    c.line('head', 'Head / tear line', [[eyeX - r * 0.04, eyeY + r * 0.20], [muzzleCx + snoutL * 0.02, muzzleCy + r * 0.08]], pal.detail, 7);
+    c.eye(eyeX, eyeY, r * 0.21, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'olingo') {
+    // Round 28: sleeker pointed muzzle + round ears, no teddy
+    // face — the olinguito's cousin, plainer and longer.
+    for (const [ox, fill] of [[-r * 0.54, pal.shade], [r * 0.12, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.72, r * 0.30, r * 0.30, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.05, cy - r * 0.66, r * 0.13, r * 0.13, '#eda9b8');
+    }
+    // Round 29: narrower longer muzzle, smaller eye — sleek,
+    // never a cat face.
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.16, muzzleCy + r * 0.12, r * 0.36, r * 0.23, pal.accent, 0.95);
+    c.oval('head', 'Head / nose', muzzleCx + snoutL * 0.62, muzzleCy - r * 0.08, r * 0.15, r * 0.11, pal.ink);
+    c.eye(eyeX, eyeY, r * 0.17, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.16, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.16 + r * 0.86, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'pampas cat') {
+    // Round 28: pointed ears, grey crown spots, white muzzle,
+    // tear lines — a grassland cat, never a house cat.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.10, pal.body]] as [number, string][]) {
+      c.poly('head', 'Head / pointed ear', [[cx + ox - r * 0.30, cy - r * 0.52], [cx + ox + r * 0.02, cy - r * 1.08], [cx + ox + r * 0.32, cy - r * 0.50]], fill);
+      c.poly('head', 'Head / inner ear', [[cx + ox - r * 0.14, cy - r * 0.56], [cx + ox + r * 0.02, cy - r * 0.90], [cx + ox + r * 0.17, cy - r * 0.54]], '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.38, r * 0.28, '#f6eedd', 0.95);
+    for (const [dx, dy] of [[-0.30, -0.50], [0.12, -0.58], [0.44, -0.44]] as [number, number][])
+      c.oval('head', 'Head / crown spot', cx + dx * r, cy + dy * r, r * 0.10, r * 0.08, pal.detail, 0.9);
+    c.line('head', 'Head / tear line', [[eyeX - r * 0.04, eyeY + r * 0.20], [muzzleCx + snoutL * 0.02, muzzleCy + r * 0.08]], pal.detail, 7);
+    c.eye(eyeX, eyeY, r * 0.19, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'ringtail') {
+    // Round 29: big round ears, pale eye rings, pointed muzzle
+    // — never a raccoon mask.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.10, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / big round ear', cx + ox, cy - r * 0.80, r * 0.40, r * 0.40, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.70, r * 0.17, r * 0.17, '#eda9b8');
+    }
+    // Round 30: the pale eye ring gets a dark OUTLINE ring and a
+    // pale brow patch, so it reads as a ring round one eye —
+    // never the raccoon's joined black mask across both eyes.
+    c.oval('head', 'Head / eye ring outline', eyeX, eyeY, r * 0.42, r * 0.37, pal.detail, 0.92);
+    c.oval('head', 'Head / pale eye ring', eyeX, eyeY, r * 0.35, r * 0.31, '#f6f2e6', 0.98);
+    c.oval('head', 'Head / pale brow patch', eyeX - r * 0.10, eyeY - r * 0.52, r * 0.34, r * 0.16, '#f6f2e6', 0.9);
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.12, muzzleCy + r * 0.14, r * 0.40, r * 0.27, '#f2ede2', 0.95);
+    c.oval('head', 'Head / nose', muzzleCx + snoutL * 0.56, muzzleCy - r * 0.06, r * 0.16, r * 0.12, pal.ink);
+    c.eye(eyeX, eyeY, r * 0.20, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.16, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.16 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === "geoffroy's cat") {
+    // Round 29: round ears with white spots, dark cheek stripes,
+    // white muzzle — a small spotted cat, never a house cat.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.08, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.78, r * 0.38, r * 0.38, fill);
+      c.oval('head', 'Head / ear white spot', cx + ox, cy - r * 0.92, r * 0.15, r * 0.15, '#f6f2e6');
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.67, r * 0.14, r * 0.14, '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.38, r * 0.28, '#f6eedd', 0.95);
+    for (const [dx, dy] of [[-0.30, -0.50], [0.12, -0.58], [0.44, -0.44]] as [number, number][])
+      c.oval('head', 'Head / crown spot', cx + dx * r, cy + dy * r, r * 0.10, r * 0.08, pal.detail, 0.9);
+    // Round 30: THREE bold cheek stripes (round 29's one thin
+    // line vanished) sweeping back from under the eye.
+    for (let i = 0; i < 3; i++)
+      c.line('head', 'Head / cheek stripe', [[eyeX - r * 0.06, eyeY + r * (0.26 + i * 0.20)], [cx - r * 0.58, cy + r * (0.34 + i * 0.24)]], pal.detail, 13);
+    c.line('head', 'Head / tear line', [[eyeX - r * 0.04, eyeY + r * 0.20], [muzzleCx + snoutL * 0.02, muzzleCy + r * 0.08]], pal.detail, 7);
+    c.eye(eyeX, eyeY, r * 0.20, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'andean mountain cat') {
+    // Round 30: round ears, ash crown spots, cheek stripes,
+    // white muzzle — a grey mountain cat, never a house cat.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.08, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.78, r * 0.38, r * 0.38, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.67, r * 0.14, r * 0.14, '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.38, r * 0.28, '#f6eedd', 0.95);
+    for (const [dx, dy] of [[-0.30, -0.50], [0.12, -0.58], [0.44, -0.44]] as [number, number][])
+      c.oval('head', 'Head / crown spot', cx + dx * r, cy + dy * r, r * 0.10, r * 0.08, pal.detail, 0.9);
+    for (let i = 0; i < 2; i++)
+      c.line('head', 'Head / cheek stripe', [[eyeX - r * 0.06, eyeY + r * (0.28 + i * 0.22)], [cx - r * 0.54, cy + r * (0.38 + i * 0.24)]], pal.detail, 11);
+    c.eye(eyeX, eyeY, r * 0.20, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'fishing cat') {
+    // Round 30: broad head, round ears with white spots, dark
+    // forehead stripes running back — the fishing cat face.
+    for (const [ox, fill] of [[-r * 0.58, pal.shade], [r * 0.06, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.76, r * 0.36, r * 0.36, fill);
+      c.oval('head', 'Head / ear white spot', cx + ox, cy - r * 0.90, r * 0.14, r * 0.14, '#f6f2e6');
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.66, r * 0.13, r * 0.13, '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.40, r * 0.28, '#f6eedd', 0.95);
+    for (let i = 0; i < 3; i++)
+      c.line('head', 'Head / forehead stripe', [[cx + r * (0.28 - i * 0.30), cy - r * 0.62], [cx - r * (0.10 + i * 0.28), cy - r * 0.30]], pal.detail, 10);
+    for (let i = 0; i < 2; i++)
+      c.line('head', 'Head / cheek stripe', [[eyeX - r * 0.06, eyeY + r * (0.28 + i * 0.22)], [cx - r * 0.56, cy + r * (0.38 + i * 0.24)]], pal.detail, 11);
+    c.eye(eyeX, eyeY, r * 0.20, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'rusty-spotted cat') {
+    // Round 31: HUGE eyes, round ears, rust crown marks, white
+    // muzzle — the tiny cat's face is mostly eye.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.08, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.78, r * 0.38, r * 0.38, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.67, r * 0.14, r * 0.14, '#eda9b8');
+    }
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.36, r * 0.26, '#f6eedd', 0.95);
+    for (let i = 0; i < 3; i++)
+      c.line('head', 'Head / rust forehead stripe', [[cx + r * (0.30 - i * 0.30), cy - r * 0.64], [cx - r * (0.06 + i * 0.26), cy - r * 0.34]], '#b35a34', 9);
+    c.eye(eyeX, eyeY, r * 0.27, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'flat-headed cat') {
+    // Round 31: FLAT skull — a long low cranium slab, small ears
+    // set low and wide, white chin/throat, close-set eyes.
+    // Round 32: cranium in body tone with a dark flat top line
+    // (round 31's shade slab read as a dark cap) and ears a
+    // step bigger with pale rims so low-and-wide reads.
+    c.poly('head', 'Head / flat cranium', [[cx - r * 0.92, cy - r * 0.62], [cx + r * 0.72, cy - r * 0.72], [cx + r * 0.96, cy - r * 0.30], [cx - r * 0.70, cy - r * 0.18]], pal.body);
+    c.line('head', 'Head / flat top line', [[cx - r * 0.90, cy - r * 0.64], [cx + r * 0.74, cy - r * 0.74]], pal.detail, 12);
+    for (const [ox, fill] of [[-r * 0.76, pal.shade], [r * 0.30, pal.shade]] as [number, string][]) {
+      c.oval('head', 'Head / small low ear', cx + ox, cy - r * 0.60, r * 0.28, r * 0.25, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.04, cy - r * 0.56, r * 0.12, r * 0.10, '#eda9b8');
+    }
+    c.oval('head', 'Head / white chin', muzzleCx + snoutL * 0.10, muzzleCy + r * 0.34, r * 0.42, r * 0.30, '#f6eedd', 0.97);
+    c.oval('head', 'Head / white muzzle', muzzleCx + snoutL * 0.10, muzzleCy + r * 0.08, r * 0.38, r * 0.24, '#f6eedd', 0.9);
+    c.line('head', 'Head / flat brow line', [[cx - r * 0.66, cy - r * 0.34], [cx + r * 0.80, cy - r * 0.42]], pal.detail, 8);
+    c.eye(eyeX, eyeY + r * 0.06, r * 0.18, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.16, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.16 + r * 0.92, muzzleCy + i * r * 0.26]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'marbled cat') {
+    // Round 32: round ears, dark crown blotches, pale muzzle.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.08, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.78, r * 0.36, r * 0.36, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.67, r * 0.13, r * 0.13, '#eda9b8');
+    }
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.38, r * 0.27, '#f6eedd', 0.95);
+    for (const [dx, dy] of [[-0.44, -0.52], [-0.08, -0.62], [0.30, -0.50]] as [number, number][])
+      c.oval('head', 'Head / crown blotch', cx + dx * r, cy + dy * r, r * 0.17, r * 0.12, pal.detail, 0.92);
+    c.eye(eyeX, eyeY, r * 0.20, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
+  }
+  if (plan.subject === 'bay cat') {
+    // Round 32: plain chestnut face, pale muzzle, round ears
+    // with pale backs — no stripes anywhere.
+    for (const [ox, fill] of [[-r * 0.56, pal.shade], [r * 0.08, pal.body]] as [number, string][]) {
+      c.oval('head', 'Head / round ear', cx + ox, cy - r * 0.78, r * 0.36, r * 0.36, fill);
+      c.oval('head', 'Head / inner ear', cx + ox + r * 0.06, cy - r * 0.67, r * 0.13, r * 0.13, '#eda9b8');
+    }
+    c.oval('head', 'Head / pale muzzle', muzzleCx + snoutL * 0.06, muzzleCy + r * 0.16, r * 0.40, r * 0.28, '#f6eedd', 0.95);
+    c.eye(eyeX, eyeY, r * 0.20, closed);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.12, muzzleCy + i * r * 0.11],
+        [muzzleCx + snoutL * 0.12 + r * 0.88, muzzleCy + i * r * 0.28]], '#f6f2e6', 5);
   }
   if (plan.subject === 'quokka') {
     // The quokka signal: one big upturned smile, button nose.
@@ -4204,9 +5844,9 @@ function drawAquatic(c: BrainCanvas, spec: AquaticSpec) {
         c.oval('pattern', 'Pattern / speckle', dx, groundY + dy + lift, rr, rr * 0.8, pal.detail, 0.8);
       // Pectoral arm fins propping the front up, webbed feet.
       for (const [ax, fill] of [[640, pal.shade], [740, pal.body]] as [number, string][]) {
-        c.limb('fins-legs', 'Fins and legs / arm fin', [[ax, groundY - 180 + lift], [ax + 26, groundY - 70 + lift * 0.4], [ax + 44, groundY - 14]], [52, 42, 34], fill);
+        c.limb('fins-legs', 'Fins and legs / arm fin', [[ax, groundY - 180 + lift], [ax + 26, groundY - 70 + lift * 0.4], [ax + 44, groundY - 14]], [66, 54, 42], fill);
         for (let t = 0; t < 3; t++)
-          c.line('fins-legs', 'Fins and legs / fin toe', [[ax + 44, groundY - 16], [ax + 84 + t * 22, groundY - 6]], pal.detail, 8);
+          c.line('fins-legs', 'Fins and legs / fin toe', [[ax + 44, groundY - 16], [ax + 88 + t * 24, groundY - 6]], pal.detail, 11);
       }
       // Blunt head, mouth, cheek; eye stalks with bulging eyes.
       c.oval('head', 'Head', 782, groundY - 262 + lift, 92, 82, pal.body);
@@ -4214,12 +5854,20 @@ function drawAquatic(c: BrainCanvas, spec: AquaticSpec) {
       c.oval('head', 'Head / cheek', 724, groundY - 216 + lift, 25, 15, '#f0a8a0', 0.6);
       for (const ex of [726, 812]) {
         c.limb('head', 'Head / eye stalk', [[ex, groundY - 322 + lift], [ex + (ex < 770 ? -14 : 14), groundY - 416 + lift]], [34, 30], pal.body);
-        c.oval('head', 'Head / eye white', ex + (ex < 770 ? -16 : 16), groundY - 440 + lift, 42, 42, '#ffffff');
-        c.oval('head', 'Head / pupil', ex + (ex < 770 ? -10 : 22), groundY - 436 + lift, 19, 21, pal.ink);
-        c.oval('head', 'Head / eye shine', ex + (ex < 770 ? -2 : 30), groundY - 448 + lift, 7, 7, '#ffffff');
+        c.oval('head', 'Head / eye white', ex + (ex < 770 ? -16 : 16), groundY - 444 + lift, 54, 54, '#ffffff');
+        c.oval('head', 'Head / pupil', ex + (ex < 770 ? -8 : 24), groundY - 438 + lift, 24, 26, pal.ink);
+        c.oval('head', 'Head / eye shine', ex + (ex < 770 ? 2 : 34), groundY - 452 + lift, 9, 9, '#ffffff');
       }
-      if (hopping)
+      if (hopping) {
+        // Round 20 jumping: mud splash bursting where it launched,
+        // droplets trailing the arc — the leap is the picture.
         c.line('pattern', 'Pattern / hop arc', [[180, groundY - 60], [500, groundY - 330], [840, groundY - 70]], '#bfe0ea', 11);
+        c.line('pattern', 'Pattern / jump arc', [[240, groundY - 40], [540, groundY - 430], [860, groundY - 120]], '#7fc4d8', 9);
+        for (const [dx, dy, rr] of [[300, -30, 34], [380, -70, 26], [470, -44, 30], [560, -90, 20], [650, -50, 24]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / mud splash', dx, groundY + dy, rr, rr * 0.72, '#8a6a4a', 0.95);
+        for (const [dx, dy, rr] of [[350, -150, 15], [470, -210, 13], [600, -180, 12], [720, -240, 11]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / jump droplet', dx, groundY + dy, rr, rr * 0.8, '#7fc4d8', 0.95);
+      }
       break;
     }
     case 'nautilus': {
@@ -4425,23 +6073,35 @@ function drawAquatic(c: BrainCanvas, spec: AquaticSpec) {
 /** Accessory on a thing, not a creature: bow tied at the top,
  * scarf/collar as a band around the body, glasses worn on the
  * front face. Never floating beside the subject. */
-function drawThingAccessory(c: BrainCanvas, topY: number, midY: number, halfW: number, anchorX = 500) {
+function drawThingAccessory(c: BrainCanvas, topY: number, midY: number, halfW: number, anchorX = 500,
+  opts: { glassesMid?: number; bandMid?: number; bandStack?: number; bandHalf?: number; bowDx?: number; bowScale?: number } = {}) {
   // Round 9: two accessories on a thing too (bow + glasses): each
   // draws at its own anchor; a second band stacks below the first.
+  // Round 21: glasses and bands may anchor apart (kalimba bands
+  // must clear the tines and sound hole).
   const list = c.plan.accessories ?? (c.plan.accessory ? [c.plan.accessory] : []);
-  list.forEach((acc, i) => drawOneThingAccessory(c, acc, topY, midY + (i && !['bow', 'glasses', 'sunglasses'].includes(acc) ? 84 : 0), halfW, anchorX, c.plan.accessoryColors?.[i] ?? undefined));
+  let bandSeen = 0;
+  list.forEach((acc, i) => {
+    const isBand = !['bow', 'glasses', 'sunglasses'].includes(acc);
+    const y = acc === 'bow' ? midY
+      : isBand ? (opts.bandMid ?? midY) + bandSeen++ * (opts.bandStack ?? 84)
+      : (opts.glassesMid ?? midY);
+    drawOneThingAccessory(c, acc, topY, y, isBand && opts.bandHalf ? opts.bandHalf : halfW,
+      acc === 'bow' && opts.bowDx ? anchorX + opts.bowDx : anchorX, c.plan.accessoryColors?.[i] ?? undefined,
+      acc === 'bow' ? opts.bowScale : undefined);
+  });
 }
-function drawOneThingAccessory(c: BrainCanvas, acc: string, topY: number, midY: number, halfW: number, anchorX = 500, ownColor?: string) {
+function drawOneThingAccessory(c: BrainCanvas, acc: string, topY: number, midY: number, halfW: number, anchorX = 500, ownColor?: string, bowScale = 1) {
   const pal = c.pal, cx = 500;
   // A cream accent bow/band vanishes on the cream card: fall back to
   // a deliberate contrast colour for the accessory moment.
   const lum = (hex: string) => [1, 3, 5].reduce((n, i) => n + parseInt(hex.slice(i, i + 2), 16), 0) / 765;
   const accColor = ownColor ?? (lum(pal.accent) > 0.78 ? '#c84b54' : pal.accent);
   if (acc === 'bow') {
-    const bx = anchorX, by = topY - 30;
-    c.poly('accessory', 'Accessory / bow', [[bx, by], [bx - 104, by - 56], [bx - 96, by + 56]], accColor);
-    c.poly('accessory', 'Accessory / bow', [[bx, by], [bx + 104, by - 56], [bx + 96, by + 56]], accColor);
-    c.oval('accessory', 'Accessory / bow knot', bx, by, 27, 27, pal.shade);
+    const bx = anchorX, by = topY - 30, bs = bowScale;
+    c.poly('accessory', 'Accessory / bow', [[bx, by], [bx - 104 * bs, by - 56 * bs], [bx - 96 * bs, by + 56 * bs]], accColor);
+    c.poly('accessory', 'Accessory / bow', [[bx, by], [bx + 104 * bs, by - 56 * bs], [bx + 96 * bs, by + 56 * bs]], accColor);
+    c.oval('accessory', 'Accessory / bow knot', bx, by, 27 * bs, 27 * bs, pal.shade);
   }
   else if (acc === 'glasses' || acc === 'sunglasses') {
     // Lenses centre on the anchor (the glass/face), sized to the
@@ -6107,6 +7767,1182 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
         c.oval('pattern', 'Pattern / smoke curl', cx + dx, GROUND + dy, r, r * 0.72, '#e8eef0', 0.8);
       break;
     }
+    case 'dulcimer': {
+      // Round 20: trapezoid string bed on a stand + two hammers —
+      // never a harp, never a table.
+      for (const [lx, rx] of [[250, 196], [750, 804]] as [number, number][]) {
+        c.limb('detail', 'Detail / stand leg', [[lx, 640], [rx, GROUND]], [30, 24], pal.detail);
+        c.limb('detail', 'Detail / stand brace', [[lx, 700], [500, 780]], [18, 15], pal.shade);
+      }
+      c.line('detail', 'Detail / stand crossbar', [[226, 806], [774, 806]], pal.detail, 16);
+      // Trapezoid soundbox, wide front edge toward the player.
+      c.shape('body', 'Body', [[150, 660], [850, 660], [716, 372], [284, 372]], pal.body);
+      c.shape('body', 'Body / shade', [[150, 660], [850, 660], [820, 592], [180, 592]], pal.shade, 0.9, 0.6);
+      c.line('detail', 'Detail / rim', [[284, 372], [716, 372], [850, 660], [150, 660], [284, 372]], pal.detail, 12);
+      // Rosette sound holes.
+      for (const hx of [330, 670]) {
+        c.oval('detail', 'Detail / rosette sound hole', hx, 520, 52, 52, '#2c1e12');
+        for (let i = 0; i < 8; i++) {
+          const a = i / 8 * Math.PI * 2;
+          c.oval('accent', 'Accent / rosette petal', hx + Math.cos(a) * 66, 520 + Math.sin(a) * 66, 13, 13, pal.accent);
+        }
+      }
+      // String courses front-to-back, two zigzag bridges.
+      for (let i = 0; i < 13; i++) {
+        const t = i / 12, topX = 320 + t * 360, botX = 205 + t * 590;
+        c.line('detail', 'Detail / string course', [[topX, 386], [botX, 646]], '#e8e2d4', 5);
+      }
+      // Round 22: bridges in dark wood, shallower zigzag — the
+      // thick yellow zigzag read muddy over strings and rosettes.
+      for (const [by, flip] of [[452, 1], [566, -1]] as [number, number][]) {
+        const pts: Pt[] = [];
+        for (let i = 0; i <= 10; i++) pts.push([238 + i * 52, by + (i % 2 ? 15 * flip : -6 * flip)]);
+        c.line('detail', 'Detail / zigzag bridge', pts, '#5a3a22', 10);
+        for (let i = 0; i <= 10; i += 2)
+          c.oval('detail', 'Detail / bridge pin', 238 + i * 52, by - 6 * flip, 8, 8, pal.detail);
+      }
+      // Tuning pins along both side rails.
+      for (let i = 0; i < 6; i++) {
+        c.oval('detail', 'Detail / tuning pin', 262 - i * 17, 402 + i * 44, 11, 11, pal.detail);
+        c.oval('detail', 'Detail / tuning pin', 738 + i * 17, 402 + i * 44, 11, 11, pal.detail);
+      }
+      // Two hammers poised above the strings. Round 21 hammer
+      // striking: one hammer lands ON the strings with impact
+      // stars, the other recoils high, motion arcs between.
+      const striking = c.plan.pose === 'playing';
+      for (const [hx, hy, sgn] of (striking ? [[408, 486, -1], [624, 252, 1]] : [[392, 300, -1], [612, 282, 1]]) as [number, number, number][]) {
+        c.limb('detail', 'Detail / hammer handle', [[hx + sgn * 130, hy - 96], [hx, hy]], [17, 14], pal.detail);
+        c.oval('accent', 'Accent / hammer head', hx, hy + 8, 34, 22, '#e8dcc0'); // round 22: pale wood head, not a yellow blob
+      }
+      if (striking) {
+        // Round 23: ONE quiet strike arc + three impact ticks —
+        // round 22's three arcs + five ticks + ring read busy.
+        c.line('pattern', 'Pattern / hammer arc', [[336, 336], [408, 414], [480, 344]], '#7fc4d8', 9);
+        for (const [dx, dy] of [[-58, -30], [0, -52], [58, -30]] as [number, number][])
+          c.line('pattern', 'Pattern / impact star', [[408 + dx * 0.4, 494 + dy * 0.4], [408 + dx, 494 + dy]], '#7fc4d8', 8);
+        c.oval('pattern', 'Pattern / string ring', 408, 500, 74, 26, 'none');
+        const ringPts: Pt[] = [];
+        for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI * 2; ringPts.push([408 + Math.cos(a) * 74, 500 + Math.sin(a) * 26]); }
+        c.line('pattern', 'Pattern / string ring', ringPts, '#7fc4d8', 7); // round 22: quiet blue ring, yellow read muddy
+      }
+      if (c.plan.pose === 'playing')
+        for (const [nx, ny, nr] of [[-320, 210, 21], [20, 160, 18], [330, 220, 20]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      break;
+    }
+    case 'kalimba': {
+      // Round 20: rounded board, sound hole, graded metal tine fan
+      // under a bridge bar — never a guitar, never a comb.
+      c.shape('body', 'Body', [
+        [cx - 252, 300], [cx + 252, 300], [cx + 300, 470], [cx + 268, 720],
+        [cx + 120, 812], [cx - 120, 812], [cx - 268, 720], [cx - 300, 470],
+      ], pal.body);
+      c.shape('body', 'Body / shade', [[cx - 300, 470], [cx - 268, 720], [cx - 120, 812], [cx - 60, 812], [cx - 150, 470]], pal.shade, 0.9, 0.55);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / wood grain', [[cx - 210, 660 + i * 42], [cx, 700 + i * 40], [cx + 210, 660 + i * 42]], pal.shade, 7);
+      // Sound hole below the tines + two thumb rests. Round 21:
+      // the hole rides a step higher so accessory bands stacked
+      // at the board's foot clear tines AND hole.
+      c.oval('detail', 'Detail / sound hole', cx, 616, 70, 70, '#2c1e12');
+      const rim: Pt[] = [];
+      for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; rim.push([cx + Math.cos(a) * 88, 616 + Math.sin(a) * 88]); }
+      c.line('accent', 'Accent / sound hole rim', rim, pal.accent, 10);
+      for (const tx of [cx - 196, cx + 196])
+        c.oval('detail', 'Detail / thumb rest', tx, 616, 40, 30, pal.detail, 0.9);
+      // Tine fan: longest in the middle, graded to the sides.
+      for (let i = 0; i < 11; i++) {
+        const t = (i - 5) / 5, tx = cx + t * 216, len = 300 - Math.abs(t) * 118;
+        c.poly('accent', 'Accent / metal tine', [[tx - 13, 356], [tx + 13, 356], [tx + 10, 356 + len], [tx - 10, 356 + len]], i % 2 ? '#c9d4da' : '#a4b5bd');
+        c.oval('detail', 'Detail / tine tip', tx, 356 + len, 13, 10, pal.detail, 0.85);
+      }
+      // Bridge bar + pressure bar + screws holding the tines.
+      c.poly('detail', 'Detail / bridge bar', [[cx - 262, 392], [cx + 262, 392], [cx + 262, 436], [cx - 262, 436]], pal.detail);
+      c.poly('accent', 'Accent / pressure bar', [[cx - 262, 322], [cx + 262, 322], [cx + 262, 356], [cx - 262, 356]], pal.accent);
+      for (const sx2 of [cx - 226, cx + 226]) {
+        c.oval('detail', 'Detail / screw', sx2, 339, 17, 17, '#e8e2d4');
+        c.line('detail', 'Detail / screw slot', [[sx2 - 11, 339], [sx2 + 11, 339]], pal.detail, 5);
+      }
+      if (c.plan.pose === 'playing') {
+        // Round 21 thumb plucking: two thumbs press the outer
+        // tines, the centre tine bends and rings.
+        for (const sgn of [-1, 1]) {
+          c.limb('detail', 'Detail / plucking thumb', [[cx + sgn * 268, 742], [cx + sgn * 196, 640], [cx + sgn * 150, 566]], [52, 46, 38], '#e8b48c');
+          c.oval('detail', 'Detail / thumbnail', cx + sgn * 146, 556, 24, 17, '#f6e2d4');
+        }
+        c.poly('accent', 'Accent / bent tine', [[cx - 13, 356], [cx + 13, 356], [cx + 34, 648], [cx + 12, 656]], '#e8eef0');
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / tine ring arc', [[cx + 52 + i * 34, 560 - i * 22], [cx + 88 + i * 34, 616 - i * 22], [cx + 54 + i * 34, 672 - i * 20]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-300, 220, 21], [30, 170, 18], [320, 230, 20]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'erhu': {
+      // Round 21: tiny snakeskin soundbox, very long neck, two
+      // strings, bow threaded BETWEEN them — never a violin.
+      const playing = c.plan.pose === 'playing';
+      // Bow first (behind the neck, hair on the strings).
+      c.limb('detail', 'Detail / bow stick', [[cx - 300, playing ? 560 : 600], [cx + 236, playing ? 430 : 470]], [15, 12], pal.detail);
+      c.line('accent', 'Accent / bow hair', [[cx - 288, playing ? 586 : 626], [cx + 228, playing ? 458 : 498]], '#f2e8d4', 7);
+      c.oval('accent', 'Accent / bow frog', cx + 196, playing ? 452 : 492, 26, 19, pal.accent);
+      // Long neck + head with two big pegs.
+      c.limb('body', 'Body / neck', [[cx, 690], [cx, 150]], [40, 30], pal.body);
+      c.shape('body', 'Body / head', [[cx - 34, 210], [cx + 34, 210], [cx + 26, 104], [cx - 26, 104]], pal.shade);
+      c.oval('accent', 'Accent / head cap', cx, 98, 30, 22, pal.accent);
+      for (const [py, sgn] of [[168, -1], [238, 1]] as [number, number][]) {
+        c.limb('detail', 'Detail / tuning peg', [[cx, py], [cx + sgn * 128, py - 26]], [22, 17], pal.detail);
+        c.oval('accent', 'Accent / peg knob', cx + sgn * 140, py - 30, 27, 21, pal.accent);
+      }
+      // Qianjin cord binding the strings to the neck.
+      c.line('accent', 'Accent / qianjin cord', [[cx - 30, 318], [cx + 30, 318]], pal.accent, 16);
+      c.line('accent', 'Accent / qianjin cord', [[cx - 30, 340], [cx + 30, 340]], pal.accent, 12);
+      // Two strings the whole length, over a tiny bridge.
+      for (const dx of [-13, 13])
+        c.line('detail', 'Detail / string', [[cx + dx, 190], [cx + dx, 716]], '#e8e2d4', 6);
+      // Soundbox: round drum, pale snakeskin membrane with scale
+      // arcs, wooden rim, base foot.
+      c.oval('body', 'Body / soundbox', cx, 724, 132, 112, pal.body);
+      c.oval('detail', 'Detail / snakeskin membrane', cx, 724, 104, 88, '#e8dcc0');
+      for (let row = 0; row < 4; row++) for (let i = 0; i < 5; i++)
+        c.line('detail', 'Detail / snakeskin scale', [
+          [cx - 72 + i * 36 + (row % 2) * 18, 668 + row * 38],
+          [cx - 54 + i * 36 + (row % 2) * 18, 684 + row * 38],
+          [cx - 36 + i * 36 + (row % 2) * 18, 668 + row * 38],
+        ], '#b89a72', 6);
+      c.shape('detail', 'Detail / bridge', [[cx - 34, 706], [cx + 34, 706], [cx + 26, 736], [cx - 26, 736]], pal.detail);
+      c.shape('body', 'Body / base foot', [[cx - 92, GROUND], [cx - 70, 812], [cx + 70, 812], [cx + 92, GROUND]], pal.shade);
+      if (playing) {
+        // Round 22 bow playing: motion arcs along the bow's travel.
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / bow arc', [[cx - 250 + i * 30, 500 - i * 34], [cx - 60, 452 - i * 30], [cx + 150 - i * 24, 410 - i * 26]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-300, 240, 21], [290, 200, 19], [330, 360, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'steelpan': {
+      // Round 21: concave note-dented bowl on a stand, skirt of
+      // the cut drum below, two mallets — never a dulcimer.
+      const playing = c.plan.pose === 'playing';
+      // Stand legs + ring.
+      for (const [lx, rx] of [[300, 238], [700, 762]] as [number, number][]) {
+        c.limb('detail', 'Detail / stand leg', [[lx, 660], [rx, GROUND]], [28, 22], pal.detail);
+        c.limb('detail', 'Detail / stand brace', [[lx, 716], [500, 786]], [16, 13], pal.shade);
+      }
+      c.line('detail', 'Detail / stand crossbar', [[262, 806], [738, 806]], pal.detail, 15);
+      // Drum skirt below the bowl with rolled bands.
+      c.shape('body', 'Body / drum skirt', [[196, 560], [804, 560], [768, 700], [232, 700]], pal.shade);
+      for (const by of [600, 646])
+        c.line('detail', 'Detail / skirt band', [[210, by], [790, by]], pal.detail, 10);
+      // Concave bowl: wide ellipse rim, dished playing surface.
+      c.oval('body', 'Body / pan bowl', cx, 500, 356, 150, pal.body);
+      c.oval('accent', 'Accent / rolled rim', cx, 486, 356, 138, 'none');
+      const rimPts: Pt[] = [];
+      for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2; rimPts.push([cx + Math.cos(a) * 356, 486 + Math.sin(a) * 138]); }
+      c.line('accent', 'Accent / rolled rim', rimPts, pal.accent, 13);
+      c.oval('detail', 'Detail / dished surface', cx, 492, 316, 116, '#a8bcc8');
+      // Note dents: rings of graded ovals, biggest low-centre.
+      const notes: [number, number, number, number][] = [
+        [0, 548, 72, 34], [-128, 528, 58, 28], [128, 528, 58, 28],
+        [-228, 488, 48, 24], [228, 488, 48, 24], [-84, 462, 44, 22], [84, 462, 44, 22],
+        [0, 438, 40, 20], [-178, 438, 36, 18], [178, 438, 36, 18],
+        [-272, 452, 32, 16], [272, 452, 32, 16],
+      ];
+      for (const [dx, ny, rx, ry] of notes) {
+        c.oval('accent', 'Accent / note dent', cx + dx, ny, rx, ry, '#c9d4da');
+        const dent: Pt[] = [];
+        for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI * 2; dent.push([cx + dx + Math.cos(a) * rx, ny + Math.sin(a) * ry]); }
+        c.line('detail', 'Detail / note dent edge', dent, pal.detail, 6);
+      }
+      // Two rubber-tipped mallets poised / striking.
+      for (const [mx, my, sgn] of (playing ? [[392, 500, -1], [628, 330, 1]] : [[384, 330, -1], [624, 314, 1]]) as [number, number, number][]) {
+        c.limb('detail', 'Detail / mallet handle', [[mx + sgn * 118, my - 104], [mx, my]], [15, 12], pal.detail);
+        c.oval('accent', 'Accent / mallet tip', mx, my + 8, 27, 23, '#c84b54');
+      }
+      if (playing) {
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / mallet arc', [[322 + i * 34, 372 - i * 24], [392, 452 - i * 26], [462 - i * 28, 386 - i * 20]], '#7fc4d8', 9);
+        // Round 22 mallet striking: impact star where the tip lands.
+        for (const [dx, dy] of [[-58, -30], [0, -52], [58, -30], [-36, 26], [40, 26]] as [number, number][])
+          c.line('pattern', 'Pattern / mallet impact star', [[392 + dx * 0.4, 508 + dy * 0.4], [392 + dx, 508 + dy]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-320, 220, 21], [30, 168, 18], [330, 228, 20]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'shamisen': {
+      // Round 22: square skin body low-left, long neck diagonal to
+      // a bent-back pegbox, three strings, broad bachi — never a
+      // banjo (round body), never an erhu (tiny round soundbox).
+      const playing = c.plan.pose === 'playing';
+      const neckTop: Pt = [cx + 252, 150], bodyCx = cx - 168, bodyCy = 640;
+      // Neck behind the body, pegbox bent back at the top.
+      c.limb('body', 'Body / neck', [[bodyCx + 60, bodyCy - 90], [cx + 60, 400], neckTop], [44, 36, 30], pal.body);
+      c.shape('body', 'Body / pegbox', [
+        [neckTop[0] - 30, neckTop[1] + 66], [neckTop[0] + 44, neckTop[1] + 30],
+        [neckTop[0] + 118, neckTop[1] - 62], [neckTop[0] + 44, neckTop[1] - 88],
+        [neckTop[0] - 44, neckTop[1] - 6],
+      ], pal.shade);
+      for (const [px, py, sgn] of [[neckTop[0] + 62, neckTop[1] - 66, 1], [neckTop[0] + 30, neckTop[1] - 18, -1], [neckTop[0] + 74, neckTop[1] + 6, 1]] as [number, number, number][]) {
+        c.limb('detail', 'Detail / tuning peg', [[px, py], [px + sgn * 92, py - 30]], [20, 15], pal.detail);
+        c.oval('accent', 'Accent / peg knob', px + sgn * 104, py - 34, 25, 19, pal.accent);
+      }
+      // Square rounded body with pale skin membrane.
+      c.shape('body', 'Body', [
+        [bodyCx - 196, bodyCy - 176], [bodyCx + 196, bodyCy - 176], [bodyCx + 226, bodyCy],
+        [bodyCx + 196, bodyCy + 176], [bodyCx - 196, bodyCy + 176], [bodyCx - 226, bodyCy],
+      ], pal.body);
+      c.shape('detail', 'Detail / skin membrane', [
+        [bodyCx - 164, bodyCy - 144], [bodyCx + 164, bodyCy - 144], [bodyCx + 190, bodyCy],
+        [bodyCx + 164, bodyCy + 144], [bodyCx - 164, bodyCy + 144], [bodyCx - 190, bodyCy],
+      ], '#f2e8d4');
+      c.shape('detail', 'Detail / membrane shade', [
+        [bodyCx - 164, bodyCy + 60], [bodyCx + 164, bodyCy + 60], [bodyCx + 164, bodyCy + 144],
+        [bodyCx - 164, bodyCy + 144], [bodyCx - 190, bodyCy],
+      ], '#e0d0ae', 0.9, 0.7);
+      // Tailpiece + tiny bridge + three strings up the neck.
+      c.shape('detail', 'Detail / tailpiece', [[bodyCx - 52, bodyCy + 118], [bodyCx + 52, bodyCy + 118], [bodyCx + 34, bodyCy + 164], [bodyCx - 34, bodyCy + 164]], pal.detail);
+      c.shape('detail', 'Detail / bridge', [[bodyCx - 58, bodyCy + 34], [bodyCx + 58, bodyCy + 34], [bodyCx + 46, bodyCy + 62], [bodyCx - 46, bodyCy + 62]], pal.detail);
+      for (const off of [-30, 0, 30])
+        c.line('detail', 'Detail / string', [
+          [bodyCx + off, bodyCy + 128], [bodyCx + off * 0.8 + 54, bodyCy - 120],
+          [cx + 60 + off * 0.7, 400], [neckTop[0] + off * 0.6, neckTop[1] + 40],
+        ], '#8a7a68', 6);
+      // Round 23: the bachi is a held fan plectrum — narrow grip
+      // at the top with a thumb over it, broad curved striking
+      // edge sweeping down to the strings (round 22's loose
+      // triangle read as a flag on the neck).
+      const bachi: Pt = playing ? [bodyCx + 142, bodyCy - 22] : [bodyCx + 262, bodyCy - 142];
+      c.shape('accent', 'Accent / bachi plectrum', [
+        [bachi[0] - 20, bachi[1] - 132], [bachi[0] + 44, bachi[1] - 122],
+        [bachi[0] + 94, bachi[1] - 38], [bachi[0] + 76, bachi[1] + 56],
+        [bachi[0] + 8, bachi[1] + 118], [bachi[0] - 68, bachi[1] + 74],
+        [bachi[0] - 86, bachi[1] - 20], [bachi[0] - 56, bachi[1] - 100],
+      ], '#dcb878');
+      c.line('detail', 'Detail / bachi edge', [[bachi[0] - 86, bachi[1] - 20], [bachi[0] - 68, bachi[1] + 74], [bachi[0] + 8, bachi[1] + 118], [bachi[0] + 76, bachi[1] + 56]], pal.detail, 10);
+      // Round 24: the grip arm comes in from the RIGHT, clear of
+      // the neck it merged with in round 23.
+      c.limb('detail', 'Detail / bachi grip', [[bachi[0] + 236, bachi[1] - 168], [bachi[0] + 128, bachi[1] - 128], [bachi[0] + 30, bachi[1] - 88]], [44, 40, 36], '#e8b48c');
+      c.oval('detail', 'Detail / bachi thumb', bachi[0] - 4, bachi[1] - 64, 34, 22, '#e8b48c');
+      if (playing) {
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / bachi arc', [[bodyCx + 216 + i * 34, bodyCy - 216 - i * 28], [bodyCx + 148, bodyCy - 118 - i * 24], [bodyCx + 100, bodyCy - 36]], '#7fc4d8', 8);
+        for (const [dx, dy] of [[-52, -26], [0, -48], [52, -26]] as [number, number][])
+          c.line('pattern', 'Pattern / bachi impact star', [[bodyCx + 96 + dx * 0.4, bodyCy + 44 + dy * 0.4], [bodyCx + 96 + dx, bodyCy + 44 + dy]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-330, 220, 20], [40, 150, 18], [350, 300, 19]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'cajon': {
+      // Round 22: plain box drum — paler tapa screwed at the
+      // corners, side sound hole, hands striking the top zone.
+      const playing = c.plan.pose === 'playing';
+      // Side face (right) with the round sound hole.
+      c.shape('body', 'Body / side face', [[cx + 216, 330], [cx + 330, 404], [cx + 330, 800], [cx + 216, GROUND]], pal.shade);
+      // Round 23: the hole sits INSIDE the side face with clear
+      // wood all round (round 22's rim touched both edges and
+      // read clipped); grain runs clear of it.
+      c.oval('detail', 'Detail / sound hole', cx + 272, 560, 33, 48, '#2c1e12');
+      const holeRim: Pt[] = [];
+      for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI * 2; holeRim.push([cx + 272 + Math.cos(a) * 41, 560 + Math.sin(a) * 56]); }
+      c.line('accent', 'Accent / sound hole rim', holeRim, pal.accent, 8);
+      for (const gx of [cx + 234, cx + 314])
+        c.line('detail', 'Detail / side grain', [[gx, 430], [gx, 788]], pal.detail, 6);
+      // Top seat face.
+      c.shape('body', 'Body / top seat', [[cx - 252, 330], [cx - 138, 256], [cx + 330, 404], [cx + 216, 330]], pal.light);
+      c.line('detail', 'Detail / seat edge', [[cx - 138, 256], [cx + 330, 404]], pal.detail, 10);
+      // Front tapa panel, paler, screwed at the corners.
+      c.shape('body', 'Body', [[cx - 252, 330], [cx + 216, 330], [cx + 216, GROUND], [cx - 252, GROUND]], pal.body);
+      c.shape('detail', 'Detail / tapa panel', [[cx - 216, 366], [cx + 180, 366], [cx + 180, 802], [cx - 216, 802]], '#e8cfa8');
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / tapa grain', [[cx - 180 + i * 96, 392], [cx - 168 + i * 96, 776]], '#c9a87a', 7);
+      // Darker strike zone at the top centre of the tapa.
+      c.oval('accent', 'Accent / strike zone', cx - 18, 452, 128, 62, '#c98d54', 0.9);
+      for (const [sx2, sy2] of [[cx - 188, 394], [cx + 152, 394], [cx - 188, 774], [cx + 152, 774], [cx - 188, 584], [cx + 152, 584]] as [number, number][]) {
+        c.oval('detail', 'Detail / tapa screw', sx2, sy2, 15, 15, pal.detail);
+        c.line('detail', 'Detail / screw slot', [[sx2 - 9, sy2], [sx2 + 9, sy2]], '#e8e2d4', 5);
+      }
+      // Rubber feet.
+      for (const fx of [cx - 196, cx + 140])
+        c.shape('detail', 'Detail / rubber foot', [[fx, GROUND], [fx + 64, GROUND], [fx + 58, GROUND + 26], [fx + 6, GROUND + 26]], pal.detail);
+      if (playing) {
+        // Two hands striking: one landed on the strike zone, one
+        // recoiling high, impact arcs between.
+        for (const [hx, hy, sgn] of [[cx - 96, 452, -1], [cx + 150, 300, 1]] as [number, number, number][]) {
+          c.limb('detail', 'Detail / striking hand', [[hx + sgn * 150, hy - 130], [hx + sgn * 60, hy - 52], [hx, hy]], [46, 42, 38], '#e8b48c');
+          c.oval('detail', 'Detail / palm', hx, hy + 6, 48, 36, '#e8b48c');
+          for (let f = 0; f < 4; f++)
+            c.line('detail', 'Detail / finger', [[hx - 30 + f * 20, hy + 26], [hx - 36 + f * 22, hy + 62]], '#d89a72', 11);
+        }
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / strike arc', [[cx - 186 + i * 40, 334 - i * 28], [cx - 96, 394 - i * 28], [cx - 6 - i * 32, 340 - i * 22]], '#7fc4d8', 8);
+        // Round 23 hand slapping: impact star where the palm lands.
+        for (const [dx, dy] of [[-56, -28], [0, -50], [56, -28]] as [number, number][])
+          c.line('pattern', 'Pattern / slap impact star', [[cx - 96 + dx * 0.4, 446 + dy * 0.4], [cx - 96 + dx, 446 + dy]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-350, 220, 20], [30, 150, 18], [360, 210, 19]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'koto': {
+      // Round 23: one very long low board, thirteen strings over
+      // a row of movable bridges — never a harp, never a table.
+      const playing = c.plan.pose === 'playing';
+      // Short feet + long board with a carved end cap.
+      // Round 24: board a step THINNER (round 23 read as a log),
+      // strings and bridges keep their height above it.
+      for (const fx of [180, 760])
+        c.shape('detail', 'Detail / board foot', [[fx, 662], [fx + 64, 662], [fx + 54, GROUND], [fx + 10, GROUND]], pal.detail);
+      c.shape('body', 'Body', [[96, 612], [150, 548], [820, 492], [916, 548], [904, 630], [820, 662], [170, 662], [104, 640]], pal.body);
+      c.shape('body', 'Body / board shade', [[104, 640], [170, 662], [820, 662], [904, 630], [896, 600], [820, 630], [180, 630], [112, 614]], pal.shade, 0.9, 0.6);
+      c.shape('detail', 'Detail / end cap', [[820, 492], [916, 548], [904, 630], [820, 662], [806, 578]], pal.detail);
+      c.oval('accent', 'Accent / cap inlay', 862, 588, 28, 38, pal.accent);
+      // Wood grain along the board.
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / wood grain', [[170, 600 + i * 34], [470, 562 + i * 34], [790, 540 + i * 32]], pal.shade, 6);
+      // Thirteen strings the whole length, fanning to the pegs.
+      for (let i = 0; i < 13; i++) {
+        const t = i / 12;
+        c.line('detail', 'Detail / string', [[150, 540 + t * 128], [470, 500 + t * 118], [812, 478 + t * 104]], '#6e5138', 4);
+      }
+      // Row of movable bridges (ji) in a gentle arc. Round 24:
+      // bridge heights VARY (round 23's row was monotonous).
+      const bridgeH = [34, 54, 40, 66, 46, 60, 36, 52, 42];
+      for (let i = 0; i < 9; i++) {
+        const bx2 = 300 + i * 56, by2 = 596 - Math.sin(i / 8 * Math.PI) * 44 + i * 2, bh = bridgeH[i]!;
+        c.poly('accent', 'Accent / movable bridge', [[bx2 - 27, by2 + 56], [bx2, by2 + 56 - bh - 44], [bx2 + 27, by2 + 56], [bx2 + 11, by2 + 56], [bx2, by2 + 8], [bx2 - 11, by2 + 56]], '#f2e8d4');
+      }
+      // Tuning pegs at the far (right) end + string anchor pins.
+      for (let i = 0; i < 5; i++) {
+        c.oval('detail', 'Detail / tuning peg', 838 + (i % 2) * 34, 500 + i * 34, 15, 15, pal.detail);
+        c.oval('detail', 'Detail / anchor pin', 168, 548 + i * 30, 10, 10, pal.detail);
+      }
+      // Finger picks resting / plucking hand over the strings.
+      if (playing) {
+        c.limb('detail', 'Detail / plucking hand', [[640, 300], [566, 420], [520, 512]], [46, 42, 38], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 516, 520, 46, 34, '#e8b48c');
+        for (let f = 0; f < 3; f++)
+          c.line('detail', 'Detail / finger pick', [[512 - f * 26, 528 + f * 8], [496 - f * 30, 574 + f * 10]], '#e8dcc0', 13);
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[420 + i * 44, 452 - i * 30], [500, 512 - i * 26], [420 + i * 44, 576 - i * 22]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-300, 240, 20], [30, 180, 18], [330, 250, 19]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      } else {
+        for (let f = 0; f < 3; f++)
+          c.poly('accent', 'Accent / finger pick', [[300 + f * 54, 788], [326 + f * 54, 788], [313 + f * 54, 752]], '#e8dcc0');
+      }
+      break;
+    }
+    case 'djembe': {
+      // Round 23: goblet shell, pale skin head, rope zigzag
+      // tension — never a cajon (no box), never a steelpan.
+      const playing = c.plan.pose === 'playing';
+      // Stem + flared foot first, bowl over it.
+      c.shape('body', 'Body / stem', [[cx - 104, 560], [cx + 104, 560], [cx + 84, 742], [cx + 150, GROUND], [cx - 150, GROUND], [cx - 84, 742]], pal.shade);
+      c.shape('detail', 'Detail / foot ring', [[cx - 150, GROUND - 44], [cx + 150, GROUND - 44], [cx + 150, GROUND], [cx - 150, GROUND]], pal.detail);
+      for (let i = 0; i < 5; i++)
+        c.line('detail', 'Detail / carved band', [[cx - 92 + i * 6, 620 + i * 26], [cx + 92 - i * 6, 620 + i * 26]], pal.detail, 8);
+      // Bowl widening to the head.
+      c.shape('body', 'Body', [[cx - 252, 330], [cx + 252, 330], [cx + 218, 520], [cx + 120, 596], [cx - 120, 596], [cx - 218, 520]], pal.body);
+      c.shape('body', 'Body / bowl shade', [[cx - 218, 520], [cx - 120, 596], [cx + 120, 596], [cx + 218, 520], [cx + 196, 452], [cx - 196, 452]], pal.shade, 0.9, 0.55);
+      // Rope zigzag tension between head ring and waist ring.
+      c.line('detail', 'Detail / waist ring', [[cx - 196, 520], [cx + 196, 520]], pal.detail, 16);
+      const rope: Pt[] = [];
+      for (let i = 0; i <= 14; i++) rope.push([cx - 238 + i * 34, i % 2 ? 516 : 356]);
+      c.line('accent', 'Accent / rope tension', rope, '#e8dcc0', 11);
+      for (let i = 0; i <= 14; i += 2)
+        c.oval('detail', 'Detail / rope knot', cx - 238 + i * 34, 356, 11, 11, pal.detail);
+      // Pale goatskin head with a darker centre wear patch.
+      c.oval('detail', 'Detail / skin head', cx, 322, 262, 74, '#f2e8d4');
+      c.oval('accent', 'Accent / skin wear patch', cx, 322, 128, 38, '#e0c9a0', 0.9);
+      const rim: Pt[] = [];
+      for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2; rim.push([cx + Math.cos(a) * 262, 322 + Math.sin(a) * 74]); }
+      c.line('detail', 'Detail / head rim', rim, pal.detail, 13);
+      if (playing) {
+        // Round 24 bass slap: sound rings spreading over the
+        // skin from the landed palm — the bass tone made visible.
+        for (const [rrx, rry] of [[86, 26], [150, 44], [214, 62]] as [number, number][]) {
+          const ring: Pt[] = [];
+          for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; ring.push([cx + Math.cos(a) * rrx, 322 + Math.sin(a) * rry]); }
+          c.line('pattern', 'Pattern / bass ring', ring, '#7fc4d8', 7);
+        }
+        // Hand slapping: one palm landed centre, one recoiling.
+        for (const [hx, hy, sgn] of [[cx - 70, 318, -1], [cx + 196, 196, 1]] as [number, number, number][]) {
+          c.limb('detail', 'Detail / slapping hand', [[hx + sgn * 150, hy - 138], [hx + sgn * 58, hy - 56], [hx, hy]], [46, 42, 38], '#e8b48c');
+          c.oval('detail', 'Detail / palm', hx, hy + 4, 50, 34, '#e8b48c');
+          for (let f = 0; f < 4; f++)
+            c.line('detail', 'Detail / finger', [[hx - 32 + f * 21, hy + 22], [hx - 38 + f * 23, hy + 56]], '#d89a72', 11);
+        }
+        for (const [dx, dy] of [[-60, -30], [0, -54], [60, -30]] as [number, number][])
+          c.line('pattern', 'Pattern / slap impact star', [[cx - 70 + dx * 0.4, 312 + dy * 0.4], [cx - 70 + dx, 312 + dy]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-340, 210, 20], [330, 180, 19], [360, 330, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'kora': {
+      // Round 26: enormous calabash body, long neck with tuning
+      // rings, string FAN from a tall bridge — never a harp
+      // (no pillar, the gourd carries the picture).
+      const playing = c.plan.pose === 'playing';
+      // Long neck rising from the gourd, leaning right.
+      c.limb('body', 'Body / neck', [[452, 560], [540, 360], [624, 148]], [40, 34, 27], '#7a5233');
+      // Leather tuning rings (konso) up the neck.
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5, rx = 540 + t * 76, ry = 360 - t * 196;
+        c.line('accent', 'Accent / tuning ring', [[rx - 26, ry + 12], [rx + 26, ry - 12]], pal.accent, 13);
+      }
+      c.oval('detail', 'Detail / neck cap', 628, 138, 24, 20, pal.detail);
+      // Calabash gourd body with skin face.
+      c.oval('body', 'Body / calabash body', 428, 622, 216, 202, pal.body);
+      c.oval('body', 'Body / calabash shade', 492, 676, 168, 152, pal.shade, 0.55);
+      c.oval('accent', 'Accent / skin face', 412, 606, 168, 156, '#e8d3a8', 0.96);
+      for (const [hx, hy] of [[330, 540], [496, 540]] as [number, number][])
+        c.oval('detail', 'Detail / sound hole', hx, hy, 24, 24, '#4a2e1a');
+      c.line('detail', 'Detail / skin lacing', [[268, 500], [412, 452], [556, 500]], pal.detail, 9);
+      // Tall bridge + string fan to the neck.
+      c.poly('detail', 'Detail / bridge', [[384, 668], [412, 540], [440, 668], [424, 668], [412, 592], [400, 668]], '#5a4230');
+      // Round 27: string FAN clearer — thirteen darker strings
+      // spreading from a spread bridge foot to the whole neck,
+      // the fan triangle unmistakable (round 26 read as scratches).
+      for (let i = 0; i < 13; i++) {
+        const t = i / 12;
+        c.line('detail', 'Detail / string fan', [[388 + t * 48, 552], [492 + t * 128, 412 - t * 252]], '#5a4230', 6);
+      }
+      c.line('detail', 'Detail / fan edge', [[388, 552], [492, 412]], '#4a3626', 8);
+      c.line('detail', 'Detail / fan edge', [[436, 552], [620, 160]], '#4a3626', 8);
+      // Two hand grips either side of the neck base.
+      for (const gx of [318, 522])
+        c.limb('detail', 'Detail / hand grip', [[gx, 560], [gx + (gx < 420 ? 40 : -40), 470]], [24, 20], '#7a5233');
+      if (playing) {
+        for (const [hx, hy, sgn] of [[356, 470, -1], [492, 430, 1]] as [number, number, number][]) {
+          c.limb('detail', 'Detail / plucking hand', [[hx + sgn * 150, hy - 130], [hx + sgn * 56, hy - 52], [hx, hy]], [42, 38, 34], '#e8b48c');
+          c.oval('detail', 'Detail / palm', hx, hy + 4, 42, 30, '#e8b48c');
+          for (let f = 0; f < 3; f++)
+            c.line('detail', 'Detail / finger', [[hx - 26 + f * 24, hy + 20], [hx - 32 + f * 26, hy + 56]], '#d89a72', 11);
+        }
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[420 + i * 44, 380 - i * 30], [500, 460 - i * 26], [420 + i * 44, 540 - i * 20]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[210, 240, 20], [800, 210, 19], [862, 370, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'balafon': {
+      // Round 26: graduated wooden keys over a row of gourd
+      // resonators on a frame — never a xylophone toy (the
+      // gourds underneath carry the picture).
+      const playing = c.plan.pose === 'playing';
+      // Frame legs + side rails.
+      for (const lx of [150, 800])
+        c.shape('detail', 'Detail / frame leg', [[lx, 560], [lx + 52, 560], [lx + 42, GROUND], [lx + 10, GROUND]], pal.detail);
+      c.line('detail', 'Detail / frame rail', [[128, 586], [880, 586]], pal.detail, 16);
+      // Gourd resonators hanging under the keys, shrinking right.
+      for (let i = 0; i < 8; i++) {
+        const gx = 196 + i * 86, gr = 62 - i * 4;
+        c.oval('accent', 'Accent / gourd resonator', gx, 640 + (62 - gr) * 0.4, gr, gr * 0.94, '#d9a84e');
+        c.oval('accent', 'Accent / gourd shade', gx + gr * 0.34, 664 + (62 - gr) * 0.4, gr * 0.62, gr * 0.56, '#b07a42', 0.75);
+        c.oval('detail', 'Detail / gourd mouth', gx, 640 + (62 - gr) * 0.4 - gr * 0.52, 15, 11, '#4a2e1a');
+      }
+      // Round 27: key STEPS readable — tops stair down 22px a
+      // key from left to right, bottoms level on the rail, each
+      // step edge highlighted (round 26 steps were too shallow).
+      for (let i = 0; i < 8; i++) {
+        const kx = 196 + i * 86, kw = 38, kh = 226 - i * 22, top = 366 + i * 22; // bottoms level at 592, gourds clear below
+        c.shape('body', 'Body / wooden key', [[kx - kw, top], [kx + kw, top], [kx + kw, top + kh], [kx - kw, top + kh]], i % 2 ? pal.shade : pal.body);
+        c.line('accent', 'Accent / key step', [[kx - kw, top + 4], [kx + kw, top + 4]], '#f2d492', 9);
+        c.line('detail', 'Detail / key grain', [[kx - kw + 12, top + 26], [kx - kw + 12, top + kh - 24]], pal.detail, 6);
+        c.oval('detail', 'Detail / key peg', kx, top + kh - 34, 10, 10, pal.detail);
+      }
+      // Two padded mallets resting on the keys.
+      for (const [mx, my, ang] of [[330, 386, -1], [620, 430, 1]] as [number, number, number][]) {
+        c.limb('detail', 'Detail / mallet stick', [[mx + ang * 130, my - 120], [mx, my]], [17, 14], '#7a5233');
+        c.oval('accent', 'Accent / mallet head', mx, my + 8, 34, 30, pal.accent);
+      }
+      if (playing) {
+        for (const [hx, hy] of [[330, 430], [620, 470]] as [number, number][])
+          for (const rr of [46, 78]) {
+            const ring: Pt[] = [];
+            for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; ring.push([hx + Math.cos(a) * rr, hy + Math.sin(a) * rr * 0.42]); }
+            c.line('pattern', 'Pattern / strike ring', ring, '#7fc4d8', 7);
+          }
+        for (const [nx, ny, nr] of [[220, 220, 20], [520, 180, 18], [820, 230, 19]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'likembe': {
+      // Round 31: BOX resonator + V of iron tongues over a
+      // U-bridge + rattle rings — never an mbira board, never
+      // a sansa calabash bowl.
+      const playing = c.plan.pose === 'playing';
+      c.poly('body', 'Body / box resonator', [[236, 330], [764, 330], [764, 760], [236, 760]], pal.body);
+      c.poly('body', 'Body / box shade', [[236, 640], [764, 640], [764, 760], [236, 760]], pal.shade, 0.85);
+      c.poly('accent', 'Accent / box face', [[272, 366], [728, 366], [728, 724], [272, 724]], '#e8d3a8', 0.55);
+      for (const gx of [300, 700])
+        c.line('detail', 'Detail / box corner', [[gx, 366], [gx, 724]], pal.detail, 9);
+      c.oval('detail', 'Detail / sound hole', 500, 668, 44, 34, '#4a2e1a');
+      c.oval('detail', 'Detail / sound hole rim', 500, 668, 56, 44, pal.accent, 0.5);
+      // Pressure bar + U-bridge the tongues pass over.
+      c.shape('detail', 'Detail / pressure bar', [[300, 452], [700, 452], [700, 492], [300, 492]], pal.detail);
+      c.limb('detail', 'Detail / u bridge', [[318, 560], [318, 600], [682, 600], [682, 560]], [20, 18, 18, 20], '#8a8f96');
+      for (let i = 0; i < 10; i++) {
+        const tt = i / 9, tx = 330 + tt * 340;
+        const len = 196 - Math.abs(tt - 0.5) * 272; // round 32: deep V (round 31 read as equal keys)
+        c.shape('detail', 'Detail / iron tongue', [[tx - 13, 400], [tx + 13, 400], [tx + 13, 492 + len], [tx - 13, 492 + len]], i % 2 ? '#a8adb4' : '#c7ccd2');
+        c.line('detail', 'Detail / tongue tip', [[tx - 13, 492 + len], [tx + 13, 492 + len]], pal.detail, 8);
+        if (i % 2 === 0) {
+          c.oval('accent', 'Accent / rattle ring', tx, 530, 23, 18, pal.accent);
+          c.oval('accent', 'Accent / rattle ring hole', tx, 530, 11, 8, '#4a2e1a');
+        }
+      }
+      if (playing) {
+        for (const [hx, hy] of [[356, 640], [644, 640]] as [number, number][]) {
+          c.limb('detail', 'Detail / playing hand', [[hx + (hx < 500 ? -120 : 120), hy + 110], [hx, hy]], [42, 36], '#e8b48c');
+          c.oval('detail', 'Detail / palm', hx, hy - 6, 42, 30, '#e8b48c');
+        }
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[404 + i * 40, 430 - i * 24], [500, 560 - i * 20], [404 + i * 40, 690 - i * 14]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[196, 250, 20], [500, 196, 18], [812, 260, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'soku': {
+      // Round 31: ONE string over a small gourd fiddle + bow —
+      // never an erhu (no twin pegs, no python skin, one peg).
+      const playing = c.plan.pose === 'playing';
+      c.limb('body', 'Body / long neck', [[470, 560], [596, 330], [706, 128]], [30, 25, 19], '#7a5233');
+      c.limb('body', 'Body / neck highlight', [[456, 552], [582, 328], [692, 136]], [10, 8, 6], '#a87f52');
+      c.limb('detail', 'Detail / single peg', [[648, 196], [742, 132]], [17, 14], pal.detail);
+      c.oval('detail', 'Detail / peg knob', 750, 126, 24, 19, pal.accent);
+      c.oval('detail', 'Detail / neck cap', 712, 120, 22, 17, pal.detail);
+      c.oval('body', 'Body / gourd body', 404, 626, 196, 168, pal.body);
+      c.oval('body', 'Body / gourd shade', 466, 672, 132, 116, pal.shade, 0.55);
+      c.oval('accent', 'Accent / skin face', 382, 596, 150, 120, pal.accent, 0.96);
+      c.oval('detail', 'Detail / sound hole', 316, 568, 23, 18, '#4a2e1a');
+      c.poly('detail', 'Detail / small bridge', [[398, 682], [422, 584], [446, 682], [434, 682], [422, 618], [410, 682]], '#5a4230');
+      c.line('detail', 'Detail / single string', [[422, 592], [688, 168]], '#3d2c1e', 11); // round 32: string readable
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / gourd lacing', [[268 + i * 104, 714], [296 + i * 96, 784]], pal.detail, 8);
+      // Curved bow across the string (drawn always; playing
+      // adds the hand, rings and notes).
+      c.limb('detail', 'Detail / curved bow', [[232, 414], [430, 502], [656, 444]], [22, 19, 16], '#5a4230'); // round 32: bow arc clear of the string
+      c.line('detail', 'Detail / bow hair', [[248, 452], [640, 478]], '#e8dcc0', 9);
+      c.oval('detail', 'Detail / bow frog', 262, 458, 24, 18, pal.detail);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[760, 540], [664, 492], [604, 472]], [40, 36, 32], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 596, 470, 40, 29, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[452 + i * 42, 452 - i * 26], [540, 540 - i * 22], [452 + i * 42, 628 - i * 16]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[186, 260, 20], [486, 200, 18], [856, 320, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'krar': {
+      // Round 32: bowl + two arms + crossbar LYRE frame —
+      // never a kundi arch, never a harp.
+      const playing = c.plan.pose === 'playing';
+      c.limb('body', 'Body / lyre arm', [[356, 612], [322, 330], [330, 196]], [34, 28, 24], '#7a5233');
+      c.limb('body', 'Body / lyre arm', [[644, 612], [678, 330], [670, 196]], [34, 28, 24], '#7a5233');
+      c.limb('body', 'Body / crossbar', [[316, 196], [684, 196]], [30, 30], '#5a3a26');
+      for (let i = 0; i < 5; i++) {
+        const tx = 392 + i * 54;
+        c.oval('detail', 'Detail / crossbar peg', tx, 172, 17, 14, pal.accent);
+        c.line('detail', 'Detail / lyre string', [[tx, 196], [tx, 596]], '#3d2c1e', 7);
+      }
+      c.oval('body', 'Body / bowl resonator', 500, 656, 228, 158, pal.body);
+      c.oval('body', 'Body / bowl shade', 566, 700, 152, 112, pal.shade, 0.55);
+      c.oval('accent', 'Accent / skin face', 478, 624, 176, 118, pal.accent, 0.96);
+      c.poly('detail', 'Detail / string bridge', [[452, 668], [500, 576], [548, 668], [528, 668], [500, 612], [472, 668]], '#5a4230');
+      c.oval('detail', 'Detail / sound hole', 392, 640, 24, 18, '#4a2e1a');
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / bowl lacing', [[340 + i * 104, 736], [368 + i * 96, 800]], pal.detail, 8);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[806, 470], [700, 540], [612, 580]], [40, 36, 32], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 604, 584, 40, 29, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[404 + i * 44, 380 - i * 28], [500, 470 - i * 24], [404 + i * 44, 560 - i * 18]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[196, 280, 20], [500, 96, 18], [812, 300, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'masenqo': {
+      // Round 32: DIAMOND soundbox + one string + bow — never
+      // a soku (round gourd), never an erhu.
+      const playing = c.plan.pose === 'playing';
+      c.limb('body', 'Body / long neck', [[452, 700], [576, 380], [694, 140]], [28, 24, 18], '#7a5233');
+      c.limb('detail', 'Detail / single peg', [[640, 204], [734, 142]], [17, 14], pal.detail);
+      c.oval('detail', 'Detail / peg knob', 742, 136, 24, 19, pal.accent);
+      c.poly('body', 'Body / diamond soundbox', [[404, 452], [608, 628], [404, 806], [200, 628]], pal.body);
+      c.poly('accent', 'Accent / skin face', [[404, 492], [564, 628], [404, 766], [244, 628]], pal.accent, 0.96);
+      c.oval('detail', 'Detail / sound hole', 330, 590, 22, 17, '#4a2e1a');
+      c.poly('detail', 'Detail / small bridge', [[384, 692], [406, 596], [428, 692], [416, 692], [406, 628], [396, 692]], '#5a4230');
+      c.line('detail', 'Detail / single string', [[406, 604], [682, 176]], '#3d2c1e', 10);
+      c.limb('detail', 'Detail / curved bow', [[214, 420], [424, 508], [650, 452]], [21, 18, 15], '#5a4230');
+      c.line('detail', 'Detail / bow hair', [[230, 458], [636, 486]], '#e8dcc0', 9);
+      c.oval('detail', 'Detail / bow frog', 244, 464, 23, 17, pal.detail);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[764, 546], [668, 496], [608, 478]], [40, 36, 32], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 600, 476, 40, 29, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[448 + i * 42, 452 - i * 26], [538, 542 - i * 22], [448 + i * 42, 630 - i * 16]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[186, 260, 20], [486, 200, 18], [856, 320, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'bolon': {
+      // Round 30: HUGE bass gourd + thick neck + FOUR strings —
+      // never an akonting (no through-stick, the gourd dwarfs it).
+      const playing = c.plan.pose === 'playing';
+      c.limb('body', 'Body / thick neck', [[500, 520], [626, 320], [744, 132]], [46, 38, 28], '#7a5233');
+      c.limb('body', 'Body / neck highlight', [[482, 510], [608, 316], [726, 140]], [14, 11, 8], '#a87f52');
+      for (let i = 0; i < 4; i++) {
+        const tt = i / 3, px = 636 + tt * 84, py = 308 - tt * 152;
+        // Round 31: pegs LONG with big knobs both ends (round
+        // 30's pegs were dots on the neck).
+        c.limb('detail', 'Detail / big side peg', [[px - 64, py + 28], [px + 48, py - 34]], [21, 17], pal.detail);
+        c.oval('detail', 'Detail / peg knob', px - 72, py + 32, 27, 21, pal.accent);
+        c.oval('detail', 'Detail / peg knob', px + 54, py - 38, 21, 17, pal.accent);
+      }
+      c.oval('detail', 'Detail / neck cap', 750, 124, 26, 20, pal.detail);
+      c.oval('body', 'Body / huge bass gourd', 386, 606, 252, 204, pal.body);
+      c.oval('body', 'Body / gourd shade', 462, 660, 172, 144, pal.shade, 0.55);
+      c.oval('accent', 'Accent / skin face', 356, 572, 196, 152, pal.accent, 0.96);
+      c.oval('detail', 'Detail / sound hole', 282, 540, 27, 21, '#4a2e1a');
+      c.poly('detail', 'Detail / tall bridge', [[388, 668], [416, 548], [444, 668], [430, 668], [416, 600], [402, 668]], '#5a4230');
+      for (let i = 0; i < 4; i++) {
+        const tt = i / 3;
+        // Round 31: strings SPREAD at the bridge and thick
+        // (round 30's four merged into one hairline).
+        c.line('detail', 'Detail / bass string', [[388 + tt * 56, 562], [604 + tt * 132, 392 - tt * 232]], '#3d2c1e', 9);
+        c.oval('detail', 'Detail / string anchor', 388 + tt * 56, 566, 10, 8, pal.detail);
+      }
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / gourd lacing', [[214 + i * 112, 700], [244 + i * 104, 786]], pal.detail, 9);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[706, 410], [614, 496], [534, 556]], [44, 40, 35], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 526, 562, 44, 31, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[446 + i * 44, 462 - i * 28], [534, 546 - i * 24], [446 + i * 44, 636 - i * 18]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[180, 250, 20], [496, 190, 18], [868, 320, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'seperewa': {
+      // Round 30: tall arch + TEN strings fanning in order over
+      // a long boat resonator — never a kundi (more strings,
+      // taller arch, two sound holes).
+      const playing = c.plan.pose === 'playing';
+      c.shape('body', 'Body / long boat resonator', [[168, 646], [300, 552], [624, 540], [744, 600], [700, 726], [528, 800], [292, 792], [192, 720]], pal.body);
+      c.shape('accent', 'Accent / skin face', [[220, 640], [322, 574], [608, 566], [694, 606], [646, 666], [316, 676], [244, 668]], '#e8d3a8', 0.96);
+      c.shape('body', 'Body / resonator shade', [[192, 720], [700, 726], [528, 800], [292, 792]], pal.shade, 0.8, 0.75);
+      c.oval('detail', 'Detail / sound hole', 312, 624, 24, 18, '#4a2e1a');
+      c.oval('detail', 'Detail / small sound hole', 592, 618, 16, 12, '#4a2e1a');
+      c.limb('body', 'Body / tall arched neck', [[688, 600], [752, 396], [688, 206], [512, 104], [322, 112]], [42, 38, 32, 27, 22], '#7a5233');
+      c.limb('body', 'Body / arch highlight', [[666, 588], [728, 394], [666, 216], [500, 120], [330, 128]], [13, 11, 9, 8, 6], '#a87f52');
+      c.oval('detail', 'Detail / arch tip', 314, 112, 25, 20, pal.detail);
+      const pegs: [number, number][] = [[716, 356], [700, 262], [648, 182], [568, 128], [484, 106], [402, 104], [340, 110]];
+      pegs.forEach(([px, py], i) => {
+        c.limb('detail', 'Detail / arch peg', [[px - 24, py - 58], [px + 38, py + 34]], [18, 14], pal.detail);
+        c.oval('detail', 'Detail / peg knob', px - 30, py - 66, 24, 19, pal.accent);
+      });
+      // Round 31: a true FAN — strings radiate from a narrow
+      // bridge bar out to pegs along the whole arch, thick
+      // enough to count (round 30's ran near-parallel).
+      for (let i = 0; i < 10; i++) {
+        const tt = i / 9;
+        const px = 724 - tt * 392, py = 372 - Math.sin(tt * Math.PI * 0.60) * 262;
+        c.line('detail', 'Detail / fan string', [[560 - tt * 120, 606], [px, py]], '#3d2c1e', 7);
+        c.oval('detail', 'Detail / string anchor', 560 - tt * 120, 610, 8, 7, pal.detail);
+      }
+      c.shape('detail', 'Detail / string bar', [[272, 600], [676, 592], [676, 618], [272, 626]], '#5a4230');
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / body lacing', [[244 + i * 124, 716], [276 + i * 116, 784]], pal.detail, 8);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[812, 440], [716, 536], [632, 592]], [42, 38, 34], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 624, 598, 42, 30, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[452 + i * 46, 410 - i * 32], [546, 540 - i * 26], [452 + i * 46, 646 - i * 16]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[168, 290, 20], [500, 290, 18], [860, 250, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'akonting': {
+      // Round 29: round gourd + long fretless neck + THREE
+      // strings + the neck stick through the gourd — never an
+      // ngoni boat, never a banjo (no frets, no membrane ring).
+      const playing = c.plan.pose === 'playing';
+      c.limb('body', 'Body / long neck', [[520, 560], [640, 340], [756, 128]], [34, 28, 21], '#7a5233');
+      c.limb('body', 'Body / neck highlight', [[506, 550], [626, 336], [742, 136]], [11, 9, 6], '#a87f52');
+      for (let i = 0; i < 3; i++) {
+        const tt = i / 2, px = 648 + tt * 84, py = 330 - tt * 168;
+        c.limb('detail', 'Detail / tuning peg', [[px - 44, py + 18], [px + 34, py - 24]], [14, 11], pal.detail);
+        c.oval('detail', 'Detail / peg knob', px - 48, py + 21, 16, 13, pal.accent);
+      }
+      c.oval('detail', 'Detail / neck cap', 760, 120, 22, 17, pal.detail);
+      // Round gourd body, skin face, through-stick out the bottom.
+      c.oval('body', 'Body / round gourd body', 392, 612, 216, 178, pal.body);
+      c.oval('body', 'Body / gourd shade', 452, 656, 150, 128, pal.shade, 0.55);
+      c.oval('accent', 'Accent / skin face', 368, 580, 168, 132, pal.accent, 0.96);
+      c.oval('detail', 'Detail / sound hole', 300, 552, 23, 18, '#4a2e1a');
+      // Round 30: through-stick THICK, crossing the skin face
+      // and out the bottom with an end knob (round 29's stub
+      // hid behind the gourd).
+      c.limb('detail', 'Detail / through stick', [[452, 540], [492, 700], [528, 824]], [30, 27, 21], '#5a4230');
+      c.oval('detail', 'Detail / through stick knob', 532, 832, 24, 19, pal.detail);
+      c.poly('detail', 'Detail / bridge', [[396, 656], [420, 566], [444, 656], [432, 656], [420, 604], [408, 656]], '#5a4230');
+      for (let i = 0; i < 3; i++) {
+        const tt = i / 2;
+        c.line('detail', 'Detail / string', [[420, 574], [612 + tt * 128, 404 - tt * 238]], '#5a4230', 5);
+      }
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / gourd lacing', [[238 + i * 96, 690], [262 + i * 88, 764]], pal.detail, 8);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[700, 420], [612, 500], [536, 560]], [42, 38, 34], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 528, 566, 42, 30, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[448 + i * 40, 474 - i * 26], [532, 552 - i * 22], [448 + i * 40, 630 - i * 18]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[190, 260, 20], [500, 200, 18], [864, 330, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'kundi': {
+      // Round 29: arched harp — curved neck over a boat
+      // resonator, five strings fanning to pegs along the arch —
+      // never a kora (no round calabash, the arch carries it).
+      const playing = c.plan.pose === 'playing';
+      // Boat resonator with skin face.
+      c.shape('body', 'Body / boat resonator', [[196, 640], [320, 556], [600, 544], [716, 600], [676, 720], [520, 792], [300, 784], [216, 716]], pal.body);
+      c.shape('accent', 'Accent / skin face', [[244, 634], [338, 578], [584, 570], [668, 606], [624, 662], [320, 672], [264, 664]], '#e8d3a8', 0.96);
+      c.shape('body', 'Body / resonator shade', [[216, 716], [676, 720], [520, 792], [300, 784]], pal.shade, 0.8, 0.75);
+      c.oval('detail', 'Detail / sound hole', 330, 622, 24, 18, '#4a2e1a');
+      // Strongly curved neck arching up and over.
+      c.limb('body', 'Body / arched neck', [[660, 600], [716, 420], [664, 248], [512, 150], [348, 140]], [40, 36, 31, 26, 21], '#7a5233');
+      c.limb('body', 'Body / arch highlight', [[640, 588], [692, 416], [642, 256], [500, 166], [356, 158]], [12, 11, 9, 8, 6], '#a87f52');
+      c.oval('detail', 'Detail / arch tip', 340, 140, 24, 19, pal.detail);
+      // Five strings fanning from the resonator to arch pegs.
+      const pegs: [number, number][] = [[676, 392], [648, 272], [560, 188], [452, 150], [368, 144]];
+      pegs.forEach(([px, py], i) => {
+        // Round 30: pegs LONG with big knobs outside the arch,
+        // strings fan IN ORDER (anchor reverses with the pegs,
+        // round 29's fan crossed itself into a tangle).
+        c.limb('detail', 'Detail / arch peg', [[px - 20, py - 52], [px + 34, py + 30]], [17, 14], pal.detail);
+        c.oval('detail', 'Detail / peg knob', px - 26, py - 60, 21, 17, pal.accent);
+        c.line('detail', 'Detail / fan string', [[626 - i * 74, 606], [px, py]], '#5a4230', 6);
+      });
+      c.shape('detail', 'Detail / string bar', [[306, 596], [652, 588], [652, 614], [306, 622]], '#5a4230');
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / body lacing', [[262 + i * 112, 712], [290 + i * 104, 778]], pal.detail, 8);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[792, 452], [700, 540], [618, 592]], [42, 38, 34], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 610, 598, 42, 30, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[452 + i * 44, 420 - i * 30], [540, 540 - i * 24], [452 + i * 44, 640 - i * 16]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[180, 300, 20], [500, 300, 18], [848, 260, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'xalam': {
+      // Round 28: small oval boat body + VERY long steep neck —
+      // never an ngoni (the neck dwarfs the body here).
+      const playing = c.plan.pose === 'playing';
+      // Round 29: neck thicker with a lit edge and the side pegs
+      // LONG with knob ends crossing the neck (round 28 pegs read
+      // as scratches, the neck as a string).
+      c.limb('body', 'Body / long neck', [[570, 540], [692, 320], [816, 96]], [36, 30, 22], '#7a5233');
+      c.limb('body', 'Body / neck highlight', [[556, 528], [678, 314], [802, 102]], [12, 10, 7], '#a87f52');
+      for (let i = 0; i < 5; i++) {
+        const tt = i / 4, px = 700 + tt * 88, py = 332 - tt * 182;
+        c.limb('detail', 'Detail / side peg', [[px - 58, py + 24], [px + 44, py - 30]], [15, 12], pal.detail);
+        c.oval('detail', 'Detail / peg knob', px - 62, py + 27, 17, 14, pal.accent);
+        c.oval('detail', 'Detail / peg knob', px + 48, py - 33, 14, 12, pal.detail);
+      }
+      c.oval('detail', 'Detail / neck cap', 820, 88, 24, 19, pal.detail);
+      c.shape('body', 'Body / oval boat body', [[216, 584], [312, 512], [500, 500], [606, 546], [572, 656], [448, 718], [292, 708], [230, 650]], pal.body);
+      c.shape('accent', 'Accent / skin face', [[254, 580], [330, 532], [492, 522], [566, 556], [534, 616], [320, 630], [272, 616]], '#e8d3a8', 0.96);
+      c.shape('body', 'Body / boat shade', [[230, 650], [572, 656], [448, 718], [292, 708]], pal.shade, 0.8, 0.75);
+      c.oval('detail', 'Detail / sound hole', 320, 576, 24, 19, '#4a2e1a');
+      c.poly('detail', 'Detail / bridge', [[404, 624], [428, 540], [452, 624], [440, 624], [428, 578], [416, 624]], '#5a4230');
+      for (let i = 0; i < 5; i++) {
+        const tt = i / 4;
+        c.line('detail', 'Detail / string', [[428, 548], [660 + tt * 132, 392 - tt * 232]], '#5a4230', 5);
+      }
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / body lacing', [[250 + i * 96, 662], [276 + i * 96, 716]], pal.detail, 8);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[716, 420], [620, 500], [540, 556]], [42, 38, 34], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 532, 562, 42, 30, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[452 + i * 40, 470 - i * 26], [536, 548 - i * 22], [452 + i * 40, 626 - i * 18]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[210, 250, 20], [520, 200, 18], [880, 320, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'sansa': {
+      // Round 28: keys on a board across a calabash BOWL — never
+      // a flat mbira board (the gourd bowl carries it).
+      const playing = c.plan.pose === 'playing';
+      // Round 29: bowl DEEPER (round 28 read as a shallow dish)
+      // and the keys FAN outward, tips spreading wider than roots.
+      c.shape('body', 'Body / calabash bowl', [[196, 470], [804, 470], [772, 690], [628, 828], [372, 828], [228, 690]], pal.body);
+      c.shape('body', 'Body / bowl shade', [[628, 828], [772, 690], [804, 470], [712, 470], [688, 720], [560, 828]], pal.shade, 0.65, 0.7);
+      c.oval('detail', 'Detail / bowl mouth', cx, 470, 304, 54, '#4a2e1a');
+      c.shape('accent', 'Accent / key board', [[292, 430], [708, 430], [734, 560], [266, 560]], '#8a5a34');
+      c.shape('detail', 'Detail / bridge bar', [[312, 528], [688, 528], [688, 556], [312, 556]], '#5a4230');
+      for (let i = 0; i < 9; i++) {
+        const kx = 356 + i * 36, kh = 126 - Math.abs(i - 4) * 14, fan = (i - 4) * 11;
+        c.shape('accent', 'Accent / metal key', [[kx - 13, 540], [kx + 13, 540], [kx + fan + 11, 540 - kh], [kx + fan - 11, 540 - kh]], '#c7ccd2');
+        c.line('detail', 'Detail / key tip', [[kx + fan - 11, 540 - kh + 7], [kx + fan + 11, 540 - kh + 7]], pal.detail, 6);
+      }
+      for (let i = 0; i < 7; i++) {
+        const bx2 = 308 + i * 64;
+        c.oval('accent', 'Accent / bottlecap buzzer', bx2, 612, 24, 20, pal.accent);
+        c.oval('detail', 'Detail / buzzer centre', bx2, 612, 10, 8, pal.detail);
+      }
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / bowl rib', [[292 + i * 136, 646], [336 + i * 112, 800]], pal.shade, 8);
+      if (playing) {
+        for (const [hx, hy, sgn] of [[392, 500, -1], [608, 500, 1]] as [number, number, number][]) {
+          c.limb('detail', 'Detail / thumb hand', [[hx + sgn * 170, hy - 120], [hx + sgn * 70, hy - 50], [hx, hy]], [42, 38, 34], '#e8b48c');
+          c.oval('detail', 'Detail / palm', hx, hy + 4, 42, 30, '#e8b48c');
+        }
+        for (const rr of [52, 88]) {
+          const ring: Pt[] = [];
+          for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; ring.push([cx + Math.cos(a) * rr * 1.6, 492 + Math.sin(a) * rr * 0.42]); }
+          c.line('pattern', 'Pattern / key ring', ring, '#7fc4d8', 7);
+        }
+        for (const [nx, ny, nr] of [[190, 240, 20], [500, 180, 18], [820, 240, 19]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'ngoni': {
+      // Round 27: boat-shaped trough body + slim neck — never a
+      // kora (no round calabash, the long boat carries it).
+      const playing = c.plan.pose === 'playing';
+      // Slim neck rising diagonally from the boat's right end.
+      c.limb('body', 'Body / neck', [[640, 520], [740, 340], [824, 168]], [34, 29, 23], '#7a5233');
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4, px = 748 + t * 68, py = 330 - t * 140;
+        c.limb('detail', 'Detail / tuning peg', [[px - 34, py + 16], [px + 30, py - 18]], [13, 11], pal.detail);
+      }
+      c.oval('detail', 'Detail / neck cap', 828, 160, 21, 17, pal.detail);
+      // Boat trough body, skin face on top. Round 28: DEEPER
+      // hull (round 27 read as a flat eye-boat) and sound holes
+      // unequal/offset so they never read as a pair of eyes.
+      c.shape('body', 'Body / boat body', [[128, 560], [240, 492], [560, 470], [700, 520], [676, 676], [540, 776], [260, 776], [150, 676]], pal.body);
+      c.shape('accent', 'Accent / skin face', [[176, 556], [268, 506], [548, 488], [652, 528], [612, 596], [300, 612], [208, 596]], '#e8d3a8', 0.96);
+      c.shape('body', 'Body / boat shade', [[150, 676], [676, 676], [540, 776], [260, 776]], pal.shade, 0.8, 0.75);
+      c.oval('detail', 'Detail / sound hole', 292, 552, 27, 21, '#4a2e1a');
+      c.oval('detail', 'Detail / small sound hole', 548, 574, 14, 11, '#4a2e1a');
+      // Bridge + strings the whole length to the neck.
+      c.poly('detail', 'Detail / bridge', [[386, 596], [412, 508], [438, 596], [424, 596], [412, 548], [400, 596]], '#5a4230');
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        c.line('detail', 'Detail / string', [[412, 516], [700 + t * 116, 380 - t * 196]], '#5a4230', 5);
+      }
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / body lacing', [[220 + i * 110, 672], [248 + i * 110, 752]], pal.detail, 8);
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[756, 400], [650, 486], [566, 540]], [42, 38, 34], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 558, 546, 42, 30, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[438 + i * 40, 452 - i * 26], [524, 532 - i * 22], [438 + i * 40, 612 - i * 18]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[220, 240, 20], [560, 200, 18], [880, 330, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'mbira': {
+      // Round 27: wooden board + two staggered rows of metal
+      // keys + bottlecap buzzers — never a kalimba (buzzers and
+      // the second key row carry it).
+      const playing = c.plan.pose === 'playing';
+      c.shape('body', 'Body / board', [[240, 300], [760, 300], [812, 420], [780, 716], [640, GROUND - 30], [360, GROUND - 30], [220, 716], [188, 420]], pal.body);
+      c.shape('body', 'Body / board shade', [[640, GROUND - 30], [780, 716], [812, 420], [760, 300], [700, 300], [724, 700], [620, GROUND - 30]], pal.shade, 0.65, 0.7);
+      for (const [hx, hy] of [[330, 690], [670, 690]] as [number, number][])
+        c.oval('detail', 'Detail / sound hole', hx, hy, 34, 34, '#4a2e1a');
+      // Bottlecap buzzers along the top edge.
+      for (let i = 0; i < 7; i++) {
+        const bx2 = 308 + i * 64;
+        c.oval('accent', 'Accent / bottlecap buzzer', bx2, 348, 26, 22, pal.accent);
+        c.oval('detail', 'Detail / buzzer centre', bx2, 348, 11, 9, pal.detail);
+      }
+      // Bridge bar + pressure bar. Round 28: the two key rows
+      // SEPARATE — a clear board gap between the upper row's
+      // base and the lower row's tips (round 27 rows merged
+      // into one comb).
+      c.shape('detail', 'Detail / bridge bar', [[272, 600], [728, 600], [728, 636], [272, 636]], '#5a4230');
+      c.shape('detail', 'Detail / pressure bar', [[288, 448], [712, 448], [712, 476], [288, 476]], pal.detail);
+      // Lower row of flat metal keys, longest centre, tips
+      // stopping clear below the pressure bar.
+      for (let i = 0; i < 9; i++) {
+        const kx = 316 + i * 46, kh = 124 - Math.abs(i - 4) * 13;
+        c.shape('accent', 'Accent / lower metal key', [[kx - 16, 618], [kx + 16, 618], [kx + 13, 618 - kh], [kx - 13, 618 - kh]], '#c7ccd2');
+        c.line('detail', 'Detail / key tip', [[kx - 13, 618 - kh + 8], [kx + 13, 618 - kh + 8]], pal.detail, 6);
+      }
+      // Upper row, shorter, standing on the pressure bar.
+      for (let i = 0; i < 8; i++) {
+        const kx = 339 + i * 46, kh = 84 - Math.abs(i - 3.5) * 9;
+        c.shape('accent', 'Accent / upper metal key', [[kx - 14, 462], [kx + 14, 462], [kx + 11, 462 - kh], [kx - 11, 462 - kh]], '#a8b2ba');
+        c.line('detail', 'Detail / key tip', [[kx - 11, 462 - kh + 7], [kx + 11, 462 - kh + 7]], pal.detail, 5);
+      }
+      if (playing) {
+        for (const [hx, hy, sgn] of [[368, 540, -1], [632, 540, 1]] as [number, number, number][]) {
+          c.limb('detail', 'Detail / thumb hand', [[hx + sgn * 180, hy - 130], [hx + sgn * 76, hy - 54], [hx, hy]], [42, 38, 34], '#e8b48c');
+          c.oval('detail', 'Detail / palm', hx, hy + 4, 42, 30, '#e8b48c');
+        }
+        for (const rr of [54, 92]) {
+          const ring: Pt[] = [];
+          for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; ring.push([cx + Math.cos(a) * rr * 1.7, 536 + Math.sin(a) * rr * 0.42]); }
+          c.line('pattern', 'Pattern / key ring', ring, '#7fc4d8', 7);
+        }
+        for (const [nx, ny, nr] of [[170, 220, 20], [500, 170, 18], [830, 230, 19]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'berimbau': {
+      // Round 25: tall curved bow + steel string + gourd
+      // resonator low on the bow — never a harp, never a bow
+      // accessory.
+      const playing = c.plan.pose === 'playing';
+      // Gourd resonator behind the bow's lower third.
+      c.oval('accent', 'Accent / gourd resonator', 392, 612, 118, 108, '#d9a84e');
+      c.oval('accent', 'Accent / gourd shade', 430, 648, 82, 72, '#b07a42', 0.8);
+      c.oval('detail', 'Detail / gourd mouth', 352, 596, 52, 66, '#4a2e1a');
+      c.line('detail', 'Detail / gourd cord', [[392, 504], [428, 560]], pal.detail, 10);
+      // Curved wooden bow (verga), top leaning right.
+      c.limb('body', 'Body', [[420, GROUND - 6], [452, 560], [520, 330], [612, 128]], [34, 30, 25, 19], pal.body);
+      c.limb('body', 'Body / bow shade', [[446, 700], [486, 470], [548, 280]], [14, 12, 9], pal.shade);
+      // Taut steel string top to bottom, clear of the bow.
+      c.line('detail', 'Detail / steel string', [[612, 128], [520, 470], [428, GROUND - 14]], '#8b98a3', 6);
+      c.oval('detail', 'Detail / string peg', 612, 122, 20, 16, pal.detail);
+      // Round 26: the caxixi shaker sits IN A HAND gripping its
+      // handle, the same hand holding the striking stick against
+      // the string (round 25 shaker floated alone).
+      c.limb('detail', 'Detail / shaker arm', [[806, 452], [716, 540], [664, 596]], [42, 38, 34], '#e8b48c');
+      c.shape('detail', 'Detail / caxixi shaker', [[612, 612], [700, 612], [686, 738], [626, 738]], '#c9a84e');
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / shaker weave', [[618, 644 + i * 34], [694, 644 + i * 34]], '#8a6a2e', 7);
+      c.line('detail', 'Detail / shaker handle', [[626, 612], [656, 548], [686, 612]], pal.detail, 11);
+      c.oval('detail', 'Detail / shaker hand', 656, 584, 42, 32, '#e8b48c');
+      for (let f = 0; f < 3; f++)
+        c.line('detail', 'Detail / finger', [[634 + f * 20, 566], [630 + f * 20, 600]], '#d89a72', 10);
+      // Striking stick (baqueta) from the shaker hand to the string.
+      c.limb('detail', 'Detail / striking stick', [[648, 588], [548, 520], [500, 430]], [17, 14, 11], '#7a5233');
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[760, 330], [640, 430], [548, 508]], [44, 40, 36], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 540, 516, 44, 32, '#e8b48c');
+        for (const [dx, dy] of [[-40, -26], [0, -44], [40, -26]] as [number, number][])
+          c.line('pattern', 'Pattern / shaker shake arc', [[656 + dx * 0.5, 640 + dy * 0.5], [656 + dx, 640 + dy]], '#7fc4d8', 8);
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / string ring', [[452 + i * 40, 380 - i * 26], [540, 470 - i * 22], [452 + i * 40, 566 - i * 18]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[210, 220, 20], [800, 200, 19], [860, 360, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'geomungo': {
+      // Round 25: long dark board, SIX strings over a row of
+      // raised frets, bamboo plectrum stick — never a gayageum
+      // (no curved head, frets instead of only bridges).
+      const playing = c.plan.pose === 'playing';
+      for (const fx of [210, 720])
+        c.shape('detail', 'Detail / board foot', [[fx, 664], [fx + 58, 664], [fx + 48, GROUND], [fx + 10, GROUND]], pal.detail);
+      c.shape('body', 'Body', [[118, 548], [300, 500], [820, 472], [906, 528], [894, 624], [816, 664], [196, 664], [126, 616]], pal.body);
+      c.shape('body', 'Body / board shade', [[126, 616], [196, 664], [816, 664], [894, 624], [886, 586], [816, 628], [200, 628], [134, 594]], pal.shade, 0.9, 0.6);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / wood grain', [[230, 592 + i * 26], [520, 562 + i * 26], [800, 544 + i * 24]], pal.shade, 6);
+      // Six silk strings the whole length.
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        c.line('detail', 'Detail / string', [[196, 536 + t * 92], [520, 506 + t * 86], [818, 492 + t * 80]], '#e8dcc0', 5);
+      }
+      // Round 26: raised frets (kwage) TALLER and wider with pale
+      // caps and dark bases, standing clear above the strings —
+      // never confused with the low movable bridges (round 25).
+      for (let i = 0; i < 9; i++) {
+        const fx = 232 + i * 40, fy = 614 - i * 4;
+        c.poly('accent', 'Accent / raised fret', [[fx - 17, fy], [fx - 6, fy - 84], [fx + 8, fy - 84], [fx + 17, fy]], pal.accent);
+        c.line('accent', 'Accent / fret cap', [[fx - 8, fy - 84], [fx + 10, fy - 84]], '#f6eedd', 9);
+        c.line('detail', 'Detail / fret base', [[fx - 18, fy - 4], [fx + 18, fy - 4]], pal.detail, 8);
+      }
+      // Movable bridges right half + peg row at the far end.
+      for (let i = 0; i < 4; i++) {
+        const bx2 = 620 + i * 52;
+        c.poly('accent', 'Accent / movable bridge', [[bx2 - 20, 612], [bx2, 548], [bx2 + 20, 612], [bx2 + 8, 612], [bx2, 576], [bx2 - 8, 612]], pal.accent);
+      }
+      for (let i = 0; i < 3; i++)
+        c.oval('accent', 'Accent / tuning peg', 852, 520 + i * 36, 14, 14, pal.accent);
+      // Bamboo plectrum stick resting across the strings.
+      c.limb('detail', 'Detail / plectrum stick', [[430, 640], [540, 520], [612, 452]], [18, 15, 12], '#d9c493');
+      if (playing) {
+        c.limb('detail', 'Detail / playing hand', [[720, 300], [640, 410], [596, 478]], [44, 40, 36], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 590, 486, 44, 32, '#e8b48c');
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[470 + i * 42, 420 - i * 28], [552, 492 - i * 24], [470 + i * 42, 566 - i * 20]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[220, 240, 20], [520, 190, 18], [820, 250, 19]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[nx + nr - 4, ny], [nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'conga': {
+      // Round 24: tall barrel shell tilted on a splayed stand,
+      // side lugs with tuning bolts — never a djembe (no goblet
+      // stem, no rope zigzag).
+      const playing = c.plan.pose === 'playing';
+      // Stand first: splayed legs + cross ring.
+      for (const [lx, sgn] of [[cx - 150, -1], [cx + 150, 1]] as [number, number][])
+        c.limb('detail', 'Detail / stand leg', [[cx + sgn * 84, 640], [lx, GROUND]], [30, 24], pal.detail);
+      c.limb('detail', 'Detail / stand leg', [[cx, 660], [cx, GROUND]], [28, 22], pal.shade);
+      c.line('detail', 'Detail / stand ring', [[cx - 138, 762], [cx + 138, 762]], pal.detail, 14);
+      // Barrel shell: wide belly, narrower foot, slight tilt.
+      c.shape('body', 'Body', [[cx - 196, 330], [cx + 196, 330], [cx + 224, 520], [cx + 168, 736], [cx - 128, 736], [cx - 196, 520]], pal.body);
+      c.shape('body', 'Body / shell shade', [[cx - 196, 520], [cx + 224, 520], [cx + 168, 736], [cx - 128, 736]], pal.shade, 0.9, 0.55);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / stave line', [[cx - 150 + i * 100, 356], [cx - 118 + i * 92, 712]], pal.detail, 6);
+      c.line('accent', 'Accent / belly band', [[cx - 210, 516], [cx + 228, 516]], pal.accent, 18);
+      // Side lugs with tuning bolts down both flanks.
+      for (const sgn of [-1, 1]) for (let i = 0; i < 3; i++) {
+        const ly = 404 + i * 128, lx = cx + sgn * (212 - i * 14);
+        c.shape('detail', 'Detail / side lug', [[lx - 24, ly - 30], [lx + 24, ly - 30], [lx + 24, ly + 30], [lx - 24, ly + 30]], pal.detail);
+        c.limb('accent', 'Accent / tuning bolt', [[lx, ly - 30], [lx, ly - 78]], [15, 12], '#a4b5bd');
+        c.oval('accent', 'Accent / bolt head', lx, ly - 84, 17, 13, pal.accent);
+      }
+      // Pale skin head + metal rim.
+      c.oval('detail', 'Detail / skin head', cx, 322, 204, 62, '#f2e8d4');
+      c.oval('accent', 'Accent / skin wear patch', cx, 322, 104, 32, '#e0c9a0', 0.9);
+      const rim2: Pt[] = [];
+      for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2; rim2.push([cx + Math.cos(a) * 204, 322 + Math.sin(a) * 62]); }
+      c.line('detail', 'Detail / head rim', rim2, pal.detail, 14);
+      if (playing) {
+        for (const [rrx, rry] of [[70, 22], [126, 38]] as [number, number][]) {
+          const ring: Pt[] = [];
+          for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; ring.push([cx + Math.cos(a) * rrx, 322 + Math.sin(a) * rry]); }
+          c.line('pattern', 'Pattern / bass ring', ring, '#7fc4d8', 7);
+        }
+        for (const [hx, hy, sgn] of [[cx - 58, 316, -1], [cx + 168, 196, 1]] as [number, number, number][]) {
+          c.limb('detail', 'Detail / slapping hand', [[hx + sgn * 150, hy - 138], [hx + sgn * 58, hy - 56], [hx, hy]], [46, 42, 38], '#e8b48c');
+          c.oval('detail', 'Detail / palm', hx, hy + 4, 50, 34, '#e8b48c');
+          for (let f = 0; f < 4; f++)
+            c.line('detail', 'Detail / finger', [[hx - 32 + f * 21, hy + 22], [hx - 38 + f * 23, hy + 56]], '#d89a72', 11);
+        }
+        for (const [dx, dy] of [[-56, -28], [0, -50], [56, -28]] as [number, number][])
+          c.line('pattern', 'Pattern / slap impact star', [[cx - 58 + dx * 0.4, 310 + dy * 0.4], [cx - 58 + dx, 310 + dy]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-340, 210, 20], [330, 180, 19], [360, 330, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
+    case 'gayageum': {
+      // Round 24: dark long board, curved raised head at the
+      // left, twelve strings over small bridges — never a koto
+      // (pale board, thirteen strings, big bridges).
+      const playing = c.plan.pose === 'playing';
+      for (const fx of [200, 740])
+        c.shape('detail', 'Detail / board foot', [[fx, 672], [fx + 60, 672], [fx + 50, GROUND], [fx + 10, GROUND]], pal.detail);
+      c.shape('body', 'Body', [[120, 566], [176, 470], [300, 516], [820, 470], [908, 530], [896, 628], [820, 672], [190, 672], [124, 630]], pal.body);
+      c.shape('body', 'Body / board shade', [[124, 630], [190, 672], [820, 672], [896, 628], [888, 592], [820, 634], [196, 634], [132, 606]], pal.shade, 0.9, 0.6);
+      // Round 25: curved head taller with a clear hook curve
+      // and a pale rim tracing it — never a dark blob.
+      c.shape('detail', 'Detail / curved head', [[118, 570], [132, 446], [182, 392], [248, 408], [292, 478], [306, 520], [214, 560]], pal.detail);
+      c.line('accent', 'Accent / curved head rim', [[140, 540], [152, 452], [192, 414], [244, 428], [282, 486]], pal.accent, 11);
+      for (let i = 0; i < 4; i++)
+        c.oval('accent', 'Accent / tuning peg', 176 + i * 28, 452 + (i % 2) * 30, 13, 13, pal.accent);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / wood grain', [[240, 586 + i * 28], [520, 556 + i * 28], [800, 536 + i * 26]], pal.shade, 6);
+      // Twelve silk strings the whole length.
+      for (let i = 0; i < 12; i++) {
+        const t = i / 11;
+        c.line('detail', 'Detail / string', [[212, 528 + t * 104], [520, 500 + t * 96], [812, 486 + t * 88]], '#e8dcc0', 4);
+      }
+      // Small movable bridges (anjok), heights varying.
+      const gBridgeH = [30, 46, 36, 54, 40, 50, 34, 44];
+      for (let i = 0; i < 8; i++) {
+        const bx2 = 340 + i * 58, by2 = 580 - Math.sin(i / 7 * Math.PI) * 36 + i * 2, bh = gBridgeH[i]!;
+        c.poly('accent', 'Accent / movable bridge', [[bx2 - 22, by2 + 46], [bx2, by2 + 46 - bh - 34], [bx2 + 22, by2 + 46], [bx2 + 9, by2 + 46], [bx2, by2 + 6], [bx2 - 9, by2 + 46]], pal.accent);
+      }
+      // Crescent sound holes + far-end tassel.
+      for (const hx of [286, 776])
+        c.shape('detail', 'Detail / sound hole', [[hx - 34, 622], [hx, 592], [hx + 34, 622], [hx, 608]], '#241708');
+      c.limb('accent', 'Accent / tassel cord', [[896, 596], [936, 664]], [14, 11], '#c84b54');
+      for (let i = 0; i < 4; i++)
+        c.line('accent', 'Accent / tassel strand', [[936, 664], [920 + i * 12, 742]], '#c84b54', 9);
+      if (playing) {
+        c.limb('detail', 'Detail / plucking hand', [[620, 292], [548, 412], [504, 504]], [46, 42, 38], '#e8b48c');
+        c.oval('detail', 'Detail / palm', 500, 512, 46, 34, '#e8b48c');
+        for (let f = 0; f < 3; f++)
+          c.line('detail', 'Detail / finger', [[496 - f * 26, 520 + f * 8], [480 - f * 30, 566 + f * 10]], '#d89a72', 12);
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / pluck ring', [[404 + i * 44, 444 - i * 30], [484, 504 - i * 26], [404 + i * 44, 568 - i * 22]], '#7fc4d8', 8);
+        for (const [nx, ny, nr] of [[-300, 240, 20], [30, 180, 18], [330, 250, 19]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+        }
+      }
+      break;
+    }
     case 'hurdygurdy': {
       // Round 19: wheel + keybox + crank — never a guitar.
       const playing = c.plan.pose === 'playing' || c.plan.pose === 'rotating';
@@ -6116,12 +8952,25 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
         [800, 700], [560, 776], [320, 756], [176, 668],
       ], pal.body);
       c.shape('body', 'Body / belly shade', [[220, 660], [520, 720], [800, 700], [560, 776], [320, 756]], pal.shade, 0.9, 0.55);
-      // Round wheel cover with a crescent sound hole.
-      c.oval('detail', 'Detail / wheel cover', 360, 560, 138, 128, pal.detail);
-      c.oval('accent', 'Accent / wheel cover ring', 360, 560, 112, 103, pal.accent, 0.9);
-      c.oval('detail', 'Detail / wheel hub', 360, 560, 30, 30, pal.detail);
-      c.line('detail', 'Detail / sound hole', [[262, 500], [300, 452], [356, 446]], '#2c1e12', 13);
-      c.line('detail', 'Detail / sound hole', [[458, 500], [420, 452], [364, 446]], '#2c1e12', 13);
+      // Round 20: wood grain following the pear body — the plain
+      // slab body read as plastic in round 19.
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / wood grain', [[230, 626 + i * 30], [470, 676 + i * 26], [740, 640 + i * 28]], pal.shade, 7);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / wood grain', [[250, 452 + i * 34], [420, 420 + i * 30]], pal.shade, 6);
+      c.oval('detail', 'Detail / wood knot', 640, 668, 26, 18, pal.shade, 0.9);
+      c.oval('detail', 'Detail / wood knot', 640, 668, 13, 9, pal.detail, 0.9);
+      // Round wheel cover. Round 21: the cover shrinks a step and
+      // the two sound holes move OFF it onto the body flanks,
+      // clear of its rim — round 20's crescents merged with the
+      // cover into one dark mass.
+      c.oval('detail', 'Detail / wheel cover', 360, 560, 112, 104, pal.detail);
+      c.oval('accent', 'Accent / wheel cover ring', 360, 560, 88, 81, pal.accent, 0.9);
+      c.oval('detail', 'Detail / wheel hub', 360, 560, 28, 28, pal.detail);
+      c.shape('detail', 'Detail / sound hole', [[200, 706], [208, 596], [240, 572], [232, 646], [244, 714]], '#241708');
+      c.shape('detail', 'Detail / sound hole', [[540, 664], [530, 548], [498, 522], [506, 606], [494, 678]], '#241708');
+      c.line('accent', 'Accent / sound hole rim', [[200, 706], [208, 596], [240, 572]], pal.accent, 8);
+      c.line('accent', 'Accent / sound hole rim', [[540, 664], [530, 548], [498, 522]], pal.accent, 8);
       // Keybox along the top with tangent keys.
       c.shape('detail', 'Detail / keybox', [[470, 392], [800, 420], [812, 492], [478, 470]], pal.detail);
       for (let i = 0; i < 8; i++) {
@@ -6142,6 +8991,16 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
       c.limb('detail', 'Detail / crank arm', [[902, 560], [902, playing ? 452 : 668]], [26, 22], pal.detail);
       c.limb('accent', 'Accent / crank handle', [[902, playing ? 452 : 668], [958, playing ? 452 : 668]], [30, 26], pal.accent);
       c.oval('accent', 'Accent / crank knob', 962, playing ? 452 : 668, 24, 24, pal.accent);
+      if (c.plan.pose === 'rotating') {
+        // Round 20 crank turning: motion arcs around the crank
+        // circle and spokes on the wheel it drives.
+        for (const [x0, y0, x1, y1, x2, y2] of [[806, 470, 902, 392, 992, 478], [992, 640, 902, 726, 806, 646], [812, 560, 902, 452, 990, 560]] as [number, number, number, number, number, number][])
+          c.line('pattern', 'Pattern / crank arc', [[x0, y0], [x1, y1], [x2, y2]], '#7fc4d8', 10);
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + 0.5;
+          c.line('detail', 'Detail / wheel spoke', [[360, 560], [360 + Math.cos(a) * 78, 560 + Math.sin(a) * 72]], pal.detail, 12);
+        }
+      }
       if (playing) {
         c.line('pattern', 'Pattern / crank arc', [[820, 430], [902, 380], [978, 440]], '#7fc4d8', 11);
         for (const [nx, ny, nr] of [[-300, 220, 21], [40, 170, 18], [330, 230, 20]] as [number, number, number][]) {
@@ -6180,11 +9039,22 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
         c.line('detail', 'Detail / ladder rung', [[cx - 286, 356 + i * 60], [cx - 238, 356 + i * 60]], pal.detail, 9);
       for (let i = 0; i < 3; i++)
         c.line('accent', 'Accent / ladder hoop', [[cx - 306, 420 + i * 150], [cx - 262, 392 + i * 150], [cx - 218, 420 + i * 150]], pal.accent, 9);
-      // Chute pouring grain onto a pile + sacks.
+      // Chute pouring grain onto a pile + sacks. Round 20 pouring:
+      // the stream is a thick golden fall, the pile grows tall.
+      const pouring = c.plan.pose === 'pouring';
       c.shape('detail', 'Detail / grain chute', [[cx - 60, GROUND - 190], [cx + 44, GROUND - 190], [cx + 24, GROUND - 96], [cx - 40, GROUND - 96]], pal.detail);
-      for (let i = 0; i < 5; i++)
-        c.oval('pattern', 'Pattern / grain stream', cx - 8 + (i % 3) * 12, GROUND - 76 + i * 16, 8, 11, '#e8c84a');
-      c.shape('detail', 'Detail / grain pile', [[cx - 130, GROUND], [cx - 40, GROUND - 84], [cx + 52, GROUND - 92], [cx + 140, GROUND]], '#e8c84a');
+      if (pouring) {
+        c.shape('detail', 'Detail / chute flap', [[cx - 44, GROUND - 100], [cx + 30, GROUND - 100], [cx + 66, GROUND - 44], [cx - 8, GROUND - 52]], pal.shade);
+        for (let i = 0; i < 20; i++)
+          c.oval('pattern', 'Pattern / grain stream', cx - 34 + (i % 4) * 23, GROUND - 168 + Math.floor(i / 4) * 26, 14, 19, i % 2 ? '#f2c14e' : '#b87a1e');
+        for (const [dx, dy, rr] of [[-70, -30, 17], [64, -26, 15], [-40, -64, 13], [44, -70, 12]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / grain splash', cx + dx, GROUND + dy, rr, rr * 0.72, '#e8c84a', 0.95);
+      } else
+        for (let i = 0; i < 5; i++)
+          c.oval('pattern', 'Pattern / grain stream', cx - 8 + (i % 3) * 12, GROUND - 76 + i * 16, 8, 11, '#e8c84a');
+      c.shape('detail', 'Detail / grain pile', pouring
+        ? [[cx - 200, GROUND], [cx - 80, GROUND - 112], [cx + 30, GROUND - 126], [cx + 210, GROUND]]
+        : [[cx - 130, GROUND], [cx - 40, GROUND - 84], [cx + 52, GROUND - 92], [cx + 140, GROUND]], '#e8c84a');
       for (const sx2 of [cx + 300, cx + 392]) {
         c.shape('detail', 'Detail / grain sack', [[sx2 - 44, GROUND], [sx2 - 50, GROUND - 96], [sx2, GROUND - 128], [sx2 + 50, GROUND - 96], [sx2 + 44, GROUND]], '#c9a87a');
         c.line('accent', 'Accent / sack tie', [[sx2 - 30, GROUND - 104], [sx2 + 30, GROUND - 104]], pal.accent, 9);
@@ -6269,23 +9139,23 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
       }
       // Round 19: tank a TALLER, narrower cylinder (round 18 read
       // saucer-like): cone belly, tall wall, conical roof, finial.
-      c.shape('body', 'Body / tank belly', [[cx - 262, 430], [cx + 262, 430], [cx + 118, 536], [cx - 118, 536]], pal.shade);
-      c.shape('body', 'Body / tank', [[cx - 272, 438], [cx - 272, 158], [cx + 272, 158], [cx + 272, 438]], pal.body);
-      c.shape('body', 'Body / tank shade', [[cx + 132, 158], [cx + 272, 158], [cx + 272, 438], [cx + 132, 438]], pal.accent, 0.9, 0.35);
+      c.shape('body', 'Body / tank belly', [[cx - 230, 430], [cx + 230, 430], [cx + 104, 536], [cx - 104, 536]], pal.shade);
+      c.shape('body', 'Body / tank', [[cx - 238, 438], [cx - 238, 146], [cx + 238, 146], [cx + 238, 438]], pal.body);
+      c.shape('body', 'Body / tank shade', [[cx + 112, 146], [cx + 238, 146], [cx + 238, 438], [cx + 112, 438]], pal.accent, 0.9, 0.35);
       for (const by of [224, 316, 404])
-        c.line('accent', 'Accent / tank band', [[cx - 272, by], [cx + 272, by]], pal.accent, 14);
+        c.line('accent', 'Accent / tank band', [[cx - 238, by], [cx + 238, by]], pal.accent, 14);
       for (let i = 0; i < 8; i++)
-        c.oval('detail', 'Detail / rivet', cx - 232 + i * 66, 196, 8, 8, pal.detail);
-      c.shape('body', 'Body / conical roof', [[cx - 304, 172], [cx, 52], [cx + 304, 172]], pal.accent);
-      c.line('detail', 'Detail / roof eave', [[cx - 304, 172], [cx + 304, 172]], pal.detail, 12);
+        c.oval('detail', 'Detail / rivet', cx - 196 + i * 56, 190, 8, 8, pal.detail);
+      c.shape('body', 'Body / conical roof', [[cx - 270, 162], [cx, 44], [cx + 270, 162]], pal.accent);
+      c.line('detail', 'Detail / roof eave', [[cx - 270, 162], [cx + 270, 162]], pal.detail, 12);
       c.limb('detail', 'Detail / finial', [[cx, 60], [cx, 30]], [14, 10], pal.detail);
       c.oval('accent', 'Accent / finial ball', cx, 24, 17, 17, '#e8c84a');
       const glowing = c.plan.pose === 'glowing';
-      c.oval('windows', 'Windows / tank hatch', cx - 156, 292, 40, 50, glowing ? '#f7c948' : '#bfe0ea');
+      c.oval('windows', 'Windows / tank hatch', cx - 132, 292, 40, 50, glowing ? '#f7c948' : '#bfe0ea');
       if (glowing) {
         // Round 19 glowing/night: warm hatch, beacon, moon, stars,
         // light spilling down the legs.
-        c.oval('pattern', 'Pattern / hatch glow', cx - 156, 292, 74, 84, '#f7c948', 0.4);
+        c.oval('pattern', 'Pattern / hatch glow', cx - 132, 292, 74, 84, '#f7c948', 0.4);
         c.oval('accent', 'Accent / beacon glow', cx, 24, 40, 40, '#f7c948', 0.55);
         c.oval('pattern', 'Pattern / moon', 884, 104, 42, 42, '#f6e7c8');
         c.oval('pattern', 'Pattern / moon shadow', 908, 90, 36, 36, '#2c4066', 0.9);
@@ -6484,6 +9354,32 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
     : spec.kind === 'teepee' ? { top: 210, mid: 520, half: 200, x: cx }
     : spec.kind === 'ukulele' ? { top: 180, mid: 604, half: 180, x: cx - 120 }
     : spec.kind === 'yurt' ? { top: 220, mid: 560, half: 240, x: cx }
+    : spec.kind === 'dulcimer' ? { top: 300, mid: 520, half: 260, x: cx }
+    : spec.kind === 'kalimba' ? { top: 300, mid: 470, half: 210, x: cx }
+    : spec.kind === 'erhu' ? { top: 104, mid: 724, half: 130, x: cx }
+    : spec.kind === 'steelpan' ? { top: 330, mid: 640, half: 240, x: cx }
+    : spec.kind === 'shamisen' ? { top: 120, mid: 640, half: 190, x: cx - 168 }
+    : spec.kind === 'cajon' ? { top: 256, mid: 560, half: 210, x: cx - 18 }
+    : spec.kind === 'koto' ? { top: 430, mid: 600, half: 300, x: cx }
+    : spec.kind === 'djembe' ? { top: 238, mid: 520, half: 190, x: cx }
+    : spec.kind === 'krar' ? { top: 172, mid: 600, half: 220, x: cx }
+    : spec.kind === 'masenqo' ? { top: 130, mid: 628, half: 190, x: 404 }
+    : spec.kind === 'likembe' ? { top: 330, mid: 540, half: 250, x: cx }
+    : spec.kind === 'soku' ? { top: 120, mid: 600, half: 200, x: 420 }
+    : spec.kind === 'bolon' ? { top: 124, mid: 580, half: 230, x: 400 }
+    : spec.kind === 'seperewa' ? { top: 104, mid: 604, half: 250, x: 470 }
+    : spec.kind === 'akonting' ? { top: 128, mid: 580, half: 210, x: 420 }
+    : spec.kind === 'kundi' ? { top: 140, mid: 600, half: 240, x: 470 }
+    : spec.kind === 'xalam' ? { top: 128, mid: 560, half: 210, x: 440 }
+    : spec.kind === 'sansa' ? { top: 430, mid: 560, half: 240, x: cx }
+    : spec.kind === 'ngoni' ? { top: 168, mid: 560, half: 220, x: 460 }
+    : spec.kind === 'mbira' ? { top: 300, mid: 560, half: 240, x: cx }
+    : spec.kind === 'kora' ? { top: 150, mid: 560, half: 190, x: 500 }
+    : spec.kind === 'balafon' ? { top: 330, mid: 560, half: 280, x: cx }
+    : spec.kind === 'berimbau' ? { top: 120, mid: 560, half: 150, x: 520 }
+    : spec.kind === 'geomungo' ? { top: 400, mid: 590, half: 290, x: cx }
+    : spec.kind === 'conga' ? { top: 238, mid: 540, half: 190, x: cx }
+    : spec.kind === 'gayageum' ? { top: 400, mid: 590, half: 290, x: cx }
     : spec.kind === 'hurdygurdy' ? { top: 330, mid: 540, half: 240, x: cx - 140 }
     : spec.kind === 'grainsilo' ? { top: 90, mid: 420, half: 190, x: cx }
     : spec.kind === 'concertina' ? { top: 300, mid: 510, half: 260, x: cx }
@@ -6491,7 +9387,32 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
     : spec.kind === 'harmonica' ? { top: 330, mid: 520, half: 300, x: cx }
     : spec.kind === 'roundhouse' ? { top: 250, mid: 560, half: 260, x: cx }
     : { top: 300, mid: 560, half: 210, x: cx };
-  drawThingAccessory(c, objAnchor.top, objAnchor.mid, objAnchor.half, objAnchor.x);
+  // Round 21: kalimba bands stack at the board's foot (y 736/792),
+  // clear of the tine fan and the sound hole (rim bottom ~704).
+  // Round 22: kalimba glasses perch on the board's top edge,
+  // clear above the tine fan (round 21 they sat over the tines);
+  // the bow moves to the top corner so the two never collide.
+  drawThingAccessory(c, objAnchor.top, objAnchor.mid, objAnchor.half, objAnchor.x,
+    spec.kind === 'kalimba' ? { glassesMid: 258, bandMid: 736, bandStack: 56, bandHalf: 196, bowDx: 232, bowScale: 0.72 }
+    : spec.kind === 'koto' ? { glassesMid: 486, bandMid: 640, bandStack: 64, bandHalf: 280 } // round 23: glasses clear above the bands
+    : spec.kind === 'djembe' ? { glassesMid: 430, bandMid: 580, bandStack: 72, bandHalf: 150 }
+    : spec.kind === 'conga' ? { glassesMid: 440, bandMid: 600, bandStack: 72, bandHalf: 160 }
+    : spec.kind === 'gayageum' ? { glassesMid: 470, bandMid: 626, bandStack: 60, bandHalf: 270 }
+    : spec.kind === 'geomungo' ? { glassesMid: 462, bandMid: 626, bandStack: 60, bandHalf: 270 }
+    : spec.kind === 'kora' ? { glassesMid: 500, bandMid: 700, bandStack: 62, bandHalf: 200 }
+    : spec.kind === 'balafon' ? { glassesMid: 452, bandMid: 716, bandStack: 60, bandHalf: 270 }
+    : spec.kind === 'mbira' ? { glassesMid: 420, bandMid: 748, bandStack: 58, bandHalf: 230 }
+    : spec.kind === 'krar' ? { glassesMid: 470, bandMid: 762, bandStack: 48, bandHalf: 170 }
+    : spec.kind === 'masenqo' ? { glassesMid: 540, bandMid: 800, bandStack: 44, bandHalf: 110 }
+    : spec.kind === 'likembe' ? { glassesMid: 410, bandMid: 736, bandStack: 58, bandHalf: 248 }
+    : spec.kind === 'soku' ? { glassesMid: 486, bandMid: 796, bandStack: 46, bandHalf: 118 } // round 32: bands at the gourd foot, never over the skin face
+    : spec.kind === 'bolon' ? { glassesMid: 462, bandMid: 748, bandStack: 58, bandHalf: 228 }
+    : spec.kind === 'seperewa' ? { glassesMid: 444, bandMid: 740, bandStack: 58, bandHalf: 248 }
+    : spec.kind === 'akonting' ? { glassesMid: 470, bandMid: 736, bandStack: 58, bandHalf: 210 }
+    : spec.kind === 'kundi' ? { glassesMid: 452, bandMid: 736, bandStack: 58, bandHalf: 240 }
+    : spec.kind === 'xalam' ? { glassesMid: 470, bandMid: 700, bandStack: 60, bandHalf: 230 }
+    : spec.kind === 'sansa' ? { glassesMid: 356, bandMid: 736, bandStack: 58, bandHalf: 230, bowDx: 244, bowScale: 0.72 }
+    : spec.kind === 'ngoni' ? { glassesMid: 470, bandMid: 736, bandStack: 60, bandHalf: 240 } : {});
 }
 function drawPlantFood(c: BrainCanvas, spec: PlantFoodSpec) {
   const pal = c.pal, cx = 500;
@@ -8389,6 +11310,1421 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
       }
       break;
     }
+    case 'roadsweeper': {
+      // Round 20: rotary gutter brushes + suction hose — never a
+      // garbage truck (brushes spin at the road, no bin lift).
+      const sweeping = plan.pose === 'flattening' || plan.pose === 'standing' || plan.pose === 'running' || plan.pose === 'rotating';
+      const brushSpinning = plan.pose === 'rotating'; // round 21
+      // Road strip with a clean swept band behind.
+      c.poly('detail', 'Detail / road', [[16, groundY - 8], [984, groundY - 8], [984, groundY + 42], [16, groundY + 42]], '#8a9096');
+      c.poly('pattern', 'Pattern / swept band', [[16, groundY + 6], [560, groundY + 6], [560, groundY + 34], [16, groundY + 34]], '#b9c4ca', 0.9);
+      for (const [dx, dy, rr] of [[90, 18, 13], [190, 26, 11], [880, 20, 12], [940, 30, 10]] as [number, number, number][])
+        c.oval('pattern', 'Pattern / road litter', dx, groundY + dy, rr, rr * 0.7, '#c9a84e');
+      // Debris hopper body (left) with ribs + rear door.
+      c.shape('body', 'Body', [[150, groundY - 520], [590, groundY - 520], [610, groundY - 170], [150, groundY - 170]], pal.body);
+      c.poly('accent', 'Accent / body stripe', [[150, groundY - 320], [604, groundY - 320], [608, groundY - 262], [150, groundY - 262]], pal.accent);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / hopper rib', [[226 + i * 96, groundY - 506], [226 + i * 96, groundY - 184]], pal.shade, 10);
+      c.shape('detail', 'Detail / rear door', [[150, groundY - 520], [216, groundY - 520], [216, groundY - 170], [150, groundY - 170]], pal.shade, 0.9, 0.8);
+      c.oval('detail', 'Detail / tail light', 182, groundY - 224, 17, 22, '#c84b54');
+      // Water tank + spray bar under the body.
+      c.shape('detail', 'Detail / water tank', [[300, groundY - 170], [560, groundY - 170], [560, groundY - 104], [300, groundY - 104]], pal.shade);
+      // Cab (right) with big glass + beacon + mirror.
+      c.shape('body', 'Body / cab', [[610, groundY - 170], [610, groundY - 500], [790, groundY - 500], [878, groundY - 392], [892, groundY - 170]], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[634, groundY - 472], [782, groundY - 472], [850, groundY - 392], [634, groundY - 392]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[668, groundY - 458], [714, groundY - 404]], '#ffffff', 10);
+      c.line('detail', 'Detail / door split', [[716, groundY - 382], [716, groundY - 184]], pal.detail, 8);
+      c.oval('accent', 'Accent / beacon', 700, groundY - 528, 21, 18, '#e8a83c');
+      c.oval('detail', 'Detail / headlight', 872, groundY - 252, 23, 21, '#f6e7c8');
+      c.shape('detail', 'Detail / bumper', [[838, groundY - 150], [912, groundY - 150], [912, groundY - 104], [838, groundY - 104]], pal.detail);
+      // Suction hose from hopper down to the road mouth.
+      c.limb('detail', 'Detail / suction hose', [[470, groundY - 190], [520, groundY - 96], [600, groundY - 52]], [54, 48, 42], pal.detail);
+      c.shape('detail', 'Detail / suction mouth', [[540, groundY - 66], [680, groundY - 66], [700, groundY - 14], [524, groundY - 14]], pal.shade);
+      // Rotary gutter brushes at both front corners: disc +
+      // bristles. Round 21: brushes BIGGER (round 20's were lost
+      // beside the bumper); spinning adds motion arcs + thrown
+      // dust and litter.
+      if (brushSpinning)
+        for (const [dx, dy, rr] of [[706, -104, 15], [664, -152, 12]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / thrown litter', dx, groundY + dy, rr, rr * 0.72, '#c9a84e', 0.95);
+      if (sweeping && !brushSpinning) {
+        // Round 22: dust + spray only when not spinning, so the
+        // brush corner never carries every effect at once.
+        for (const [dx, dy, rr] of [[742, -138, 22], [688, -182, 16]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / dust puff', dx, groundY + dy, rr, rr * 0.72, '#d8cdb2', 0.92);
+        for (const wx of [716, 796])
+          c.line('pattern', 'Pattern / water spray', [[wx, groundY - 96], [wx + 32, groundY - 22]], '#7fc4d8', 8);
+      }
+      for (const wx of [300, 690]) c.oval('body', 'Body / wheel arch', wx, groundY - 96, 104, 94, pal.shade);
+      wheel(300, 84); wheel(690, 84);
+      // Round 22 eye: brushes draw AFTER the wheels — before,
+      // the front wheel buried the main brush.
+      // Round 22: ONE gutter brush at the front corner, bristles
+      // splaying down to the road like a broom skirt — round 21's
+      // two disc brushes + arcs + spray read as a messy splash,
+      // and a plain disc reads as an extra wheel.
+      for (let i = 0; i < 9; i++) {
+        const tx = 796 + i * 24;
+        c.line('accent', 'Accent / brush bristle', [[896, groundY - 128], [tx, groundY - 8]], '#e8c84a', 14);
+      }
+      c.oval('detail', 'Detail / gutter brush', 896, groundY - 132, 52, 30, pal.detail);
+      c.oval('accent', 'Accent / brush hub', 896, groundY - 132, 20, 16, pal.accent);
+      c.limb('detail', 'Detail / brush arm', [[740, groundY - 216], [880, groundY - 150]], [28, 24], pal.detail);
+      if (brushSpinning)
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / brush spin arc', [
+            [896 - 92 + i * 24, groundY - 178 - i * 22], [896, groundY - 214 - i * 22], [896 + 92 - i * 24, groundY - 178 - i * 22],
+          ], '#7fc4d8', 9);
+      break;
+    }
+    case 'cherrypicker': {
+      // Round 20: basket on an articulated boom over outriggers —
+      // never a crane truck (people basket, no hook load).
+      // Round 21: basket raised rides HIGHER than the resting
+      // basket (round 20 standing was already fully raised, so
+      // the pose changed nothing).
+      const raised = plan.pose === 'raised';
+      const basketY = raised ? groundY - 748 : plan.pose === 'standing' ? groundY - 640 : groundY - 560;
+      // Outrigger legs with foot pads.
+      for (const ox of [210, 560]) {
+        c.limb('detail', 'Detail / outrigger', [[ox + 60, groundY - 150], [ox, groundY - 26]], [34, 28], pal.detail);
+        c.poly('detail', 'Detail / outrigger pad', [[ox - 52, groundY - 26], [ox + 52, groundY - 26], [ox + 52, groundY - 4], [ox - 52, groundY - 4]], pal.shade);
+      }
+      // Truck bed + cab (left).
+      c.shape('body', 'Body', [[120, groundY - 330], [640, groundY - 330], [640, groundY - 150], [120, groundY - 150]], pal.body);
+      c.poly('accent', 'Accent / body stripe', [[120, groundY - 238], [640, groundY - 238], [640, groundY - 192], [120, groundY - 192]], pal.accent);
+      c.shape('body', 'Body / cab', [[120, groundY - 150], [120, groundY - 470], [300, groundY - 470], [372, groundY - 380], [380, groundY - 150]], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[142, groundY - 444], [292, groundY - 444], [348, groundY - 380], [142, groundY - 380]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[176, groundY - 430], [216, groundY - 390]], '#ffffff', 10);
+      c.oval('detail', 'Detail / headlight', 140, groundY - 250, 21, 19, '#f6e7c8');
+      c.oval('accent', 'Accent / beacon', 210, groundY - 498, 20, 17, '#e8a83c');
+      // Turntable pedestal + articulated boom in two sections.
+      c.shape('detail', 'Detail / turntable', [[430, groundY - 330], [600, groundY - 330], [578, groundY - 430], [452, groundY - 430]], pal.shade);
+      c.oval('detail', 'Detail / slew ring', 515, groundY - 336, 92, 26, pal.detail);
+      const elbow: Pt = [660, groundY - 610];
+      c.limb('body', 'Body / boom lower', [[515, groundY - 420], elbow], [64, 52], pal.body);
+      c.limb('body', 'Body / boom upper', [elbow, [839, basketY + 96]], [52, 42], pal.body);
+      c.limb('accent', 'Accent / boom stripe', [[530, groundY - 448], [668, groundY - 630]], [20, 17], pal.accent);
+      c.oval('detail', 'Detail / elbow joint', elbow[0], elbow[1], 42, 42, pal.detail);
+      c.oval('accent', 'Accent / elbow pin', elbow[0], elbow[1], 17, 17, pal.accent);
+      c.limb('detail', 'Detail / lift ram', [[560, groundY - 360], [646, groundY - 556]], [30, 24], '#a4b5bd');
+      // Work basket with rails + control box at the boom tip.
+      // Round 21: basket BIGGER (round 20's read as a crate).
+      c.shape('detail', 'Detail / basket', [[712, basketY + 62], [966, basketY + 62], [938, basketY + 212], [740, basketY + 212]], pal.shade);
+      c.shape('detail', 'Detail / basket shade', [[712, basketY + 62], [966, basketY + 62], [958, basketY + 118], [720, basketY + 118]], pal.detail, 0.9, 0.55);
+      for (let i = 0; i < 6; i++)
+        c.line('detail', 'Detail / basket rail', [[730 + i * 44, basketY + 62], [730 + i * 44, basketY - 74]], pal.detail, 12);
+      c.line('detail', 'Detail / basket top rail', [[712, basketY - 74], [966, basketY - 74]], pal.detail, 15);
+      c.line('detail', 'Detail / basket mid rail', [[712, basketY - 6], [966, basketY - 6]], pal.detail, 11);
+      c.shape('accent', 'Accent / control box', [[862, basketY - 14], [944, basketY - 14], [944, basketY + 48], [862, basketY + 48]], pal.accent);
+      c.oval('detail', 'Detail / control knob', 903, basketY + 16, 14, 14, '#c84b54');
+      if (raised) {
+        // Round 22: no arc across the basket (round 21's blue arc
+        // read as a stray hose over the rails) — two plain up
+        // arrows beside the basket say rising.
+        for (const ax of [684, 986]) {
+          c.line('pattern', 'Pattern / basket up arrow', [[ax, basketY + 196], [ax, basketY + 96]], '#7fc4d8', 12);
+          c.poly('pattern', 'Pattern / basket up arrowhead', [[ax - 20, basketY + 104], [ax + 20, basketY + 104], [ax, basketY + 62]], '#7fc4d8');
+        }
+      }
+      for (const wx of [250, 560]) c.oval('body', 'Body / wheel arch', wx, groundY - 96, 100, 92, pal.shade);
+      wheel(250, 82); wheel(560, 82);
+      break;
+    }
+    case 'watertruck': {
+      // Round 21: horizontal tank + rear spray bar — never a
+      // cement mixer (no tilted drum), never a garbage truck.
+      const spraying = plan.pose === 'spraying' || plan.pose === 'standing' || plan.pose === 'running';
+      const sprayHard = plan.pose === 'spraying'; // round 22: spraying pose fans wider than the resting damp-down
+      c.poly('detail', 'Detail / road', [[16, groundY - 8], [984, groundY - 8], [984, groundY + 42], [16, groundY + 42]], '#8a9096');
+      c.poly('pattern', 'Pattern / wet band', [[16, groundY + 4], [430, groundY + 4], [430, groundY + 36], [16, groundY + 36]], '#5a93b8', 0.85);
+      // Tank: long horizontal cylinder, end cap rings, hatch.
+      c.shape('body', 'Body / water tank', [[150, groundY - 500], [620, groundY - 500], [668, groundY - 380], [620, groundY - 210], [150, groundY - 210], [104, groundY - 356]], pal.body);
+      c.shape('body', 'Body / tank shade', [[150, groundY - 300], [648, groundY - 300], [620, groundY - 210], [150, groundY - 210]], pal.shade, 0.9, 0.55);
+      for (const rx of [196, 330, 464, 586])
+        c.line('detail', 'Detail / tank ring', [[rx, groundY - 492], [rx, groundY - 218]], pal.shade, 12);
+      c.poly('accent', 'Accent / tank stripe', [[128, groundY - 392], [652, groundY - 392], [660, groundY - 340], [120, groundY - 340]], pal.accent);
+      c.oval('detail', 'Detail / top hatch', 386, groundY - 512, 58, 24, pal.detail);
+      c.line('detail', 'Detail / walkway', [[220, groundY - 524], [560, groundY - 524]], pal.detail, 10);
+      for (const lx of [250, 386, 522])
+        c.line('detail', 'Detail / walkway post', [[lx, groundY - 524], [lx, groundY - 494]], pal.detail, 8);
+      // Hose reel on the flank + coiled hose.
+      c.oval('detail', 'Detail / hose reel', 470, groundY - 252, 52, 52, pal.detail);
+      c.oval('accent', 'Accent / hose coil', 470, groundY - 252, 36, 36, '#e8c84a');
+      c.oval('detail', 'Detail / hose hub', 470, groundY - 252, 15, 15, pal.detail);
+      // Cab (right).
+      c.shape('body', 'Body / cab', [[668, groundY - 170], [668, groundY - 480], [818, groundY - 480], [898, groundY - 380], [910, groundY - 170]], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[692, groundY - 452], [806, groundY - 452], [866, groundY - 380], [692, groundY - 380]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[722, groundY - 438], [766, groundY - 392]], '#ffffff', 10);
+      c.line('detail', 'Detail / door split', [[764, groundY - 368], [764, groundY - 184]], pal.detail, 8);
+      c.oval('accent', 'Accent / beacon', 742, groundY - 508, 21, 18, '#e8a83c');
+      c.oval('detail', 'Detail / headlight', 888, groundY - 252, 23, 21, '#f6e7c8');
+      c.shape('detail', 'Detail / bumper', [[852, groundY - 150], [926, groundY - 150], [926, groundY - 104], [852, groundY - 104]], pal.detail);
+      // Rear spray bar fanning water onto the road behind.
+      c.limb('detail', 'Detail / spray bar', [[128, groundY - 210], [84, groundY - 128]], [26, 22], pal.detail);
+      c.line('detail', 'Detail / spray nozzle bar', [[44, groundY - 118], [150, groundY - 118]], pal.detail, 16);
+      if (spraying) {
+        for (const [nx, spread] of (sprayHard
+          ? [[52, -86], [78, -52], [104, -16], [128, 22], [148, 58]] as [number, number][]
+          : [[58, -64], [88, -30], [118, 6], [144, 40]] as [number, number][]))
+          c.line('pattern', 'Pattern / water spray fan', [[nx, groundY - 112], [nx + spread, groundY - 6]], '#7fc4d8', sprayHard ? 13 : 11);
+        for (const [dx, dy, rr] of (sprayHard
+          ? [[30, -84, 24], [92, -62, 19], [164, -42, 16], [216, -26, 13]] as [number, number, number][]
+          : [[40, -70, 20], [110, -52, 16], [176, -34, 14]] as [number, number, number][]))
+          c.oval('pattern', 'Pattern / spray mist', dx, groundY + dy, rr, rr * 0.7, '#dceef5', 0.9);
+        if (sprayHard)
+          for (let i = 0; i < 3; i++)
+            c.line('pattern', 'Pattern / spray arc', [[36 + i * 30, groundY - 150 - i * 22], [104, groundY - 196 - i * 20], [188 - i * 24, groundY - 140 - i * 18]], '#7fc4d8', 8);
+      }
+      for (const wx of [280, 720]) c.oval('body', 'Body / wheel arch', wx, groundY - 96, 104, 94, pal.shade);
+      wheel(280, 84); wheel(720, 84);
+      break;
+    }
+    case 'scissorlift': {
+      // Round 21: crossed X arms under a level platform — never
+      // a cherry picker (no boom), never a forklift (no mast).
+      // Round 22: standing platform rides mid-height, platform
+      // rising is the full height with arrows (round 21 standing
+      // was already fully raised, so the pose changed nothing).
+      const raised = plan.pose === 'raised';
+      const platY = raised ? groundY - 700 : plan.pose === 'standing' ? groundY - 586 : groundY - 500;
+      const baseTop = groundY - 170;
+      // Platform with rails + control box + gate chain.
+      c.shape('detail', 'Detail / platform', [[238, platY + 56], [762, platY + 56], [762, platY + 118], [238, platY + 118]], pal.shade);
+      c.poly('accent', 'Accent / platform stripe', [[238, platY + 84], [762, platY + 84], [762, platY + 104], [238, platY + 104]], pal.accent);
+      for (let i = 0; i < 7; i++)
+        c.line('detail', 'Detail / platform rail', [[262 + i * 80, platY + 56], [262 + i * 80, platY - 84]], pal.detail, 12);
+      c.line('detail', 'Detail / platform top rail', [[238, platY - 84], [762, platY - 84]], pal.detail, 15);
+      c.line('detail', 'Detail / platform mid rail', [[238, platY - 14], [762, platY - 14]], pal.detail, 11);
+      c.shape('accent', 'Accent / control box', [[664, platY - 30], [744, platY - 30], [744, platY + 34], [664, platY + 34]], pal.accent);
+      c.oval('detail', 'Detail / control knob', 704, platY + 2, 14, 14, '#c84b54');
+      c.line('detail', 'Detail / gate chain', [[262, platY - 60], [402, platY - 22], [542, platY - 60]], pal.shade, 8);
+      // Three stacked X scissor pairs, pinned at the centres.
+      const levels = 3, span = (baseTop - (platY + 118)) / levels;
+      for (let i = 0; i < levels; i++) {
+        const yBot = baseTop - i * span, yTop = yBot - span;
+        const inset = i % 2 ? 26 : 0;
+        c.limb('body', 'Body / scissor arm', [[330 + inset, yBot], [670 - inset, yTop]], [40, 40], pal.body);
+        c.limb('body', 'Body / scissor arm', [[670 - inset, yBot], [330 + inset, yTop]], [40, 40], pal.shade);
+        c.oval('detail', 'Detail / centre pin', 500, (yBot + yTop) / 2, 24, 24, pal.detail);
+        c.oval('accent', 'Accent / pin cap', 500, (yBot + yTop) / 2, 11, 11, pal.accent);
+      }
+      // Hydraulic ram pushing the lowest X.
+      c.limb('detail', 'Detail / lift ram', [[430, baseTop - 8], [548, baseTop - span * 1.15]], [30, 24], '#a4b5bd');
+      // Base chassis with battery box, ladder, pothole guards.
+      c.shape('body', 'Body', [[252, baseTop], [748, baseTop], [748, groundY - 84], [252, groundY - 84]], pal.body);
+      c.poly('accent', 'Accent / body stripe', [[252, groundY - 140], [748, groundY - 140], [748, groundY - 112], [252, groundY - 112]], pal.accent);
+      c.shape('detail', 'Detail / battery box', [[560, baseTop + 12], [720, baseTop + 12], [720, groundY - 96], [560, groundY - 96]], pal.shade, 0.9, 0.8);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / ladder rung', [[292, baseTop + 16 + i * 26], [372, baseTop + 16 + i * 26]], pal.detail, 9);
+      c.oval('accent', 'Accent / beacon', 500, baseTop - 18, 19, 16, '#e8a83c');
+      for (const wx of [340, 660]) c.oval('body', 'Body / wheel arch', wx, groundY - 72, 84, 76, pal.shade);
+      wheel(340, 66); wheel(660, 66);
+      if (raised)
+        for (const ax of [196, 804]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, platY + 210], [ax, platY + 118]], '#7fc4d8', 12);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 20, platY + 126], [ax + 20, platY + 126], [ax, platY + 84]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'vacuumtruck': {
+      // Round 22: domed debris tank + fat suction hose boom —
+      // never a water truck (no spray bar), never a garbage truck.
+      const lowering = plan.pose === 'lowering';
+      c.poly('detail', 'Detail / road', [[16, groundY - 8], [984, groundY - 8], [984, groundY + 42], [16, groundY + 42]], '#8a9096');
+      // Drain grate the hose reaches for.
+      c.poly('detail', 'Detail / drain grate', [[36, groundY + 2], [196, groundY + 2], [196, groundY + 34], [36, groundY + 34]], pal.detail);
+      for (let i = 0; i < 5; i++)
+        c.line('pattern', 'Pattern / grate slot', [[56 + i * 30, groundY + 8], [56 + i * 30, groundY + 28]], '#b9c4ca', 8);
+      // Debris tank with domed rear door + clamp ring.
+      c.shape('body', 'Body / debris tank', [[196, groundY - 512], [618, groundY - 512], [662, groundY - 386], [618, groundY - 216], [196, groundY - 216], [150, groundY - 364]], pal.body);
+      c.shape('body', 'Body / tank shade', [[196, groundY - 310], [640, groundY - 310], [618, groundY - 216], [196, groundY - 216]], pal.shade, 0.9, 0.55);
+      // Round 23: the rear door is a hinged domed panel with a
+      // latch bar — round 22's full ellipse + centre hub read
+      // as a third wheel.
+      c.shape('detail', 'Detail / rear door', [[158, groundY - 500], [216, groundY - 512], [240, groundY - 430], [240, groundY - 300], [216, groundY - 228], [158, groundY - 240], [140, groundY - 370]], pal.shade);
+      c.line('accent', 'Accent / door clamp arc', [[216, groundY - 500], [240, groundY - 430], [240, groundY - 300], [216, groundY - 240]], pal.accent, 10);
+      for (const hy of [groundY - 452, groundY - 292]) {
+        c.shape('detail', 'Detail / door hinge', [[146, hy - 22], [182, hy - 22], [182, hy + 22], [146, hy + 22]], pal.detail);
+        c.oval('accent', 'Accent / hinge pin', 164, hy, 10, 10, pal.accent);
+      }
+      c.limb('detail', 'Detail / door latch bar', [[186, groundY - 370], [252, groundY - 370]], [22, 22], pal.detail);
+      c.oval('accent', 'Accent / latch handle', 258, groundY - 370, 16, 16, pal.accent);
+      for (const rx of [320, 452, 566])
+        c.line('detail', 'Detail / tank ring', [[rx, groundY - 504], [rx, groundY - 224]], pal.shade, 12);
+      c.poly('accent', 'Accent / tank stripe', [[168, groundY - 394], [646, groundY - 394], [650, groundY - 368], [164, groundY - 368]], pal.accent); // round 23: stripe half as thick
+      // Fat ribbed suction hose coiled along the flank.
+      c.limb('detail', 'Detail / suction hose coil', [[286, groundY - 262], [430, groundY - 238], [566, groundY - 262]], [52, 48, 44], pal.detail);
+      for (let i = 0; i < 7; i++)
+        c.line('detail', 'Detail / hose rib', [[306 + i * 40, groundY - 288 + (i % 2) * 10], [306 + i * 40, groundY - 224 - (i % 2) * 8]], '#5a6b7d', 9);
+      // Boom arm on top carrying the hose down to the grate.
+      c.limb('body', 'Body / hose boom', [[520, groundY - 512], [330, groundY - 616], [150, groundY - 596]], [40, 34, 28], pal.body);
+      c.oval('detail', 'Detail / boom joint', 330, groundY - 616, 30, 30, pal.detail);
+      c.limb('detail', 'Detail / suction hose', [[150, groundY - 596], [118, groundY - (lowering ? 300 : 420)], [112, groundY - (lowering ? 60 : 250)]], [44, 40, 34], pal.detail);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / hose rib', [[104, groundY - (lowering ? 150 : 330) + i * 52], [140, groundY - (lowering ? 150 : 330) + i * 52]], '#5a6b7d', 9);
+      c.shape('detail', 'Detail / suction nozzle', [[76, groundY - (lowering ? 66 : 256)], [150, groundY - (lowering ? 66 : 256)], [162, groundY - (lowering ? 14 : 204)], [64, groundY - (lowering ? 14 : 204)]], pal.shade);
+      if (lowering)
+        for (const [dx, dy, rr] of [[52, -120, 17], [176, -96, 14], [112, -168, 12]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / suction dust', dx, groundY + dy, rr, rr * 0.72, '#d8cdb2', 0.92);
+      // Cab (right).
+      c.shape('body', 'Body / cab', [[662, groundY - 170], [662, groundY - 488], [812, groundY - 488], [892, groundY - 386], [904, groundY - 170]], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[686, groundY - 460], [800, groundY - 460], [858, groundY - 386], [686, groundY - 386]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[716, groundY - 446], [760, groundY - 400]], '#ffffff', 10);
+      c.line('detail', 'Detail / door split', [[758, groundY - 374], [758, groundY - 184]], pal.detail, 8);
+      c.oval('accent', 'Accent / beacon', 736, groundY - 516, 21, 18, '#e8a83c');
+      c.oval('detail', 'Detail / headlight', 882, groundY - 252, 23, 21, '#f6e7c8');
+      c.shape('detail', 'Detail / bumper', [[846, groundY - 150], [920, groundY - 150], [920, groundY - 104], [846, groundY - 104]], pal.detail);
+      for (const wx of [300, 716]) c.oval('body', 'Body / wheel arch', wx, groundY - 96, 104, 94, pal.shade);
+      wheel(300, 84); wheel(716, 84);
+      break;
+    }
+    case 'telehandler': {
+      // Round 22: telescopic boom reaching forward to forks with
+      // a pallet — never a forklift (no mast), never a crane.
+      const raised = plan.pose === 'raised';
+      const forkY = raised ? groundY - 640 : groundY - 362; // round 22 eye: standing pallet rides low, boom reaching down-forward
+      // Rear counterweight + body deck.
+      c.shape('body', 'Body / counterweight', [[108, groundY - 430], [300, groundY - 430], [300, groundY - 170], [108, groundY - 170]], pal.shade);
+      c.shape('body', 'Body', [[300, groundY - 400], [640, groundY - 400], [640, groundY - 170], [300, groundY - 170]], pal.body);
+      c.poly('accent', 'Accent / body stripe', [[108, groundY - 300], [640, groundY - 300], [640, groundY - 254], [108, groundY - 254]], pal.accent);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / engine vent', [[140, groundY - 396 + i * 30], [268, groundY - 396 + i * 30]], pal.detail, 10);
+      c.limb('detail', 'Detail / exhaust stack', [[168, groundY - 430], [168, groundY - 540]], [26, 22], pal.detail);
+      // Side glass cab with guard frame.
+      c.shape('body', 'Body / cab', [[356, groundY - 400], [356, groundY - 640], [540, groundY - 640], [592, groundY - 520], [592, groundY - 400]], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[380, groundY - 612], [524, groundY - 612], [566, groundY - 520], [380, groundY - 520]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[412, groundY - 598], [454, groundY - 540]], '#ffffff', 10);
+      c.line('detail', 'Detail / door split', [[472, groundY - 512], [472, groundY - 408]], pal.detail, 8);
+      c.oval('accent', 'Accent / beacon', 448, groundY - 668, 20, 17, '#e8a83c');
+      // Telescopic boom from the rear pivot over the cab to the
+      // fork carriage at the front.
+      const pivot: Pt = [300, groundY - 470], tip: Pt = [820, forkY + 40];
+      c.limb('body', 'Body / telescopic boom', [pivot, [560, (pivot[1] + tip[1]) / 2 - 16], tip], [62, 50, 38], pal.body);
+      c.limb('accent', 'Accent / boom inner section', [[620, (pivot[1] + tip[1]) / 2 - 34], tip], [34, 28], pal.accent);
+      c.oval('detail', 'Detail / boom pivot', pivot[0], pivot[1], 38, 38, pal.detail);
+      c.oval('accent', 'Accent / pivot pin', pivot[0], pivot[1], 15, 15, pal.accent);
+      c.limb('detail', 'Detail / lift ram', [[420, groundY - 380], [560, (pivot[1] + tip[1]) / 2 + 30]], [30, 24], '#a4b5bd');
+      // Fork carriage + two forks carrying a pallet of crates.
+      c.shape('detail', 'Detail / fork carriage', [[800, forkY - 30], [852, forkY - 30], [852, forkY + 150], [800, forkY + 150]], pal.detail);
+      for (const fy of [forkY + 118, forkY + 146])
+        c.poly('detail', 'Detail / fork', [[852, fy], [972, fy], [972, fy + 18], [852, fy + 18]], pal.shade);
+      c.shape('detail', 'Detail / pallet', [[846, forkY + 82], [966, forkY + 82], [966, forkY + 116], [846, forkY + 116]], '#c98d54');
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / pallet slat', [[862 + i * 30, forkY + 84], [862 + i * 30, forkY + 114]], '#8a5f3d', 8);
+      c.shape('detail', 'Detail / crate', [[852, forkY - 66], [960, forkY - 66], [960, forkY + 82], [852, forkY + 82]], '#b07a42');
+      c.line('detail', 'Detail / crate cross', [[852, forkY - 66], [960, forkY + 82]], '#8a5f3d', 10);
+      c.line('detail', 'Detail / crate cross', [[960, forkY - 66], [852, forkY + 82]], '#8a5f3d', 10);
+      if (raised)
+        for (const ax of [742, 986]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, forkY + 250], [ax, forkY + 160]], '#7fc4d8', 12);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 20, forkY + 168], [ax + 20, forkY + 168], [ax, forkY + 126]], '#7fc4d8');
+        }
+      // Big wheels with fenders.
+      for (const wx of [252, 620]) c.oval('body', 'Body / wheel arch', wx, groundY - 104, 118, 106, pal.shade);
+      wheel(252, 96); wheel(620, 96);
+      break;
+    }
+    case 'hydroexcavator': {
+      // Round 23: water + debris tanks, boiler cabinet, boom
+      // hose and a wand spraying into the dug hole — never a
+      // vacuum truck (the wand + slurry hole are its own).
+      const digging = plan.pose === 'digging' || plan.pose === 'spraying'; // round 24 wand spraying
+      c.poly('detail', 'Detail / road', [[16, groundY - 8], [984, groundY - 8], [984, groundY + 42], [16, groundY + 42]], '#8a9096');
+      // Muddy dug hole + slurry puddle at the left.
+      c.oval('detail', 'Detail / dug hole', 128, groundY + 6, 104, 30, '#4a3626');
+      c.oval('detail', 'Detail / slurry puddle', 128, groundY + 2, 72, 19, '#6e5a42');
+      for (const [dx, dy, rr] of [[-84, -16, 20], [88, -12, 17], [40, -30, 13]] as [number, number, number][])
+        c.oval('pattern', 'Pattern / mud clod', 128 + dx, groundY + dy, rr, rr * 0.7, '#7a5a36');
+      // Debris tank (left) + water tank (right) on the chassis.
+      c.shape('body', 'Body / debris tank', [[236, groundY - 500], [452, groundY - 500], [488, groundY - 388], [452, groundY - 250], [236, groundY - 250], [202, groundY - 376]], pal.body);
+      c.shape('body', 'Body / tank shade', [[236, groundY - 322], [470, groundY - 322], [452, groundY - 250], [236, groundY - 250]], pal.shade, 0.9, 0.55);
+      for (const rx of [300, 392])
+        c.line('detail', 'Detail / tank ring', [[rx, groundY - 492], [rx, groundY - 258]], pal.shade, 11);
+      c.poly('accent', 'Accent / tank stripe', [[214, groundY - 398], [476, groundY - 398], [480, groundY - 374], [210, groundY - 374]], pal.accent);
+      c.shape('body', 'Body / water tank', [[500, groundY - 452], [640, groundY - 452], [664, groundY - 352], [640, groundY - 250], [500, groundY - 250], [478, groundY - 352]], '#7fc4d8');
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / water level', [[512, groundY - 400 + i * 44], [640, groundY - 400 + i * 44]], '#4379c8', 9);
+      c.oval('detail', 'Detail / tank hatch', 570, groundY - 466, 44, 18, pal.detail);
+      // Boiler cabinet behind the cab with vents + stack.
+      // Round 24: boiler cabinet WIDER (round 23's narrow column
+      // read as a second tank stripe).
+      c.shape('body', 'Body / boiler cabinet', [[662, groundY - 470], [778, groundY - 470], [778, groundY - 250], [662, groundY - 250]], pal.body);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / boiler vent', [[682, groundY - 428 + i * 38], [758, groundY - 428 + i * 38]], pal.detail, 10);
+      c.limb('detail', 'Detail / exhaust stack', [[720, groundY - 470], [720, groundY - 556]], [24, 20], pal.detail);
+      // Boom hose over the debris tank down toward the hole.
+      c.limb('body', 'Body / hose boom', [[430, groundY - 500], [286, groundY - 604], [150, groundY - 584]], [38, 32, 26], pal.body);
+      c.oval('detail', 'Detail / boom joint', 286, groundY - 604, 28, 28, pal.detail);
+      c.limb('detail', 'Detail / suction hose', [[150, groundY - 584], [128, groundY - 380], [126, groundY - (digging ? 150 : 250)]], [42, 38, 32], pal.detail);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / hose rib', [[108, groundY - (digging ? 300 : 390) + i * 50], [146, groundY - (digging ? 300 : 390) + i * 50]], '#5a6b7d', 9);
+      // Hand wand spraying a water jet into the hole.
+      c.limb('detail', 'Detail / spray wand', [[330, groundY - 356], [222, groundY - 222], [168, groundY - 118]], [26, 22, 18], pal.detail);
+      c.oval('accent', 'Accent / wand nozzle', 164, groundY - 112, 24, 19, pal.accent);
+      c.oval('detail', 'Detail / wand handle', 330, groundY - 356, 26, 20, pal.accent);
+      for (let i = 0; i < (plan.pose === 'spraying' ? 8 : digging ? 6 : 3); i++)
+        c.line('pattern', 'Pattern / water jet', [[156 - i * 6, groundY - 100], [104 - i * 13, groundY - 16]], '#4a9ec4', 9);
+      if (plan.pose === 'spraying')
+        for (let i = 0; i < 2; i++)
+          c.line('pattern', 'Pattern / wand spray arc', [[196 + i * 36, groundY - 210 - i * 30], [150 + i * 30, groundY - 140 - i * 26], [120 + i * 26, groundY - 70]], '#7fc4d8', 8);
+      if (digging)
+        for (const [dx, dy, rr] of [[52, -110, 16], [196, -88, 13], [120, -150, 11]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / slurry splash', dx, groundY + dy, rr, rr * 0.72, '#a87f52', 0.92);
+      // Cab (right).
+      c.shape('body', 'Body / cab', [[772, groundY - 170], [772, groundY - 470], [852, groundY - 470], [912, groundY - 380], [922, groundY - 170]], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[792, groundY - 442], [846, groundY - 442], [892, groundY - 380], [792, groundY - 380]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[816, groundY - 428], [852, groundY - 390]], '#ffffff', 10);
+      c.oval('accent', 'Accent / beacon', 812, groundY - 498, 20, 17, '#e8a83c');
+      c.oval('detail', 'Detail / headlight', 902, groundY - 252, 21, 19, '#f6e7c8');
+      c.shape('detail', 'Detail / bumper', [[862, groundY - 150], [932, groundY - 150], [932, groundY - 104], [862, groundY - 104]], pal.detail);
+      for (const wx of [330, 800]) c.oval('body', 'Body / wheel arch', wx, groundY - 96, 102, 92, pal.shade);
+      wheel(330, 82); wheel(800, 82);
+      break;
+    }
+    case 'roughterraincrane': {
+      // Round 23: ONE rotating cab, huge off-road tyres, boom +
+      // hook load — never a crane truck (no driving cab).
+      const raised = plan.pose === 'raised';
+      const lowering = plan.pose === 'lowering'; // round 24 hook lowering
+      const hookY = raised ? groundY - 520 : lowering ? groundY - 322 : groundY - 430;
+      // Outrigger beams planted wide.
+      for (const [ox, sgn] of [[300, -1], [560, 1]] as [number, number][]) {
+        c.limb('detail', 'Detail / outrigger beam', [[ox, groundY - 190], [ox + sgn * 150, groundY - 120]], [30, 26], pal.detail);
+        // Round 24: pads BIGGER (round 23's read as bottle caps).
+        c.shape('detail', 'Detail / outrigger pad', [[ox + sgn * 150 - 70, groundY - 58], [ox + sgn * 150 + 70, groundY - 58], [ox + sgn * 150 + 58, groundY - 4], [ox + sgn * 150 - 58, groundY - 4]], pal.shade);
+        c.limb('detail', 'Detail / outrigger jack', [[ox + sgn * 150, groundY - 124], [ox + sgn * 150, groundY - 44]], [24, 24], '#a4b5bd');
+      }
+      // Short chassis + turntable.
+      c.shape('body', 'Body / chassis', [[196, groundY - 300], [664, groundY - 300], [664, groundY - 190], [196, groundY - 190]], pal.shade);
+      c.oval('detail', 'Detail / turntable', 430, groundY - 306, 150, 34, pal.detail);
+      // Counterweight behind the cab.
+      c.shape('body', 'Body / counterweight', [[214, groundY - 560], [330, groundY - 560], [330, groundY - 320], [214, groundY - 320]], pal.shade);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / counterweight slot', [[238, groundY - 510 + i * 56], [308, groundY - 510 + i * 56]], pal.detail, 11);
+      // The one operator cab, glass all round the front.
+      c.shape('body', 'Body / operator cab', [[346, groundY - 320], [346, groundY - 620], [520, groundY - 620], [580, groundY - 500], [580, groundY - 320]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[368, groundY - 592], [508, groundY - 592], [556, groundY - 500], [368, groundY - 500]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[400, groundY - 578], [446, groundY - 522]], '#ffffff', 10);
+      c.line('detail', 'Detail / door split', [[452, groundY - 486], [452, groundY - 332]], pal.detail, 8);
+      c.oval('accent', 'Accent / beacon', 432, groundY - 648, 20, 17, '#e8a83c');
+      c.limb('detail', 'Detail / exhaust stack', [[300, groundY - 560], [300, groundY - 660]], [24, 20], pal.detail);
+      // Telescopic boom from the turntable up to the right.
+      const pivot: Pt = [520, groundY - 520], tip: Pt = [884, groundY - 760];
+      c.limb('body', 'Body / telescopic boom', [pivot, [700, (pivot[1] + tip[1]) / 2 - 10], tip], [60, 48, 36], pal.body);
+      c.limb('accent', 'Accent / boom inner section', [[726, (pivot[1] + tip[1]) / 2 - 26], tip], [32, 26], pal.accent);
+      c.oval('detail', 'Detail / boom pivot', pivot[0], pivot[1], 36, 36, pal.detail);
+      c.limb('detail', 'Detail / lift ram', [[470, groundY - 360], [640, (pivot[1] + tip[1]) / 2 + 44]], [30, 24], '#a4b5bd');
+      // Cable, hook block and crate load.
+      c.line('detail', 'Detail / hoist cable', [[tip[0], tip[1]], [tip[0], hookY]], pal.detail, 8);
+      c.shape('detail', 'Detail / hook block', [[tip[0] - 26, hookY], [tip[0] + 26, hookY], [tip[0] + 20, hookY + 54], [tip[0] - 20, hookY + 54]], pal.detail);
+      c.line('detail', 'Detail / sling', [[tip[0], hookY + 54], [tip[0] - 56, hookY + 108]], pal.detail, 8);
+      c.line('detail', 'Detail / sling', [[tip[0], hookY + 54], [tip[0] + 56, hookY + 108]], pal.detail, 8);
+      c.shape('detail', 'Detail / crate load', [[tip[0] - 68, hookY + 108], [tip[0] + 68, hookY + 108], [tip[0] + 68, hookY + 228], [tip[0] - 68, hookY + 228]], '#b07a42');
+      c.line('detail', 'Detail / crate cross', [[tip[0] - 68, hookY + 108], [tip[0] + 68, hookY + 228]], '#8a5f3d', 10);
+      c.line('detail', 'Detail / crate cross', [[tip[0] + 68, hookY + 108], [tip[0] - 68, hookY + 228]], '#8a5f3d', 10);
+      if (raised)
+        for (const ax of [788, 976]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, hookY + 300], [ax, hookY + 208]], '#7fc4d8', 12);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 20, hookY + 216], [ax + 20, hookY + 216], [ax, hookY + 174]], '#7fc4d8');
+        }
+      if (lowering)
+        for (const ax of [788, 976]) {
+          c.line('pattern', 'Pattern / lower arrow', [[ax, hookY - 60], [ax, hookY + 32]], '#7fc4d8', 12);
+          c.poly('pattern', 'Pattern / lower arrowhead', [[ax - 20, hookY + 24], [ax + 20, hookY + 24], [ax, hookY + 66]], '#7fc4d8');
+        }
+      // Four enormous deep-tread off-road tyres (near pair shown).
+      for (const wx of [300, 580]) {
+        c.oval('wheels', 'Wheels / off-road tyre', wx, groundY - 112, 112, 112, pal.ink);
+        for (let i = 0; i < 10; i++) {
+          const a = i / 10 * Math.PI * 2;
+          c.line('wheels', 'Wheels / tyre tread', [[wx + Math.cos(a) * 84, groundY - 112 + Math.sin(a) * 84], [wx + Math.cos(a) * 108, groundY - 112 + Math.sin(a) * 108]], '#5a6b7d', 15);
+        }
+        c.oval('wheels', 'Wheels / hub', wx, groundY - 112, 46, 46, pal.accent);
+        c.oval('wheels', 'Wheels / hub bolt', wx, groundY - 112, 17, 17, pal.detail);
+      }
+      break;
+    }
+    case 'straddlecarrier': {
+      // Round 26: tall portal gantry standing OVER the container
+      // — never a reach stacker (no boom, the frame is the machine).
+      const raised = plan.pose === 'raised';
+      const contY = raised ? groundY - 452 : groundY - 300;
+      // Container inside the frame first.
+      c.poly('detail', 'Detail / shipping container', [[286, contY], [714, contY], [714, contY + 196], [286, contY + 196]], '#398f91');
+      for (let i = 0; i < 7; i++)
+        c.line('detail', 'Detail / container rib', [[326 + i * 58, contY + 14], [326 + i * 58, contY + 182]], '#2a6b6e', 12);
+      c.line('detail', 'Detail / container door split', [[646, contY + 8], [646, contY + 188]], '#2a6b6e', 9);
+      // Spreader + hoist cables from the top beam.
+      c.shape('detail', 'Detail / spreader', [[306, contY - 42], [694, contY - 42], [694, contY - 4], [306, contY - 4]], pal.detail);
+      for (const gx of [330, 670])
+        c.shape('accent', 'Accent / twist lock', [[gx - 15, contY - 6], [gx + 15, contY - 6], [gx + 11, contY + 28], [gx - 11, contY + 28]], pal.accent);
+      for (const cx2 of [360, 640])
+        c.line('detail', 'Detail / hoist cable', [[cx2, groundY - 640], [cx2, contY - 42]], pal.detail, 8);
+      // Gantry legs (far pair shaded) + top beam + cross brace.
+      for (const [lx, fill] of [[196, pal.shade], [756, pal.shade]] as [number, string][])
+        c.shape('body', 'Body / gantry leg', [[lx, groundY - 640], [lx + 54, groundY - 640], [lx + 54, groundY - 120], [lx, groundY - 120]], fill);
+      for (const lx of [128, 818])
+        c.shape('body', 'Body / gantry leg', [[lx, groundY - 668], [lx + 64, groundY - 668], [lx + 64, groundY - 120], [lx, groundY - 120]], pal.body);
+      c.shape('body', 'Body / top beam', [[104, groundY - 726], [906, groundY - 726], [906, groundY - 640], [104, groundY - 640]], pal.body);
+      c.poly('accent', 'Accent / beam stripe', [[104, groundY - 676], [906, groundY - 676], [906, groundY - 652], [104, groundY - 652]], pal.accent);
+      // Round 27: X-brace LIGHTER and thinner so the container
+      // reads through it (round 26 brace fought the box).
+      c.line('detail', 'Detail / cross brace', [[192, groundY - 620], [818, groundY - 300]], '#8fa8bc', 7);
+      c.line('detail', 'Detail / cross brace', [[818, groundY - 620], [192, groundY - 300]], '#8fa8bc', 7);
+      // Operator cab hanging under the beam at the left.
+      c.shape('body', 'Body / operator cab', [[216, groundY - 640], [216, groundY - 478], [330, groundY - 478], [356, groundY - 560], [356, groundY - 640]], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[234, groundY - 620], [330, groundY - 620], [340, groundY - 560], [234, groundY - 520]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 500, groundY - 752, 20, 17, '#e8a83c');
+      // Four wheeled feet.
+      for (const wx of [160, 850]) {
+        c.oval('wheels', 'Wheels / tyre', wx, groundY - 72, 72, 72, pal.ink);
+        c.oval('wheels', 'Wheels / hub', wx, groundY - 72, 34, 34, '#e8e2d4');
+        c.oval('wheels', 'Wheels / hub centre', wx, groundY - 72, 14, 14, pal.detail);
+      }
+      if (raised)
+        for (const ax of [420, 580]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, contY + 300], [ax, contY + 224]], '#7fc4d8', 12);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 20, contY + 232], [ax + 20, contY + 232], [ax, contY + 190]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'dragline': {
+      // Round 26: lattice boom + cables dragging a wide bucket
+      // through the bench — never a crawler crane (no hook, the
+      // bucket drags on the ground).
+      const digging = plan.pose === 'digging';
+      // Dirt bench at the right the bucket bites.
+      c.shape('detail', 'Detail / dirt bench', [[716, groundY], [772, groundY - 210], [900, groundY - 252], [984, groundY - 180], [984, groundY]], '#8a6a4a');
+      c.shape('detail', 'Detail / bench shade', [[772, groundY - 210], [900, groundY - 252], [984, groundY - 180], [866, groundY - 96]], '#6e5138', 0.9, 0.7);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / bench strata', [[756 + i * 10, groundY - 176 + i * 54], [978, groundY - 156 + i * 54]], '#6e5138', 9);
+      // Crawler tracks.
+      for (const [tx, ty, tw] of [[104, groundY - 132, 400], [146, groundY - 178, 332]] as [number, number, number][]) {
+        c.shape('wheels', 'Wheels / crawler track', [[tx, ty], [tx + tw, ty], [tx + tw + 40, ty + 54], [tx + tw, ty + 108], [tx, ty + 108], [tx - 40, ty + 54]], pal.ink);
+        for (let i = 0; i < 7; i++)
+          c.line('wheels', 'Wheels / track pad', [[tx + 32 + i * (tw - 38) / 6, ty + 12], [tx + 32 + i * (tw - 38) / 6, ty + 96]], '#5a6b7d', 11);
+        for (let i = 0; i < 4; i++)
+          c.oval('wheels', 'Wheels / road wheel', tx + 62 + i * (tw - 104) / 3, ty + 54, 29, 29, '#e8e2d4');
+      }
+      // Rotating house, counterweight, cab, gantry mast.
+      c.oval('detail', 'Detail / turntable', 320, groundY - 196, 150, 32, pal.detail);
+      c.shape('body', 'Body / counterweight', [[116, groundY - 452], [232, groundY - 452], [232, groundY - 222], [116, groundY - 222]], pal.shade);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / counterweight slot', [[138, groundY - 404 + i * 54], [210, groundY - 404 + i * 54]], pal.detail, 10);
+      c.shape('body', 'Body / operator cab', [[268, groundY - 222], [268, groundY - 500], [424, groundY - 500], [474, groundY - 408], [474, groundY - 222]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[290, groundY - 474], [412, groundY - 474], [448, groundY - 408], [290, groundY - 408]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[318, groundY - 460], [350, groundY - 420]], '#ffffff', 10);
+      c.oval('accent', 'Accent / beacon', 360, groundY - 528, 20, 17, '#e8a83c');
+      c.limb('detail', 'Detail / gantry mast', [[330, groundY - 500], [292, groundY - 664]], [27, 21], pal.detail);
+      // Long lattice boom to the tip high right.
+      const tip: Pt = [838, groundY - 636];
+      c.limb('body', 'Body / lattice boom', [[440, groundY - 420], tip], [40, 26], pal.body);
+      c.limb('body', 'Body / boom chord', [[440, groundY - 356], [tip[0] - 6, tip[1] + 52]], [30, 20], pal.shade);
+      for (let i = 0; i < 6; i++) {
+        const t0 = i / 6, t1 = (i + 1) / 6;
+        const ax = 440 + (tip[0] - 440) * t0, ay = groundY - 420 + (tip[1] - (groundY - 420)) * t0;
+        const bx2 = 440 + (tip[0] - 6 - 440) * t1, by2 = groundY - 356 + (tip[1] + 52 - (groundY - 356)) * t1;
+        c.line('detail', 'Detail / lattice brace', [[ax, ay], [bx2, by2]], pal.detail, 9);
+      }
+      c.line('detail', 'Detail / pendant cable', [[292, groundY - 664], tip], pal.detail, 8);
+      // Drag bucket biting the bench foot, hoist + drag cables.
+      const bucketX = digging ? 796 : 738, bucketY = groundY - (digging ? 92 : 138); // round 27: bucket deeper into the bench face
+      c.line('detail', 'Detail / hoist cable', [tip, [bucketX + 30, bucketY - 60]], pal.detail, 8);
+      c.line('detail', 'Detail / drag cable', [[474, groundY - 300], [bucketX - 40, bucketY + 6]], pal.detail, 8);
+      c.shape('accent', 'Accent / drag bucket', [
+        [bucketX - 92, bucketY - 66], [bucketX + 96, bucketY - 84], [bucketX + 118, bucketY + 30],
+        [bucketX + 60, bucketY + 78], [bucketX - 66, bucketY + 72], [bucketX - 104, bucketY - 6],
+      ], pal.accent);
+      c.shape('detail', 'Detail / bucket mouth', [[bucketX - 92, bucketY - 66], [bucketX + 96, bucketY - 84], [bucketX + 84, bucketY - 34], [bucketX - 78, bucketY - 20]], '#4a3626');
+      c.oval('detail', 'Detail / spoil heap', bucketX + 6, bucketY - 52, 66, 30, '#8a6a4a');
+      for (let i = 0; i < 5; i++)
+        c.poly('detail', 'Detail / bucket tooth', [[bucketX - 96 + i * 44, bucketY + 62], [bucketX - 74 + i * 44, bucketY + 62], [bucketX - 86 + i * 44, bucketY + 98]], pal.detail);
+      if (digging) {
+        for (const [dx, dy, rr] of [[-150, -70, 19], [-196, -140, 15], [-120, -190, 12]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / flying dirt', bucketX + dx, groundY + dy, rr, rr * 0.74, '#6e5138', 0.94);
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / drag streak', [[bucketX - 130, groundY - 40 - i * 36], [bucketX - 226, groundY - 52 - i * 36]], '#c9a876', 9);
+      }
+      break;
+    }
+    case 'emptycontainerhandler': {
+      // Round 31: tall front MAST + top-lift spreader gripping
+      // an empty container high up — never a reach stacker
+      // (no boom), never a forklift (no forks, box on top).
+      const raised = plan.pose === 'raised';
+      // Stack of empty containers behind (right).
+      for (let i = 0; i < 2; i++) {
+        const sy = groundY - 64 - i * 108;
+        c.poly('accent', 'Accent / stacked container', [[668, sy - 100], [972, sy - 100], [972, sy], [668, sy]], ['#398f91', '#4379c8'][i], 0.92);
+        for (let r2 = 0; r2 < 6; r2++)
+          c.line('detail', 'Detail / stack rib', [[700 + r2 * 46, sy - 92], [700 + r2 * 46, sy - 10]], '#2c3542', 8);
+      }
+      c.line('detail', 'Detail / yard line', [[60, groundY - 56], [980, groundY - 56]], '#8b98a3', 10);
+      // Chassis, counterweight, cab, big tyres.
+      c.poly('body', 'Body / chassis', [[150, groundY - 330], [560, groundY - 330], [560, groundY - 190], [150, groundY - 190]], pal.shade);
+      c.shape('body', 'Body / counterweight', [[118, groundY - 470], [248, groundY - 470], [248, groundY - 200], [118, groundY - 200]], pal.shade); // round 32: shade vs cab body — the two read as one block
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / counterweight slot', [[142, groundY - 424 + i * 56], [224, groundY - 424 + i * 56]], pal.detail, 10);
+      c.shape('body', 'Body / operator cab', [[292, groundY - 330], [292, groundY - 540], [420, groundY - 540], [452, groundY - 452], [452, groundY - 330]], pal.body); // round 32: clear gap from counterweight
+      c.poly('windows', 'Windows / cab glass', [[310, groundY - 518], [408, groundY - 518], [434, groundY - 452], [310, groundY - 452]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[312, groundY - 506], [344, groundY - 462]], '#ffffff', 10);
+      c.oval('accent', 'Accent / beacon', 356, groundY - 566, 19, 16, '#e8a83c');
+      for (const [wx, wr] of [[226, 72], [470, 84]] as [number, number][]) {
+        c.oval('wheels', 'Wheels / big tyre', wx, groundY - 92, wr, wr, pal.ink);
+        c.oval('wheels', 'Wheels / hub', wx, groundY - 92, wr * 0.42, wr * 0.42, '#e8e2d4');
+      }
+      // Two-stage mast at the front + lift chains.
+      c.limb('body', 'Body / outer mast', [[536, groundY - 190], [536, groundY - 760]], [56, 50], pal.body);
+      c.limb('body', 'Body / inner mast', [[594, groundY - 300], [594, groundY - 812]], [44, 38], pal.shade);
+      c.line('detail', 'Detail / mast crossbar', [[524, groundY - 748], [612, groundY - 748]], pal.detail, 16);
+      for (const cx2 of [556, 582])
+        c.line('detail', 'Detail / lift chain', [[cx2, groundY - 800], [cx2, groundY - (raised ? 640 : 470)]], pal.detail, 8);
+      // Spreader + gripped empty container (raised = high).
+      const contY = groundY - (raised ? 636 : 466);
+      // Round 32: spreader + container butt against the mast
+      // (round 31 left a white gap — the box floated free).
+      c.poly('detail', 'Detail / top-lift spreader', [[556, contY - 44], [956, contY - 44], [956, contY - 8], [556, contY - 8]], pal.detail);
+      c.limb('detail', 'Detail / mast carriage', [[566, contY - 60], [566, contY + 120]], [34, 34], pal.detail);
+      for (const tx of [640, 928])
+        c.poly('accent', 'Accent / twistlock', [[tx - 14, contY - 8], [tx + 14, contY - 8], [tx, contY + 22]], pal.accent);
+      c.poly('accent', 'Accent / empty container', [[584, contY], [948, contY], [948, contY + 128], [584, contY + 128]], '#c84b54');
+      for (let i = 0; i < 7; i++)
+        c.line('detail', 'Detail / container rib', [[656 + i * 42, contY + 10], [656 + i * 42, contY + 118]], '#8a3540', 10);
+      if (raised)
+        for (const ax of [700, 868]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, contY + 176], [ax, contY + 140]], '#7fc4d8', 11);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 18, contY + 148], [ax + 18, contY + 148], [ax, contY + 108]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'roadheader': {
+      // Round 31: conical pick head on a boom biting a rock
+      // face — never a continuous miner (cone, not drum).
+      const digging = plan.pose === 'digging';
+      // Rock face at the right with strata + cut notch.
+      c.shape('detail', 'Detail / rock face', [[798, groundY], [830, groundY - 300], [868, groundY - 470], [946, groundY - 500], [986, groundY - 380], [986, groundY]], '#6e625a'); // round 32: taller angular face
+      for (const [fx, fy] of [[880, -420], [920, -300], [866, -180]] as [number, number][])
+        c.line('detail', 'Detail / rock crack', [[fx, groundY + fy], [fx + 34, groundY + fy + 64], [fx + 8, groundY + fy + 118]], '#4a4238', 8);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / rock strata', [[850 + i * 6, groundY - 356 + i * 78], [982, groundY - 336 + i * 78]], '#8a7a6a', 9);
+      // Crawler tracks.
+      for (const [tx, ty, tw] of [[140, groundY - 118, 440], [182, groundY - 162, 364]] as [number, number, number][]) {
+        c.shape('wheels', 'Wheels / crawler track', [[tx, ty], [tx + tw, ty], [tx + tw + 38, ty + 50], [tx + tw, ty + 100], [tx, ty + 100], [tx - 38, ty + 50]], pal.ink);
+        for (let i = 0; i < 7; i++)
+          c.line('wheels', 'Wheels / track pad', [[tx + 32 + i * (tw - 38) / 6, ty + 12], [tx + 32 + i * (tw - 38) / 6, ty + 88]], '#5a6b7d', 11);
+        for (let i = 0; i < 4; i++)
+          c.oval('wheels', 'Wheels / road wheel', tx + 62 + i * (tw - 104) / 3, ty + 50, 27, 27, '#e8e2d4');
+      }
+      // Body, cab canopy, conveyor trailing left.
+      c.shape('body', 'Body / roadheader body', [[196, groundY - 392], [572, groundY - 392], [632, groundY - 306], [632, groundY - 180], [196, groundY - 180]], pal.body);
+      c.shape('body', 'Body / body shade', [[196, groundY - 246], [632, groundY - 246], [632, groundY - 180], [196, groundY - 180]], pal.shade, 0.7, 0.8);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / body vent', [[236, groundY - 352 + i * 34], [380, groundY - 352 + i * 34]], pal.detail, 10);
+      c.poly('detail', 'Detail / cab canopy', [[414, groundY - 392], [434, groundY - 492], [562, groundY - 492], [582, groundY - 392]], pal.detail);
+      c.poly('windows', 'Windows / cab glass', [[444, groundY - 466], [546, groundY - 466], [558, groundY - 408], [438, groundY - 408]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 498, groundY - 516, 19, 16, '#e8a83c');
+      c.limb('detail', 'Detail / conveyor boom', [[228, groundY - 314], [72, groundY - 424]], [46, 35], pal.detail);
+      for (const [dx, dy] of [[-54, -46], [-108, -88]] as [number, number][])
+        c.oval('detail', 'Detail / rock lump', 224 + dx, groundY - 356 + dy * 0.6, 21, 15, '#6e625a');
+      // Boom + CONICAL cutting head with picks.
+      const headX = digging ? 824 : 786, headY = groundY - 330;
+      c.limb('body', 'Body / cutting boom', [[588, groundY - 336], [headX - 110, headY]], [62, 50], pal.body);
+      // Round 32: cone a step bigger so it reads as the tool,
+      // not a fin on the boom.
+      c.poly('detail', 'Detail / conical cutting head', [[headX - 132, headY - 128], [headX + 104, headY], [headX - 132, headY + 128]], pal.detail);
+      c.line('accent', 'Accent / head spiral', [[headX - 88, headY - 52], [headX - 30, headY - 66], [headX + 22, headY - 34]], pal.accent, 11);
+      c.line('accent', 'Accent / head spiral', [[headX - 88, headY + 52], [headX - 30, headY + 66], [headX + 22, headY + 34]], pal.accent, 11);
+      for (let i = 0; i < 11; i++) {
+        const tt = i / 10, px = headX - 118 + tt * 196, py = headY + (i % 2 ? 1 : -1) * (112 - tt * 92);
+        c.poly('detail', 'Detail / head pick', [[px - 14, py], [px + 16, py], [px + 22, py + (i % 2 ? 40 : -40)]], '#c7ccd2');
+      }
+      c.oval('detail', 'Detail / cut notch', 872, headY, 46, 88, '#4a4238');
+      // Loading apron + gathering arms.
+      c.shape('accent', 'Accent / loading apron', [[596, groundY - 168], [812, groundY - 168], [852, groundY - 96], [628, groundY - 96]], pal.accent);
+      for (const sgn of [-1, 1])
+        c.limb('detail', 'Detail / gathering arm', [[724, groundY - 140], [724 + sgn * 94, groundY - 108]], [26, 20], pal.detail);
+      if (digging) {
+        for (const [dx, dy, rr] of [[-66, -160, 17], [-138, -228, 13], [-36, -298, 11]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / flying rock', headX + dx, groundY + dy, rr, rr * 0.74, '#6e625a', 0.94);
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / dig streak', [[headX - 128, groundY - 120 - i * 44], [headX - 232, groundY - 134 - i * 44]], '#a89880', 9);
+      }
+      break;
+    }
+    case 'ladencontainerhandler': {
+      // Round 32: container LOW and heavy, thick mast, twin
+      // rear tyres — never the empty handler's high box.
+      const raised = plan.pose === 'raised';
+      for (let i = 0; i < 1; i++) {
+        const sy = groundY - 64 - i * 108;
+        c.poly('accent', 'Accent / stacked container', [[700, sy - 100], [972, sy - 100], [972, sy], [700, sy]], ['#398f91', '#c84b54'][i], 0.92);
+        for (let r2 = 0; r2 < 5; r2++)
+          c.line('detail', 'Detail / stack rib', [[732 + r2 * 46, sy - 92], [732 + r2 * 46, sy - 10]], '#2c3542', 8);
+      }
+      c.line('detail', 'Detail / yard line', [[60, groundY - 56], [980, groundY - 56]], '#8b98a3', 10);
+      c.poly('body', 'Body / chassis', [[150, groundY - 330], [560, groundY - 330], [560, groundY - 190], [150, groundY - 190]], pal.shade);
+      c.shape('body', 'Body / counterweight', [[106, groundY - 500], [248, groundY - 500], [248, groundY - 200], [106, groundY - 200]], pal.shade);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / counterweight slot', [[132, groundY - 448 + i * 58], [222, groundY - 448 + i * 58]], pal.detail, 10);
+      c.shape('body', 'Body / operator cab', [[292, groundY - 330], [292, groundY - 540], [420, groundY - 540], [452, groundY - 452], [452, groundY - 330]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[310, groundY - 518], [408, groundY - 518], [434, groundY - 452], [310, groundY - 452]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 356, groundY - 566, 19, 16, '#e8a83c');
+      for (const [wx, wr] of [[196, 66], [268, 66], [478, 88]] as [number, number][]) {
+        c.oval('wheels', 'Wheels / twin tyre', wx, groundY - 92, wr, wr, pal.ink);
+        c.oval('wheels', 'Wheels / hub', wx, groundY - 92, wr * 0.42, wr * 0.42, '#e8e2d4');
+      }
+      c.limb('body', 'Body / thick outer mast', [[540, groundY - 190], [540, groundY - 700]], [68, 60], pal.body);
+      c.limb('body', 'Body / inner mast', [[602, groundY - 280], [602, groundY - 742]], [50, 44], pal.shade);
+      c.line('detail', 'Detail / mast crossbar', [[522, groundY - 686], [622, groundY - 686]], pal.detail, 16);
+      const contY = groundY - (raised ? 520 : 330);
+      for (const cx2 of [562, 590])
+        c.line('detail', 'Detail / lift chain', [[cx2, groundY - 730], [cx2, contY - 36]], pal.detail, 8);
+      c.poly('detail', 'Detail / top-lift spreader', [[556, contY - 44], [952, contY - 44], [952, contY - 8], [556, contY - 8]], pal.detail);
+      c.limb('detail', 'Detail / mast carriage', [[572, contY - 60], [572, contY + 120]], [36, 36], pal.detail);
+      for (const tx of [640, 924])
+        c.poly('accent', 'Accent / twistlock', [[tx - 14, contY - 8], [tx + 14, contY - 8], [tx, contY + 22]], pal.accent);
+      c.poly('accent', 'Accent / laden container', [[590, contY], [944, contY], [944, contY + 140], [590, contY + 140]], '#4379c8');
+      for (let i = 0; i < 7; i++)
+        c.line('detail', 'Detail / container rib', [[626 + i * 42, contY + 10], [626 + i * 42, contY + 130]], '#2c4a72', 10);
+      c.line('detail', 'Detail / load stripe', [[590, contY + 108], [944, contY + 108]], '#e8a83c', 12);
+      if (raised)
+        for (const ax of [700, 864]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, contY + 190], [ax, contY + 154]], '#7fc4d8', 11);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 18, contY + 162], [ax + 18, contY + 162], [ax, contY + 122]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'tunnelboringmachine': {
+      // Round 32: enormous circular cutterhead DISC biting a
+      // rock face — never a roadheader cone, never a drum.
+      const digging = plan.pose === 'digging';
+      c.shape('detail', 'Detail / rock face', [[806, groundY], [842, groundY - 320], [884, groundY - 520], [952, groundY - 552], [986, groundY - 400], [986, groundY]], '#6e625a');
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / rock strata', [[856 + i * 6, groundY - 430 + i * 92], [982, groundY - 408 + i * 92]], '#8a7a6a', 9);
+      for (const [fx, fy] of [[896, -470], [930, -330], [878, -190]] as [number, number][])
+        c.line('detail', 'Detail / rock crack', [[fx, groundY + fy], [fx + 32, groundY + fy + 62], [fx + 6, groundY + fy + 114]], '#4a4238', 8);
+      // Tunnel segment rings trailing left.
+      for (let i = 0; i < 3; i++) {
+        const rx = 150 + i * 92;
+        c.shape('accent', 'Accent / tunnel ring', [[rx, groundY - 430], [rx + 72, groundY - 430], [rx + 72, groundY - 70], [rx, groundY - 70]], i % 2 ? '#a4b5bd' : '#c7ccd2');
+        c.line('detail', 'Detail / ring joint', [[rx, groundY - 250], [rx + 72, groundY - 250]], pal.detail, 8);
+      }
+      // Shield cylinder body.
+      c.shape('body', 'Body / shield body', [[404, groundY - 500], [700, groundY - 500], [700, groundY - 60], [404, groundY - 60]], pal.body);
+      c.shape('body', 'Body / shield shade', [[404, groundY - 170], [700, groundY - 170], [700, groundY - 60], [404, groundY - 60]], pal.shade, 0.75, 0.85);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / shield seam', [[404, groundY - 420 + i * 110], [700, groundY - 420 + i * 110]], pal.detail, 9);
+      for (const sx of [478, 560, 642])
+        c.line('detail', 'Detail / shield panel seam', [[sx, groundY - 492], [sx, groundY - 68]], pal.detail, 8);
+      c.poly('windows', 'Windows / cab glass', [[452, groundY - 452], [556, groundY - 452], [556, groundY - 388], [452, groundY - 388]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 504, groundY - 530, 19, 16, '#e8a83c');
+      c.limb('detail', 'Detail / conveyor', [[430, groundY - 300], [120, groundY - 470]], [40, 30], pal.detail);
+      for (const [dx, dy] of [[-70, -52], [-140, -96]] as [number, number][])
+        c.oval('detail', 'Detail / spoil lump', 420 + dx, groundY - 330 + dy * 0.6, 20, 14, '#6e625a');
+      // Cutterhead disc.
+      const hx = digging ? 756 : 732, hy = groundY - 282;
+      c.oval('detail', 'Detail / cutterhead disc', hx, hy, 118, 238, pal.detail);
+      c.oval('accent', 'Accent / cutterhead face', hx + 14, hy, 88, 204, pal.accent);
+      for (let i = 0; i < 8; i++) {
+        const a = i / 8 * Math.PI * 2;
+        c.oval('detail', 'Detail / disc cutter', hx + 14 + Math.cos(a) * 62, hy + Math.sin(a) * 158, 24, 24, '#c7ccd2');
+      }
+      for (let i = 0; i < 6; i++)
+        c.poly('detail', 'Detail / cutter tooth', [[hx + 76, hy - 190 + i * 68], [hx + 128, hy - 164 + i * 68], [hx + 76, hy - 138 + i * 68]], '#c7ccd2');
+      c.oval('detail', 'Detail / cutter hub', hx + 14, hy, 34, 34, pal.detail);
+      if (digging) {
+        for (const [dx, dy, rr] of [[-30, -560, 17], [-110, -620, 13], [40, -640, 11]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / flying rock', hx + dx, groundY + dy, rr, rr * 0.74, '#6e625a', 0.94);
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / dig streak', [[hx - 60, groundY - 120 - i * 44], [hx - 164, groundY - 134 - i * 44]], '#a89880', 9);
+      }
+      break;
+    }
+    case 'stscrane': {
+      // Round 30: rail portal + horizontal boom over a ship —
+      // never a mobile harbour crane (no tyres, no angled boom).
+      const raised = plan.pose === 'raised';
+      // Water + ship hull under the boom (right), quay (left).
+      c.shape('accent', 'Accent / harbour water', [[560, groundY - 58], [986, groundY - 58], [986, groundY + 6], [560, groundY + 6]], '#7fc4d8');
+      for (let i = 0; i < 2; i++)
+        c.line('accent', 'Accent / harbour wave', [[596, groundY - 34 + i * 20], [668, groundY - 46 + i * 20], [740, groundY - 34 + i * 20], [812, groundY - 46 + i * 20], [884, groundY - 34 + i * 20], [956, groundY - 46 + i * 20]], '#e8f4f8', 8);
+      c.shape('detail', 'Detail / quay', [[44, groundY - 58], [560, groundY - 58], [560, groundY + 6], [44, groundY + 6]], '#8b98a3');
+      c.line('detail', 'Detail / quay edge', [[44, groundY - 58], [560, groundY - 58]], '#5a6b7d', 12);
+      // Container ship (round 31: a real HULL — deck line,
+      // raked bow to the right, waterline stripe, portholes;
+      // round 30's trapezoid read as a dark blob, its boxes
+      // as pills).
+      c.shape('detail', 'Detail / ship hull', [[596, groundY - 196], [900, groundY - 196], [986, groundY - 120], [952, groundY - 58], [628, groundY - 58]], '#2c4066');
+      c.line('detail', 'Detail / ship deck', [[596, groundY - 196], [900, groundY - 196]], '#e8e2d4', 10);
+      c.line('accent', 'Accent / waterline stripe', [[622, groundY - 84], [958, groundY - 84]], '#c84b54', 12);
+      for (let i = 0; i < 5; i++)
+        c.oval('windows', 'Windows / porthole', 668 + i * 62, groundY - 140, 13, 13, '#bfe0ea');
+      for (let i = 0; i < 3; i++) {
+        const bx3 = 636 + i * 92;
+        c.poly('accent', 'Accent / ship container', [[bx3, groundY - 262], [bx3 + 84, groundY - 262], [bx3 + 84, groundY - 196], [bx3, groundY - 196]], ['#398f91', '#e8a83c', '#4379c8'][i]);
+        for (let r2 = 0; r2 < 3; r2++)
+          c.line('detail', 'Detail / ship container rib', [[bx3 + 20 + r2 * 22, groundY - 256], [bx3 + 20 + r2 * 22, groundY - 202]], '#2c3542', 7);
+      }
+      // Portal legs on rails.
+      for (const lx of [168, 452]) {
+        c.limb('body', 'Body / portal leg', [[lx, groundY - 58], [lx, groundY - 560]], [42, 38], pal.body);
+        c.poly('detail', 'Detail / rail bogie', [[lx - 58, groundY - 58], [lx + 58, groundY - 58], [lx + 48, groundY - 108], [lx - 48, groundY - 108]], pal.detail);
+        for (const wx of [lx - 32, lx + 32]) {
+          c.oval('wheels', 'Wheels / rail wheel', wx, groundY - 82, 21, 21, pal.ink);
+          c.oval('wheels', 'Wheels / hub', wx, groundY - 82, 9, 9, '#e8e2d4');
+        }
+      }
+      c.line('detail', 'Detail / quay rail', [[70, groundY - 52], [540, groundY - 52]], pal.detail, 9);
+      c.limb('body', 'Body / portal beam', [[150, groundY - 560], [470, groundY - 560]], [40, 40], pal.body);
+      c.limb('detail', 'Detail / portal brace', [[186, groundY - 180], [434, groundY - 540]], [20, 18], pal.shade);
+      // A-frame tower + tie rods.
+      c.limb('body', 'Body / a-frame tower', [[236, groundY - 560], [310, groundY - 788]], [36, 28], pal.body);
+      c.limb('body', 'Body / a-frame tower', [[404, groundY - 560], [330, groundY - 788]], [36, 28], pal.body);
+      c.oval('accent', 'Accent / beacon', 320, groundY - 806, 19, 16, '#e8a83c');
+      // Horizontal boom over the ship + backreach.
+      c.limb('body', 'Body / horizontal boom', [[96, groundY - 640], [936, groundY - 640]], [38, 30], pal.body);
+      c.limb('body', 'Body / boom chord', [[110, groundY - 586], [922, groundY - 586]], [22, 18], pal.shade);
+      for (let i = 0; i < 9; i++) {
+        const bx2 = 150 + i * 92;
+        c.line('detail', 'Detail / boom lattice brace', [[bx2, groundY - 636], [bx2 + 76, groundY - 590]], pal.detail, 8);
+        c.line('detail', 'Detail / boom lattice brace', [[bx2, groundY - 590], [bx2 + 76, groundY - 636]], pal.detail, 8);
+      }
+      c.line('detail', 'Detail / tie rod', [[320, groundY - 780], [920, groundY - 646]], pal.detail, 9);
+      c.line('detail', 'Detail / back stay', [[320, groundY - 780], [110, groundY - 646]], pal.detail, 9);
+      // Machinery house + cab under trolley.
+      c.shape('body', 'Body / machinery house', [[150, groundY - 560], [330, groundY - 560], [330, groundY - 452], [150, groundY - 452]], pal.shade);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / house vent', [[178, groundY - 528 + i * 28], [302, groundY - 528 + i * 28]], pal.detail, 9);
+      const contY = groundY - (raised ? 500 : 404);
+      c.poly('body', 'Body / trolley', [[716, groundY - 668], [852, groundY - 668], [852, groundY - 612], [716, groundY - 612]], pal.accent);
+      // Round 31: cab BIGGER, glass wrapping down so the
+      // operator looks down at the ship (round 30's cab hid
+      // behind the trolley).
+      c.shape('body', 'Body / operator cab', [[724, groundY - 612], [724, groundY - 512], [812, groundY - 512], [836, groundY - 568], [836, groundY - 612]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[736, groundY - 600], [810, groundY - 600], [824, groundY - 562], [806, groundY - 528], [736, groundY - 528]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[752, groundY - 592], [778, groundY - 544]], '#ffffff', 9);
+      for (const cx2 of [736, 832])
+        c.line('detail', 'Detail / hoist cable', [[cx2, groundY - 612], [cx2, contY - 34]], pal.detail, 8);
+      c.poly('detail', 'Detail / spreader', [[672, contY - 34], [896, contY - 34], [896, contY - 6], [672, contY - 6]], pal.detail);
+      c.poly('accent', 'Accent / shipping container', [[664, contY - 6], [904, contY - 6], [904, contY + 104], [664, contY + 104]], '#c84b54');
+      for (let i = 0; i < 6; i++)
+        c.line('detail', 'Detail / container rib', [[696 + i * 38, contY + 4], [696 + i * 38, contY + 94]], '#8a3540', 10);
+      if (raised)
+        for (const ax of [736, 832]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, contY + 150], [ax, contY + 84]], '#7fc4d8', 11);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 18, contY + 92], [ax + 18, contY + 92], [ax, contY + 52]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'longwallshearer': {
+      // Round 30: twin drums on a pan line under roof shields —
+      // never a continuous miner (two drums, shields behind).
+      const digging = plan.pose === 'digging';
+      // Coal face behind (round 31: a THIN top band only) +
+      // roof shields row: five separate canopies with gaps,
+      // hydraulic legs and base shoes, standing CLEAR above
+      // the shearer body (round 30's shields hid behind it
+      // and the coal band read as one black canopy).
+      c.poly('detail', 'Detail / coal face', [[70, groundY - 520], [930, groundY - 520], [930, groundY - 446], [70, groundY - 446]], '#2c2c34');
+      for (let i = 0; i < 2; i++)
+        c.line('detail', 'Detail / coal strata', [[96, groundY - 500 + i * 30], [904, groundY - 488 + i * 30]], '#6e7d8c', 8);
+      for (let i = 0; i < 5; i++) {
+        const sx = 130 + i * 178;
+        c.poly('body', 'Body / roof shield', [[sx - 72, groundY - 446], [sx + 72, groundY - 446], [sx + 54, groundY - 300], [sx - 54, groundY - 300]], i % 2 ? '#4d9890' : '#5aa7a0', 0.97);
+        c.line('detail', 'Detail / shield canopy', [[sx - 78, groundY - 446], [sx + 78, groundY - 446]], pal.detail, 16);
+        c.line('detail', 'Detail / shield rib', [[sx, groundY - 440], [sx, groundY - 306]], pal.detail, 9);
+        c.limb('detail', 'Detail / shield leg', [[sx - 38, groundY - 306], [sx - 38, groundY - 132]], [26, 23], pal.detail);
+        c.limb('detail', 'Detail / shield leg', [[sx + 38, groundY - 306], [sx + 38, groundY - 132]], [26, 23], pal.detail);
+        c.poly('detail', 'Detail / shield base shoe', [[sx - 66, groundY - 132], [sx + 66, groundY - 132], [sx + 58, groundY - 104], [sx - 58, groundY - 104]], pal.detail);
+      }
+      // Conveyor pan line the shearer rides.
+      c.shape('detail', 'Detail / conveyor pan line', [[84, groundY - 128], [916, groundY - 128], [916, groundY - 66], [84, groundY - 66]], pal.detail);
+      for (let i = 0; i < 10; i++)
+        c.line('detail', 'Detail / pan flight bar', [[128 + i * 84, groundY - 122], [128 + i * 84, groundY - 72]], '#8b98a3', 11);
+      for (const [lx, lr] of [[240, 20], [520, 17], [760, 21]] as [number, number][])
+        c.oval('detail', 'Detail / fallen coal', lx, groundY - 146, lr, lr * 0.64, '#2c2c34');
+      // Long low body on the pan line.
+      c.shape('body', 'Body / shearer body', [[300, groundY - 316], [700, groundY - 316], [736, groundY - 252], [736, groundY - 140], [264, groundY - 140], [264, groundY - 252]], pal.body);
+      c.shape('body', 'Body / body shade', [[264, groundY - 196], [736, groundY - 196], [736, groundY - 140], [264, groundY - 140]], pal.shade, 0.7, 0.8);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / body vent', [[356, groundY - 288 + i * 30], [500, groundY - 288 + i * 30]], pal.detail, 10);
+      c.poly('windows', 'Windows / cab glass', [[560, groundY - 300], [660, groundY - 300], [676, groundY - 252], [560, groundY - 252]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 500, groundY - 340, 19, 16, '#e8a83c');
+      // Ranging arms + pick drum at EACH end.
+      for (const sgn of [-1, 1]) {
+        const drumX = 500 + sgn * (digging ? 356 : 332), drumY = groundY - 330;
+        c.limb('body', 'Body / ranging arm', [[500 + sgn * 200, groundY - 280], [drumX - sgn * 56, drumY]], [58, 46], pal.body);
+        c.oval('detail', 'Detail / twin pick drum', drumX, drumY, 96, 96, pal.detail);
+        c.oval('accent', 'Accent / drum hub', drumX, drumY, 34, 34, pal.accent);
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * Math.PI * 2, px = drumX + Math.cos(a) * 96, py = drumY + Math.sin(a) * 96;
+          c.poly('detail', 'Detail / drum pick', [[px - 11, py - 9], [px + 13, py - 10], [px + Math.cos(a) * 30, py + Math.sin(a) * 30]], '#c7ccd2');
+        }
+      }
+      if (digging) {
+        for (const [dx, dy, rr] of [[-330, -430, 16], [330, -430, 16], [-420, -360, 12], [420, -360, 12]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / flying coal', 500 + dx, groundY + dy, rr, rr * 0.74, '#2c2c34', 0.94);
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / dig streak', [[360, groundY - 150 - i * 36], [240, groundY - 164 - i * 36]], '#8b98a3', 9);
+      }
+      break;
+    }
+    case 'mobileharbourcrane': {
+      // Round 29: tyre pedestal + tower + long boom lifting a
+      // container over the quay — never an RTG (no portal legs),
+      // never a crawler crane (rubber tyres, box boom).
+      const raised = plan.pose === 'raised';
+      // Quay + water strip.
+      c.shape('detail', 'Detail / quay', [[60, groundY - 64], [700, groundY - 64], [700, groundY + 6], [60, groundY + 6]], '#8b98a3');
+      c.shape('accent', 'Accent / harbour water', [[700, groundY - 64], [980, groundY - 64], [980, groundY + 6], [700, groundY + 6]], '#7fc4d8');
+      for (let i = 0; i < 3; i++)
+        c.line('accent', 'Accent / water ripple', [[736 + i * 76, groundY - 34], [792 + i * 76, groundY - 34]], '#e8f4f8', 8);
+      // Pedestal on many small tyres.
+      c.poly('body', 'Body / pedestal', [[196, groundY - 300], [452, groundY - 300], [472, groundY - 150], [176, groundY - 150]], pal.shade);
+      for (let i = 0; i < 4; i++) {
+        const wx = 216 + i * 72;
+        c.oval('wheels', 'Wheels / rubber tyre', wx, groundY - 104, 40, 40, pal.ink);
+        c.oval('wheels', 'Wheels / hub', wx, groundY - 104, 18, 18, '#e8e2d4');
+      }
+      c.oval('detail', 'Detail / slew ring', 324, groundY - 316, 128, 26, pal.detail);
+      // Machinery house + cab + tower.
+      c.shape('body', 'Body / machinery house', [[196, groundY - 500], [420, groundY - 500], [452, groundY - 330], [196, groundY - 330]], pal.body);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / house vent', [[228, groundY - 458 + i * 36], [356, groundY - 458 + i * 36]], pal.detail, 10);
+      c.shape('body', 'Body / operator cab', [[420, groundY - 330], [420, groundY - 470], [516, groundY - 470], [540, groundY - 400], [540, groundY - 330]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[438, groundY - 448], [504, groundY - 448], [522, groundY - 398], [438, groundY - 398]], '#bfe0ea');
+      c.limb('body', 'Body / tower', [[392, groundY - 500], [420, groundY - 736]], [44, 34], pal.body);
+      c.oval('accent', 'Accent / beacon', 424, groundY - 756, 19, 16, '#e8a83c');
+      // Long boom angled up over the water, tie bars to tower.
+      const tip: Pt = [884, groundY - 700];
+      c.limb('body', 'Body / harbour boom', [[452, groundY - 470], tip], [46, 26], pal.body);
+      c.limb('body', 'Body / boom chord', [[452, groundY - 408], [tip[0] - 14, tip[1] + 52]], [28, 18], pal.shade);
+      // Round 30: boom LATTICE — diagonal X braces between the
+      // two chords (round 29's solid boom read as a slide).
+      for (let i = 0; i < 6; i++) {
+        const t0 = i / 6, t1 = (i + 1) / 6;
+        const ax = 452 + (tip[0] - 452) * t0, ay = groundY - 470 + (tip[1] - (groundY - 470)) * t0;
+        const bx2 = 452 + (tip[0] - 452) * t1, by2 = groundY - 470 + (tip[1] - (groundY - 470)) * t1;
+        c.line('detail', 'Detail / boom lattice brace', [[ax, ay + 6], [bx2 - 12, by2 + 56]], pal.detail, 9);
+        c.line('detail', 'Detail / boom lattice brace', [[ax - 10, ay + 60], [bx2, by2 + 4]], pal.detail, 9);
+      }
+      // Quay edge, bollards and harbour water with wave lines.
+      c.line('detail', 'Detail / quay edge', [[60, groundY - 64], [700, groundY - 64]], '#5a6b7d', 12);
+      for (const bx3 of [110, 620]) {
+        c.poly('detail', 'Detail / quay bollard', [[bx3, groundY - 64], [bx3 + 34, groundY - 64], [bx3 + 28, groundY - 112], [bx3 + 6, groundY - 112]], pal.detail);
+        c.oval('detail', 'Detail / bollard cap', bx3 + 17, groundY - 114, 22, 12, pal.detail);
+      }
+      for (let i = 0; i < 2; i++)
+        c.line('accent', 'Accent / harbour wave', [[724, groundY - 40 + i * 22], [786, groundY - 52 + i * 22], [848, groundY - 40 + i * 22], [910, groundY - 52 + i * 22], [968, groundY - 40 + i * 22]], '#e8f4f8', 8);
+      c.line('detail', 'Detail / tie bar', [[420, groundY - 730], [tip[0] - 30, tip[1] + 8]], pal.detail, 9);
+      c.line('detail', 'Detail / back stay', [[420, groundY - 730], [216, groundY - 506]], pal.detail, 9);
+      // Hoist cable + spreader + container (raised = higher).
+      const contY = groundY - (raised ? 470 : 360);
+      c.line('detail', 'Detail / hoist cable', [tip, [838, contY - 48]], pal.detail, 8);
+      c.poly('detail', 'Detail / spreader', [[700, contY - 48], [976, contY - 48], [976, contY - 18], [700, contY - 18]], pal.detail);
+      c.shape('accent', 'Accent / shipping container', [[692, contY - 18], [984, contY - 18], [984, contY + 132], [692, contY + 132]], '#c84b54');
+      for (let i = 0; i < 7; i++)
+        c.line('detail', 'Detail / container rib', [[728 + i * 38, contY - 8], [728 + i * 38, contY + 122]], '#8a3540', 10);
+      if (raised)
+        for (const ax of [792, 912]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, contY + 128], [ax, contY + 62]], '#7fc4d8', 11);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 18, contY + 70], [ax + 18, contY + 70], [ax, contY + 30]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'continuousminer': {
+      // Round 29: low tracked miner, pick drum biting a black
+      // coal face, conveyor trailing behind — never a bucket
+      // chain (no ladder, the drum carries it).
+      const digging = plan.pose === 'digging';
+      // Black coal face at the right.
+      c.shape('detail', 'Detail / coal face', [[806, groundY], [848, groundY - 392], [944, groundY - 430], [986, groundY - 330], [986, groundY]], '#2c2c34');
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / coal seam', [[842 + i * 6, groundY - 330 + i * 76], [982, groundY - 310 + i * 76]], '#4a4a56', 9);
+      for (const [gx, gy] of [[892, groundY - 250], [934, groundY - 150], [872, groundY - 96]] as [number, number][])
+        c.oval('accent', 'Accent / coal glint', gx, gy, 15, 10, '#8b98a3');
+      // Crawler tracks.
+      for (const [tx, ty, tw] of [[150, groundY - 118, 430], [192, groundY - 162, 356]] as [number, number, number][]) {
+        c.shape('wheels', 'Wheels / crawler track', [[tx, ty], [tx + tw, ty], [tx + tw + 38, ty + 50], [tx + tw, ty + 100], [tx, ty + 100], [tx - 38, ty + 50]], pal.ink);
+        for (let i = 0; i < 7; i++)
+          c.line('wheels', 'Wheels / track pad', [[tx + 32 + i * (tw - 38) / 6, ty + 12], [tx + 32 + i * (tw - 38) / 6, ty + 88]], '#5a6b7d', 11);
+        for (let i = 0; i < 4; i++)
+          c.oval('wheels', 'Wheels / road wheel', tx + 62 + i * (tw - 104) / 3, ty + 50, 27, 27, '#e8e2d4');
+      }
+      // Low body, canopy cab, conveyor boom trailing left.
+      c.shape('body', 'Body / miner body', [[196, groundY - 380], [560, groundY - 380], [620, groundY - 300], [620, groundY - 180], [196, groundY - 180]], pal.body);
+      c.shape('body', 'Body / body shade', [[196, groundY - 240], [620, groundY - 240], [620, groundY - 180], [196, groundY - 180]], pal.shade, 0.7, 0.8);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / body vent', [[236, groundY - 340 + i * 34], [372, groundY - 340 + i * 34]], pal.detail, 10);
+      c.poly('detail', 'Detail / cab canopy', [[408, groundY - 380], [428, groundY - 478], [556, groundY - 478], [576, groundY - 380]], pal.detail);
+      c.poly('windows', 'Windows / cab glass', [[438, groundY - 452], [540, groundY - 452], [552, groundY - 396], [432, groundY - 396]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 492, groundY - 502, 19, 16, '#e8a83c');
+      c.limb('detail', 'Detail / conveyor boom', [[224, groundY - 306], [76, groundY - 404]], [44, 34], pal.detail);
+      for (const [dx, dy] of [[-52, -44], [-104, -84]] as [number, number][])
+        c.oval('detail', 'Detail / coal lump', 220 + dx, groundY - 348 + dy * 0.6, 21, 15, '#2c2c34');
+      // Cutting boom + pick drum biting the face.
+      const drumX = digging ? 806 : 768, drumY = groundY - 286;
+      c.limb('body', 'Body / cutting boom', [[580, groundY - 330], [drumX - 60, drumY]], [64, 52], pal.body);
+      c.oval('detail', 'Detail / pick drum', drumX, drumY, 124, 124, pal.detail); // round 30: drum BIGGER, biting the face
+      c.oval('accent', 'Accent / drum hub', drumX, drumY, 38, 38, pal.accent);
+      for (let i = 0; i < 14; i++) {
+        const a = i / 14 * Math.PI * 2, px = drumX + Math.cos(a) * 124, py = drumY + Math.sin(a) * 124;
+        c.poly('detail', 'Detail / drum pick', [[px - 12, py - 10], [px + 14, py - 11], [px + Math.cos(a) * 34, py + Math.sin(a) * 34]], '#c7ccd2');
+      }
+      // Round 30: cut notch + strata lines where the drum bites,
+      // fallen coal at the face foot.
+      c.oval('detail', 'Detail / coal cut notch', 852, drumY, 52, 92, '#17171e');
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / coal strata', [[856, groundY - 356 + i * 44], [980, groundY - 336 + i * 44]], '#6e7d8c', 8);
+      for (const [lx, lr] of [[788, 24], [840, 19], [902, 22]] as [number, number][])
+        c.oval('detail', 'Detail / fallen coal', lx, groundY - 22, lr, lr * 0.66, '#2c2c34');
+      // Gathering arms + loading apron under the drum.
+      c.shape('accent', 'Accent / loading apron', [[588, groundY - 168], [806, groundY - 168], [846, groundY - 96], [620, groundY - 96]], pal.accent);
+      for (const sgn of [-1, 1])
+        c.limb('detail', 'Detail / gathering arm', [[716, groundY - 140], [716 + sgn * 92, groundY - 108]], [26, 20], pal.detail);
+      if (digging) {
+        for (const [dx, dy, rr] of [[-70, -150, 17], [-140, -220, 13], [-40, -290, 11]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / flying coal', drumX + dx, groundY + dy, rr, rr * 0.74, '#2c2c34', 0.94);
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / dig streak', [[drumX - 120, groundY - 120 - i * 44], [drumX - 224, groundY - 134 - i * 44]], '#8b98a3', 9);
+      }
+      break;
+    }
+    case 'terminaltractor': {
+      // Round 28: short yard hostler — tall front cab, low
+      // chassis, round fifth-wheel plate over the rear axle —
+      // never a road tractor (no hood, no trailer).
+      const raised = plan.pose === 'raised';
+      // Chassis + rear deck.
+      c.poly('body', 'Body / chassis', [[150, groundY - 300], [820, groundY - 300], [856, groundY - 196], [150, groundY - 196]], pal.shade);
+      c.poly('detail', 'Detail / rear deck', [[520, groundY - 336], [828, groundY - 336], [828, groundY - 300], [520, groundY - 300]], pal.detail);
+      // Fifth-wheel coupling plate, tilted when raised. Round 29:
+      // plate BIGGER with a pale rim and open slot (round 28 read
+      // as a dark smudge on the deck).
+      const fwY = groundY - (raised ? 404 : 362);
+      c.oval('detail', 'Detail / fifth wheel rim', 676, fwY + 8, 148, 40, '#e8e2d4');
+      c.oval('detail', 'Detail / fifth wheel plate', 676, fwY, 142, 38, pal.detail);
+      c.line('detail', 'Detail / fifth wheel slot', [[676, fwY], [676 + 128, fwY - 8]], '#e8e2d4', 13);
+      c.oval('accent', 'Accent / fifth wheel jaw', 676, fwY, 62, 20, pal.accent);
+      c.oval('detail', 'Detail / fifth wheel pin', 676, fwY, 24, 13, pal.detail);
+      c.limb('detail', 'Detail / fifth wheel pedestal', [[676, groundY - 300], [676, fwY + 20]], [56, 48], pal.detail);
+      // Tall cab at the front with rear door + steps.
+      c.poly('body', 'Body / operator cab', [[170, groundY - 196], [170, groundY - 560], [250, groundY - 620], [470, groundY - 620], [510, groundY - 520], [510, groundY - 196]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[204, groundY - 588], [448, groundY - 588], [478, groundY - 516], [204, groundY - 452]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[240, groundY - 570], [282, groundY - 500]], '#ffffff', 10);
+      // Round 29: rear door outlined with its own window and a
+      // long handle (round 28 door merged into the cab side).
+      c.shape('detail', 'Detail / rear door', [[424, groundY - 452], [496, groundY - 452], [496, groundY - 236], [424, groundY - 236]], pal.shade);
+      c.line('detail', 'Detail / rear door outline', [[424, groundY - 452], [496, groundY - 452], [496, groundY - 236], [424, groundY - 236], [424, groundY - 452]], pal.detail, 10);
+      c.poly('windows', 'Windows / door glass', [[438, groundY - 436], [482, groundY - 436], [482, groundY - 366], [438, groundY - 366]], '#bfe0ea');
+      c.line('accent', 'Accent / door handle', [[486, groundY - 330], [486, groundY - 282]], pal.accent, 14);
+      for (let i = 0; i < 3; i++)
+        c.poly('detail', 'Detail / cab step', [[436 + i * 22, groundY - 232 + i * 40], [512 + i * 22, groundY - 232 + i * 40], [512 + i * 22, groundY - 210 + i * 40], [436 + i * 22, groundY - 210 + i * 40]], pal.detail);
+      c.limb('detail', 'Detail / exhaust stack', [[528, groundY - 300], [528, groundY - 560]], [26, 21], pal.detail);
+      c.oval('accent', 'Accent / beacon', 360, groundY - 648, 20, 17, '#e8a83c');
+      c.poly('accent', 'Accent / cab stripe', [[170, groundY - 330], [510, groundY - 330], [510, groundY - 300], [170, groundY - 300]], pal.accent);
+      // Big rear tyres, smaller front tyres, mudguards.
+      for (const [wx, wr] of [[292, 84], [676, 104]] as [number, number][]) {
+        c.oval('wheels', 'Wheels / rubber tyre', wx, groundY - wr, wr, wr, pal.ink);
+        c.oval('wheels', 'Wheels / hub', wx, groundY - wr, wr * 0.46, wr * 0.46, '#e8e2d4');
+        c.oval('wheels', 'Wheels / hub centre', wx, groundY - wr, wr * 0.2, wr * 0.2, pal.detail);
+      }
+      c.line('detail', 'Detail / rear mudguard', [[560, groundY - 208], [640, groundY - 252], [730, groundY - 252], [800, groundY - 204]], pal.detail, 18);
+      if (raised)
+        for (const ax of [620, 732]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, fwY - 30], [ax, fwY - 96]], '#7fc4d8', 11);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 18, fwY - 88], [ax + 18, fwY - 88], [ax, fwY - 128]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'bucketchain': {
+      // Round 28: endless chain loop of buckets on a ladder
+      // boom biting the bench — never a bucket wheel (no wheel,
+      // the ladder carries the chain).
+      const digging = plan.pose === 'digging';
+      // Dirt bench at the right the chain bites.
+      c.shape('detail', 'Detail / dirt bench', [[760, groundY], [820, groundY - 300], [940, groundY - 340], [984, groundY - 260], [984, groundY]], '#8a6a4a');
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / bench strata', [[800 + i * 8, groundY - 252 + i * 66], [980, groundY - 232 + i * 66]], '#6e5138', 9);
+      // Crawler tracks.
+      for (const [tx, ty, tw] of [[104, groundY - 132, 400], [146, groundY - 178, 332]] as [number, number, number][]) {
+        c.shape('wheels', 'Wheels / crawler track', [[tx, ty], [tx + tw, ty], [tx + tw + 40, ty + 54], [tx + tw, ty + 108], [tx, ty + 108], [tx - 40, ty + 54]], pal.ink);
+        for (let i = 0; i < 7; i++)
+          c.line('wheels', 'Wheels / track pad', [[tx + 32 + i * (tw - 38) / 6, ty + 12], [tx + 32 + i * (tw - 38) / 6, ty + 96]], '#5a6b7d', 11);
+        for (let i = 0; i < 4; i++)
+          c.oval('wheels', 'Wheels / road wheel', tx + 62 + i * (tw - 104) / 3, ty + 54, 29, 29, '#e8e2d4');
+      }
+      // House, counterweight, cab, gantry.
+      c.oval('detail', 'Detail / turntable', 320, groundY - 196, 150, 32, pal.detail);
+      c.shape('body', 'Body / counterweight', [[116, groundY - 452], [232, groundY - 452], [232, groundY - 222], [116, groundY - 222]], pal.shade);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / counterweight slot', [[138, groundY - 404 + i * 54], [210, groundY - 404 + i * 54]], pal.detail, 10);
+      c.shape('body', 'Body / operator cab', [[268, groundY - 222], [268, groundY - 500], [424, groundY - 500], [474, groundY - 408], [474, groundY - 222]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[290, groundY - 474], [412, groundY - 474], [448, groundY - 408], [290, groundY - 408]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 360, groundY - 528, 20, 17, '#e8a83c');
+      c.limb('detail', 'Detail / gantry mast', [[330, groundY - 500], [296, groundY - 656]], [27, 21], pal.detail);
+      // Ladder boom angled DOWN to the bench face.
+      const top: Pt = [500, groundY - 470], toe: Pt = [digging ? 884 : 852, groundY - 128];
+      c.limb('body', 'Body / ladder boom', [top, toe], [52, 40], pal.body);
+      c.limb('body', 'Body / ladder chord', [[top[0] + 18, top[1] + 62], [toe[0] - 8, toe[1] + 56]], [34, 26], pal.shade);
+      c.line('detail', 'Detail / pendant cable', [[296, groundY - 656], [top[0] + 60, top[1] - 30]], pal.detail, 8);
+      c.oval('detail', 'Detail / drive sprocket', top[0] + 6, top[1] + 26, 44, 44, pal.detail);
+      c.oval('accent', 'Accent / sprocket hub', top[0] + 6, top[1] + 26, 18, 18, pal.accent);
+      // Endless chain loop: buckets along both runs of the ladder.
+      // Round 29: buckets BIGGER and the RETURN run drawn as its
+      // own lit chain under the ladder (round 28 return buckets
+      // vanished into the boom shade).
+      c.line('detail', 'Detail / return run chain', [[top[0] + 58, top[1] + 92], [toe[0] - 16, toe[1] + 92]], pal.detail, 12);
+      c.line('detail', 'Detail / digging run chain', [[top[0] + 36, top[1] - 22], [toe[0] + 4, toe[1] - 22]], pal.detail, 12);
+      for (let i = 0; i < 7; i++) {
+        const tt = i / 6, bx2 = top[0] + 44 + (toe[0] - top[0] - 30) * tt, by2 = top[1] - 6 + (toe[1] - top[1]) * tt;
+        c.poly('accent', 'Accent / chain bucket', [[bx2 - 50, by2 - 46], [bx2 + 58, by2 - 22], [bx2 + 44, by2 + 50], [bx2 - 38, by2 + 54]], pal.accent);
+        c.poly('detail', 'Detail / bucket mouth', [[bx2 - 50, by2 - 46], [bx2 + 58, by2 - 22], [bx2 + 46, by2 + 2], [bx2 - 40, by2 - 18]], '#6e5138');
+        c.poly('detail', 'Detail / bucket tooth', [[bx2 + 32, by2 + 32], [bx2 + 64, by2 + 54], [bx2 + 18, by2 + 58]], pal.detail);
+      }
+      for (let i = 0; i < 6; i++) {
+        const tt = i / 5, bx2 = top[0] + 70 + (toe[0] - top[0] - 56) * tt, by2 = top[1] + 96 + (toe[1] - top[1]) * tt;
+        c.poly('accent', 'Accent / return bucket', [[bx2 - 38, by2 - 30], [bx2 + 44, by2 - 14], [bx2 + 32, by2 + 38], [bx2 - 28, by2 + 40]], '#e8c84a');
+        c.poly('detail', 'Detail / return bucket shade', [[bx2 - 28, by2 + 40], [bx2 + 32, by2 + 38], [bx2 + 26, by2 + 16], [bx2 - 22, by2 + 18]], pal.shade, 0.8);
+      }
+      // Spoil conveyor back over the house.
+      c.limb('detail', 'Detail / spoil conveyor', [[top[0] - 10, top[1] - 44], [250, groundY - 560]], [30, 24], pal.detail);
+      for (const [dx, dy] of [[-60, -26], [-150, -52], [-240, -76]] as [number, number][])
+        c.oval('detail', 'Detail / spoil lump', top[0] + dx, top[1] - 62 + dy * 0.4, 20, 14, '#8a6a4a');
+      if (digging) {
+        for (const [dx, dy, rr] of [[-90, -120, 17], [-150, -200, 13], [-60, -260, 11]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / flying dirt', toe[0] + dx, groundY + dy, rr, rr * 0.74, '#6e5138', 0.94);
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / dig streak', [[toe[0] - 110, groundY - 90 - i * 40], [toe[0] - 210, groundY - 104 - i * 40]], '#c9a876', 9);
+      }
+      break;
+    }
+    case 'rtgcrane': {
+      // Round 27: wide girder on rubber-tyred bogies spanning a
+      // container STACK — never a straddle carrier (the stack
+      // under the girder + bogie tyres carry it).
+      const raised = plan.pose === 'raised';
+      const contY = raised ? groundY - 560 : groundY - 452;
+      // Container stack under the girder (two high, right pair).
+      // Round 28: stack shifted right so the cab hangs clear of
+      // it (round 27 cab was pressed onto the stack face).
+      for (const [sx, sy, fill] of [[580, groundY - 300, '#398f91'], [580, groundY - 492, '#4379c8']] as [number, number, string][]) {
+        c.poly('detail', 'Detail / stacked container', [[sx, sy], [sx + 272, sy], [sx + 272, sy + 186], [sx, sy + 186]], fill);
+        for (let i = 0; i < 4; i++)
+          c.line('detail', 'Detail / container rib', [[sx + 42 + i * 62, sy + 14], [sx + 42 + i * 62, sy + 172]], pal.detail, 10);
+      }
+      // Lifted container hanging from the trolley spreader.
+      c.poly('detail', 'Detail / shipping container', [[150, contY], [452, contY], [452, contY + 180], [150, contY + 180]], '#4d9161');
+      for (let i = 0; i < 5; i++)
+        c.line('detail', 'Detail / container rib', [[190 + i * 56, contY + 14], [190 + i * 56, contY + 166]], '#35684a', 11);
+      c.shape('detail', 'Detail / spreader', [[168, contY - 40], [436, contY - 40], [436, contY - 4], [168, contY - 4]], pal.detail);
+      for (const cx2 of [210, 396])
+        c.line('detail', 'Detail / hoist cable', [[cx2, groundY - 652], [cx2, contY - 40]], pal.detail, 8);
+      // Legs + top girder + trolley + hanging cab.
+      for (const lx of [120, 824])
+        c.shape('body', 'Body / gantry leg', [[lx, groundY - 652], [lx + 58, groundY - 652], [lx + 58, groundY - 118], [lx, groundY - 118]], pal.body);
+      c.shape('body', 'Body / top girder', [[72, groundY - 738], [928, groundY - 738], [928, groundY - 652], [72, groundY - 652]], pal.body);
+      c.poly('accent', 'Accent / girder stripe', [[72, groundY - 692], [928, groundY - 692], [928, groundY - 668], [72, groundY - 668]], pal.accent);
+      // Round 28: trolley rides ON TOP of the girder on its own
+      // wheels, a separate machine part — never the black blob
+      // swallowing the girder (round 27).
+      c.poly('detail', 'Detail / trolley', [[232, groundY - 814], [380, groundY - 814], [380, groundY - 744], [232, groundY - 744]], pal.shade);
+      c.poly('accent', 'Accent / trolley stripe', [[232, groundY - 788], [380, groundY - 788], [380, groundY - 768], [232, groundY - 768]], pal.accent);
+      for (const wx of [272, 340]) {
+        c.oval('wheels', 'Wheels / trolley wheel', wx, groundY - 734, 17, 17, pal.ink);
+        c.oval('wheels', 'Wheels / trolley hub', wx, groundY - 734, 7, 7, '#e8e2d4');
+      }
+      c.line('detail', 'Detail / trolley rail', [[96, groundY - 720], [904, groundY - 720]], pal.detail, 7);
+      // Cab hangs from the girder beside the trolley, clear of
+      // both the lifted container and the stack.
+      c.limb('detail', 'Detail / cab hanger', [[504, groundY - 652], [504, groundY - 612]], [22, 20], pal.detail);
+      c.shape('body', 'Body / operator cab', [[460, groundY - 612], [460, groundY - 492], [548, groundY - 492], [548, groundY - 612]], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[474, groundY - 596], [534, groundY - 596], [534, groundY - 540], [474, groundY - 516]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 500, groundY - 764, 20, 17, '#e8a83c');
+      c.line('detail', 'Detail / leg brace', [[178, groundY - 620], [178, groundY - 300]], '#8fa8bc', 7);
+      // Rubber-tyred bogies: paired tyres under each leg.
+      for (const bx2 of [112, 816]) {
+        c.shape('detail', 'Detail / bogie beam', [[bx2 - 26, groundY - 132], [bx2 + 104, groundY - 132], [bx2 + 104, groundY - 104], [bx2 - 26, groundY - 104]], pal.detail);
+        for (const wx of [bx2, bx2 + 78]) {
+          c.oval('wheels', 'Wheels / rubber tyre', wx, groundY - 56, 56, 56, pal.ink);
+          c.oval('wheels', 'Wheels / hub', wx, groundY - 56, 25, 25, '#e8e2d4');
+        }
+      }
+      if (raised)
+        for (const ax of [300, 420]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, contY + 286], [ax, contY + 210]], '#7fc4d8', 12);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 20, contY + 218], [ax + 20, contY + 218], [ax, contY + 176]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'ropeshovel': {
+      // Round 27: rigid dipper stick + huge open bucket — never
+      // a dragline (no dragging bucket, the stick is rigid).
+      const digging = plan.pose === 'digging';
+      const bucketX = digging ? 840 : 798, bucketY = groundY - (digging ? 196 : 292); // round 28: bucket deeper into the bench face
+      // Dirt bench the bucket bites.
+      c.shape('detail', 'Detail / dirt bench', [[806, groundY], [856, groundY - 250], [960, groundY - 286], [984, groundY - 220], [984, groundY]], '#8a6a4a');
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / bench strata', [[842 + i * 8, groundY - 210 + i * 58], [980, groundY - 190 + i * 58]], '#6e5138', 9);
+      // Crawler tracks.
+      for (const [tx, ty, tw] of [[104, groundY - 132, 400], [146, groundY - 178, 332]] as [number, number, number][]) {
+        c.shape('wheels', 'Wheels / crawler track', [[tx, ty], [tx + tw, ty], [tx + tw + 40, ty + 54], [tx + tw, ty + 108], [tx, ty + 108], [tx - 40, ty + 54]], pal.ink);
+        for (let i = 0; i < 7; i++)
+          c.line('wheels', 'Wheels / track pad', [[tx + 32 + i * (tw - 38) / 6, ty + 12], [tx + 32 + i * (tw - 38) / 6, ty + 96]], '#5a6b7d', 11);
+        for (let i = 0; i < 4; i++)
+          c.oval('wheels', 'Wheels / road wheel', tx + 62 + i * (tw - 104) / 3, ty + 54, 29, 29, '#e8e2d4');
+      }
+      // House, counterweight, cab, gantry.
+      c.oval('detail', 'Detail / turntable', 320, groundY - 196, 150, 32, pal.detail);
+      c.shape('body', 'Body / counterweight', [[116, groundY - 452], [232, groundY - 452], [232, groundY - 222], [116, groundY - 222]], pal.shade);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / counterweight slot', [[138, groundY - 404 + i * 54], [210, groundY - 404 + i * 54]], pal.detail, 10);
+      c.shape('body', 'Body / operator cab', [[268, groundY - 222], [268, groundY - 500], [424, groundY - 500], [474, groundY - 408], [474, groundY - 222]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[290, groundY - 474], [412, groundY - 474], [448, groundY - 408], [290, groundY - 408]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 360, groundY - 528, 20, 17, '#e8a83c');
+      c.limb('detail', 'Detail / gantry mast', [[330, groundY - 500], [296, groundY - 656]], [27, 21], pal.detail);
+      // Lattice boom + rigid dipper stick to the bucket.
+      const tip: Pt = [792, groundY - 668];
+      c.limb('body', 'Body / lattice boom', [[448, groundY - 430], tip], [40, 26], pal.body);
+      c.limb('body', 'Body / boom chord', [[448, groundY - 366], [tip[0] - 6, tip[1] + 52]], [30, 20], pal.shade);
+      for (let i = 0; i < 6; i++) {
+        const t0 = i / 6, t1 = (i + 1) / 6;
+        const ax = 448 + (tip[0] - 448) * t0, ay = groundY - 430 + (tip[1] - (groundY - 430)) * t0;
+        const bx2 = 448 + (tip[0] - 6 - 448) * t1, by2 = groundY - 366 + (tip[1] + 52 - (groundY - 366)) * t1;
+        c.line('detail', 'Detail / lattice brace', [[ax, ay], [bx2, by2]], pal.detail, 9);
+      }
+      c.line('detail', 'Detail / pendant cable', [[296, groundY - 656], tip], pal.detail, 8);
+      c.limb('body', 'Body / dipper stick', [[520, groundY - 470], [bucketX - 60, bucketY - 30]], [44, 36], pal.shade);
+      c.oval('detail', 'Detail / saddle block', 548, groundY - 452, 34, 34, pal.detail);
+      c.line('detail', 'Detail / hoist rope', [tip, [bucketX - 10, bucketY - 96]], pal.detail, 8);
+      // Huge open bucket with teeth, spoil inside.
+      c.shape('accent', 'Accent / dipper bucket', [
+        [bucketX - 108, bucketY - 110], [bucketX + 92, bucketY - 128], [bucketX + 122, bucketY + 42],
+        [bucketX + 56, bucketY + 104], [bucketX - 78, bucketY + 96], [bucketX - 120, bucketY - 8],
+      ], pal.accent);
+      c.shape('detail', 'Detail / bucket mouth', [[bucketX - 108, bucketY - 110], [bucketX + 92, bucketY - 128], [bucketX + 78, bucketY - 66], [bucketX - 92, bucketY - 50]], '#4a3626');
+      c.oval('detail', 'Detail / spoil heap', bucketX - 4, bucketY - 92, 72, 32, '#8a6a4a');
+      for (let i = 0; i < 5; i++)
+        c.poly('detail', 'Detail / bucket tooth', [[bucketX - 104 + i * 48, bucketY + 88], [bucketX - 80 + i * 48, bucketY + 88], [bucketX - 94 + i * 48, bucketY + 128]], pal.detail);
+      if (digging) {
+        for (const [dx, dy, rr] of [[-160, -160, 18], [-210, -240, 14], [-120, -290, 12]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / flying dirt', bucketX + dx, groundY + dy, rr, rr * 0.74, '#6e5138', 0.94);
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / dig streak', [[bucketX - 140, groundY - 120 - i * 40], [bucketX - 240, groundY - 134 - i * 40]], '#c9a876', 9);
+      }
+      break;
+    }
+    case 'reachstacker': {
+      // Round 25: telescopic boom + spreader gripping a ribbed
+      // shipping container — never a telehandler (no forks).
+      const raised = plan.pose === 'raised';
+      const contY = raised ? groundY - 470 : groundY - 372;
+      // Container first (behind boom tip): ribbed box.
+      c.poly('detail', 'Detail / shipping container', [[560, contY], [956, contY], [956, contY + 190], [560, contY + 190]], '#c84b54');
+      for (let i = 0; i < 7; i++)
+        c.line('detail', 'Detail / container rib', [[596 + i * 54, contY + 14], [596 + i * 54, contY + 176]], '#8e3540', 12);
+      c.line('detail', 'Detail / container door split', [[884, contY + 8], [884, contY + 182]], '#8e3540', 9);
+      // Chassis + counterweight + side cab.
+      c.shape('body', 'Body', [[150, groundY - 300], [560, groundY - 300], [596, groundY - 170], [150, groundY - 170]], pal.body);
+      c.shape('body', 'Body / counterweight', [[116, groundY - 430], [252, groundY - 430], [252, groundY - 190], [116, groundY - 190]], pal.shade);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / counterweight slot', [[140, groundY - 380 + i * 56], [228, groundY - 380 + i * 56]], pal.detail, 10);
+      c.shape('body', 'Body / operator cab', [[330, groundY - 300], [330, groundY - 512], [486, groundY - 512], [536, groundY - 424], [536, groundY - 300]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[352, groundY - 486], [472, groundY - 486], [512, groundY - 424], [352, groundY - 424]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[382, groundY - 472], [414, groundY - 434]], '#ffffff', 10);
+      c.oval('accent', 'Accent / beacon', 420, groundY - 540, 20, 17, '#e8a83c');
+      // Round 26: boom pivot on its OWN tower behind the cab,
+      // clear air between pivot and cab roof (round 25 pivot sat
+      // merged into the cab).
+      c.shape('body', 'Body / pivot tower', [[238, groundY - 300], [252, groundY - 560], [306, groundY - 560], [316, groundY - 300]], pal.shade);
+      c.limb('body', 'Body / telescopic boom', [[279, groundY - 578], [560, contY - 84], [756, contY - 42]], [54, 44, 36], pal.body);
+      c.limb('body', 'Body / boom shade', [[312, groundY - 548], [580, contY - 58]], [18, 14], pal.shade);
+      c.oval('detail', 'Detail / boom pivot', 279, groundY - 578, 36, 36, pal.detail);
+      c.oval('accent', 'Accent / pivot pin', 279, groundY - 578, 15, 15, pal.accent);
+      c.limb('detail', 'Detail / lift cylinder', [[470, groundY - 300], [560, contY - 30]], [30, 24], pal.detail);
+      // Spreader bar gripping the container top corners.
+      c.shape('detail', 'Detail / spreader', [[580, contY - 44], [936, contY - 44], [936, contY - 4], [580, contY - 4]], pal.detail);
+      for (const gx of [596, 920])
+        c.shape('accent', 'Accent / twist lock', [[gx - 16, contY - 6], [gx + 16, contY - 6], [gx + 12, contY + 30], [gx - 12, contY + 30]], pal.accent);
+      // Four enormous tyres (two shown) with hubs.
+      for (const wx of [252, 540]) {
+        c.oval('wheels', 'Wheels / tyre', wx, groundY - 96, 96, 96, pal.ink);
+        c.oval('wheels', 'Wheels / hub', wx, groundY - 96, 44, 44, '#e8e2d4');
+        c.oval('wheels', 'Wheels / hub centre', wx, groundY - 96, 18, 18, pal.detail);
+      }
+      if (raised)
+        for (const ax of [620, 900]) {
+          c.line('pattern', 'Pattern / lift arrow', [[ax, contY + 300], [ax, contY + 222]], '#7fc4d8', 12);
+          c.poly('pattern', 'Pattern / lift arrowhead', [[ax - 20, contY + 230], [ax + 20, contY + 230], [ax, contY + 188]], '#7fc4d8');
+        }
+      break;
+    }
+    case 'bucketwheel': {
+      // Round 25: enormous bucket wheel on a long boom —
+      // never a plain excavator (no stick, no single bucket).
+      const digging = plan.pose === 'digging';
+      const wheelCx = 800, wheelCy = groundY - 308, wheelR = 172;
+      // Round 26: the bench FACE stands against the wheel and the
+      // buckets bite a scalloped notch into it (round 25 bench was
+      // a mound under the wheel, untouched).
+      c.shape('detail', 'Detail / dirt bench', [[664, groundY], [700, groundY - 300], [806, groundY - 392], [984, groundY - 372], [984, groundY]], '#8a6a4a');
+      c.shape('detail', 'Detail / bench shade', [[806, groundY - 392], [984, groundY - 372], [984, groundY], [852, groundY]], '#6e5138', 0.9, 0.7);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / bench strata', [[716 + i * 8, groundY - 320 + i * 66], [976, groundY - 300 + i * 66]], '#6e5138', 9);
+      // Bite notch: pale freshly-cut scallops where buckets enter.
+      for (const [nx, ny, nr] of [[688, -330, 44], [672, -238, 50], [690, -140, 42]] as [number, number, number][])
+        c.oval('detail', 'Detail / bite notch', nx, groundY + ny, nr, nr * 0.82, '#c9a876', 0.95);
+      for (const [dx, dy, rr] of [[640, -356, 18], [618, -268, 15], [644, -176, 13], [606, -96, 12]] as [number, number, number][])
+        c.oval('detail', 'Detail / bitten clod', dx, groundY + dy, rr, rr * 0.74, '#6e5138', 0.94);
+      // Crawler tracks.
+      for (const [tx, ty, tw] of [[120, groundY - 140, 430], [164, groundY - 186, 360]] as [number, number, number][]) {
+        c.shape('wheels', 'Wheels / crawler track', [[tx, ty], [tx + tw, ty], [tx + tw + 42, ty + 58], [tx + tw, ty + 116], [tx, ty + 116], [tx - 42, ty + 58]], pal.ink);
+        for (let i = 0; i < 7; i++)
+          c.line('wheels', 'Wheels / track pad', [[tx + 34 + i * (tw - 40) / 6, ty + 12], [tx + 34 + i * (tw - 40) / 6, ty + 104]], '#5a6b7d', 11);
+        for (let i = 0; i < 4; i++)
+          c.oval('wheels', 'Wheels / road wheel', tx + 66 + i * (tw - 110) / 3, ty + 58, 31, 31, '#e8e2d4');
+      }
+      // Rotating house, counterweight, cab, mast + cables.
+      c.oval('detail', 'Detail / turntable', 360, groundY - 204, 160, 34, pal.detail);
+      c.shape('body', 'Body / counterweight', [[140, groundY - 470], [262, groundY - 470], [262, groundY - 230], [140, groundY - 230]], pal.shade);
+      c.shape('body', 'Body / operator cab', [[300, groundY - 230], [300, groundY - 520], [470, groundY - 520], [524, groundY - 420], [524, groundY - 230]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[322, groundY - 494], [458, groundY - 494], [496, groundY - 420], [322, groundY - 420]], '#bfe0ea');
+      c.oval('accent', 'Accent / beacon', 404, groundY - 548, 20, 17, '#e8a83c');
+      c.limb('detail', 'Detail / mast', [[360, groundY - 520], [318, groundY - 690]], [28, 22], pal.detail);
+      c.line('detail', 'Detail / pendant cable', [[318, groundY - 690], [wheelCx - 30, wheelCy - 60]], pal.detail, 8);
+      c.line('detail', 'Detail / pendant cable', [[318, groundY - 690], [560, groundY - 470]], pal.detail, 7);
+      // Long boom with conveyor to the wheel hub.
+      c.limb('body', 'Body / boom', [[470, groundY - 420], [640, groundY - 370], [wheelCx, wheelCy]], [56, 46, 38], pal.body);
+      c.line('detail', 'Detail / conveyor', [[486, groundY - 448], [wheelCx - 10, wheelCy - 34]], pal.detail, 13);
+      for (let i = 0; i < 5; i++)
+        c.oval('detail', 'Detail / spoil lump', 540 + i * 56, groundY - 452 + i * 15, 17, 12, '#8a6a4a');
+      // The bucket wheel: ring, spokes, toothed buckets.
+      const ring: Pt[] = [];
+      for (let i = 0; i <= 36; i++) { const a = i / 36 * Math.PI * 2; ring.push([wheelCx + Math.cos(a) * wheelR, wheelCy + Math.sin(a) * wheelR]); }
+      c.line('detail', 'Detail / bucket wheel', ring, pal.detail, 26);
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2 + 0.4;
+        c.line('detail', 'Detail / wheel spoke', [[wheelCx, wheelCy], [wheelCx + Math.cos(a) * wheelR, wheelCy + Math.sin(a) * wheelR]], pal.detail, 14);
+      }
+      c.oval('accent', 'Accent / wheel hub', wheelCx, wheelCy, 42, 42, pal.accent);
+      for (let i = 0; i < 10; i++) {
+        const a = i / 10 * Math.PI * 2 + 0.2;
+        const bx2 = wheelCx + Math.cos(a) * (wheelR + 26), by2 = wheelCy + Math.sin(a) * (wheelR + 26);
+        c.poly('accent', 'Accent / bucket tooth', [[bx2 - 30, by2 - 22], [bx2 + 34, by2 - 6], [bx2 + 10, by2 + 34], [bx2 - 26, by2 + 24]], pal.accent);
+      }
+      if (digging) {
+        for (const [dx, dy, rr] of [[628, -330, 21], [588, -252, 16], [640, -150, 14], [566, -356, 12]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / flying dirt', dx, groundY + dy, rr, rr * 0.74, '#6e5138', 0.94);
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / bite streak', [[668, groundY - 320 + i * 84], [584, groundY - 352 + i * 84]], '#c9a876', 9);
+      }
+      break;
+    }
+    case 'crawlercrane': {
+      // Round 24: lattice boom on crawler tracks — never a
+      // rough-terrain crane (no tyres, no outrigger pads).
+      const raised = plan.pose === 'raised', lowering = plan.pose === 'lowering';
+      const hookY = raised ? groundY - 540 : lowering ? groundY - 330 : groundY - 440;
+      // Two crawler tracks with pads + road wheels.
+      for (const [tx, ty, tw] of [[150, groundY - 150, 470], [196, groundY - 196, 400]] as [number, number, number][]) {
+        c.shape('wheels', 'Wheels / crawler track', [[tx, ty], [tx + tw, ty], [tx + tw + 44, ty + 62], [tx + tw, ty + 124], [tx, ty + 124], [tx - 44, ty + 62]], pal.ink);
+        for (let i = 0; i < 8; i++)
+          c.line('wheels', 'Wheels / track pad', [[tx + 34 + i * (tw - 40) / 7, ty + 14], [tx + 34 + i * (tw - 40) / 7, ty + 110]], '#5a6b7d', 12);
+        for (let i = 0; i < 4; i++)
+          c.oval('wheels', 'Wheels / road wheel', tx + 70 + i * (tw - 120) / 3, ty + 62, 34, 34, '#e8e2d4');
+      }
+      // Turntable, counterweight, operator cab.
+      c.oval('detail', 'Detail / turntable', 400, groundY - 212, 170, 36, pal.detail);
+      c.shape('body', 'Body / counterweight', [[196, groundY - 520], [318, groundY - 520], [318, groundY - 240], [196, groundY - 240]], pal.shade);
+      for (let i = 0; i < 3; i++)
+        c.line('detail', 'Detail / counterweight slot', [[220, groundY - 470 + i * 62], [294, groundY - 470 + i * 62]], pal.detail, 11);
+      c.shape('body', 'Body / operator cab', [[334, groundY - 240], [334, groundY - 560], [512, groundY - 560], [566, groundY - 452], [566, groundY - 240]], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[356, groundY - 532], [500, groundY - 532], [540, groundY - 452], [356, groundY - 452]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[390, groundY - 518], [426, groundY - 466]], '#ffffff', 10);
+      c.oval('accent', 'Accent / beacon', 424, groundY - 588, 20, 17, '#e8a83c');
+      // Gantry mast + pendant cables to the boom tip.
+      const pivot: Pt = [540, groundY - 430], tip: Pt = [896, groundY - 790];
+      c.limb('detail', 'Detail / gantry mast', [[372, groundY - 540], [330, groundY - 720]], [30, 24], pal.detail);
+      c.line('detail', 'Detail / pendant cable', [[330, groundY - 720], tip], pal.detail, 8);
+      c.line('detail', 'Detail / pendant cable', [[330, groundY - 720], [700, (pivot[1] + tip[1]) / 2 - 30]], pal.detail, 7);
+      // Lattice boom: two chords + cross braces.
+      const chord = (off: number): Pt[] => [0, 0.25, 0.5, 0.75, 1].map(t =>
+        [pivot[0] + (tip[0] - pivot[0]) * t + off * (1 - t * 0.6), pivot[1] + (tip[1] - pivot[1]) * t - off * 0.55 * (1 - t * 0.6)]);
+      const top2 = chord(74), bot2 = chord(-74); // round 25: wider, more open lattice
+      c.line('body', 'Body / lattice boom', top2, pal.body, 16);
+      c.line('body', 'Body / lattice boom', bot2, pal.body, 16);
+      // Round 25: ONE diagonal per bay, alternating — open
+      // lattice with sky through it, never a solid orange bar.
+      for (let i = 0; i < 4; i++)
+        c.line('body', 'Body / lattice brace', i % 2 ? [bot2[i]!, top2[i + 1]!] : [top2[i]!, bot2[i + 1]!], pal.detail, 11);
+      c.oval('detail', 'Detail / boom pivot', pivot[0], pivot[1], 34, 34, pal.detail);
+      // Hoist cable, hook block, crate load.
+      c.line('detail', 'Detail / hoist cable', [[tip[0], tip[1]], [tip[0], hookY]], pal.detail, 8);
+      c.shape('detail', 'Detail / hook block', [[tip[0] - 26, hookY], [tip[0] + 26, hookY], [tip[0] + 20, hookY + 54], [tip[0] - 20, hookY + 54]], pal.detail);
+      c.line('detail', 'Detail / sling', [[tip[0], hookY + 54], [tip[0] - 54, hookY + 106]], pal.detail, 8);
+      c.line('detail', 'Detail / sling', [[tip[0], hookY + 54], [tip[0] + 54, hookY + 106]], pal.detail, 8);
+      c.shape('detail', 'Detail / crate load', [[tip[0] - 66, hookY + 106], [tip[0] + 66, hookY + 106], [tip[0] + 66, hookY + 224], [tip[0] - 66, hookY + 224]], '#b07a42');
+      c.line('detail', 'Detail / crate cross', [[tip[0] - 66, hookY + 106], [tip[0] + 66, hookY + 224]], '#8a5f3d', 10);
+      c.line('detail', 'Detail / crate cross', [[tip[0] + 66, hookY + 106], [tip[0] - 66, hookY + 224]], '#8a5f3d', 10);
+      if (raised || lowering)
+        for (const ax of [800, 988]) {
+          const dir = raised ? -1 : 1;
+          c.line('pattern', raised ? 'Pattern / lift arrow' : 'Pattern / lower arrow', [[ax, hookY + (raised ? 290 : -50)], [ax, hookY + (raised ? 198 : 42)]], '#7fc4d8', 12);
+          c.poly('pattern', raised ? 'Pattern / lift arrowhead' : 'Pattern / lower arrowhead',
+            [[ax - 20, hookY + (raised ? 206 : 34)], [ax + 20, hookY + (raised ? 206 : 34)], [ax, hookY + (raised ? 164 : 76)]], '#7fc4d8');
+          void dir;
+        }
+      break;
+    }
+    case 'suctiondredger': {
+      // Round 24: hull on water, suction ladder down to a
+      // cutter head, discharge spoil arcing ashore — never a
+      // vacuum truck (it floats, the pipe is in the water).
+      const digging = plan.pose === 'digging' || plan.pose === 'spraying';
+      // Water band + ripples.
+      c.poly('detail', 'Detail / water', [[16, groundY - 60], [984, groundY - 60], [984, groundY + 42], [16, groundY + 42]], '#7fc4d8');
+      for (const [rx, rw] of [[90, 90], [300, 120], [560, 100], [800, 130]] as [number, number][])
+        c.line('pattern', 'Pattern / ripple', [[rx, groundY - 26], [rx + rw, groundY - 26]], '#e8f4f8', 9);
+      // Suction ladder pipe down into the water (left) + cutter.
+      c.limb('body', 'Body / suction ladder', [[330, groundY - 330], [200, groundY - 170], [118, groundY - 36]], [52, 46, 40], pal.body);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / ladder rib', [[286 - i * 52, groundY - 300 + i * 66], [322 - i * 52, groundY - 262 + i * 66]], pal.detail, 9);
+      c.oval('accent', 'Accent / cutter head', 104, groundY - 22, 46, 34, pal.accent);
+      for (let i = 0; i < 5; i++)
+        c.line('accent', 'Accent / cutter tooth', [[76 + i * 14, groundY - 44], [64 + i * 16, groundY - 84]], pal.detail, 9);
+      if (digging)
+        for (const [dx, dy, rr] of [[52, -120, 17], [150, -96, 14], [96, -164, 12]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / slurry splash', dx, groundY + dy, rr, rr * 0.72, '#a87f52', 0.92);
+      // Hull + deck.
+      c.shape('body', 'Body / hull', [[236, groundY - 330], [820, groundY - 330], [884, groundY - 196], [820, groundY - 92], [320, groundY - 92], [252, groundY - 210]], pal.body);
+      c.shape('body', 'Body / hull shade', [[252, groundY - 210], [884, groundY - 196], [820, groundY - 92], [320, groundY - 92]], pal.shade, 0.9, 0.55);
+      c.poly('accent', 'Accent / hull stripe', [[262, groundY - 292], [838, groundY - 292], [856, groundY - 262], [272, groundY - 262]], pal.accent);
+      for (const px of [360, 470, 580, 690])
+        c.oval('detail', 'Detail / porthole', px, groundY - 226, 20, 20, '#bfe0ea');
+      // Cabin + A-frame + exhaust.
+      c.shape('body', 'Body / cabin', [[470, groundY - 330], [470, groundY - 560], [650, groundY - 560], [700, groundY - 470], [700, groundY - 330]], '#f2ede2');
+      c.poly('windows', 'Windows / cabin glass', [[492, groundY - 532], [640, groundY - 532], [676, groundY - 470], [492, groundY - 470]], '#bfe0ea');
+      c.line('detail', 'Detail / door split', [[586, groundY - 456], [586, groundY - 344]], pal.detail, 8);
+      c.oval('accent', 'Accent / beacon', 560, groundY - 588, 20, 17, '#e8a83c');
+      c.limb('detail', 'Detail / exhaust stack', [[430, groundY - 400], [430, groundY - 540]], [26, 22], pal.detail);
+      c.limb('detail', 'Detail / a-frame', [[330, groundY - 330], [392, groundY - 560], [452, groundY - 330]], [30, 26, 30], pal.detail);
+      c.line('detail', 'Detail / ladder cable', [[392, groundY - 560], [196, groundY - 196]], pal.detail, 8);
+      // Discharge pipe arcing spoil ashore (right).
+      c.limb('body', 'Body / discharge pipe', [[700, groundY - 400], [830, groundY - 520], [928, groundY - 500]], [40, 36, 30], pal.body);
+      for (let i = 0; i < (digging ? 6 : 3); i++)
+        c.line('pattern', 'Pattern / spoil arc', [[932 - i * 8, groundY - 492], [966 - i * 12, groundY - 330 + i * 16], [948 - i * 14, groundY - 150]], '#a87f52', 10);
+      if (plan.pose === 'spraying')
+        // Round 25 spoil spraying: a wide fan of spoil droplets
+        // bursting from the discharge mouth — the spray IS it.
+        for (const [dx, dy, rr] of [[-14, -528, 21], [18, -476, 18], [34, -402, 19], [24, -318, 17], [38, -238, 15], [-32, -444, 14], [46, -330, 13]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / spoil spray', 932 + dx, groundY + dy, rr, rr * 0.74, '#a87f52', 0.94);
+      c.shape('detail', 'Detail / spoil mound', [[846, groundY - 58], [922, groundY - 150], [984, groundY - 58]], '#7a5a36');
+      // Spud pole planted through the stern.
+      c.limb('detail', 'Detail / spud pole', [[792, groundY - 560], [792, groundY - 20]], [16, 13], pal.detail); // round 25: thinner pole
+      c.oval('accent', 'Accent / spud collar', 792, groundY - 336, 22, 16, pal.accent);
+      break;
+    }
     case 'snowgroomer': {
       // Round 19: tracks + front blade + rear tiller corduroy —
       // never a bulldozer (no wheels, tiller behind).
@@ -8418,22 +12754,35 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
         c.line('detail', 'Detail / engine vent', [[330, groundY - 392 + i * 26], [470, groundY - 392 + i * 26]], pal.detail, 10);
       c.limb('detail', 'Detail / exhaust stack', [[340, groundY - 420], [340, groundY - 540]], [26, 22], pal.detail);
       // Glass cab high at the front (right) + roof lights + mirror.
-      c.shape('body', 'Body / cab', [[540, groundY - 420], [540, groundY - 640], [760, groundY - 640], [850, groundY - 520], [850, groundY - 420]], pal.body);
+      // Round 20: cab in the ACCENT tone behind a dark pillar, so
+      // cab and body read as two masses (round 19 merged red-on-red).
+      c.poly('body', 'Body / cab pillar', [[520, groundY - 420], [520, groundY - 648], [546, groundY - 648], [546, groundY - 420]], pal.detail);
+      c.shape('body', 'Body / cab', [[546, groundY - 420], [546, groundY - 640], [760, groundY - 640], [850, groundY - 520], [850, groundY - 420]], pal.accent);
+      c.line('detail', 'Detail / cab roof line', [[546, groundY - 640], [760, groundY - 640]], pal.detail, 12);
+      c.line('detail', 'Detail / cab sill', [[546, groundY - 420], [850, groundY - 420]], pal.detail, 10);
       c.poly('windows', 'Windows / cab glass', [[566, groundY - 610], [748, groundY - 610], [822, groundY - 520], [566, groundY - 520]], '#bfe0ea');
       c.line('windows', 'Windows / glass shine', [[604, groundY - 596], [652, groundY - 534]], '#ffffff', 10);
       c.line('detail', 'Detail / door split', [[650, groundY - 510], [650, groundY - 428]], pal.detail, 8);
       for (const lx of [590, 660, 730])
         c.oval('accent', 'Accent / roof light', lx, groundY - 664, 20, 17, '#f7c948');
       c.oval('detail', 'Detail / headlight', 836, groundY - 452, 24, 22, '#f6e7c8');
-      // Wide front blade pushing a snow roll.
-      c.limb('detail', 'Detail / blade arm', [[790, groundY - 260], [884, groundY - 210]], [32, 28], pal.detail);
-      c.shape('detail', 'Detail / front blade', [[856, groundY - 300], [950, groundY - 268], [962, groundY - 70], [868, groundY - 52]], pal.shade);
-      c.line('accent', 'Accent / blade edge', [[868, groundY - 52], [962, groundY - 70]], pal.accent, 14);
-      c.oval('pattern', 'Pattern / snow roll', 930, groundY - 44, 62, 34, '#ffffff', 0.98);
+      // Wide front blade pushing a snow roll. Round 20 blade
+      // lowered: blade flat on the snow, edge scraping, big roll;
+      // the resting blade rides a step higher so lowered reads.
+      const bladeDown = plan.pose === 'lowering';
+      const bdy = bladeDown ? 0 : -58;
+      c.limb('detail', 'Detail / blade arm', [[790, groundY - 260], [884, groundY - 210 + bdy]], [32, 28], pal.detail);
+      c.shape('detail', 'Detail / front blade', [[856, groundY - 300 + bdy], [950, groundY - 268 + bdy], [962, groundY - 70 + bdy], [868, groundY - 52 + bdy]], pal.shade);
+      c.line('accent', 'Accent / blade edge', [[868, groundY - 52 + bdy], [962, groundY - 70 + bdy]], pal.accent, 14);
+      c.oval('pattern', 'Pattern / snow roll', 930, groundY - (bladeDown ? 40 : 96), bladeDown ? 78 : 52, bladeDown ? 42 : 28, '#ffffff', 0.98);
+      if (bladeDown)
+        for (const ax of [884, 936])
+          c.line('pattern', 'Pattern / blade down arrow', [[ax, groundY - 392], [ax, groundY - 322]], '#7fc4d8', 12);
       break;
     }
     case 'hovercraft': {
       // Round 19: inflated skirt + fan duct — never a boat.
+      const inflating = plan.pose === 'inflating';
       const spraying = plan.pose === 'spraying' || plan.pose === 'running' || plan.pose === 'standing';
       // Water plane + wake.
       c.shape('detail', 'Detail / water', [[16, groundY - 26], [330, groundY - 48], [680, groundY - 40], [984, groundY - 54], [984, groundY + 44], [16, groundY + 44]], '#7fb8d8');
@@ -8446,13 +12795,24 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
           c.oval('pattern', 'Pattern / skirt spray', dx, groundY + dy, rr, rr * 0.72, '#ffffff', 0.95);
       // Inflated skirt ring with segment seams (the wheels part:
       // it is what grounds/lifts the craft).
-      c.shape('wheels', 'Wheels / skirt', [
+      // Round 20 skirt inflating: the ring swells taller and
+      // rounder, air arrows rush up under it, puffs escape.
+      c.shape('wheels', 'Wheels / skirt', inflating ? [
+        [132, groundY - 216], [250, groundY - 292], [750, groundY - 292], [878, groundY - 216],
+        [862, groundY - 70], [700, groundY - 26], [300, groundY - 26], [148, groundY - 70],
+      ] : [
         [150, groundY - 190], [260, groundY - 250], [740, groundY - 250], [860, groundY - 190],
         [846, groundY - 84], [700, groundY - 52], [300, groundY - 52], [164, groundY - 84],
       ], pal.ink);
       for (let i = 0; i < 7; i++)
-        c.line('wheels', 'Wheels / skirt seam', [[240 + i * 86, groundY - 238], [252 + i * 86, groundY - 66]], '#5a6b7d', 10);
+        c.line('wheels', 'Wheels / skirt seam', [[240 + i * 86, groundY - (inflating ? 278 : 238)], [252 + i * 86, groundY - (inflating ? 40 : 66)]], '#5a6b7d', 10);
       c.shape('wheels', 'Wheels / skirt shade', [[164, groundY - 84], [846, groundY - 84], [700, groundY - 52], [300, groundY - 52]], '#5a6b7d', 0.9, 0.6);
+      if (inflating) {
+        for (const ax of [112, 500, 896])
+          c.line('pattern', 'Pattern / inflation arrow', [[ax, groundY - 16], [ax, groundY - 138]], '#2e7fb8', 16);
+        for (const [dx, dy, rr] of [[150, -60, 30], [860, -66, 28], [500, -36, 24], [240, -30, 20], [770, -32, 20]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / air puff', dx, groundY + dy, rr, rr * 0.72, '#ffffff', 0.95);
+      }
       // Flat hull deck + cabin with window band.
       c.shape('body', 'Body / hull deck', [[210, groundY - 330], [800, groundY - 330], [862, groundY - 236], [196, groundY - 236]], pal.body);
       c.poly('accent', 'Accent / hull stripe', [[206, groundY - 282], [838, groundY - 282], [856, groundY - 244], [200, groundY - 244]], pal.accent);
@@ -8598,9 +12958,9 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
         // Round 19 spraying: a tall rooster-tail fan bursting from
         // the stern jet, droplets and a V wake — spray IS the pose.
         for (let i = 0; i < 5; i++)
-          c.line('pattern', 'Pattern / rooster tail', [[236, hy - 150], [140 - i * 16, hy - 300 - i * 34], [52 + i * 26, hy - 380 + i * 22]], '#dceef5', 15 - i);
+          c.line('pattern', 'Pattern / rooster tail', [[236, hy - 150], [140 - i * 16, hy - 300 - i * 34], [52 + i * 26, hy - 380 + i * 22]], i % 2 ? '#5a93b8' : '#9fd0e8', 24 - i * 2);
         for (const [dx, dy, rr] of [[70, -420, 24], [150, -470, 19], [230, -430, 16], [40, -330, 17], [300, -480, 13]] as [number, number, number][])
-          c.oval('pattern', 'Pattern / spray droplet', dx, hy + dy, rr, rr * 0.78, '#ffffff', 0.97);
+          c.oval('pattern', 'Pattern / spray droplet', dx, hy + dy, rr + 6, (rr + 6) * 0.78, '#bfe0ea', 0.97);
         c.line('pattern', 'Pattern / wake V', [[250, groundY - 40], [90, groundY + 26]], '#dceef5', 12);
         c.line('pattern', 'Pattern / wake V', [[250, groundY - 66], [120, groundY - 118]], '#dceef5', 10);
       }
@@ -8787,6 +13147,34 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
       : spec.kind === 'bumpercar' ? { top: groundY - 500, x: 372, mid: groundY - 360, half: 200 }
       : spec.kind === 'asphaltpaver' ? { top: groundY - 712, x: 536, mid: groundY - 430, half: 170 }
       : spec.kind === 'gokart' ? { top: groundY - 520, x: 364, mid: groundY - 360, half: 180 }
+      : spec.kind === 'roadsweeper' ? { top: groundY - 528, x: 700, mid: groundY - 380, half: 190 }
+      : spec.kind === 'cherrypicker' ? { top: groundY - 498, x: 250, mid: groundY - 360, half: 180 }
+      : spec.kind === 'watertruck' ? { top: groundY - 508, x: 742, mid: groundY - 380, half: 180 }
+      : spec.kind === 'scissorlift' ? (plan.pose === 'raised'
+        ? { top: groundY - 784, x: 500, mid: groundY - 640, half: 220 }
+        : { top: groundY - 670, x: 500, mid: groundY - 530, half: 220 }) // round 22: anchor follows the platform height
+      : spec.kind === 'vacuumtruck' ? { top: groundY - 516, x: 736, mid: groundY - 380, half: 180 }
+      : spec.kind === 'telehandler' ? { top: groundY - 668, x: 448, mid: groundY - 500, half: 170 }
+      : spec.kind === 'hydroexcavator' ? { top: groundY - 526, x: 812, mid: groundY - 380, half: 170 }
+      : spec.kind === 'roughterraincrane' ? { top: groundY - 648, x: 452, mid: groundY - 470, half: 170 }
+      : spec.kind === 'ladencontainerhandler' ? { top: groundY - 540, x: 356, mid: groundY - 450, half: 175 }
+      : spec.kind === 'tunnelboringmachine' ? { top: groundY - 530, x: 504, mid: groundY - 420, half: 180 }
+      : spec.kind === 'emptycontainerhandler' ? { top: groundY - 540, x: 356, mid: groundY - 450, half: 175 }
+      : spec.kind === 'roadheader' ? { top: groundY - 492, x: 438, mid: groundY - 392, half: 180 }
+      : spec.kind === 'stscrane' ? { top: groundY - 560, x: 310, mid: groundY - 470, half: 180 }
+      : spec.kind === 'longwallshearer' ? { top: groundY - 470, x: 500, mid: groundY - 380, half: 200 }
+      : spec.kind === 'mobileharbourcrane' ? { top: groundY - 500, x: 330, mid: groundY - 400, half: 170 }
+      : spec.kind === 'continuousminer' ? { top: groundY - 478, x: 430, mid: groundY - 380, half: 180 }
+      : spec.kind === 'terminaltractor' ? { top: groundY - 620, x: 360, mid: groundY - 430, half: 170 }
+      : spec.kind === 'bucketchain' ? { top: groundY - 528, x: 370, mid: groundY - 380, half: 170 }
+      : spec.kind === 'rtgcrane' ? { top: groundY - 806, x: 306, mid: groundY - 560, half: 210 }
+      : spec.kind === 'ropeshovel' ? { top: groundY - 528, x: 370, mid: groundY - 380, half: 170 }
+      : spec.kind === 'straddlecarrier' ? { top: groundY - 726, x: 500, mid: groundY - 560, half: 200 }
+      : spec.kind === 'dragline' ? { top: groundY - 528, x: 370, mid: groundY - 380, half: 170 }
+      : spec.kind === 'reachstacker' ? { top: groundY - 568, x: 400, mid: groundY - 420, half: 170 }
+      : spec.kind === 'bucketwheel' ? { top: groundY - 548, x: 410, mid: groundY - 400, half: 170 }
+      : spec.kind === 'crawlercrane' ? { top: groundY - 588, x: 450, mid: groundY - 440, half: 170 }
+      : spec.kind === 'suctiondredger' ? { top: groundY - 588, x: 585, mid: groundY - 440, half: 180 }
       : spec.kind === 'snowgroomer' ? { top: groundY - 664, x: 692, mid: groundY - 470, half: 170 }
       : spec.kind === 'hovercraft' ? { top: groundY - 548, x: 552, mid: groundY - 430, half: 190 }
       : spec.kind === 'combineharvester' ? { top: groundY - 700, x: 770, mid: groundY - 430, half: 190 }
@@ -8860,7 +13248,10 @@ export function drawVectorForgeBrainPlan(plan: VectorForgeBrainPlan): VectorDraw
   const title = plan.subject[0].toUpperCase() + plan.subject.slice(1) + ' illustration';
   return {
     version: 1, title,
-    description: `${plan.prompt} — VectorForge brain: ${plan.family} decomposition, ${plan.pose}, ${plan.mood}. ${plan.proportions}`,
+    // Round 22: cap at the document's 500-char description limit —
+    // a counted BN/HI prompt with four accessories + a long
+    // proportions note overflowed it and threw.
+    description: `${plan.prompt} — VectorForge brain: ${plan.family} decomposition, ${plan.pose}, ${plan.mood}. ${plan.proportions}`.slice(0, 500),
     commands: c.commands, parts,
     palette: [plan.palette.body, plan.palette.shade, plan.palette.light, plan.palette.accent, plan.palette.detail],
     requirements: {

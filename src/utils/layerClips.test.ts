@@ -52,10 +52,11 @@ test('owner verdict: stagger never moves the setting, objects stagger among them
     layer('grain',31,{label:'Sentence illustration / market / Paper grain',width:100,height:100,exitAnimation:'none'}),
     layer('setting',8,{label:'Sentence illustration / market / Setting midground',width:100,height:68,exitAnimation:'none'}),
     layer('ground',7,{label:'Scene Template / colour-block ground',width:100,height:100,fullBleed:true,exitAnimation:'none'}),
+    layer('pattern',0,{label:'Decorative pattern',type:'pattern-visual',width:100,height:100,animation:'none',exitAnimation:'none'}),
   ],4);
   // No setting layer is patched: no delayed start, no early end, and
   // above all no fade-out exit invented for the backdrop.
-  for(const id of ['backdrop','effect','grade','grain','setting','ground'])
+  for(const id of ['backdrop','effect','grade','grain','setting','ground','pattern'])
     assert.equal(patches.has(id),false,id+' holds the full scene');
   // Objects take the first stagger slots themselves.
   assert.equal(patches.get('boat')!.clipWindow!.start,0);
@@ -73,4 +74,19 @@ test('owner verdict: stagger never moves the setting, objects stagger among them
     layer('backdrop',9,{label:'Director backdrop: Climate',width:100,height:100,exitAnimation:'none'}),
     layer('boat',10,{label:'Director subject visual: Boat',width:40,height:30}),
   ],4).size,0);
+});
+test('owner verdict: stagger never moves a foreground ground band',()=>{
+  // The wide reed/road foreground band is setting, not an object:
+  // stagger used to patch it like one, inventing a fade-out exit
+  // so the ground left before the cut and eating a stagger slot.
+  const patches=staggerLayerInOut([
+    layer('hero',8,{label:'Sentence illustration / ship-boat / Hero ship-boat',x:26,y:45,width:62,height:55}),
+    layer('detail',10,{label:'Sentence illustration / ship-boat / Sentence details bell / Bell',x:70,y:30,width:16,height:24}),
+    layer('reed',12,{label:'Sentence illustration / ship-boat / Foreground and people / Riverbank reed',x:6,y:72,width:93,height:23,exitAnimation:'none'}),
+    layer('river',5,{label:'Sentence illustration / ship-boat / Setting midground / Riverbank river',x:0,y:48,width:100,height:52,exitAnimation:'none'}),
+  ],4);
+  assert.equal(patches.has('reed'),false,'foreground band holds the full scene');
+  assert.equal(patches.has('river'),false,'setting band holds the full scene');
+  assert.equal(patches.get('hero')!.clipWindow!.start,0,'objects take the first slots');
+  assert.ok(patches.get('detail')!.clipWindow!.start>0);
 });

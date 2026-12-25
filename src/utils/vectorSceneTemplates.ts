@@ -256,6 +256,15 @@ export function kineticStatementElements(text: string, box: ElBox, idPrefix: str
   const scale = box.width / 100;
   const charW = fontSize * 0.66;
   let order = 0;
+  // Distinct layer identity (owner architecture verdict: every
+  // layer separately selectable/editable): every grapheme arrived
+  // labelled 'Explainer / kinetic letter', so the Layers panel
+  // showed a stack of identical rows and an edit/delete/agent
+  // command could not say which letter it meant. The first letter
+  // keeps its exact label (manual-edit matching is exact-label
+  // first); later letters are named by their own grapheme, with
+  // an ordinal when the same grapheme repeats.
+  const seenLetterLabels = new Set<string>();
   lines.forEach((lineText, lineIndex) => {
     const clusters = graphemes(lineText);
     const lineWidth = clusters.reduce((n, c) => n + (c === ' ' ? charW * 0.55 : charW), 0);
@@ -264,8 +273,13 @@ export function kineticStatementElements(text: string, box: ElBox, idPrefix: str
     for (const cluster of clusters) {
       const w = cluster === ' ' ? charW * 0.55 : charW;
       if (cluster !== ' ') {
+        let letterLabel = seenLetterLabels.size === 0
+          ? 'Explainer / kinetic letter'
+          : `Explainer / kinetic letter "${cluster}"`;
+        if (seenLetterLabels.has(letterLabel)) letterLabel = `${letterLabel} (${order + 1})`;
+        seenLetterLabels.add(letterLabel);
         elements.push(element({
-          id: `${idPrefix}-kinetic-${order}`, type: 'heading', label: 'Explainer / kinetic letter',
+          id: `${idPrefix}-kinetic-${order}`, type: 'heading', label: letterLabel,
           text: cluster,
           x: box.x + (cursor / 1000) * box.width, y: box.y + (y / 1000) * box.height,
           width: (w / 1000) * box.width + 2, height: (fontSize * 1.3 / 1000) * box.height,

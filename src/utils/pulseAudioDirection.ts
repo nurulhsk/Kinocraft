@@ -1,4 +1,4 @@
-import {requestsPulseSilence} from './pulseSilence';
+import {captionIsAbsentOrNonEvent, requestsPulseSilence} from './pulseSilence';
 import type { Scene, CanvasElement } from '../types/studio';
 import { autoScoreSceneFoley, createDefaultLayerSoundFx, sceneFoleyReservations, type FoleyReservation } from './kinetiFoley';
 import { detectSfxEvents, exitSfx, movementSfx, spokenWordTime, transitionSfx, type SfxEvent } from './pulseSfxDirection';
@@ -14,6 +14,11 @@ export function pulseFoleyBudget(scene: Pick<Scene,'caption'|'duration'>, previo
  const text=scene.caption.trim();
  if (!Number.isFinite(scene.duration)||scene.duration<=0||!text) return 0;
  if (requestsPulseSilence(text)) return 0;
+ // Absent/non-event line ("the ferry failed to arrive"): a
+ // movement sound would enact the event the line says did not
+ // happen. Existing/her cues survive untouched (directPulseAudio
+ // returns the scene as-is); no new cue is directed here.
+ if (captionIsAbsentOrNonEvent(text)) return 0;
  if (/\b(?:in silence|a moment of silence|silent tribute|mourning|grief|quiet reflection)\b/i.test(text)) return 0;
  const action=scene.duration>=4 && /\b(?:impact|collision|explosion|machinery|assembly|rapid movement)\b/i.test(text) && !/\b(?:no|not|never|without|might|could)\b|\?/i.test(text) ? 2 : 1;
  // Narrated events are the story asking for sound (Alisha

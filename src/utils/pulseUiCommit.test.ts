@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { handDeleteScene, preserveManualEdits } from './pulseUiCommit';
+import { layerToAsset } from './assetVault';
+import { placeLibraryLayer } from './manualEdit';
 import type { Scene, CanvasElement } from '../types/studio';
 
 const el = (id: string, label: string, extra: Partial<CanvasElement> = {}): CanvasElement => ({
@@ -764,4 +766,779 @@ test('owner verdict: returned line keeps caption origin and her order into the n
   assert.ok(boat3);
   assert.equal(boat3.backgroundColor, '#224422');
   assert.equal(boat3.elements[0].x, 70);
+});
+
+test('owner verdict: split line second half keeps its own caption and timing, her style carries', () => {
+  // She edited one line's caption, title, duration and highlights;
+  // re-transcription splits that line in two. Her style choices
+  // (background, transition) carry to both halves, but stamping
+  // her full edited caption and hand-set duration onto the second
+  // half put the wrong words over its voice and doubled the line's
+  // length. Identity/timing stay with the first half.
+  const split = preserveManualEdits(
+    [scene('o', 'Boat at dawn', [
+      el('s', 'Her sticker', { type: 'image', zIndex: 12, manualEdit: true, manualAdded: true }),
+    ], { manualCaptionOrigin: 'the boat crossed the wide river past the lighthouse at dawn',
+      manualFields: ['caption', 'title', 'duration', 'backgroundColor', 'captionHighlightedWords'],
+      title: 'Her title', duration: 8, backgroundColor: '#224422', captionHighlightedWords: [0, 2],
+      transition: 'slide', transitionSource: 'manual' })],
+    [scene('n1', 'The boat crossed the wide river', [], { backgroundColor: '#999999', duration: 2.1 }),
+     scene('n2', 'past the lighthouse at dawn', [], { backgroundColor: '#888888', duration: 1.9 })]);
+  assert.equal(split[0].caption, 'Boat at dawn'); // her words, first half
+  assert.equal(split[0].duration, 8);
+  assert.equal(split[1].caption, 'past the lighthouse at dawn'); // its own spoken words
+  assert.equal(split[1].duration, 1.9); // not doubled
+  assert.deepEqual(split[1].captionHighlightedWords, undefined);
+  assert.equal(split[1].backgroundColor, '#224422'); // style still hers
+  assert.equal(split[1].transition, 'slide');
+  assert.ok(!split[1].manualFields?.includes('caption')); // no re-stamp next build
+  assert.ok(!split[1].manualFields?.includes('duration'));
+  // Second regeneration: halves stay themselves, nothing drifts back.
+  const again = preserveManualEdits(split,
+    [scene('m1', 'The boat crossed the wide river', [], { duration: 2.1 }),
+     scene('m2', 'past the lighthouse at dawn', [], { duration: 1.9 })]);
+  assert.equal(again[0].caption, 'Boat at dawn');
+  assert.equal(again[1].caption, 'past the lighthouse at dawn');
+  assert.equal(again[1].duration, 1.9);
+});
+
+test('owner verdict: split line second half keeps her layer style, not a duplicated whole layer', () => {
+  // She dimmed and hid the boat and cleared its sound (field-level
+  // choices), moved the lighthouse whole, and added her own
+  // sticker; re-transcription splits the line in two. Scene style
+  // already carried to both halves, but the second half's boat
+  // came back full opacity, visible and sounding — her layer
+  // choices were dropped there. Field-level choices merge onto
+  // the second half's own regenerated boat; whole/added layers
+  // land only on the first half, never duplicated; absolute
+  // timing stays with the generated word timing.
+  const boat = (id: string, extra: Partial<CanvasElement> = {}) => el(id, 'Director subject visual: Boat', {
+    type: 'image', zIndex: 2, soundFx: { preset: 'pro-water-splash', enabled: true, volume: 0.4 } as CanvasElement['soundFx'], ...extra,
+  });
+  const split = preserveManualEdits(
+    [scene('o', 'the boat crossed the wide river past the lighthouse at dawn', [
+      boat('boat', { opacity: 0.5, hidden: true, soundFx: undefined, delay: 3.4,
+        clipWindow: { start: 3.4, end: 4 }, manualEdit: true,
+        manualFields: ['opacity', 'hidden', 'soundFx', 'delay', 'clipWindow'],
+        manualOrigin: 'image|Director subject visual: Boat' }),
+      el('moved', 'Director relation visual: Lighthouse', { type: 'image', x: 70, zIndex: 3, manualEdit: true }),
+      el('sticker', 'Her sticker', { type: 'image', zIndex: 12, manualEdit: true, manualAdded: true }),
+    ], { manualFields: ['backgroundColor'], backgroundColor: '#224422' })],
+    [scene('n1', 'The boat crossed the wide river', [boat('b1', { delay: 0.4 }),
+       el('l1', 'Director relation visual: Lighthouse', { type: 'image', zIndex: 3 })]),
+     scene('n2', 'past the lighthouse at dawn', [boat('b2', { x: 44, delay: 0.9 }),
+       el('l2', 'Director relation visual: Lighthouse', { type: 'image', zIndex: 3 })])]);
+  const secondBoat = split[1].elements.find(e => e.label.includes('Boat'))!;
+  assert.equal(secondBoat.opacity, 0.5); // her dimming carries
+  assert.equal(secondBoat.hidden, true); // her hide carries
+  assert.equal(secondBoat.soundFx, undefined); // cleared sound stays cleared
+  assert.equal(secondBoat.x, 44); // generated geometry refreshes
+  assert.equal(secondBoat.delay, 0.9); // generated word timing, not her old-line delay
+  assert.equal(secondBoat.clipWindow, undefined);
+  assert.ok(!secondBoat.manualFields?.includes('delay')); // no re-stamp next build
+  assert.equal(split[1].elements.filter(e => e.label.includes('Lighthouse')).length, 1);
+  assert.equal(split[1].elements.find(e => e.label.includes('Lighthouse'))!.x, 10); // whole move not duplicated
+  assert.ok(!split[1].elements.some(e => e.label === 'Her sticker')); // added layer not duplicated
+  assert.equal(split[0].elements.find(e => e.label.includes('Lighthouse'))!.x, 70);
+  assert.ok(split[0].elements.some(e => e.label === 'Her sticker'));
+  // Lines merge back: one boat with her choices, not a twin riding whole.
+  const back = preserveManualEdits(split,
+    [scene('m1', 'The boat crossed the wide river past the lighthouse at dawn', [boat('bm')])]);
+  const boats = back[0].elements.filter(e => e.label.includes('Boat'));
+  assert.equal(boats.length, 1);
+  assert.equal(boats[0].opacity, 0.5);
+  assert.equal(boats[0].hidden, true);
+  assert.equal(boats[0].soundFx, undefined);
+});
+
+test('owner verdict: merged lines keep the joined caption and timing, her line identity returns on split', () => {
+  // She edited both lines' captions/titles/durations; Whisper
+  // merges them into one scene. Stamping one donor's identity
+  // onto the joined scene put her first line's words over both
+  // lines' voice, erased the second line, and stretched the
+  // scene to a single-line duration. The merged scene keeps its
+  // generated joined caption/timing and her style; each line's
+  // identity rides as an orphan record and lands again when
+  // re-transcription splits the lines back apart.
+  const merged = preserveManualEdits(
+    [scene('o1', 'Boat at dawn', [], { manualCaptionOrigin: 'the boat crossed the wide river',
+       manualFields: ['caption', 'title', 'duration', 'backgroundColor', 'captionHighlightedWords'],
+       title: 'Her title', duration: 8, backgroundColor: '#224422', captionHighlightedWords: [0, 2] }),
+     scene('o2', 'Village shore', [], { manualCaptionOrigin: 'and reached the village shore',
+       manualFields: ['caption', 'duration'], duration: 6 }),
+     scene('o3', 'Closing line here', [])],
+    [scene('n1', 'The boat crossed the wide river and reached the village shore', [],
+       { backgroundColor: '#999999', duration: 4.2 }),
+     scene('n2', 'Closing line here', [])]);
+  assert.equal(merged[0].caption, 'The boat crossed the wide river and reached the village shore');
+  assert.equal(merged[0].duration, 4.2); // joined timing, not her single-line 8 or 6
+  assert.notEqual(merged[0].title, 'Her title');
+  assert.deepEqual(merged[0].captionHighlightedWords, undefined);
+  assert.equal(merged[0].backgroundColor, '#224422'); // style still hers
+  assert.ok(!merged[0].manualFields?.includes('caption')); // no re-stamp next build
+  assert.ok(!merged[0].manualFields?.includes('duration'));
+  assert.equal(merged[0].manualCaptionOrigin, undefined);
+  // Split back apart: each line's identity lands on its own scene.
+  const back = preserveManualEdits(merged,
+    [scene('m1', 'The boat crossed the wide river', [], { duration: 2.1 }),
+     scene('m2', 'and reached the village shore', [], { duration: 1.9 }),
+     scene('m3', 'Closing line here', [])]);
+  assert.equal(back[0].caption, 'Boat at dawn');
+  assert.equal(back[0].title, 'Her title');
+  assert.equal(back[0].duration, 8);
+  assert.deepEqual(back[0].captionHighlightedWords, [0, 2]);
+  assert.equal(back[0].manualCaptionOrigin, 'the boat crossed the wide river');
+  assert.equal(back[1].caption, 'Village shore');
+  assert.equal(back[1].duration, 6);
+  assert.equal(back[2].caption, 'Closing line here');
+});
+
+test('owner verdict: five lines merged keep every donor, split back restores each line style', () => {
+  // Donors were capped at three: the fourth/fifth line survived
+  // only as orphan identity, whose style repainted the merged
+  // scene with the last donor's background, and every line came
+  // back wearing that one colour when they split apart again.
+  const lines = ['the boat crossed the wide river', 'and reached the village shore',
+    'where children waited with lamps', 'while bells rang over the water',
+    'and gulls circled above the harbour'];
+  const merged = preserveManualEdits(
+    lines.map((c, i) => scene('o' + i, 'Her line ' + (i + 1), [], {
+      manualCaptionOrigin: c, manualFields: ['caption', 'duration', 'backgroundColor'],
+      duration: 5 + i, backgroundColor: '#10000' + i })),
+    [scene('n', lines.join(' '), [], { duration: 9, backgroundColor: '#999999' })]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].caption, lines.join(' ')); // joined words, not one line's edit
+  assert.equal(merged[0].duration, 9);
+  assert.equal(merged[0].backgroundColor, '#100000'); // first donor, not the last
+  // Still merged next build: no record repaints it.
+  const again = preserveManualEdits(merged,
+    [scene('n2', lines.join(' '), [], { duration: 9, backgroundColor: '#999999' })]);
+  assert.equal(again[0].backgroundColor, '#100000');
+  // Split back apart: each line's own identity and style return.
+  const back = preserveManualEdits(again,
+    lines.map((c, i) => scene('m' + i, c, [], { duration: 2 })));
+  back.forEach((s, i) => {
+    assert.equal(s.caption, 'Her line ' + (i + 1));
+    assert.equal(s.duration, 5 + i);
+    assert.equal(s.backgroundColor, '#10000' + i);
+  });
+});
+
+test('owner verdict: lost line returning merged keeps joined caption and timing, identity lands on split', () => {
+  // Her edited line vanishes (choices orphan-ride a neighbour),
+  // then returns merged with the next line. The orphan record
+  // used to stamp her single-line caption/title/duration onto
+  // the joined scene — her words over both lines' voice, the
+  // second line erased, duration stretched. Style lands on the
+  // merged scene; identity waits in the record and lands whole
+  // when the line returns as its own scene.
+  const vanished = preserveManualEdits(
+    [scene('o1', 'Boat at dawn', [], { manualCaptionOrigin: 'the boat crossed the wide river',
+       manualFields: ['caption', 'title', 'duration', 'backgroundColor', 'captionHighlightedWords'],
+       title: 'Her title', duration: 8, backgroundColor: '#224422', captionHighlightedWords: [0, 2],
+       manualOrder: 0 }),
+     scene('o2', 'Closing line here', [], { manualOrder: 1 })],
+    [scene('n2', 'Closing line here', [])]);
+  const merged = preserveManualEdits(vanished,
+    [scene('m1', 'The boat crossed the wide river and reached the village shore', [],
+       { backgroundColor: '#999999', duration: 4.2 }),
+     scene('m2', 'Closing line here', [])]);
+  assert.equal(merged[0].caption, 'The boat crossed the wide river and reached the village shore');
+  assert.equal(merged[0].duration, 4.2); // joined timing, not her single-line 8
+  assert.notEqual(merged[0].title, 'Her title');
+  assert.deepEqual(merged[0].captionHighlightedWords, undefined);
+  assert.equal(merged[0].backgroundColor, '#224422'); // style still lands
+  assert.ok(!merged[0].manualFields?.includes('caption')); // no re-stamp next build
+  assert.ok(!merged[0].manualFields?.includes('duration'));
+  assert.equal(merged[0].manualCaptionOrigin, undefined); // not the half-line
+  // Split back apart: her identity lands on its own scene.
+  const back = preserveManualEdits(merged,
+    [scene('x1', 'The boat crossed the wide river', [], { duration: 2.1 }),
+     scene('x2', 'and reached the village shore', [], { duration: 1.9 }),
+     scene('x3', 'Closing line here', [])]);
+  const boat = back.find(s => s.caption === 'Boat at dawn')!;
+  assert.ok(boat);
+  assert.equal(boat.title, 'Her title');
+  assert.equal(boat.duration, 8);
+  assert.deepEqual(boat.captionHighlightedWords, [0, 2]);
+  assert.equal(boat.manualCaptionOrigin, 'the boat crossed the wide river');
+  assert.ok(back.some(s => s.caption === 'and reached the village shore' && s.duration === 1.9));
+});
+
+test('owner verdict: layer deleted in a lost duplicate occurrence does not delete it in the kept one', () => {
+  // Same line twice: she kept the boat in the first occurrence,
+  // deleted it in the second. Re-transcription drops one
+  // occurrence (neighbours identify the survivor as the first).
+  // The second occurrence's deletion became an orphan record and
+  // applied in the same build to the kept occurrence — deleting
+  // the boat she kept. The record must ride until the lost
+  // occurrence itself returns.
+  const boat = (id: string) => el(id, 'Director subject visual: Boat', { type: 'image' });
+  const current = [
+    scene('a0', 'the market opened early', []),
+    scene('a1', 'the boat crossed the river', [boat('boat1')]),
+    scene('a2', 'children waved from the bank', []),
+    scene('b1', 'the boat crossed the river', [],
+      { manualDeleted: ['image|Director subject visual: Boat'] }),
+    scene('b2', 'night fell over the village', []),
+  ];
+  const generated = [
+    scene('n0', 'the market opened early', []),
+    scene('n1', 'the boat crossed the river', [boat('nboat')]),
+    scene('n2', 'children waved from the bank', []),
+    scene('n3', 'night fell over the village', []),
+  ];
+  const merged = preserveManualEdits(current, generated);
+  const kept = merged.find(s => s.caption === 'the boat crossed the river')!;
+  assert.ok(kept.elements.some(e => e.label === 'Director subject visual: Boat')); // hers kept
+  assert.equal(kept.manualDeleted, undefined); // deletion not stamped here
+  assert.ok(merged.some(s => s.manualOrphanDeleted?.some(r => r.caption === 'the boat crossed the river')));
+  // The lost occurrence returns as its own scene (no kept
+  // duplicate in the way): the deletion lands there.
+  const returned = preserveManualEdits(
+    [scene('c0', 'the market opened early', [],
+       { manualOrphanDeleted: [{ caption: 'the boat crossed the river',
+          keys: ['image|Director subject visual: Boat'] }] })],
+    [scene('m0', 'the market opened early', []),
+     scene('m1', 'the boat crossed the river', [boat('mboat')])]);
+  assert.ok(!returned[1].elements.some(e => e.label === 'Director subject visual: Boat'));
+  assert.deepEqual(returned[1].manualDeleted, ['image|Director subject visual: Boat']);
+});
+
+test('owner verdict: second same-label object survives its line vanishing and returning', () => {
+  // Direct regeneration already consumed the SECOND of two
+  // same-label boats when she moved/deleted it. The orphan path
+  // did not: when her line vanished for one build and returned,
+  // her moved second boat replaced the first she kept (duplicating
+  // the second), her opacity tweak landed on the first, and her
+  // deletion of the second deleted the kept first instead.
+  const line = 'the boat crossed the river past the lighthouse';
+  const market = 'the market opened at dawn today';
+  const boat = (id: string, zIndex: number, extra: Partial<CanvasElement> = {}) =>
+    el(id, 'Director subject visual: Boat', { type: 'image', zIndex, ...extra });
+  const vanish = (current: Scene[]) =>
+    preserveManualEdits(current, [scene('n2', market, [])]);
+  const returned = (afterVanish: Scene[], label = 'Boat') => preserveManualEdits(afterVanish, [
+    scene('m1', line, [
+      el('g1', `Director subject visual: ${label}`, { type: 'image', zIndex: 10, x: 20 }),
+      el('g2', `Director subject visual: ${label}`, { type: 'image', zIndex: 11, x: 30 }),
+    ]),
+    scene('m2', market, []),
+  ])[0];
+  // Moved second boat: kept first stays, hers lands second —
+  // also when regeneration relabels both boats Ferry.
+  const movedCurrent = [
+    scene('o1', line, [boat('a', 10, { x: 20 }),
+      boat('b', 11, { x: 77, manualEdit: true, manualOrigin: 'image|Director subject visual: Boat' })]),
+    scene('o2', market, []),
+  ];
+  assert.deepEqual(returned(vanish(movedCurrent)).elements.map(e => [e.zIndex, e.x]),
+    [[10, 20], [11, 77]]);
+  assert.deepEqual(returned(vanish(movedCurrent), 'Ferry').elements.map(e => [e.label, e.zIndex, e.x]),
+    [['Director subject visual: Ferry', 10, 20], ['Director subject visual: Boat', 11, 77]]);
+  // Field-level opacity on the second boat refreshes underneath
+  // on the second, never restyles the first.
+  const restyledCurrent = [
+    scene('o1', line, [boat('a', 10, { x: 20 }),
+      boat('b', 11, { opacity: 0.4, manualEdit: true, manualFields: ['opacity'],
+        manualOrigin: 'image|Director subject visual: Boat' })]),
+    scene('o2', market, []),
+  ];
+  assert.deepEqual(returned(vanish(restyledCurrent)).elements.map(e => [e.zIndex, e.x, e.opacity]),
+    [[10, 20, 1], [11, 30, 0.4]]);
+  // Deleted second boat, kept first: only the first returns —
+  // also under a Ferry relabel.
+  const deletedCurrent = [
+    scene('o1', line, [boat('a', 10, { x: 20 })],
+      { manualDeleted: ['image|Director subject visual: Boat'] }),
+    scene('o2', market, []),
+  ];
+  assert.deepEqual(returned(vanish(deletedCurrent)).elements.map(e => [e.zIndex, e.x]),
+    [[10, 20]]);
+  assert.deepEqual(returned(vanish(deletedCurrent), 'Ferry').elements.map(e => [e.label, e.zIndex]),
+    [['Director subject visual: Ferry', 10]]);
+});
+
+test('owner verdict: line split into three pieces keeps her choices in every piece', () => {
+  // A longer line split into three generated scenes matched
+  // nothing at all — no piece alone was similar enough — so her
+  // background, transition, layer deletion and dimmed/hidden
+  // boat all vanished; when the first two pieces did match, the
+  // third (adjacent only to a secondary) lost them and the
+  // deleted overlay walked back in there. A contiguous run of
+  // pieces covering her line is one split, however many pieces,
+  // including a two-word final piece. Her sticker stays with
+  // the first piece, and a neighbouring subset line is not
+  // swallowed once her line is covered.
+  const boat = (id: string, extra: Partial<CanvasElement> = {}) =>
+    el(id, 'Director subject visual: Boat', { type: 'image', zIndex: 2, ...extra });
+  const overlay = (id: string) =>
+    el(id, 'Director grade overlay', { type: 'image', zIndex: 4 });
+  const split = preserveManualEdits(
+    [scene('o', 'the boat crossed the wide river past the lighthouse toward the village shore at dawn', [
+       boat('boat', { opacity: 0.5, hidden: true, manualEdit: true,
+         manualFields: ['opacity', 'hidden'],
+         manualOrigin: 'image|Director subject visual: Boat' }),
+       el('sticker', 'Her sticker', { type: 'image', zIndex: 12, manualEdit: true, manualAdded: true }),
+     ], { manualDeleted: ['image|Director grade overlay'],
+       manualFields: ['backgroundColor'], backgroundColor: '#224422',
+       transition: 'slide', transitionSource: 'manual', manualOrder: 3 }),
+     scene('z', 'closing line here now', [], { manualOrder: 4 })],
+    [scene('n1', 'the boat crossed the wide river past', [boat('b1'), overlay('g1')], { backgroundColor: '#999999' }),
+     scene('n2', 'the lighthouse toward the village shore', [boat('b2'), overlay('g2')], { backgroundColor: '#888888' }),
+     scene('n3', 'at dawn', [boat('b3'), overlay('g3')], { backgroundColor: '#777777' }),
+     scene('n4', 'the boat crossed the river', [boat('b4')], { backgroundColor: '#666666' }),
+     scene('nz', 'closing line here now', [])]);
+  for (const piece of split.slice(0, 3)) {
+    assert.equal(piece.backgroundColor, '#224422'); // her colour, every piece
+    assert.equal(piece.transition, 'slide');
+    assert.ok(!piece.elements.some(e => e.label === 'Director grade overlay')); // deletion honoured
+    const pieceBoat = piece.elements.find(e => e.label.includes('Boat'))!;
+    assert.equal(pieceBoat.opacity, 0.5); // her dimming carries
+    assert.equal(pieceBoat.hidden, true); // her hide carries
+  }
+  assert.deepEqual(split.slice(0, 3).map(s => s.manualOrder), [3, 3.001, 3.002]);
+  assert.ok(split[0].elements.some(e => e.label === 'Her sticker'));
+  assert.ok(!split[1].elements.some(e => e.label === 'Her sticker')); // not duplicated
+  assert.ok(!split[2].elements.some(e => e.label === 'Her sticker'));
+  // Neighbouring subset line keeps its own generated scene.
+  assert.equal(split[3].backgroundColor, '#666666');
+  assert.equal(split[3].transition, 'cut');
+  assert.equal(split[3].elements[0].opacity, 1);
+  // Pieces merge back into her line: one boat with her choices,
+  // no twin riding whole, deleted overlay stays deleted.
+  const back = preserveManualEdits(split,
+    [scene('m1', 'the boat crossed the wide river past the lighthouse toward the village shore at dawn',
+       [boat('bm'), overlay('gm')]),
+     scene('m4', 'the boat crossed the river', [boat('b4m')]),
+     scene('mz', 'closing line here now', [])]);
+  const joined = back.find(s => s.caption.includes('lighthouse toward'))!;
+  const boats = joined.elements.filter(e => e.label.includes('Boat'));
+  assert.equal(boats.length, 1);
+  assert.equal(boats[0].opacity, 0.5);
+  assert.equal(boats[0].hidden, true);
+  assert.ok(!joined.elements.some(e => e.label === 'Director grade overlay'));
+  assert.equal(joined.backgroundColor, '#224422');
+});
+
+test('owner verdict: lost line returning split keeps her choices in every piece', () => {
+  // Her line vanished for one build, so her choices rode a
+  // neighbour as orphan records. When the line returned split
+  // into three pieces, only the first piece got her background,
+  // transition, dimmed/hidden boat and layer deletion — the
+  // other pieces reset, the deleted overlay walked back in
+  // there, and with no order key sorting scattered them ahead
+  // of the first piece. A covering run of pieces is one split
+  // return: identity/whole layers on the first piece, style,
+  // transition, deletion and layer style on every piece, each
+  // with its own order key. A neighbouring subset line is not
+  // swallowed once her line is covered.
+  const line = 'the boat crossed the wide river past the lighthouse toward the village shore at dawn';
+  const boat = (id: string, extra: Partial<CanvasElement> = {}) =>
+    el(id, 'Director subject visual: Boat', { type: 'image', zIndex: 2, ...extra });
+  const overlay = (id: string) =>
+    el(id, 'Director grade overlay', { type: 'image', zIndex: 4 });
+  const vanished = preserveManualEdits(
+    [scene('o', line, [
+       boat('boat', { opacity: 0.5, hidden: true, manualEdit: true,
+         manualFields: ['opacity', 'hidden'],
+         manualOrigin: 'image|Director subject visual: Boat' }),
+       el('moved', 'Director subject visual: Lighthouse', { type: 'image', zIndex: 6, x: 77,
+         manualEdit: true, manualOrigin: 'image|Director subject visual: Lighthouse' }),
+     ], { manualDeleted: ['image|Director grade overlay'],
+       manualFields: ['backgroundColor', 'caption', 'duration'],
+       backgroundColor: '#224422', caption: 'Her edited caption',
+       manualCaptionOrigin: line, duration: 8,
+       transition: 'slide', transitionSource: 'manual', manualOrder: 3 }),
+     scene('z', 'closing line here now', [], { manualOrder: 4 })],
+    [scene('nz', 'closing line here now', [])]);
+  const back = preserveManualEdits(vanished,
+    [scene('n1', 'the boat crossed the wide river past', [boat('b1'), overlay('g1')], { backgroundColor: '#999999' }),
+     scene('n2', 'the lighthouse toward the village shore', [boat('b2'), overlay('g2')], { backgroundColor: '#888888' }),
+     scene('n3', 'at dawn', [boat('b3'), overlay('g3')], { backgroundColor: '#777777' }),
+     scene('n4', 'the boat crossed the river', [boat('b4')], { backgroundColor: '#666666' }),
+     scene('nz2', 'closing line here now', [])]);
+  const pieces = back.slice(0, 3);
+  assert.deepEqual(pieces.map(s => s.manualOrder), [3, 3.001, 3.002]); // in order, not scattered
+  for (const piece of pieces) {
+    assert.equal(piece.backgroundColor, '#224422'); // her colour, every piece
+    assert.equal(piece.transition, 'slide');
+    assert.ok(!piece.elements.some(e => e.label === 'Director grade overlay')); // deletion honoured
+    const pieceBoat = piece.elements.find(e => e.label.includes('Boat'))!;
+    assert.equal(pieceBoat.opacity, 0.5); // her dimming carries
+    assert.equal(pieceBoat.hidden, true); // her hide carries
+  }
+  // Identity stays with the first piece only.
+  assert.equal(pieces[0].caption, 'Her edited caption');
+  assert.equal(pieces[0].duration, 8);
+  assert.equal(pieces[1].caption, 'the lighthouse toward the village shore');
+  assert.equal(pieces[1].duration, 2);
+  // Whole moved layer lands once, not duplicated per piece.
+  assert.equal(back.flatMap(s => s.elements).filter(e => e.x === 77).length, 1);
+  assert.ok(pieces[0].elements.some(e => e.x === 77));
+  // Neighbouring subset line keeps its own generated scene.
+  const neighbour = back.find(s => s.caption === 'the boat crossed the river')!;
+  assert.equal(neighbour.backgroundColor, '#666666');
+  assert.equal(neighbour.transition, 'cut');
+  assert.equal(neighbour.elements[0].opacity, 1);
+  // Pieces merge back into her line: one boat with her choices,
+  // deleted overlay stays deleted, her colour survives.
+  const joined = preserveManualEdits(back,
+    [scene('m1', line, [boat('bm'), overlay('gm')]),
+     scene('m4', 'the boat crossed the river', [boat('b4m')]),
+     scene('mz', 'closing line here now', [])])
+    .find(s => s.caption.includes('lighthouse toward'))!;
+  const boats = joined.elements.filter(e => e.label.includes('Boat'));
+  assert.equal(boats.length, 1);
+  assert.equal(boats[0].opacity, 0.5);
+  assert.equal(boats[0].hidden, true);
+  assert.ok(!joined.elements.some(e => e.label === 'Director grade overlay'));
+  assert.equal(joined.backgroundColor, '#224422');
+});
+
+test('owner verdict: deleted scene returning split stays deleted, merged with a kept line keeps that line', () => {
+  // She deleted the boat line and kept the market line, with her
+  // own background and duration on it. Re-transcription then
+  // reshaped the deleted line two ways, and per-scene tombstone
+  // filtering failed both: split into pieces, the first piece
+  // consumed the tombstone and the last piece walked back in;
+  // merged with the kept line, the whole merged scene was
+  // similar enough to the tombstone to be filtered, taking the
+  // kept line with it.
+  const deletedLine = 'the boat crossed the wide river at dawn';
+  const keptLine = 'the market opened early';
+  const current = handDeleteScene([
+    scene('o1', deletedLine, [el('a', 'Director subject visual: Boat', { type: 'image' })]),
+    scene('o2', keptLine, [el('b', 'Director subject visual: Market', { type: 'image' })],
+      { manualFields: ['backgroundColor', 'duration'], backgroundColor: '#224422', duration: 6 }),
+  ], 0);
+  // Split return: every piece is the deleted scene, none survives.
+  const split = preserveManualEdits(current, [
+    scene('n1', 'the boat crossed the wide', []),
+    scene('n2', 'river at dawn', []),
+    scene('n3', keptLine, []),
+  ]);
+  assert.deepEqual(split.map(s => s.caption), [keptLine]);
+  assert.ok(split[0].manualDeletedScenes?.includes(deletedLine)); // still remembered
+  // Kept fragment scenes that merely share the deleted line's
+  // words are hers, not pieces of the deleted scene.
+  const keptFragments = preserveManualEdits(
+    [scene('k1', 'the boat crossed', []),
+     scene('k2', 'river at dawn', [], { manualDeletedScenes: [deletedLine] })],
+    [scene('g1', 'the boat crossed', []),
+     scene('g2', 'river at dawn', [])]);
+  assert.equal(keptFragments.length, 2);
+  // Merged return: the joined scene survives with her kept
+  // line's style, but not its identity — the joined caption and
+  // generated timing stay, and the tombstone rides on.
+  const merged = preserveManualEdits(current, [
+    scene('m1', `${deletedLine} ${keptLine}`,
+      [el('x', 'Director subject visual: Market', { type: 'image' })],
+      { backgroundColor: '#999999', duration: 4 }),
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].caption, `${deletedLine} ${keptLine}`);
+  assert.equal(merged[0].duration, 4); // not her single-line duration
+  assert.equal(merged[0].backgroundColor, '#224422'); // her kept style lands
+  assert.ok(merged[0].manualDeletedScenes?.includes(deletedLine));
+  // Split back apart: the deleted line is filtered again and
+  // her kept line returns whole, identity included.
+  const back = preserveManualEdits(merged, [
+    scene('s1', deletedLine, []),
+    scene('s2', keptLine, [el('y', 'Director subject visual: Market', { type: 'image' })],
+      { backgroundColor: '#888888', duration: 2 }),
+  ]);
+  assert.deepEqual(back.map(s => s.caption), [keptLine]);
+  assert.equal(back[0].backgroundColor, '#224422');
+  assert.equal(back[0].duration, 6);
+});
+
+test('owner verdict: rescued added layer goes home when its lost line returns', () => {
+  const boat = 'the boat crossed the wide river at dawn';
+  const market = 'the market opened beside the old ferry ghat';
+  const kids = 'children carried baskets home through the lane';
+  const sticker = () => el('st', 'Her sticker',
+    { type: 'image', manualEdit: true, manualAdded: true, zIndex: 5 });
+  const current = [
+    scene('o1', boat, [el('a', 'Director subject visual: Boat'), sticker()]),
+    scene('o2', market, [el('b', 'Director subject visual: Market')]),
+    scene('o3', kids, [el('c', 'Director subject visual: Children')]),
+  ];
+  // Boat line vanishes: her sticker is rescued onto the market
+  // scene, stamped with the line it came from.
+  const vanished = preserveManualEdits(current, [
+    scene('n2', market, [el('nb', 'Director subject visual: Market')]),
+    scene('n3', kids, [el('nc', 'Director subject visual: Children')]),
+  ]);
+  const parked = vanished[0].elements.find(e => e.label === 'Her sticker')!;
+  assert.ok(parked);
+  assert.equal(parked.manualRescuedFrom, boat);
+  // Line still gone: sticker stays parked, stamp kept.
+  const stillGone = preserveManualEdits(vanished, [
+    scene('s2', market, [el('sb', 'Director subject visual: Market')]),
+    scene('s3', kids, [el('sc', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(stillGone[0].elements.some(e => e.label === 'Her sticker'
+    && e.manualRescuedFrom === boat));
+  // Exact return: sticker goes home, market scene loses it, and
+  // the rescue stamp clears.
+  const back = preserveManualEdits(vanished, [
+    scene('m1', boat, [el('ma', 'Director subject visual: Boat')]),
+    scene('m2', market, [el('mb', 'Director subject visual: Market')]),
+    scene('m3', kids, [el('mc', 'Director subject visual: Children')]),
+  ]);
+  const home = back[0].elements.find(e => e.label === 'Her sticker')!;
+  assert.ok(home);
+  assert.equal(home.manualRescuedFrom, undefined);
+  assert.ok(!back[1].elements.some(e => e.label === 'Her sticker'));
+  // Split return: sticker lands on the first piece only.
+  const split = preserveManualEdits(vanished, [
+    scene('p1', 'the boat crossed the wide', [el('pa', 'Director subject visual: Boat')]),
+    scene('p2', 'river at dawn', [el('pb', 'Director subject visual: River')]),
+    scene('p3', market, [el('pc', 'Director subject visual: Market')]),
+    scene('p4', kids, [el('pd', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(split[0].elements.some(e => e.label === 'Her sticker'));
+  assert.ok(!split[1].elements.some(e => e.label === 'Her sticker'));
+  assert.ok(!split[2].elements.some(e => e.label === 'Her sticker'));
+  // Merged return keeps the stamp, so splitting back apart still
+  // sends the sticker to the boat line, not the market line.
+  const merged = preserveManualEdits(vanished, [
+    scene('q1', `${boat} ${market}`, [el('qa', 'Director subject visual: Boat')]),
+    scene('q3', kids, [el('qc', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(merged[0].elements.some(e => e.label === 'Her sticker'
+    && e.manualRescuedFrom === boat));
+  const apart = preserveManualEdits(merged, [
+    scene('r1', boat, [el('ra', 'Director subject visual: Boat')]),
+    scene('r2', market, [el('rb', 'Director subject visual: Market')]),
+    scene('r3', kids, [el('rc', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(apart[0].elements.some(e => e.label === 'Her sticker'
+    && !e.manualRescuedFrom));
+  assert.ok(!apart[1].elements.some(e => e.label === 'Her sticker'));
+  // Carrier scene vanishes too: the sticker re-parks with its
+  // first home remembered, then still goes home on return.
+  const carrierGone = preserveManualEdits(vanished, [
+    scene('t3', kids, [el('tc', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(carrierGone[0].elements.some(e => e.label === 'Her sticker'
+    && e.manualRescuedFrom === boat));
+  const homeAtLast = preserveManualEdits(carrierGone, [
+    scene('u1', boat, [el('ua', 'Director subject visual: Boat')]),
+    scene('u3', kids, [el('uc', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(homeAtLast[0].elements.some(e => e.label === 'Her sticker'));
+  assert.ok(!homeAtLast[1].elements.some(e => e.label === 'Her sticker'));
+});
+
+test('owner verdict: hand-deleting a rescued layer carrier re-parks it, own layers go with the scene', () => {
+  const boat = 'the boat crossed the wide river at dawn';
+  const market = 'the market opened beside the old ferry ghat';
+  const kids = 'children carried baskets home through the lane';
+  const lanes = 'lanterns lit the narrow lane behind the school';
+  // Her boat sticker is parked on the market scene (boat line
+  // vanished in an earlier build); the market scene also carries
+  // a sticker that is its own. She deletes the market scene by
+  // hand: the boat sticker belongs to another line and must
+  // re-park on a neighbour, the market sticker goes with its
+  // scene, and the market tombstone still lands.
+  const current = [
+    scene('o0', lanes, [el('l', 'Director subject visual: Lantern')]),
+    scene('o2', market, [
+      el('b', 'Director subject visual: Market'),
+      el('st', 'Her sticker', { type: 'image', manualEdit: true, manualAdded: true, zIndex: 5, manualRescuedFrom: boat }),
+      el('own', 'Market sticker', { type: 'image', manualEdit: true, manualAdded: true, zIndex: 6 }),
+    ]),
+    scene('o3', kids, [el('c', 'Director subject visual: Children')]),
+  ];
+  const afterDelete = handDeleteScene(current, 1);
+  assert.deepEqual(afterDelete.map(s => s.caption), [lanes, kids]);
+  // Nearest generated neighbour (previous first, as in the
+  // build-time rescue) carries it, stamp intact.
+  const parked = afterDelete[0].elements.find(e => e.label === 'Her sticker')!;
+  assert.ok(parked);
+  assert.equal(parked.manualRescuedFrom, boat);
+  assert.ok(!afterDelete.some(s => s.elements.some(e => e.label === 'Market sticker')));
+  assert.ok(afterDelete[0].manualDeletedScenes?.includes(market));
+  // Boat line returns in a later build: the sticker still goes
+  // home and the carrier loses it; the deleted market scene
+  // stays deleted.
+  const back = preserveManualEdits(afterDelete, [
+    scene('m0', lanes, [el('ml', 'Director subject visual: Lantern')]),
+    scene('m1', boat, [el('ma', 'Director subject visual: Boat')]),
+    scene('m2', market, [el('mb', 'Director subject visual: Market')]),
+    scene('m3', kids, [el('mc', 'Director subject visual: Children')]),
+  ]);
+  assert.deepEqual(back.map(s => s.caption), [lanes, boat, kids]);
+  const home = back[1].elements.find(e => e.label === 'Her sticker')!;
+  assert.ok(home);
+  assert.equal(home.manualRescuedFrom, undefined);
+  assert.ok(!back[0].elements.some(e => e.label === 'Her sticker'));
+  // A hand-added carrier re-parks onto a generated neighbour
+  // too, never stranding the layer where the goes-home loop
+  // cannot see it; with only hand scenes left it still survives
+  // on the nearest one rather than vanishing.
+  const handCarrier = handDeleteScene([
+    scene('dup', market, [
+      el('st2', 'Her sticker', { type: 'image', manualEdit: true, manualAdded: true, zIndex: 5, manualRescuedFrom: boat }),
+    ], { manualAdded: true }),
+    scene('mine', 'my own scene', [], { manualAdded: true }),
+    scene('o3', kids, []),
+  ], 0);
+  assert.ok(handCarrier[1].elements.some(e => e.label === 'Her sticker'
+    && e.manualRescuedFrom === boat));
+  assert.ok(!handCarrier[0].elements.some(e => e.label === 'Her sticker'));
+  const onlyHand = handDeleteScene([
+    scene('o2', market, [
+      el('st3', 'Her sticker', { type: 'image', manualEdit: true, manualAdded: true, zIndex: 5, manualRescuedFrom: boat }),
+    ]),
+    scene('mine', 'my own scene', [], { manualAdded: true }),
+  ], 0);
+  assert.ok(onlyHand[0].elements.some(e => e.label === 'Her sticker'));
+});
+
+test('owner verdict: rescued layer stranded on her own scene goes home when its line returns', () => {
+  const boat = 'the boat crossed the wide river at dawn';
+  const market = 'the market opened beside the old ferry ghat';
+  const kids = 'children carried baskets home through the lane';
+  const sticker = (id = 'st') => el(id, 'Her sticker',
+    { type: 'image', manualEdit: true, manualAdded: true, zIndex: 5, manualRescuedFrom: boat });
+  // She hand-deleted the market carrier when only her own scene
+  // remained, so the boat sticker re-parked on her scene. The
+  // goes-home loop only scanned generated scenes: when the boat
+  // line returned, the sticker stayed in her scene and the boat
+  // scene came back without it (probe).
+  const stranded = handDeleteScene([
+    scene('o2', market, [sticker()]),
+    scene('mine', 'my own scene', [], { manualAdded: true }),
+  ], 0);
+  assert.ok(stranded[0].elements.some(e => e.label === 'Her sticker'));
+  // Line still gone: it stays parked on her scene, stamp kept —
+  // not moved to a generated neighbour she did not put it in.
+  const stillGone = preserveManualEdits(stranded, [
+    scene('s3', kids, [el('sc', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(stillGone.find(s => s.caption === 'my own scene')!
+    .elements.some(e => e.label === 'Her sticker' && e.manualRescuedFrom === boat));
+  assert.ok(!stillGone.find(s => s.caption === kids)!
+    .elements.some(e => e.label === 'Her sticker'));
+  // Boat line returns: sticker goes home, stamp clears, and her
+  // scene no longer carries a second copy.
+  const back = preserveManualEdits(stranded, [
+    scene('m1', boat, [el('ma', 'Director subject visual: Boat')]),
+    scene('m3', kids, [el('mc', 'Director subject visual: Children')]),
+  ]);
+  const home = back.find(s => s.caption === boat)!
+    .elements.find(e => e.label === 'Her sticker')!;
+  assert.ok(home);
+  assert.equal(home.manualRescuedFrom, undefined);
+  assert.ok(!back.find(s => s.caption === 'my own scene')!
+    .elements.some(e => e.label === 'Her sticker'));
+  // Split return from her scene lands on the first piece too.
+  const split = preserveManualEdits(stranded, [
+    scene('p1', 'the boat crossed the wide', [el('pa', 'Director subject visual: Boat')]),
+    scene('p2', 'river at dawn', [el('pb', 'Director subject visual: River')]),
+    scene('p3', kids, [el('pc', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(split.find(s => s.caption === 'the boat crossed the wide')!
+    .elements.some(e => e.label === 'Her sticker'));
+  assert.ok(!split.find(s => s.caption === 'river at dawn')!
+    .elements.some(e => e.label === 'Her sticker'));
+  assert.ok(!split.find(s => s.caption === 'my own scene')!
+    .elements.some(e => e.label === 'Her sticker'));
+  // A duplicate of the carrier is her scene whole: when the
+  // original sticker already went home from the generated
+  // carrier, the duplicate's copy stays in the duplicate.
+  // The real duplicate handler gives the copy a NEW element id
+  // (and used to copy the rescue stamp with it), so the copy
+  // travelled home too — duplicate empty, boat scene with the
+  // sticker twice (probe).
+  const duplicated = preserveManualEdits([
+    scene('o2', market, [sticker()]),
+    scene('dup', market, [sticker('st-copy')], { manualAdded: true, title: 'Market Copy' }),
+  ], [
+    scene('m1', boat, [el('ma', 'Director subject visual: Boat')]),
+    scene('m2', market, [el('mb', 'Director subject visual: Market')]),
+  ]);
+  assert.equal(duplicated.find(s => s.caption === boat)!
+    .elements.filter(e => e.label === 'Her sticker').length, 1);
+  const copy = duplicated.find(s => s.title === 'Market Copy')!
+    .elements.find(e => e.label === 'Her sticker')!;
+  assert.ok(copy);
+  assert.equal(copy.manualRescuedFrom, undefined);
+});
+
+test('owner verdict: duplicated rescued layer copy stays where she made it, distinct layers still go home', () => {
+  const boat = 'the boat crossed the wide river at dawn';
+  const market = 'the market opened beside the old ferry ghat';
+  const kids = 'children carried baskets home through the lane';
+  const sticker = (id: string, label = 'Her sticker') => el(id, label,
+    { type: 'image', manualEdit: true, manualAdded: true, zIndex: 5, manualRescuedFrom: boat });
+  // Two distinct layers from the same lost line — one parked on
+  // the generated carrier, one stranded on her own scene — both
+  // go home; the duplicate guard must not strand the second.
+  const distinct = preserveManualEdits([
+    scene('o2', market, [sticker('st')]),
+    scene('mine', 'my own scene', [sticker('rb', 'Her ribbon')], { manualAdded: true }),
+  ], [
+    scene('m1', boat, [el('ma', 'Director subject visual: Boat')]),
+    scene('m2', market, [el('mb', 'Director subject visual: Market')]),
+  ]);
+  const home = distinct.find(s => s.caption === boat)!;
+  assert.ok(home.elements.some(e => e.label === 'Her sticker'));
+  assert.ok(home.elements.some(e => e.label === 'Her ribbon'));
+  assert.ok(!distinct.find(s => s.caption === 'my own scene')!
+    .elements.some(e => e.label === 'Her ribbon'));
+  // Duplicate copy whose original carrier is gone is the sole
+  // survivor: it still goes home instead of stranding.
+  const sole = preserveManualEdits([
+    scene('dup', market, [sticker('st-copy')], { manualAdded: true, title: 'Market Copy' }),
+    scene('o3', kids, []),
+  ], [
+    scene('m1', boat, [el('ma', 'Director subject visual: Boat')]),
+    scene('m2', market, [el('mb', 'Director subject visual: Market')]),
+    scene('m3', kids, [el('mc', 'Director subject visual: Children')]),
+  ]);
+  assert.ok(sole.find(s => s.caption === boat)!
+    .elements.some(e => e.label === 'Her sticker' && !e.manualRescuedFrom));
+  assert.ok(!sole.find(s => s.title === 'Market Copy')!
+    .elements.some(e => e.label === 'Her sticker'));
+});
+
+test('owner verdict: vault copy of a rescued layer stays where she placed it, original still goes home', () => {
+  const boat = 'the boat crossed the river';
+  const market = 'the market opened at dawn';
+  const rescued = el('st', 'Her sticker', {
+    type: 'image', manualEdit: true, manualAdded: true,
+    manualRescuedFrom: boat, agentEdited: true,
+  });
+  // Saving to the vault strips provenance from the template...
+  const asset = layerToAsset(rescued, 'Sticker');
+  assert.ok(!('manualRescuedFrom' in asset.elementTemplate));
+  assert.ok(!('agentEdited' in asset.elementTemplate));
+  assert.ok(!('manualAdded' in asset.elementTemplate));
+  // ...and placing clears it too, so a vault asset saved before
+  // the strip (stamp still in its template) also stays put.
+  const oldTemplate = { ...asset.elementTemplate, manualRescuedFrom: boat, agentEdited: true };
+  const placed = placeLibraryLayer(oldTemplate, { id: 'vault-copy', x: 30, y: 30, zIndex: 5 });
+  assert.equal(placed.manualRescuedFrom, undefined);
+  assert.equal(placed.agentEdited, undefined);
+  assert.equal(placed.manualAdded, true);
+  // She places the vault copy in the market scene while the
+  // original rescued sticker is still parked there too. The boat
+  // line returns: the original goes home, her vault copy stays.
+  const merged = preserveManualEdits([
+    scene('o2', market, [rescued, placed]),
+    scene('o3', 'the harbour bell rang', []),
+  ], [
+    scene('n1', boat, [el('b1', 'Director headline')]),
+    scene('n2', market, [el('m1', 'Director headline')]),
+    scene('n3', 'the harbour bell rang', [el('h1', 'Director headline')]),
+  ]);
+  const home = merged.find(s => s.caption === boat)!;
+  assert.equal(home.elements.filter(e => e.label === 'Her sticker').length, 1);
+  const marketScene = merged.find(s => s.caption === market)!;
+  assert.equal(marketScene.elements.filter(e => e.label === 'Her sticker').length, 1);
+  assert.ok(marketScene.elements.some(e => e.id === 'vault-copy'));
 });

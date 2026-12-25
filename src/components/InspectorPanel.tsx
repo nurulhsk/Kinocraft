@@ -5,6 +5,7 @@ import { TypeMotionPanel } from './TypeMotionPanel';
 import { LayerFontControls } from './LayerFontControls';
 import { showsLayerFontControl } from '../utils/layerFonts';
 import { clipWindow, editClip } from '../utils/layerClips';
+import { panelOrder } from '../utils/layerOrder';
 import { AdvancedInspector } from './AdvancedInspector';
 import { normalizeTracks } from '../utils/motionComposer';
 import { normalizePhysics } from '../utils/physicsMotion';
@@ -19,8 +20,10 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
+  AlignEndHorizontal,
   AlignLeft,
   AlignRight,
+  AlignStartHorizontal,
   ArrowDown,
   ArrowUp,
   Captions,
@@ -40,6 +43,7 @@ import {
 import { ALL_LUCIDE_ICON_NAMES } from '../data/assetCatalog';
 import { BACKGROUND_PRESETS, COLOR_SWATCHES, GENERATED_MEDIA } from '../data/library';
 import type {
+  AspectRatio,
   CanvasElement,
   CaptionStyleConfig,
   CaptionTemplateId,
@@ -54,7 +58,7 @@ import {
   getCaptionFontCss,
 } from '../utils/captionEngine';
 import { FOLEY_PRESET_MAP, kinetiFoleyEngine } from '../utils/kinetiFoley';
-import { sampleEasingCurve } from '../utils/timeline';
+import { alignElementPosition, ANIM_DURATION_MAX, ANIM_DURATION_MIN, elementTransformPatch, EXIT_DURATION_MIN, FONT_SIZE_MAX, FONT_SIZE_MIN, LOOP_SPEED_MAX, LOOP_SPEED_MIN, rotateElementPatch, sampleEasingCurve, typedAnimDurationPatch, typedDelayPatch, typedExitDurationPatch, typedFontSizePatch, typedLoopSpeedPatch, typedOpacityPatch, typedRotationPatch, type ElementTransformField } from '../utils/timeline';
 import type { CanonicalTransitionType } from '../utils/transitions';
 import { LayerSoundFxPanel } from './LayerSoundFxPanel';
 import { LucideIconRenderer } from './ProceduralVisuals';
@@ -62,6 +66,7 @@ import { SceneTransitionGallery } from './SceneTransitionGallery';
 import { isTransparentObjectExportable, transparentObjectSvg } from '../utils/transparentObjectExport';
 
 interface InspectorPanelProps {
+  aspectRatio?: AspectRatio;
   scenes: Scene[];
   activeSceneIndex: number;
   scene: Scene;
@@ -400,7 +405,76 @@ const LayerRow = memo(function LayerRow({ layer, active, onSelectElement, onUpda
   );
 });
 
+/**
+ * Motion timing slider with an exact typed field beside it.
+ * Timing was slider-only and the sliders did not cover the
+ * values generation produces (0.18s entrances, 0.24-0.45x
+ * loops, spoken-word delays), so the thumb sat clamped and
+ * the first drag jumped the layer. The field shows the real
+ * value, Enter/blur commits through the same typed patch
+ * judgement, Escape restores, and an untouched blur never
+ * overwrites a generated value with its rounded display.
+ */
+function MotionTimingField({ id, label, unit, value, min, max, disabled, title, ariaLabel, onCommit }: {
+  id: string;
+  label: string;
+  unit: string;
+  value: number;
+  min: number;
+  max: number;
+  disabled: boolean;
+  title: string;
+  ariaLabel: string;
+  onCommit: (typed: number) => number | null;
+}) {
+  const shown = Number(value.toFixed(3));
+  return (
+    <div>
+      <div className="flex items-center justify-between text-xs mb-1">
+        <label htmlFor={id} className="text-[#9AA3B2]">{label}</label>
+        <span className="inline-flex items-center gap-0.5">
+          <input
+            key={`${id}-${value}`}
+            type="number"
+            step="0.01"
+            min={min}
+            max={max}
+            defaultValue={shown}
+            disabled={disabled}
+            title={title}
+            aria-label={ariaLabel}
+            onBlur={(e) => {
+              const typed = e.currentTarget.valueAsNumber;
+              if (typed === shown) { e.currentTarget.value = String(shown); return; }
+              const applied = onCommit(typed);
+              e.currentTarget.value = String(applied ?? shown);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+              if (e.key === 'Escape') { e.currentTarget.value = String(shown); e.currentTarget.blur(); }
+            }}
+            className="w-16 h-7 px-1.5 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs font-mono text-[#F4F6F8] tabular-nums text-right focus:outline-none focus:border-[#FF5722] disabled:opacity-50"
+          />
+          <span className="font-mono text-[#F4F6F8]">{unit}</span>
+        </span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={0.01}
+        disabled={disabled}
+        value={Math.max(min, Math.min(max, value))}
+        onChange={(e) => onCommit(Number(e.target.value))}
+        className="w-full accent-[#FF5722] cursor-pointer disabled:opacity-50"
+      />
+    </div>
+  );
+}
+
 function InspectorPanelImpl({
+  aspectRatio = '16:9',
   scenes,
   activeSceneIndex,
   scene,
@@ -443,7 +517,7 @@ function InspectorPanelImpl({
   }, [bridgeFocusTick]);
 
   const sortedLayers = useMemo(
-    () => [...scene.elements].sort((a, b) => b.zIndex - a.zIndex),
+    () => panelOrder(scene.elements),
     [scene.elements],
   );
   const sceneSfxCount = useMemo(
@@ -466,15 +540,10 @@ function InspectorPanelImpl({
     return ALL_LUCIDE_ICON_NAMES.filter((n) => n.toLowerCase().includes(q)).slice(0, 18);
   }, [iconQuery]);
 
-  const handleAlign = (mode: 'left' | 'center-h' | 'right' | 'center-v') => {
+  const handleAlign = (mode: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom') => {
     if (!selectedElement || selectedElement.locked) return;
-    if (mode === 'left') onUpdateElement(selectedElement.id, { x: 6 }, true);
-    if (mode === 'center-h')
-      onUpdateElement(selectedElement.id, { x: Math.round((100 - selectedElement.width) / 2) }, true);
-    if (mode === 'right')
-      onUpdateElement(selectedElement.id, { x: Math.max(0, Math.round(94 - selectedElement.width)) }, true);
-    if (mode === 'center-v')
-      onUpdateElement(selectedElement.id, { y: Math.round((100 - selectedElement.height) / 2) }, true);
+    const aspect = aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '1:1' ? 1 : aspectRatio === '4:5' ? 4 / 5 : 16 / 9;
+    onUpdateElement(selectedElement.id, alignElementPosition(selectedElement, mode, aspect), true);
   };
 
   return (
@@ -716,6 +785,7 @@ function InspectorPanelImpl({
                   </label>
                   <select
                     id="motion-entrance-select"
+                    disabled={Boolean(selectedElement.locked)}
                     value={selectedElement.animation}
                     onChange={(e) =>
                       onUpdateElement(
@@ -734,55 +804,43 @@ function InspectorPanelImpl({
                   </select>
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <label htmlFor="motion-duration" className="text-[#9AA3B2]">
-                      Entrance Duration
-                    </label>
-                    <span className="font-mono text-[#F4F6F8] tabular-nums">
-                      {(selectedElement.animDuration ?? 0.55).toFixed(2)}s
-                    </span>
-                  </div>
-                  <input
-                    id="motion-duration"
-                    type="range"
-                    min={0.2}
-                    max={2.0}
-                    step={0.05}
-                    value={selectedElement.animDuration ?? 0.55}
-                    onChange={(e) =>
-                      onUpdateElement(
-                        selectedElement.id,
-                        { animDuration: Number(e.target.value) },
-                        true
-                      )
-                    }
-                    className="w-full accent-[#FF5722] cursor-pointer"
-                  />
-                </div>
+                <MotionTimingField
+                  id="motion-duration"
+                  label="Entrance Duration"
+                  unit="s"
+                  value={selectedElement.animDuration ?? 0.55}
+                  min={ANIM_DURATION_MIN}
+                  max={ANIM_DURATION_MAX}
+                  disabled={Boolean(selectedElement.locked)}
+                  title={`Type the exact entrance duration in seconds, then press Enter. Values clamp to ${ANIM_DURATION_MIN} to ${ANIM_DURATION_MAX}.`}
+                  ariaLabel={`Entrance duration in seconds of ${selectedElement.label}`}
+                  onCommit={(typed) => {
+                    const patch = typedAnimDurationPatch(typed);
+                    if (!patch) return null;
+                    if (patch.animDuration !== (selectedElement.animDuration ?? 0.55))
+                      onUpdateElement(selectedElement.id, patch, true);
+                    return patch.animDuration;
+                  }}
+                />
 
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <label htmlFor="motion-delay" className="text-[#9AA3B2]">
-                      Start Delay
-                    </label>
-                    <span className="font-mono text-[#F4F6F8] tabular-nums">
-                      {selectedElement.delay.toFixed(1)}s
-                    </span>
-                  </div>
-                  <input
-                    id="motion-delay"
-                    type="range"
-                    min={0}
-                    max={Math.max(0.5, scene.duration - 0.4)}
-                    step={0.1}
-                    value={selectedElement.delay}
-                    onChange={(e) =>
-                      onUpdateElement(selectedElement.id, { delay: Number(e.target.value) }, true)
-                    }
-                    className="w-full accent-[#FF5722] cursor-pointer"
-                  />
-                </div>
+                <MotionTimingField
+                  id="motion-delay"
+                  label="Start Delay"
+                  unit="s"
+                  value={selectedElement.delay}
+                  min={0}
+                  max={Math.max(0.5, scene.duration)}
+                  disabled={Boolean(selectedElement.locked)}
+                  title="Type the exact start delay in seconds, then press Enter. The layer arrives on this cue inside the scene."
+                  ariaLabel={`Start delay in seconds of ${selectedElement.label}`}
+                  onCommit={(typed) => {
+                    const patch = typedDelayPatch(typed, scene.duration);
+                    if (!patch) return null;
+                    if (patch.delay !== selectedElement.delay)
+                      onUpdateElement(selectedElement.id, patch, true);
+                    return patch.delay;
+                  }}
+                />
               </div>
 
               {/* Continuous Loop Motion */}
@@ -796,6 +854,7 @@ function InspectorPanelImpl({
                   </label>
                   <select
                     id="motion-loop-select"
+                    disabled={Boolean(selectedElement.locked)}
                     value={selectedElement.loopAnimation ?? 'none'}
                     onChange={(e) =>
                       onUpdateElement(
@@ -815,32 +874,24 @@ function InspectorPanelImpl({
                 </div>
 
                 {selectedElement.loopAnimation && selectedElement.loopAnimation !== 'none' && (
-                  <div>
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <label htmlFor="motion-loop-speed" className="text-[#9AA3B2]">
-                        Loop Speed
-                      </label>
-                      <span className="font-mono text-[#F4F6F8] tabular-nums">
-                        {(selectedElement.loopSpeed ?? 1).toFixed(1)}x
-                      </span>
-                    </div>
-                    <input
-                      id="motion-loop-speed"
-                      type="range"
-                      min={0.5}
-                      max={2.5}
-                      step={0.1}
-                      value={selectedElement.loopSpeed ?? 1}
-                      onChange={(e) =>
-                        onUpdateElement(
-                          selectedElement.id,
-                          { loopSpeed: Number(e.target.value) },
-                          true
-                        )
-                      }
-                      className="w-full accent-[#FF5722] cursor-pointer"
-                    />
-                  </div>
+                  <MotionTimingField
+                    id="motion-loop-speed"
+                    label="Loop Speed"
+                    unit="x"
+                    value={selectedElement.loopSpeed ?? 1}
+                    min={LOOP_SPEED_MIN}
+                    max={LOOP_SPEED_MAX}
+                    disabled={Boolean(selectedElement.locked)}
+                    title={`Type the exact loop speed, then press Enter. Values clamp to ${LOOP_SPEED_MIN} to ${LOOP_SPEED_MAX}.`}
+                    ariaLabel={`Loop speed of ${selectedElement.label}`}
+                    onCommit={(typed) => {
+                      const patch = typedLoopSpeedPatch(typed);
+                      if (!patch) return null;
+                      if (patch.loopSpeed !== (selectedElement.loopSpeed ?? 1))
+                        onUpdateElement(selectedElement.id, patch, true);
+                      return patch.loopSpeed;
+                    }}
+                  />
                 )}
               </div>
 
@@ -854,6 +905,7 @@ function InspectorPanelImpl({
                 </label>
                 <select
                   id="motion-exit-select"
+                  disabled={Boolean(selectedElement.locked)}
                   value={selectedElement.exitAnimation ?? 'none'}
                   onChange={(e) =>
                     onUpdateElement(
@@ -870,6 +922,26 @@ function InspectorPanelImpl({
                     </option>
                   ))}
                 </select>
+                {selectedElement.exitAnimation && selectedElement.exitAnimation !== 'none' && (
+                  <MotionTimingField
+                    id="motion-exit-duration"
+                    label="Exit Duration"
+                    unit="s"
+                    value={selectedElement.exitDuration ?? 0.45}
+                    min={EXIT_DURATION_MIN}
+                    max={Math.max(EXIT_DURATION_MIN, scene.duration * 0.4)}
+                    disabled={Boolean(selectedElement.locked)}
+                    title="Type the exact exit duration in seconds, then press Enter. The exit ends at the scene cut and never eats more than 40% of the scene."
+                    ariaLabel={`Exit duration in seconds of ${selectedElement.label}`}
+                    onCommit={(typed) => {
+                      const patch = typedExitDurationPatch(typed, scene.duration);
+                      if (!patch) return null;
+                      if (patch.exitDuration !== (selectedElement.exitDuration ?? 0.45))
+                        onUpdateElement(selectedElement.id, patch, true);
+                      return patch.exitDuration;
+                    }}
+                  />
+                )}
               </div>
               <AdvancedInspector key={`motion-${scene.id}-${selectedElement.id}`} sections={[
                 { id: 'keyframes', title: Object.keys(normalizeTracks(selectedElement.motionTracks)).length ? 'Motion Composer · Keyframes' : '+ Add custom keyframes', content: <MotionComposerPanel key={selectedElement.id} element={selectedElement} duration={scene.duration} time={sceneLocalTime} onChange={motionTracks=>onUpdateElement(selectedElement.id,{motionTracks},true)} onSeek={onSeekSceneTime} /> },
@@ -916,7 +988,7 @@ function InspectorPanelImpl({
                   type="button"
                   onClick={() => handleAlign('left')}
                   aria-label="Align Left"
-                  className="w-8 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                  className="w-7 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
                 >
                   <AlignLeft className="w-3.5 h-3.5" />
                 </button>
@@ -924,25 +996,41 @@ function InspectorPanelImpl({
                   type="button"
                   onClick={() => handleAlign('center-h')}
                   aria-label="Center Horizontally"
-                  className="w-8 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                  className="w-7 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
                 >
-                  <AlignCenterHorizontal className="w-3.5 h-3.5" />
+                  <AlignCenterVertical className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAlign('right')}
                   aria-label="Align Right"
-                  className="w-8 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                  className="w-7 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
                 >
                   <AlignRight className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
+                  onClick={() => handleAlign('top')}
+                  aria-label="Align Top"
+                  className="w-7 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                >
+                  <AlignStartHorizontal className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleAlign('center-v')}
                   aria-label="Center Vertically"
-                  className="w-8 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                  className="w-7 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
                 >
-                  <AlignCenterVertical className="w-3.5 h-3.5" />
+                  <AlignCenterHorizontal className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAlign('bottom')}
+                  aria-label="Align Bottom"
+                  className="w-7 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                >
+                  <AlignEndHorizontal className="w-3.5 h-3.5" />
                 </button>
               </div>
 
@@ -970,6 +1058,48 @@ function InspectorPanelImpl({
                   </>
                 )}
               </button>
+            </div>
+
+            {/* Exact transform: typed box, same bounds as drag/resize */}
+            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Layer position and size in percent">
+              {([
+                ['x', 'X %'],
+                ['y', 'Y %'],
+                ['width', 'W %'],
+                ['height', 'H %'],
+              ] as [ElementTransformField, string][]).map(([field, label]) => (
+                <label key={field} className="block">
+                  <span className="block text-[10px] font-medium text-[#9AA3B2] mb-1">{label}</span>
+                  <input
+                    key={`${selectedElement.id}-${field}-${selectedElement[field]}`}
+                    type="number"
+                    step="0.1"
+                    min={field === 'width' || field === 'height' ? 1 : -99}
+                    max={field === 'width' || field === 'height' ? 120 : 99}
+                    defaultValue={selectedElement[field]}
+                    disabled={Boolean(selectedElement.locked)}
+                    title="Type the exact value, then press Enter. A frame-covering layer stays covering; a layer cannot be typed off stage."
+                    aria-label={`${label} of ${selectedElement.label}`}
+                    onBlur={(e) => {
+                      const aspect = aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '1:1' ? 1 : aspectRatio === '4:5' ? 4 / 5 : 16 / 9;
+                      const patch = elementTransformPatch(selectedElement, field, e.currentTarget.valueAsNumber, aspect);
+                      if (!patch || patch[field] === selectedElement[field]) {
+                        e.currentTarget.value = String(patch ? patch[field] : selectedElement[field]);
+                        return;
+                      }
+                      onUpdateElement(selectedElement.id, patch, true);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                      if (e.key === 'Escape') {
+                        e.currentTarget.value = String(selectedElement[field]);
+                        e.currentTarget.blur();
+                      }
+                    }}
+                    className="w-full h-8 px-1.5 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs font-mono text-[#F4F6F8] tabular-nums focus:outline-none focus:border-[#FF5722] disabled:opacity-50"
+                  />
+                </label>
+              ))}
             </div>
 
             {/* Text & Data Controls */}
@@ -1259,7 +1389,7 @@ function InspectorPanelImpl({
               )}
 
               {showsLayerFontControl(selectedElement.type) && (
-                <LayerFontControls key={selectedElement.id} element={selectedElement} onChange={fontFamily => onUpdateElement(selectedElement.id, { fontFamily }, true)} />
+                <LayerFontControls key={selectedElement.id} element={selectedElement} onChange={fontFamily => onUpdateElement(selectedElement.id, { fontFamily }, true)} onWeightChange={fontWeight => onUpdateElement(selectedElement.id, { fontWeight }, true)} onCaseChange={textCase => onUpdateElement(selectedElement.id, { textCase }, true)} onLetterSpacingChange={letterSpacing => onUpdateElement(selectedElement.id, { letterSpacing }, true)} onLineHeightChange={lineHeight => onUpdateElement(selectedElement.id, { lineHeight }, true)} />
               )}
 
               {selectedElement.type !== 'image' &&
@@ -1271,23 +1401,53 @@ function InspectorPanelImpl({
                       <label htmlFor="inspector-fontsize" className="text-[#9AA3B2]">
                         Text Scale
                       </label>
-                      <span className="font-mono text-[#F4F6F8] tabular-nums">
-                        {selectedElement.fontSize}px
+                      <span className="inline-flex items-center gap-0.5">
+                        <input
+                          key={`${selectedElement.id}-fontsize-${selectedElement.fontSize}`}
+                          type="number"
+                          step="1"
+                          min={FONT_SIZE_MIN}
+                          max={FONT_SIZE_MAX}
+                          defaultValue={Number(selectedElement.fontSize.toFixed(2))}
+                          disabled={Boolean(selectedElement.locked)}
+                          title={`Type the exact text size in px, then press Enter. Values clamp to ${FONT_SIZE_MIN} to ${FONT_SIZE_MAX}.`}
+                          aria-label={`Text size in px of ${selectedElement.label}`}
+                          onBlur={(e) => {
+                            const shown = Number(selectedElement.fontSize.toFixed(2));
+                            const patch = typedFontSizePatch(e.currentTarget.valueAsNumber);
+                            if (!patch || e.currentTarget.valueAsNumber === shown || patch.fontSize === selectedElement.fontSize) {
+                              e.currentTarget.value = String(!patch || e.currentTarget.valueAsNumber === shown ? shown : patch.fontSize);
+                              return;
+                            }
+                            onUpdateElement(selectedElement.id, patch, true);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur();
+                            if (e.key === 'Escape') {
+                              e.currentTarget.value = String(Number(selectedElement.fontSize.toFixed(2)));
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          className="w-16 h-7 px-1.5 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs font-mono text-[#F4F6F8] tabular-nums text-right focus:outline-none focus:border-[#FF5722] disabled:opacity-50"
+                        />
+                        <span className="font-mono text-[#F4F6F8]">px</span>
                       </span>
                     </div>
                     <input
                       id="inspector-fontsize"
                       type="range"
-                      min={14}
-                      max={64}
-                      value={selectedElement.fontSize}
-                      onChange={(e) =>
+                      min={FONT_SIZE_MIN}
+                      max={FONT_SIZE_MAX}
+                      step={1}
+                      disabled={Boolean(selectedElement.locked)}
+                      value={Math.max(FONT_SIZE_MIN, Math.min(FONT_SIZE_MAX, selectedElement.fontSize))}
+                      onChange={(e) => {
                         onUpdateElement(
                           selectedElement.id,
                           { fontSize: Number(e.target.value) },
                           true
                         )
-                      }
+                      }}
                       className="w-full accent-[#FF5722] cursor-pointer"
                     />
                   </div>
@@ -1298,8 +1458,34 @@ function InspectorPanelImpl({
                   <label htmlFor="inspector-rotation" className="text-[#9AA3B2]">
                     Rotation
                   </label>
-                  <span className="font-mono text-[#F4F6F8] tabular-nums">
-                    {selectedElement.rotation ?? 0}°
+                  <span className="inline-flex items-center gap-0.5">
+                    <input
+                      key={`${selectedElement.id}-rotation-${selectedElement.rotation ?? 0}`}
+                      type="number"
+                      step="0.5"
+                      defaultValue={selectedElement.rotation ?? 0}
+                      disabled={Boolean(selectedElement.locked)}
+                      title="Type the exact angle in degrees, then press Enter. Angles wrap into -180 to 180."
+                      aria-label={`Rotation in degrees of ${selectedElement.label}`}
+                      onBlur={(e) => {
+                        const aspect = aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '1:1' ? 1 : aspectRatio === '4:5' ? 4 / 5 : 16 / 9;
+                        const patch = typedRotationPatch(selectedElement, e.currentTarget.valueAsNumber, aspect);
+                        if (!patch || (patch.rotation === (selectedElement.rotation ?? 0) && patch.x === selectedElement.x && patch.y === selectedElement.y && (patch.width ?? selectedElement.width) === selectedElement.width && (patch.height ?? selectedElement.height) === selectedElement.height)) {
+                          e.currentTarget.value = String(patch ? patch.rotation : (selectedElement.rotation ?? 0));
+                          return;
+                        }
+                        onUpdateElement(selectedElement.id, patch, true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                        if (e.key === 'Escape') {
+                          e.currentTarget.value = String(selectedElement.rotation ?? 0);
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      className="w-16 h-7 px-1.5 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs font-mono text-[#F4F6F8] tabular-nums text-right focus:outline-none focus:border-[#FF5722] disabled:opacity-50"
+                    />
+                    <span className="font-mono text-[#F4F6F8]">°</span>
                   </span>
                 </div>
                 <input
@@ -1308,11 +1494,16 @@ function InspectorPanelImpl({
                   min={-180}
                   max={180}
                   step={1}
+                  disabled={Boolean(selectedElement.locked)}
                   value={selectedElement.rotation ?? 0}
                   onChange={(e) =>
                     onUpdateElement(
                       selectedElement.id,
-                      { rotation: Number(e.target.value) },
+                      rotateElementPatch(
+                        selectedElement,
+                        Number(e.target.value),
+                        aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '1:1' ? 1 : aspectRatio === '4:5' ? 4 / 5 : 16 / 9
+                      ),
                       true
                     )
                   }
@@ -1321,20 +1512,73 @@ function InspectorPanelImpl({
               </div>
 
               <div>
+                <div className="text-xs mb-1 text-[#9AA3B2]">Flip</div>
+                <div className="flex gap-2">
+                  {([['flipX', 'Flip horizontally'], ['flipY', 'Flip vertically']] as const).map(([field, label]) => (
+                    <button
+                      key={field}
+                      type="button"
+                      disabled={Boolean(selectedElement.locked)}
+                      aria-pressed={Boolean(selectedElement[field])}
+                      aria-label={`${label}: ${selectedElement.label}`}
+                      title={`${label} — mirrors the layer in place; press again to undo`}
+                      onClick={() => onUpdateElement(
+                        selectedElement.id,
+                        { [field]: !selectedElement[field] },
+                        true
+                      )}
+                      className={`flex-1 h-7 rounded-lg border text-xs disabled:opacity-50 ${selectedElement[field] ? 'bg-[#FF5722] border-[#FF5722] text-white' : 'bg-[#0F1115] border-[#2A303E] text-[#F4F6F8]'}`}
+                    >
+                      {field === 'flipX' ? '⇋ Horizontal' : '⇵ Vertical'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
                 <div className="flex items-center justify-between text-xs mb-1">
                   <label htmlFor="inspector-opacity" className="text-[#9AA3B2]">
                     Opacity
                   </label>
-                  <span className="font-mono text-[#F4F6F8] tabular-nums">
-                    {Math.round(selectedElement.opacity * 100)}%
+                  <span className="inline-flex items-center gap-0.5">
+                    <input
+                      key={`${selectedElement.id}-opacity-${selectedElement.opacity}`}
+                      type="number"
+                      step="1"
+                      min={0}
+                      max={100}
+                      defaultValue={Number((selectedElement.opacity * 100).toFixed(2))}
+                      disabled={Boolean(selectedElement.locked)}
+                      title="Type the exact opacity percent, then press Enter. Values clamp to 0 to 100."
+                      aria-label={`Opacity percent of ${selectedElement.label}`}
+                      onBlur={(e) => {
+                        const shown = Number((selectedElement.opacity * 100).toFixed(2));
+                        const patch = typedOpacityPatch(e.currentTarget.valueAsNumber);
+                        if (!patch || e.currentTarget.valueAsNumber === shown || patch.opacity === selectedElement.opacity) {
+                          e.currentTarget.value = String(patch ? Number((patch.opacity * 100).toFixed(2)) : shown);
+                          return;
+                        }
+                        onUpdateElement(selectedElement.id, patch, true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                        if (e.key === 'Escape') {
+                          e.currentTarget.value = String(Number((selectedElement.opacity * 100).toFixed(2)));
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      className="w-16 h-7 px-1.5 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs font-mono text-[#F4F6F8] tabular-nums text-right focus:outline-none focus:border-[#FF5722] disabled:opacity-50"
+                    />
+                    <span className="font-mono text-[#F4F6F8]">%</span>
                   </span>
                 </div>
                 <input
                   id="inspector-opacity"
                   type="range"
-                  min={0.2}
+                  min={0}
                   max={1}
-                  step={0.05}
+                  step={0.01}
+                  disabled={Boolean(selectedElement.locked)}
                   value={selectedElement.opacity}
                   onChange={(e) =>
                     onUpdateElement(selectedElement.id, { opacity: Number(e.target.value) }, true)
@@ -1368,6 +1612,7 @@ function InspectorPanelImpl({
                 <button
                   type="button"
                   onClick={() => onDuplicateElement(selectedElement.id)}
+                  title="Duplicate in this scene (Ctrl+D) · Ctrl+C copies the layer, Ctrl+V pastes it in any scene"
                   className="min-h-[36px] px-2.5 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-medium text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />

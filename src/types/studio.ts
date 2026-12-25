@@ -213,11 +213,23 @@ export interface CanvasElement {
   width: number;
   height: number;
   rotation?: number; // degrees (-180 to 180)
+  /** Mirror the layer about its centre (standard editor flip):
+   * flipX faces it the other way, flipY turns it over. The box,
+   * visual bounds and timing do not change — only the artwork
+   * inside the box mirrors, in preview and export alike. */
+  flipX?: boolean;
+  flipY?: boolean;
   /** She edited/added this layer by hand: Build Scenes regeneration
    * must carry it over instead of overwriting it (2026-12-24). */
   manualEdit?: boolean;
   /** Added/duplicated by hand: regeneration keeps it AND the generated original. */
   manualAdded?: boolean;
+  /** Normalized caption of the lost line this hand-added layer was
+   * rescued from when its scene vanished in re-transcription and
+   * it was parked on the nearest surviving scene. When that line
+   * returns (own scene, split pieces, or merged), the layer goes
+   * home to it instead of staying in the wrong scene forever. */
+  manualRescuedFrom?: string;
   /** type|label this layer had before her first edit (rename-safe matching). */
   manualOrigin?: string;
   /** Only these fields are her applied choice (bulk style/layout/
@@ -238,12 +250,16 @@ export interface CanvasElement {
   color: string;
   bgColor?: string;
   fontFamily?: CaptionFontFamily; // optional per-layer override; absent retains original design
+  fontWeight?: number; // typography weight override 300-900; absent = heading 700 / body 400
+  textCase?: 'uppercase' | 'lowercase' | 'title'; // typography case override; absent = words as written
+  letterSpacing?: number; // typography tracking override in em (-0.05-0.30); absent = heading tight / body normal
+  lineHeight?: number; // typography line-height override (0.9-2.0); absent = heading 1.15 / body 1.4
   typeMotion?: import('../utils/typeMotion').TypeMotionSettings;
   fontSize: number; // px reference at 1080p scale
   opacity: number; // 0 - 1
   animation: EntranceAnimation;
   easing?: MotionEasing;
-  animDuration?: number; // seconds (0.2 - 2.5), defaults to 0.55
+  animDuration?: number; // seconds (0.18 - 2.5), defaults to 0.55
   physicsMotion?: import('../utils/physicsMotion').PhysicsSettings;
   layerLink?: import('../utils/layerLink').LayerLink;
   particleForge?: import('../utils/particleForge').ParticleSettings;
@@ -252,7 +268,7 @@ export interface CanvasElement {
   clipWindow?: { start: number; end: number }; // scene-relative visibility; absent means full scene
   delay: number; // seconds within clip
   loopAnimation?: LoopAnimation;
-  loopSpeed?: number; // multiplier (0.5 - 2.5), defaults to 1
+  loopSpeed?: number; // multiplier (0.25 - 2.5), defaults to 1
   exitAnimation?: ExitAnimation;
   /** Seconds the exit takes, ending at the scene cut. Absent = 0.45.
    * Directed layers get emotion-paced exits (grief lingers, urgency
@@ -349,7 +365,14 @@ export interface Scene {
    * layer in the CARRIER scene on the next build, a layer she
    * never deleted there. Applied only when a generated caption
    * matches the lost line again (it returned, possibly merged). */
-  manualOrphanDeleted?: { caption: string; keys: string[] }[];
+  manualOrphanDeleted?: {
+    caption: string; keys: string[];
+    /** Same-label/role layers she KEPT in the lost scene, by key
+     * and zIndex: deleting the second of two same-label objects
+     * must not, when the line returns, delete the first she kept
+     * and resurrect the deleted second. */
+    kept?: { key: string; zIndex: number }[];
+  }[];
   /** Her scene choices (hand-set fields, manual transition, moved/
    * restyled generated layers) from a scene whose line vanished in
    * re-transcription, riding on a surviving carrier with the lost
@@ -365,12 +388,21 @@ export interface Scene {
     transition?: TransitionType;
     transitionDuration?: number;
     elements?: CanvasElement[];
+    /** Per recorded element, its ordinal among same-key and
+     * same-role layers in the lost scene: moving/restyling the
+     * second of two same-label objects must land on the second
+     * when the line returns, not erase/restyle the first. */
+    elementOrdinals?: { exact: number; role: number }[];
     /** Her edited caption's origin and her hand-set scene order
      * ride too: without them the returned scene matched nothing
      * on the NEXT build (her caption != generated caption, count
      * changed) and every choice reset again. */
     captionOrigin?: string;
     manualOrder?: number;
+    /** Subset of the recorded fields/transition the local agent
+     * set on her command, so it may still revise them when the
+     * line returns instead of being locked out as "her choice". */
+    agentFields?: string[];
   }[];
   /** Normalized captions of generated scenes she deleted by hand
    * (stored on a remaining scene): regeneration must not resurrect

@@ -146,6 +146,337 @@ export function restModelTransitions(
     else l.transition = 'cut';
   });
 }
+// Alternating-template rest (owner verdict 2026-12-24
+// night: "motion is same in every scene", typography and
+// background do not match the line). Consecutive-repeat
+// repairs alone let a lazy model cycle two templates
+// forever — eyebrow THE BOAT / THE RIVER / THE BOAT over
+// children, train and women lines, or two background /
+// accent colours flipping every scene — because no two
+// neighbours are ever identical. A template that returns
+// within four scenes rests and the brain world / section
+// label carries that scene instead. A grounded eyebrow
+// return (the line names the boat again), a reality
+// marker, a story-position label, a comparison colour
+// return, and a section colour returning after a longer
+// gap are choices, not a cycle, and stay exactly as
+// directed. A dropped return does not re-arm the cycle.
+export function restAlternatingTemplate(
+  lines: ModelPlanLine[], captions: string[] = [],
+): void {
+  const ordered = [...lines].sort((a, b) => a.i - b.i);
+  const fold = (w: string) => w.toLowerCase()
+    .replace(/ies$/, 'y').replace(/(ses|xes|zes|ches|shes)$/, 's')
+    .replace(/s$/, '');
+  const wordsOf = (t: string) => t.toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+  const POSITION = new Set(['last', 'first', 'then', 'now', 'finally',
+    'turn', 'beginning', 'end', 'meanwhile', 'later', 'before',
+    'after', 'chapter', 'part', 'stage', 'step', 'one', 'two',
+    'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+    'second', 'third', 'fourth', 'fifth', 'next', 'closing',
+    'opening', 'earlier', 'today', 'tonight', 'yesterday', 'dawn',
+    'dusk', 'morning', 'evening', 'night', 'winter', 'summer',
+    'spring', 'autumn', 'year', 'years', 'day', 'days']);
+  const rgb = (h: string) => [1, 3, 5]
+    .map(x => parseInt(h.slice(x, x + 2), 16));
+  let seenEye = new Map<string, number>();
+  let seenBg: { rgb: number[]; at: number }[] = [];
+  let seenAccent: { rgb: number[]; at: number }[] = [];
+  ordered.forEach((l, k) => {
+    if (k > 0 && l.i !== ordered[k - 1].i + 1) {
+      seenEye = new Map(); seenBg = []; seenAccent = [];
+    }
+    if (l.eyebrow) {
+      const key = wordsOf(l.eyebrow).join(' ');
+      const seenAt = seenEye.get(key);
+      const eyeWords = wordsOf(l.eyebrow)
+        .filter(w => w.length >= 3 && !HERO_STOP.has(w));
+      const content = eyeWords.filter(w => !POSITION.has(w));
+      const here = new Set(wordsOf(
+        `${captions[l.i] ?? ''} ${l.subject} ${l.hero} ` +
+        l.layers.map(x => x.object).join(' ')).map(fold));
+      const grounded = content.length > 0 &&
+        content.every(w => here.has(fold(w)));
+      if (seenAt !== undefined && k - seenAt <= 4 &&
+          !REALITY_EYEBROW.test(l.eyebrow) && content.length &&
+          !grounded)
+        l.eyebrow = '';
+      else seenEye.set(key, k);
+    }
+    const restColour = (
+      seen: { rgb: number[]; at: number }[], hex: string | null,
+    ): boolean => {
+      if (!hex || l.grammar === 'comparison') return false;
+      const c = rgb(hex);
+      if (!c.every(Number.isFinite)) return false;
+      return seen.some(s => k - s.at >= 2 && k - s.at <= 4 &&
+        Math.hypot(c[0] - s.rgb[0], c[1] - s.rgb[1],
+          c[2] - s.rgb[2]) < 24);
+    };
+    if (restColour(seenBg, l.bg)) l.bg = null;
+    else if (l.bg) seenBg.push({ rgb: rgb(l.bg), at: k });
+    if (restColour(seenAccent, l.accent)) l.accent = null;
+    else if (l.accent) seenAccent.push({ rgb: rgb(l.accent), at: k });
+  });
+}
+// Strong caption evidence for an emotion, shared by the
+// frozen-emotion repair in validateModelPlan and the
+// alternating-emotion rest below: only where the caption
+// itself carries the feeling may a repair move a scene
+// onto it, and a scene whose caption carries it keeps it.
+const EMOTION_EVIDENCE: [ModelEmotion, RegExp][] = [
+  ['urgent', /\b(hurry|rushed|racing|evacuate|escape now|right now|immediately|before it'?s too late|deadline|alarm)\b/i],
+  ['fear', /\b(gave way|swept (into|away|off)|terrified|trembling|trapped|collapsed|drowning|screamed|panic|choked on|afraid|frightened)\b/i],
+  ['sad', /\b(never (returned|came home|came back)|died|funeral|wept|mourning|lost (their|his|her) homes?|tears|cried|grief)\b/i],
+  ['joy', /\b(cheered|laughed|celebrated|dancing with joy|smiled|happy|wedding|festival)\b|\bfinally\b[^.]*\b(reached|arrived|came|got)\b/i],
+  ['wonder', /\b(nobody knew|no one knew|mystery|what waited|for the first time|unbelievable|amazing|astonished)\b/i],
+  ['calm', /\b(quiet|peaceful|sleeping|gentle breeze|still water)\b/i],
+];
+// Alternating-emotion rest (owner verdict 2026-12-24
+// night: "motion is same in every scene", BGM does not
+// match the scene). The frozen-emotion repair judges a
+// run of one emotion, so a lazy model flipping joy/sad/
+// joy/sad over neutral lines never formed a run — yet
+// emotion drives the BGM section, accent, grade, type
+// scale and motion pace, and sad/fear scenes fade in
+// still: every second scene was a grief scene, the bed
+// and colour flipping with it. A strict two-emotion
+// alternation over four or more scenes is a template
+// cycle, not an arc. A line whose caption carries
+// evidence for its assigned emotion keeps it (a real
+// celebration/loss alternation stays exactly as
+// directed), a line whose caption carries evidence for
+// a different emotion takes that one, and a line with
+// no evidence either way rests calm instead of flipping
+// the section. A single return (joy, sad, joy) is an
+// arc and is untouched. The same template in period
+// three (joy/sad/wonder/joy/sad/wonder over neutral
+// lines) flipped the section every scene just the
+// same and never formed a two-emotion alternation
+// either, so a strict three-emotion cycle over two
+// full turns rests by the same evidence rule; one
+// turn plus a return (joy, sad, wonder, joy) is
+// still an arc and stays.
+export function restAlternatingEmotion(
+  lines: ModelPlanLine[], captions: string[] = [],
+): void {
+  const ordered = [...lines].sort((a, b) => a.i - b.i);
+  for (let k = 0; k < ordered.length;) {
+    let end = k + 1;
+    for (const period of [2, 3]) {
+      const cycle = ordered.slice(k, k + period)
+        .map(l => l.emotion);
+      if (cycle.length < period ||
+          new Set(cycle).size !== period ||
+          ordered[k + period - 1].i !== ordered[k].i + period - 1)
+        continue;
+      let run = k + period;
+      while (run < ordered.length &&
+          ordered[run].i === ordered[run - 1].i + 1 &&
+          ordered[run].emotion === cycle[(run - k) % period])
+        run++;
+      if (run - k >= period * 2 && run > end) end = run;
+    }
+    if (end - k >= 4) {
+      for (let j = k; j < end; j++) {
+        const cap = captions[ordered[j].i] ?? '';
+        const assigned = EMOTION_EVIDENCE
+          .find(([e]) => e === ordered[j].emotion);
+        if (assigned && assigned[1].test(cap)) continue;
+        const contrary = EMOTION_EVIDENCE
+          .find(([e, re]) => e !== ordered[j].emotion && re.test(cap));
+        ordered[j].emotion = contrary ? contrary[0] : 'calm';
+      }
+      k = end;
+    } else k++;
+  }
+}
+// Frozen/alternating action rest (owner verdict
+// 2026-12-24 night: "motion is same in every scene").
+// Subject, eyebrow, colour, emotion, transition and
+// type-grammar templates all rest when a lazy model
+// cycles them, but the action field never did: probe
+// showed "waits quietly" on all six neutral lines, and
+// a waits/stands alternation, passing untouched. The
+// action is the pose in the beyond-library draw prompt,
+// so every drawn subject arrived in the same still pose
+// whatever the line said it was doing. An action that
+// returns within four scenes rests (cleared — the spoken
+// line's own verb then carries pose and motion) unless
+// the caption itself grounds it: a real waiting sequence
+// whose lines say "waited quietly" keeps its action
+// every scene. A return after a longer gap is a motif
+// coming back, not a cycle, and stays. Layer actions
+// rest the same way across scenes, and two layers in
+// one scene do not share one ungrounded pose.
+const ACTION_IRREGULAR: Record<string, string> = {
+  stood: 'stand', sat: 'sit', ran: 'run', rang: 'ring',
+  sang: 'sing', flew: 'fly', grew: 'grow', fell: 'fall',
+  rose: 'rise', woke: 'wake', slept: 'sleep', wept: 'weep',
+  went: 'go', came: 'come', took: 'take', brought: 'bring',
+  caught: 'catch', taught: 'teach', thought: 'think',
+  swam: 'swim', sank: 'sink', drank: 'drink', began: 'begin',
+  broke: 'break', chose: 'choose', drove: 'drive',
+  forgot: 'forget', hid: 'hide', kept: 'keep', left: 'leave',
+  lost: 'lose', met: 'meet', paid: 'pay', rode: 'ride',
+  shook: 'shake', sold: 'sell', sent: 'send', spoke: 'speak',
+  stole: 'steal', told: 'tell', tore: 'tear', wore: 'wear',
+  won: 'win', wrote: 'write', lit: 'light', fed: 'feed',
+  held: 'hold', heard: 'hear', built: 'build', dug: 'dig',
+  hung: 'hang', laid: 'lay', led: 'lead', lent: 'lend',
+  meant: 'mean', shone: 'shine',
+  shot: 'shoot', shut: 'shut', spent: 'spend', spun: 'spin',
+  stuck: 'stick', struck: 'strike', swept: 'sweep',
+  understood: 'understand', withdrew: 'withdraw',
+};
+export function restFrozenAction(
+  lines: ModelPlanLine[], captions: string[] = [],
+): void {
+  const ordered = [...lines].sort((a, b) => a.i - b.i);
+  const wordsOf = (t: string) => t.toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+  const fold = (w: string): string => {
+    if (ACTION_IRREGULAR[w])
+      return ACTION_IRREGULAR[w].replace(/e$/, '');
+    return w.replace(/ies$/, 'y').replace(/ied$/, 'y')
+      .replace(/(ing|edly|ed|ly)$/, '')
+      .replace(/(ch|sh|x|z)es$/, '$1')
+      .replace(/sses$/, 'ss')
+      .replace(/(?<!s)s$/, '').replace(/e$/, '');
+  };
+  const STOP = new Set(['the', 'a', 'an', 'and', 'or', 'of',
+    'to', 'in', 'on', 'at', 'by', 'with', 'from', 'into',
+    'over', 'under', 'its', 'it', 'is', 'are', 'was', 'were']);
+  const grounded = (action: string, caption: string): boolean => {
+    const cap = new Set(wordsOf(caption).map(fold));
+    const content = wordsOf(action).filter(w => !STOP.has(w));
+    if (!content.length) return true;
+    const hits = content.filter(w => cap.has(fold(w))).length;
+    return hits * 2 > content.length;
+  };
+  let seenLine = new Map<string, number>();
+  let seenLayer = new Map<string, number>();
+  ordered.forEach((l, k) => {
+    if (k > 0 && l.i !== ordered[k - 1].i + 1) {
+      seenLine = new Map(); seenLayer = new Map();
+    }
+    const cap = captions[l.i] ?? '';
+    if (l.action) {
+      const key = wordsOf(l.action).join(' ');
+      const seenAt = seenLine.get(key);
+      if (seenAt !== undefined && k - seenAt <= 4 &&
+          !grounded(l.action, cap)) l.action = '';
+      else seenLine.set(key, k);
+    }
+    const inScene = new Set<string>();
+    for (const layer of l.layers) {
+      if (!layer.action) continue;
+      const key = wordsOf(layer.action).join(' ');
+      const seenAt = seenLayer.get(key);
+      if ((inScene.has(key) ||
+           (seenAt !== undefined && k - seenAt <= 4)) &&
+          !grounded(layer.action, cap)) layer.action = '';
+      else { seenLayer.set(key, k); inScene.add(key); }
+    }
+  });
+}
+// Frozen structured-grammar rest (owner verdict
+// 2026-12-24 night: "motion is same in every scene",
+// one template repeating). Type grammar (typography/
+// concept) already rests when a lazy model freezes it,
+// but the structured grammars never did: probe showed
+// list cards on all six neutral narration lines (boat/
+// river/lighthouse as a "list"), a comparison of boat
+// vs lighthouse, a map pin on "rain" and "noon", and a
+// list/comparison alternation — every one passing,
+// because the content was grounded in the line. Grounded
+// is not earned: a joined narration line naming three
+// things is a composed scene, not a list; two things
+// beside each other are not a comparison; a place named
+// in passing is not a map. A run of four or more
+// structured scenes (list/comparison/data/map in any
+// dress) is a template, not direction: the first scene
+// keeps its grammar, and a later scene keeps its own
+// only where the caption itself earns it — a spoken
+// series for a list, comparative language or measured
+// sides for a comparison, a measure that is the claim
+// for data, route language for a map. An unearned
+// later scene demotes to a subject scene composing its
+// grounded things as separate layers in spoken order,
+// which is the scene the line actually asked for. A
+// short structured section (three or fewer) and a
+// genuinely structured script whose lines earn their
+// grammar stay exactly as directed.
+export function restFrozenGrammar(
+  lines: ModelPlanLine[], captions: string[] = [],
+): void {
+  const ordered = [...lines].sort((a, b) => a.i - b.i);
+  const structured = (g: ModelGrammar) =>
+    g === 'list' || g === 'comparison' || g === 'data' ||
+    g === 'map';
+  const earned = (l: ModelPlanLine): boolean => {
+    const cap = captions[l.i] ?? '';
+    switch (l.grammar) {
+      case 'list':
+        return (/,/.test(cap) && /\b(and|or)\b/i.test(cap)) ||
+          /:/.test(cap) ||
+          /\b(first|second|third|finally|then)\b[^.]*\b(then|finally|next)\b/i
+            .test(cap);
+      case 'comparison':
+        return /\b(than|versus|vs|compared|comparison|difference|instead of|rather than|twice|double|half as)\b/i
+            .test(cap) ||
+          (l.leftValue !== null && l.rightValue !== null) ||
+          (/\bold\b/i.test(l.left ?? '') &&
+           /\bnew\b/i.test(l.right ?? '')) ||
+          (/\bnew\b/i.test(l.left ?? '') &&
+           /\bold\b/i.test(l.right ?? ''));
+      case 'data':
+        return /%|\bpercent\b/i.test(cap) ||
+          /\b(rose|risen|fell|fallen|grew|grown|dropped|climbed|reached|total|average|rate|share|doubled|halved)\b/i
+            .test(cap);
+      case 'map':
+        return /\bfrom\b[^.]*\bto\b/i.test(cap) ||
+          /\b(route|journey|north|south|east|west|miles|kilometres|kilometers|distance|border)\b/i
+            .test(cap);
+      default:
+        return true;
+    }
+  };
+  const headWord = (t: string) => t.toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/)
+    .filter(w => w && !/^(a|an|the)$/.test(w)).pop() ?? t;
+  for (let k = 0; k < ordered.length;) {
+    let end = k + 1;
+    while (end < ordered.length &&
+        structured(ordered[end].grammar) &&
+        ordered[end].i === ordered[end - 1].i + 1) end++;
+    if (structured(ordered[k].grammar) && end - k >= 4) {
+      for (let j = k + 1; j < end; j++) {
+        const l = ordered[j];
+        if (earned(l)) continue;
+        const objects = (l.grammar === 'list' ? l.items
+          : l.grammar === 'comparison'
+            ? [l.left ?? '', l.right ?? '']
+            : [l.subject]).filter(Boolean);
+        l.grammar = 'subject';
+        l.left = null; l.right = null;
+        l.leftValue = null; l.rightValue = null;
+        l.value = null; l.items = [];
+        if (objects.length) {
+          l.subject = objects[0];
+          l.visual = objects.join(' ');
+          l.cueWord = headWord(objects[0]);
+          if (l.layers.length < 2)
+            l.layers = objects.map(object => ({
+              object, cueWord: headWord(object), action: '',
+            }));
+        }
+      }
+    }
+    k = end;
+  }
+}
 const CAMERAS: ModelCamera[] = ['static', 'push-in', 'pull-out', 'pan-left', 'pan-right', 'tilt-up', 'tilt-down'];
 const GRAMMARS: ModelGrammar[] = ['subject', 'typography', 'comparison', 'data', 'concept', 'map', 'list'];
 const ROLES: ModelPlanLine['role'][] = ['hook', 'setup', 'build', 'turn', 'payoff', 'close'];
@@ -4365,16 +4696,27 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
   // lazy model sticking on type (see the stale-typography
   // repair below, which only caught a repeated UNSPOKEN
   // hero). A run is judged as a run, like frozen emotion.
+  // Typography and concept are one type-grammar family
+  // (probe after live 6cee87b): a lazy model sticking on
+  // 'concept' — or alternating typography/concept so no
+  // typography run ever forms — over joined lines rendered
+  // the same one-word-of-type scene the frozen-typography
+  // repair exists for, layers zeroed either way. The run
+  // is judged across the family; a concept hero the
+  // objects cannot say ("Freedom") still keeps its scene
+  // in the repair below.
+  const typeGrammar = (g: ModelGrammar) =>
+    g === 'typography' || g === 'concept';
   const frozenTypo = new Set<number>();
   for (let k = 0; k < lines.length;) {
     let end = k + 1;
-    while (end < lines.length && lines[end].grammar === 'typography'
+    while (end < lines.length && typeGrammar(lines[end].grammar)
       && lines[end].i === lines[end - 1].i + 1) end++;
     // The first scene of the run keeps its type (a hook
     // title card is a choice; frozen accent/background
     // repairs likewise keep the first). The rest of the
     // run is the freeze.
-    if (lines[k].grammar === 'typography' && end - k >= 3)
+    if (typeGrammar(lines[k].grammar) && end - k >= 3)
       for (let j = k + 1; j < end; j++) frozenTypo.add(j);
     k = end;
   }
@@ -4436,7 +4778,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     // scene to those things; layer seeding then composes
     // them. A hero the line speaks, a number hero, and a
     // pronoun-continuity line keep their type.
-    if (l.grammar === 'typography' && !/\d/.test(l.hero) &&
+    if (typeGrammar(l.grammar) && !/\d/.test(l.hero) &&
         (frozenTypo.has(k) ||
          (k > 0 && l.hero &&
           (l.hero.toLowerCase() === lines[k - 1].hero.toLowerCase() ||
@@ -4896,7 +5238,13 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
       const capWords = (captions[l.i] ?? '').toLowerCase()
         .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
       const capStems = new Set(capWords.map(stem));
+      // An absence title ("No boat" over "a boatless
+      // harbour") is grounded by the negation itself: the
+      // head stem never appears bare in the caption, so
+      // the unspoken-hero clear must not drop it — the
+      // fallback below then re-stamped the absent thing.
       if (k > 0 && l.hero && !/\d/.test(l.hero) &&
+          !/^(no|not|never|without)\b/i.test(l.hero) &&
           (l.hero.toLowerCase() === lines[k - 1].hero.toLowerCase() ||
            staleHeroes.has(l.hero.toLowerCase()) ||
            usedHeroes.has(l.hero.toLowerCase()) ||
@@ -4968,11 +5316,16 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         [...anchor].some(r => r === w ||
           (Math.min(r.length, w.length) >= 3 &&
             (r.startsWith(w) || w.startsWith(r)))));
+      // A subject named only inside a -less compound
+      // ("boatless harbour") is absent: the fallback
+      // titles the absence, never the thing itself.
+      const lessAbsent = subjWords.some(w =>
+        capWords.includes(`${w}less`) && !capWords.includes(w));
       if (subjAnchored &&
           !(subjWords.length >= 2 && subjWords.length >= capWords.length - 1 &&
             subjWords.every(w => capWords.includes(w))) &&
           !subjNums.some(n => !capNums.includes(n)) && !subjWordNumInvented)
-        l.hero = subjHero;
+        l.hero = lessAbsent ? `No ${subjHero}` : subjHero;
     }
     if (l.sfx && /^(sound effect|sfx|audio|music|background music)$/i.test(l.sfx)) l.sfx = null;
     // Rest budget: two moving cameras in a row is already a lot;
@@ -5000,14 +5353,6 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
   // itself carries strong contrary evidence; a genuinely
   // calm script and a model that varies its emotion are
   // both left exactly as directed.
-  const EMOTION_EVIDENCE: [ModelEmotion, RegExp][] = [
-    ['urgent', /\b(hurry|evacuate|escape now|right now|immediately|before it'?s too late)\b/i],
-    ['fear', /\b(gave way|swept (into|away|off)|terrified|trembling|trapped|collapsed|drowning|screamed|panic|choked on)\b/i],
-    ['sad', /\b(never (returned|came home|came back)|died|funeral|wept|mourning|lost (their|his|her) homes?)\b/i],
-    ['joy', /\b(cheered|laughed|celebrated|dancing with joy)\b|\bfinally\b[^.]*\b(reached|arrived|came|got)\b/i],
-    ['wonder', /\b(nobody knew|no one knew|mystery|what waited|for the first time|unbelievable)\b/i],
-    ['calm', /\b(quiet|peaceful|sleeping|gentle breeze|still water)\b/i],
-  ];
   for (let k = 0; k < lines.length;) {
     let end = k + 1;
     while (end < lines.length && lines[end].emotion === lines[k].emotion
@@ -5022,6 +5367,10 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     }
     k = end;
   }
+  restAlternatingEmotion(lines, captions);
+  restAlternatingTemplate(lines, captions);
+  restFrozenAction(lines, captions);
+  restFrozenGrammar(lines, captions);
   return { topic: str(r.topic, 120), arc: str(r.arc, 240), bgmMood: str(r.bgmMood, 80), lines, model };
 }
 
@@ -5085,10 +5434,83 @@ export function repairModelContinuity(lines: ModelPlanLine[], captions: string[]
         out[k - 1].camera !== 'static' && out[k - 2].camera !== 'static')
       l.camera = 'static';
   });
+  // Frozen type-grammar across the seam too: two
+  // typography scenes ending a chunk and two concept
+  // scenes opening the next are one frozen run of four,
+  // but each chunk validated a run of two and kept them
+  // all — joined lines rendered as one word of type each
+  // across the join. Same judgement as validate: first
+  // of the run keeps its type, later joined lines whose
+  // hero merely names a concrete object compose their
+  // named things; a concept/figure/question hero the
+  // objects cannot say keeps its scene.
+  {
+    const CONCRETE = new Set(('boat ferry ship river lake sea ocean coast beach harbour harbor lighthouse bridge village town city market school hospital home house tree forest field farm garden road station train bus bicycle car mountain hill island pond well oven kitchen shop stall basket children farmers people women men girl boy dog cat bird horse elephant fish whale candle lamp book letter money coin rice bread rain cloud sun moon star snow ice fire smoke factory solar panel turbine battery phone computer robot clock bell key door window chair table pot jar bag box kite balloon plane rocket camera guitar piano drum').split(' '));
+    const fold = (w: string) => w.replace(/ies$/, 'y')
+      .replace(/(ses|xes|zes|ches|shes)$/, 's').replace(/s$/, '');
+    const typeGrammar = (g: ModelGrammar) =>
+      g === 'typography' || g === 'concept';
+    for (let k = 0; k < out.length;) {
+      let end = k + 1;
+      while (end < out.length && typeGrammar(out[end].grammar)
+        && out[end].i === out[end - 1].i + 1) end++;
+      if (typeGrammar(out[k].grammar) && end - k >= 3) {
+        for (let j = k + 1; j < end; j++) {
+          const l = out[j];
+          const cap = (captions[l.i] ?? '').toLowerCase()
+            .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+          const named = cap.filter((w, wi) =>
+            (CONCRETE.has(w) || CONCRETE.has(fold(w))) &&
+            !cap.slice(Math.max(0, wi - 3), wi)
+              .some(x => /^(no|not|never|without)$/.test(x)));
+          const heroWords = l.hero.toLowerCase()
+            .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+          if (named.length < 2 || /\d/.test(l.hero) ||
+              /\?/.test(captions[l.i] ?? '') ||
+              /^(it|he|she|they|this|that)$/.test(cap[0] ?? '') ||
+              (heroWords.length &&
+               !heroWords.every(w => CONCRETE.has(w) || CONCRETE.has(fold(w)))))
+            continue;
+          const seen = new Set<string>();
+          const objects = named.filter(w => {
+            const key = fold(w);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          }).slice(0, 5);
+          l.grammar = 'subject';
+          l.subject = objects[0];
+          l.visual = objects.join(' ');
+          l.cueWord = objects[0];
+          l.hero = '';
+          l.layers = objects.map(object =>
+            ({ object, cueWord: object, action: '' }));
+        }
+      }
+      k = end;
+    }
+  }
   // Transition rest budget across the seam too: a frozen or
   // alternating transition run straddling chunks rested
   // inside each chunk but not across the join.
   restModelTransitions(out, captions);
+  // Alternating eyebrow/background/accent template across
+  // the seam too: a two-template cycle straddling chunks
+  // rested inside each chunk but not across the join.
+  restAlternatingTemplate(out, captions);
+  // Alternating emotion across the seam too: joy/sad
+  // ending a chunk and joy/sad opening the next is one
+  // four-scene cycle flipping the BGM section at the join.
+  restAlternatingEmotion(out, captions);
+  // Frozen/alternating action across the seam too: a
+  // "waits quietly" ending a chunk and opening the next
+  // is one still pose straddling the join.
+  restFrozenAction(out, captions);
+  // Frozen structured grammar across the seam too: two
+  // list scenes ending a chunk and two comparison
+  // scenes opening the next are one four-scene template
+  // straddling the join.
+  restFrozenGrammar(out, captions);
   return out;
 }
 

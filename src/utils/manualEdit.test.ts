@@ -660,3 +660,247 @@ test('owner verdict: agent work she commanded survives Build Scenes, agent can s
   assert.equal(handTouched.agentEdited, undefined);
   assert.equal(isManualLayer(handTouched as never), true);
 });
+
+test('owner verdict: agent field-level work stays agent-revisable after Build Scenes, hers does not', async () => {
+  const { applyActions, isManualLayer, validateActions } = await import('./kinoAgent');
+  const { applyHandElementPatch } = await import('./manualEdit');
+  // Probe 2026-12-24: agent work survived regeneration, but the
+  // agentEdited/agentFields markers did not ride the field-level
+  // merge — after ONE Build Scenes the agent was locked out of
+  // revising its own loop/background/duration ("her manual
+  // edit/choice"), though she never touched them. The earlier
+  // guard validated revision on the pre-regeneration scenes, so
+  // it never saw this.
+  const boat = el({ id: 'boat', type: 'image', label: 'Director subject visual: Boat', text: undefined, x: 30, y: 30, width: 30, height: 30 });
+  const current = [scene('s1', 'The boat crossed', [boat], { backgroundColor: '#123456' })];
+  const { scenes: agentScenes } = applyActions(current as never, [
+    { kind: 'set-motion', scene: 0, layer: 'boat', loop: 'sway' },
+    { kind: 'set-background', scene: 0, color: '#2E5E3F' },
+    { kind: 'set-duration', scene: 0, duration: 8 },
+    { kind: 'set-transition', scene: 0, transition: 'dip-black' },
+  ] as never);
+  const regenerated = [scene('n1', 'The boat crossed', [
+    el({ id: 'nb', type: 'image', label: 'Director subject visual: Boat', text: undefined, x: 30, y: 30, width: 30, height: 30, loopAnimation: 'float' }),
+  ], { backgroundColor: '#999999', transition: 'slide', duration: 4 })];
+  const [merged] = preserveManualEdits(agentScenes as never, regenerated);
+  assert.equal(merged.elements[0].loopAnimation, 'sway'); // agent choice preserved
+  assert.equal(merged.backgroundColor, '#2E5E3F');
+  assert.equal(merged.duration, 8);
+  assert.equal(merged.transition, 'dip-black');
+  assert.equal(merged.elements[0].agentEdited, true); // …and still the agent's to revise
+  assert.deepEqual(
+    [...(merged.agentFields ?? [])].sort(),
+    ['backgroundColor', 'duration', 'transition'],
+  );
+  assert.equal(isManualLayer(merged.elements[0] as never), false);
+  const revise = validateActions([merged] as never, [
+    { kind: 'set-motion', scene: 0, layer: 'boat', loop: 'bob' },
+    { kind: 'set-background', scene: 0, color: '#2B4C7E' },
+    { kind: 'set-duration', scene: 0, duration: 6 },
+    { kind: 'set-transition', scene: 0, transition: 'slide' },
+  ]);
+  assert.equal(revise.rejected.length, 0, JSON.stringify(revise.rejected));
+
+  // Second regeneration: markers still ride, revision still open.
+  const [again] = preserveManualEdits([merged], regenerated);
+  assert.equal(again.elements[0].agentEdited, true);
+  assert.deepEqual([...(again.agentFields ?? [])].sort(), ['backgroundColor', 'duration', 'transition']);
+
+  // Her hand on the layer after regeneration makes it fully hers.
+  const handTouched = applyHandElementPatch(merged.elements[0], { opacity: 0.8 });
+  assert.equal(handTouched.agentEdited, undefined);
+  assert.equal(isManualLayer(handTouched as never), true);
+
+  // A scene field she set by hand (manualFields without
+  // agentFields) must NOT become agent-revisable through the merge.
+  const hers = [scene('s1', 'The boat crossed', [boat], {
+    backgroundColor: '#2E5E3F', duration: 8, transition: 'dip-black',
+    transitionSource: 'manual', manualFields: ['backgroundColor', 'duration', 'transition'],
+  })];
+  const [mergedHers] = preserveManualEdits(hers, regenerated);
+  assert.equal(mergedHers.backgroundColor, '#2E5E3F'); // her choices preserved
+  assert.equal(mergedHers.agentFields, undefined);
+  const reviseHers = validateActions([mergedHers] as never, [
+    { kind: 'set-background', scene: 0, color: '#2B4C7E' },
+    { kind: 'set-duration', scene: 0, duration: 6 },
+  ]);
+  assert.equal(reviseHers.rejected.length, 2, JSON.stringify(reviseHers.rejected));
+
+  // Orphan path: the line vanishes for one build and returns on
+  // the next — the restored agent choices stay agent-revisable.
+  const neighbour = scene('s2', 'Market opened at dawn', []);
+  const withNeighbour = [...(agentScenes as unknown as Scene[]), neighbour];
+  const vanished = preserveManualEdits(withNeighbour, [
+    scene('n2', 'Market opened at dawn', []),
+  ]);
+  const returned = preserveManualEdits(vanished, [
+    scene('n2', 'Market opened at dawn', []),
+    scene('n1', 'The boat crossed', [
+      el({ id: 'nb', type: 'image', label: 'Director subject visual: Boat', text: undefined, x: 30, y: 30, width: 30, height: 30, loopAnimation: 'float' }),
+    ], { backgroundColor: '#999999', transition: 'slide', duration: 4 }),
+  ]);
+  const boatScene = returned.find(s => s.caption === 'The boat crossed')!;
+  assert.equal(boatScene.backgroundColor, '#2E5E3F');
+  assert.equal(boatScene.duration, 8);
+  assert.equal(boatScene.elements[0].loopAnimation, 'sway');
+  assert.equal(boatScene.elements[0].agentEdited, true);
+  assert.ok(boatScene.agentFields?.includes('backgroundColor'));
+  assert.ok(boatScene.agentFields?.includes('duration'));
+});
+
+test('owner verdict: her applied style/bridge over agent work is hers, agent cannot revise it', async () => {
+  const { applyActions, isManualLayer, validateActions } = await import('./kinoAgent');
+  const { markManualFields, markManualSceneFields } = await import('./manualEdit');
+  const { smartBridgeProject } = await import('./smartBridge');
+  // Probe 2026-12-24: the agent set background/transition/
+  // duration on her command (agentFields, revisable by design).
+  // She then applied her OWN visual style / smart bridge over
+  // them — but markManualSceneFields left the agentFields marker,
+  // so a later agent command could still revise her applied
+  // background and bridge as if they were the agent's own work.
+  // Her hand scene patch already cleared the marker; the shared
+  // bulk-apply door (and the same-value shortcut) did not.
+  const boat = el({ id: 'boat', type: 'image', label: 'Director subject visual: Boat', text: undefined, x: 30, y: 30, width: 30, height: 30 });
+  const { scenes: agentScenes } = applyActions([
+    scene('s1', 'Opening line here', []),
+    scene('s2', 'Chapter 2', [boat]),
+  ] as never, [
+    { kind: 'set-background', scene: 1, color: '#2E5E3F' },
+    { kind: 'set-transition', scene: 1, transition: 'dip-black' },
+    { kind: 'set-duration', scene: 1, duration: 8 },
+    { kind: 'set-motion', scene: 1, layer: 'boat', loop: 'sway' },
+  ] as never);
+  const agentScene = agentScenes[1] as unknown as Scene;
+  assert.deepEqual([...(agentScene.agentFields ?? [])].sort(),
+    ['backgroundColor', 'duration', 'transition']);
+
+  // Her applied visual-style background becomes hers; the agent's
+  // untouched duration stays agent-revisable.
+  const style = VISUAL_STYLES[0];
+  const styled = applyVisualStyle(project(agentScenes as unknown as Scene[]), style,
+    { colors: false, typography: false, backgrounds: true, captions: false });
+  assert.equal(styled.scenes[1].backgroundColor, style.background);
+  assert.ok(!styled.scenes[1].agentFields?.includes('backgroundColor'));
+  assert.ok(styled.scenes[1].agentFields?.includes('duration'));
+  const reviseBg = validateActions(styled.scenes as never, [
+    { kind: 'set-background', scene: 1, color: '#2B4C7E' },
+    { kind: 'set-duration', scene: 1, duration: 6 },
+  ]);
+  assert.equal(reviseBg.rejected.length, 1, JSON.stringify(reviseBg.rejected)); // bg hers, duration agent's
+  // Regeneration keeps her background and does not resurrect the
+  // agent marker over it.
+  const [merged] = preserveManualEdits([styled.scenes[1]], [
+    scene('n2', 'Chapter 2', [boat], { backgroundColor: '#999999', duration: 4 }),
+  ]);
+  assert.equal(merged.backgroundColor, style.background);
+  assert.ok(!merged.agentFields?.includes('backgroundColor'));
+
+  // Her explicitly applied smart bridge (targeted, replacing the
+  // agent's transition) becomes hers too.
+  const bridged = smartBridgeProject(agentScenes as unknown as Scene[], 1);
+  assert.equal(bridged[1].transitionSource, 'smart');
+  assert.ok(!bridged[1].agentFields?.includes('transition'));
+  assert.ok(bridged[1].agentFields?.includes('backgroundColor')); // untouched agent field stays
+  const reviseBridge = validateActions(bridged as never, [
+    { kind: 'set-transition', scene: 1, transition: 'slide' },
+  ]);
+  assert.equal(reviseBridge.rejected.length, 1, JSON.stringify(reviseBridge.rejected));
+
+  // Applying the SAME value herself is still her choice: the
+  // identity shortcut must not keep the agent marker.
+  const sameDuration = markManualSceneFields(agentScene, { duration: 8 });
+  assert.ok(!sameDuration.agentFields?.includes('duration'));
+  const agentBoat = agentScene.elements[0];
+  assert.equal(agentBoat.agentEdited, true);
+  const sameLoop = markManualFields(agentBoat, { loopAnimation: 'sway' });
+  assert.equal(sameLoop.agentEdited, undefined);
+  assert.equal(isManualLayer(sameLoop as never), true);
+
+  // Her background choice is not only a colour: an image
+  // background she applied was unprotected, and an agent
+  // gradient replaced it outright (set-background only checked
+  // backgroundColor). The agent's own gradient stays revisable.
+  const imageBg = [scene('s1', 'Opening line here', [], {
+    backgroundType: 'image', backgroundImage: 'her-photo.jpg',
+    manualFields: ['backgroundType', 'backgroundImage'],
+  })];
+  const overImage = validateActions(imageBg as never, [
+    { kind: 'set-background', scene: 0, gradient: 'linear-gradient(#111,#222)' },
+  ]);
+  assert.equal(overImage.rejected.length, 1, JSON.stringify(overImage.rejected));
+  const { scenes: agentGradient } = applyActions(
+    [scene('s1', 'Opening line here', [])] as never,
+    [{ kind: 'set-background', scene: 0, gradient: 'linear-gradient(#111,#222)' }] as never);
+  const reviseGradient = validateActions(agentGradient as never, [
+    { kind: 'set-background', scene: 0, color: '#2B4C7E' },
+  ]);
+  assert.equal(reviseGradient.rejected.length, 0, JSON.stringify(reviseGradient.rejected));
+});
+
+test('owner verdict: duplicating a rescued layer or its carrier scene does not copy the rescue stamp', async () => {
+  const { duplicateHandLayer, duplicateSceneLayers } = await import('./manualEdit');
+  const boat = 'the boat crossed the wide river at dawn';
+  const parked = el({
+    id: 'st', type: 'image', label: 'Her sticker',
+    manualEdit: true, manualAdded: true, manualRescuedFrom: boat,
+  });
+  // Copy she makes in the carrier scene belongs to that scene:
+  // copying the stamp sent it home with the original when the
+  // lost line returned, sticker twice at home, none where she
+  // put the copy (probe).
+  const copy = duplicateHandLayer(parked, { id: 'st2', x: 14, y: 14, zIndex: 6 });
+  assert.equal(copy.id, 'st2');
+  assert.equal(copy.manualAdded, true);
+  assert.equal(copy.manualRescuedFrom, undefined);
+  assert.equal(parked.manualRescuedFrom, boat); // original still goes home
+  // Duplicating the carrier scene whole: duplicate is her scene,
+  // its layers stay in it; unstamped layers pass through as-is.
+  const plain = el({ id: 'b', label: 'Director subject visual: Market' });
+  const layers = duplicateSceneLayers([plain, { ...parked, id: 'st-copy' }]);
+  assert.equal(layers[0], plain);
+  assert.equal(layers[1].manualRescuedFrom, undefined);
+});
+
+test('owner verdict: pasting a copied layer into another scene lands usable, timing and links intact', async () => {
+  const { pasteHandLayer } = await import('./manualEdit');
+  const boat = 'the boat crossed the wide river at dawn';
+  // Copied from a long scene: locked, hidden, rescued stamp,
+  // linked to a parent in that scene, timed late in it.
+  const copied = el({
+    id: 'src', type: 'image', label: 'Her sticker', x: 10, y: 12,
+    manualEdit: true, manualAdded: true, manualRescuedFrom: boat,
+    manualOrigin: 'image|Her sticker', agentEdited: true,
+    locked: true, hidden: true, delay: 9,
+    clipWindow: { start: 8, end: 10 },
+    layerLink: { parentId: 'parent-in-source', anchorX: 20, anchorY: 20, anchorRotation: 0 },
+  });
+  const target = [el({ id: 't1', label: 'Director subject visual: Market' })];
+  // Pasted into a 4s scene where the parent does not exist:
+  // hers there (no stamp/provenance to send it home or let the
+  // agent revise it), unlocked and visible so she can use it,
+  // dead parent link dropped, and timing pulled inside the
+  // scene — a 9s delay / 8–10s window in a 4s scene would
+  // never appear at all. Window length is preserved.
+  const pasted = pasteHandLayer(copied, target, 4, { id: 'p1', x: 14, y: 16, zIndex: 9 });
+  assert.equal(pasted.id, 'p1');
+  assert.equal(pasted.manualAdded, true);
+  assert.equal(pasted.manualRescuedFrom, undefined);
+  assert.equal(pasted.manualOrigin, undefined);
+  assert.equal(pasted.agentEdited, undefined);
+  assert.equal(pasted.locked, undefined);
+  assert.equal(pasted.hidden, undefined);
+  assert.equal(pasted.layerLink, undefined);
+  assert.ok(pasted.delay < 4, `delay ${pasted.delay} inside scene`);
+  assert.deepEqual(pasted.clipWindow, { start: 2, end: 4 });
+  assert.equal(copied.manualRescuedFrom, boat); // original untouched
+  assert.equal(copied.locked, true);
+  // Pasting back where the parent really is keeps the link.
+  const home = pasteHandLayer(copied, [el({ id: 'parent-in-source' })], 12, { id: 'p2', x: 14, y: 16, zIndex: 9 });
+  assert.equal(home.layerLink?.parentId, 'parent-in-source');
+  assert.equal(home.delay, 9); // fits the longer scene, unchanged
+  assert.deepEqual(home.clipWindow, { start: 8, end: 10 });
+  // Window longer than the whole target scene becomes the scene.
+  const squeezed = pasteHandLayer(
+    { ...copied, clipWindow: { start: 1, end: 9 } }, target, 4, { id: 'p3', x: 14, y: 16, zIndex: 9 });
+  assert.deepEqual(squeezed.clipWindow, { start: 0, end: 4 });
+});

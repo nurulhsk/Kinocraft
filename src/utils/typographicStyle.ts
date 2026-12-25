@@ -816,15 +816,50 @@ function createBuilder(opts: BuilderOptions) {
 
   const elements: CanvasElement[] = [];
   let counter = 0;
+  // Every object is its own layer with its own identity (owner
+  // 2026-12-24: background and object are separate, each layer
+  // individually editable). Repeated template parts — comparison
+  // sides, chart bars, list cards, pricing cards, icons — used to
+  // share one label, so the Layers panel showed indistinguishable
+  // rows and label-based targeting (agent commands, manual-edit
+  // matching) could only ever mean the first one. The first keeps
+  // the exact label (existing manual edits still match it); later
+  // ones carry their own content — their text, figure, chart label
+  // or icon — or an ordinal when they have none.
+  const usedLabels = new Set<string>();
+  const distinctLabel = (partial: Partial<CanvasElement> & Pick<CanvasElement, 'label'>): string => {
+    if (!usedLabels.has(partial.label)) {
+      usedLabels.add(partial.label);
+      return partial.label;
+    }
+    const own = (partial.text?.trim()
+      || partial.accentValue?.trim()
+      || (partial.chartLabels?.length === 1 ? partial.chartLabels[0]?.trim() : '')
+      || partial.lucideIconName
+      || '').slice(0, 28);
+    let label = own ? `${partial.label}: ${own}` : '';
+    let ordinal = 2;
+    while (!label || usedLabels.has(label)) {
+      label = own ? `${partial.label}: ${own} (${ordinal})` : `${partial.label} (${ordinal})`;
+      ordinal += 1;
+    }
+    usedLabels.add(label);
+    return label;
+  };
   const push = (partial: Partial<CanvasElement> & Pick<CanvasElement, 'type' | 'label' | 'x' | 'y' | 'width' | 'height'>) => {
     counter += 1;
-    const slug = partial.label.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+    const label = distinctLabel(partial);
+    const slug = label.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
     elements.push({
       id: `${opts.idPrefix}-typo-${counter}-${slug}`,
       color: layout.ink, fontSize: 42, opacity: 1,
       animation: 'pop', easing: 'spring', animDuration: 0.5, delay: 0,
       zIndex: opts.baseZIndex + counter,
       ...partial,
+      label,
+      ...(partial.vectorGraphic && label !== partial.label
+        ? { vectorGraphic: { ...partial.vectorGraphic, title: label } }
+        : {}),
     } as CanvasElement);
   };
 

@@ -5,7 +5,7 @@ import { applyDepthMotion, layerDepthFactor } from './depthMotion';
 import { applyLinkedTransforms } from './layerLink';
 import { drawVector } from './vectorDocument';
 import { drawTypeMotion, normalizeTypeMotion } from './typeMotion';
-import { layerCanvasFont, requireLayerFonts } from './layerFonts';
+import { applyLayerTextCase, layerCanvasFont, requireLayerFonts, resolvedLayerLineHeight, setCanvasLetterSpacing } from './layerFonts';
 import { requireCaptionFont } from './captionFonts';
 import { drawLyricMotion } from './lyricMotion';
 import { captionAdvancedStyle } from './captionStudioControls';
@@ -692,7 +692,12 @@ function drawElement(
   if (totalRot) {
     ctx.rotate((totalRot * Math.PI) / 180);
   }
-  ctx.scale(anim.scale * pose.scale, anim.scale * pose.scale);
+  // Flip mirrors about the centre exactly as preview's CSS
+  // scale does (rotate first, then mirror in the rotated
+  // frame) — the box and raster cache are untouched, only
+  // the drawn artwork mirrors.
+  ctx.scale(anim.scale * pose.scale * (el.flipX ? -1 : 1),
+    anim.scale * pose.scale * (el.flipY ? -1 : 1));
   ctx.translate(-cx, -cy);
 
   const rawText = el.text ?? '';
@@ -724,35 +729,43 @@ function drawElementContent(
   switch (el.type) {
     case 'heading': {
       const fSize = Math.round(el.fontSize * 1.15 * unit);
+      const casedText = applyLayerTextCase(el, shownText);
+      const casedRaw = applyLayerTextCase(el, rawText);
       ctx.font = layerCanvasFont(el, `700 ${fSize}px "Plus Jakarta Sans", sans-serif`);
+      setCanvasLetterSpacing(ctx, el, fSize);
       ctx.fillStyle = el.color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       const typeMotion = cachedTypeMotion(el);
-      if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, rawText, x, y, w, fSize, fSize * 1.18, localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
+      if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
       else {
-      const lines = wrapLines(ctx, shownText, w);
+      const lines = wrapLines(ctx, casedText, w);
       lines.forEach((line, idx) => {
-        ctx.fillText(line, x, y + idx * fSize * 1.18);
+        ctx.fillText(line, x, y + idx * fSize * resolvedLayerLineHeight(el));
       });
       }
+      ctx.letterSpacing = '0px';
       break;
     }
 
     case 'body': {
       const fSize = Math.round(el.fontSize * 1.15 * unit);
+      const casedText = applyLayerTextCase(el, shownText);
+      const casedRaw = applyLayerTextCase(el, rawText);
       ctx.font = layerCanvasFont(el, `400 ${fSize}px "DM Sans", sans-serif`);
+      setCanvasLetterSpacing(ctx, el, fSize);
       ctx.fillStyle = el.color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       const typeMotion = cachedTypeMotion(el);
-      if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, rawText, x, y, w, fSize, fSize * 1.38, localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
+      if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
       else {
-      const lines = wrapLines(ctx, shownText, w);
+      const lines = wrapLines(ctx, casedText, w);
       lines.forEach((line, idx) => {
-        ctx.fillText(line, x, y + idx * fSize * 1.38);
+        ctx.fillText(line, x, y + idx * fSize * resolvedLayerLineHeight(el));
       });
       }
+      ctx.letterSpacing = '0px';
       break;
     }
 

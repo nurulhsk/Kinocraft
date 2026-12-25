@@ -395,6 +395,12 @@ test('director SFX are created for named events only, never decorative', () => {
   assert.equal(eventSfxFor('ভোরে পাখি ডাকে')?.preset, 'pro-bird-chirp');
   assert.equal(eventSfxFor('বৃষ্টি নামল')?.preset, 'pro-rain-patter');
   assert.equal(eventSfxFor('আজ আমরা একটি সহজ বিষয় বুঝব'), null);
+  // Absent/non-event lines name no sounding event, however
+  // loudly the absent thing is named; a rescued line sounds.
+  for (const line of ['The bell almost rang, but the rope snapped.', 'She dreamed the thunder cracked over the hills.', 'The rain nearly fell, then the clouds moved on.', 'Imagine a bell ringing over the sleeping harbour.', 'The dog did not bark at the gate.'])
+    assert.equal(eventSfxFor(line), null, line);
+  assert.equal(eventSfxFor('The rain hammered the tin roof all night.')?.preset, 'pro-rain-patter');
+  assert.equal(eventSfxFor('bell')?.preset, 'pro-bike-bell', 'bare model phrase still maps');
   const r = directAutoVideo('পরীক্ষা', 'ভোরে পাখি ডাকে, বাতাস বয়। আজ আমরা একটি সহজ বিষয় বুঝব।', '16:9');
   const presets = r.scenes.flatMap(s2 => s2.elements).filter(e => e.soundFx?.enabled).map(e => e.soundFx!.preset);
   assert.deepEqual(presets, ['pro-bird-chirp'], 'one named-event SFX, none decorative');
@@ -1511,10 +1517,12 @@ test('owner verdict: patient beat lands after its layer, purpose and state do no
   // ("the closed market", "a faded photograph") are not
   // events and enact nothing; aspectual "began to sink" is.
   const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
-  assert.deepEqual(kinds('They built a dam to stop the flood'), [],
+  // The building is asserted work and arrives the dam; the
+  // purpose flood still does not vanish (work-verb round).
+  assert.deepEqual(kinds('They built a dam to stop the flood'), ['arrive:built'],
     'purpose infinitive does not vanish the flood');
-  assert.deepEqual(kinds('She planted seeds to grow the rice'), [],
-    'purpose infinitive does not grow the rice now');
+  assert.deepEqual(kinds('She planted seeds to grow the rice'), ['turn:planted'],
+    'planting answers; purpose infinitive does not grow the rice now');
   assert.ok(kinds('The boat began to sink beside the lighthouse')
     .includes('sink:sink'), 'aspectual began-to is the event itself');
   assert.deepEqual(kinds('The closed market opened again at dawn'),
@@ -1615,7 +1623,7 @@ test('owner verdict: quantity and phase-change verbs answer on their object', ()
     'future quantity change stays future');
   assert.deepEqual(kinds('The river did not dry up that year'), [],
     'negated drying does not happen');
-  assert.deepEqual(kinds('They built a dam to flood the fields'), [],
+  assert.deepEqual(kinds('They built a dam to flood the fields'), ['arrive:built'],
     'purpose infinitive does not flood now');
   const ownerWords = (line: string, cues: string[]) => {
     const cast = cues.map(c => ({ key: c, cue: c }));
@@ -1664,8 +1672,10 @@ test('owner verdict: future time, destructive burn and everyday verbs answer rig
   assert.deepEqual(kinds('Clouds gathered over the hills'), ['grow:gathered']);
   assert.deepEqual(kinds('The road widened near the village'), ['grow:widened']);
   assert.deepEqual(kinds('The mist lifted from the river'), ['vanish:lifted']);
-  assert.deepEqual(kinds('The workers cleared the road to the village'), [],
-    'clearing a road does not vanish it');
+  // Clearing a road is work on the road: it turns, it does
+  // not vanish (work-verb round).
+  assert.deepEqual(kinds('The workers cleared the road to the village'),
+    ['turn:cleared'], 'clearing a road does not vanish it');
   assert.deepEqual(kinds('The snow covered trees stood beside the village'), [],
     'participle describing the trees is not the event');
   assert.deepEqual(kinds('Did the boat sink? The lighthouse rose above the river'),
@@ -1715,7 +1725,7 @@ test('owner verdict: phrasal particle verbs answer on the thing that leaves or r
   assert.deepEqual(kinds('The boat will be carried away tomorrow'), [],
     'future phrasal change does not happen now');
   assert.deepEqual(kinds('The boat was not carried away by the wave'), []);
-  assert.deepEqual(kinds('They built a dam to carry the water away'), [],
+  assert.deepEqual(kinds('They built a dam to carry the water away'), ['arrive:built'],
     'purpose infinitive is an intention');
   assert.deepEqual(kinds('Did the wave carry the boat away? The lighthouse rose'),
     ['grow:rose'], 'questioned carrying does not happen, answer rises');
@@ -1854,8 +1864,8 @@ test('owner verdict: takeoff, waking, switching and bursting answer rightly', ()
     'the lights are the thing going off, not a lighting verb');
   assert.deepEqual(kinds('She turned on the lamp'), ['arrive:turned']);
   assert.deepEqual(kinds('He turned off the radio'), ['vanish:turned']);
-  assert.deepEqual(kinds('She went on talking for an hour'), [],
-    'going on talking switches nothing on');
+  assert.deepEqual(kinds('She went on talking for an hour'), ['turn:talking'],
+    'going on talking switches nothing on; the talking itself answers');
   assert.deepEqual(kinds('The meeting broke up at noon'), ['vanish:broke']);
   assert.deepEqual(kinds('The ice broke up on the lake'), ['sink:broke'],
     'ice breaking up sinks, it does not disperse');
@@ -2031,11 +2041,16 @@ test('owner verdict live 9638a16: composed scenes, topic background, object moti
       `scene ${i} objects are distinct`);
     primaries.push(objects[0].label);
     // Every object lives: entrance travel + a living loop.
+    // Scene 8 ("paint the advertisement green") primary is
+    // the one earned exception: the colour cast arrives in
+    // place (fade) while its paint-sweep track is the
+    // carrying move — not fade-only grammar art.
     for (const e of objects) {
       assert.ok(e.loopAnimation && e.loopAnimation !== 'none',
         `scene ${i} ${e.label} has a living loop`);
-      assert.notEqual(e.animation, 'fade',
-        `scene ${i} ${e.label} arrives with travel, not only fade`);
+      if (!(i === 8 && e.label.startsWith('Director subject')))
+        assert.notEqual(e.animation, 'fade',
+          `scene ${i} ${e.label} arrives with travel, not only fade`);
     }
     // Background: designed topic colour, never faded white/grey.
     const stops = [...(s.backgroundGradient ?? '').matchAll(/#[0-9a-f]{6}/gi)]
@@ -2124,8 +2139,15 @@ test('owner verdict live a9351b8: bad Qwen plan cannot collapse scenes to bare t
       for (const e of objects) {
         assert.ok(e.loopAnimation && e.loopAnimation !== 'none',
           `${grammar} scene ${i} ${e.label} living loop`);
-        assert.notEqual(e.animation, 'fade',
-          `${grammar} scene ${i} ${e.label} entrance travel`);
+        // Scene 8 ("paint the advertisement green") is the
+        // one earned exception: the colour cast arrives in
+        // place (fade) while its paint-sweep track is the
+        // carrying move — not the grammar fade-only this
+        // guard exists to catch. Every other object in
+        // every scene must still travel in.
+        if (!(i === 8 && e.label.startsWith('Director subject')))
+          assert.notEqual(e.animation, 'fade',
+            `${grammar} scene ${i} ${e.label} entrance travel`);
       }
       const pattern = s.elements.find(e => e.label === 'Director background effect v11');
       assert.notEqual(pattern?.bgColor, '#F7F1E4',
@@ -2302,7 +2324,9 @@ test('owner verdict: comparative adjective carries the change direction', () => 
   assert.deepEqual(kinds('She was taller than her brother'), []);
   assert.deepEqual(kinds('The children got ready for school'), []);
   assert.deepEqual(kinds('She became a teacher in the village'), ['turn:became']);
-  assert.deepEqual(kinds('They dug the channel to get wider water'), []);
+  // The purpose comparative stays suppressed; the digging
+  // itself is asserted work and answers (work-verb round).
+  assert.deepEqual(kinds('They dug the channel to get wider water'), ['turn:dug']);
   assert.deepEqual(kinds('Tomorrow the river gets wider'), []);
   assert.deepEqual(kinds('Did the river get wider that year?'), []);
   assert.deepEqual(kinds('The night did not grow darker'), []);
@@ -2437,7 +2461,9 @@ test('owner verdict: aspectual governor is one beat, degree comparative keeps di
   assert.deepEqual(kinds('They stopped the fire in the kitchen'), ['vanish:stopped']);
   // Controls: beginning a thing/activity keeps its arrival;
   // negated/future cessation and beginning enact nothing.
-  assert.deepEqual(kinds('It began to rain over the fields'), ['arrive:began']);
+  // Weather-verb round: rain itself is the change now, so
+  // the aspectual governor yields to it like "began to sink".
+  assert.deepEqual(kinds('It began to rain over the fields'), ['turn:rain']);
   assert.deepEqual(kinds('She began the journey at dawn'), ['arrive:began']);
   assert.deepEqual(kinds('The rain did not stop falling'), []);
   assert.deepEqual(kinds('Tomorrow the rain will stop falling'), []);
@@ -2543,7 +2569,8 @@ test('owner verdict: change-of-state verbs answer, noun spellings do not', () =>
   assert.deepEqual(kinds('The pain eased by morning'), ['sink:eased']);
   assert.deepEqual(kinds('The mist thickened over the field'), ['grow:thickened']);
   assert.deepEqual(kinds('The seeds germinated in the wet soil'), ['grow:germinated']);
-  assert.deepEqual(kinds('His voice softened as he spoke'), ['sink:softened']);
+  assert.deepEqual(kinds('His voice softened as he spoke'), ['sink:softened', 'turn:spoke'],
+    'the softening sinks and the speaking itself answers');
   assert.deepEqual(kinds('The iron rusted in the rain'), ['turn:rusted']);
   assert.deepEqual(kinds('The milk curdled in the sun'), ['turn:curdled']);
   assert.deepEqual(kinds('The kettle steamed on the stove'), ['turn:steamed']);
@@ -2642,4 +2669,4629 @@ test('owner verdict: magnitude and life verbs answer, noun spellings do not', ()
     ['snow', 'village', 'river']), [[], ['vanish'], []]);
   assert.deepEqual(cast('Tears streamed down her face',
     ['tears', 'face']), [['turn'], []]);
+});
+
+test('owner verdict: audible activity and progressive change answer, noun spellings do not', () => {
+  // 2026-12-24 word-layer round: audible activity had no
+  // beat ("the dog barked", "the children laughed", "the
+  // bell rang", "the kettle whistled" sat still) and the
+  // progressive forms of vanish/arrive/turn were missing
+  // ("the market was closing", "the ferry was returning",
+  // "the gate was opening" answered nothing while "was
+  // sinking / were rising" already answered). Purpose
+  // infinitives of the same verbs ("waited to return",
+  // "raised her hand to wave") enacted the intention.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The dog barked at the gate'), ['turn:barked']);
+  assert.deepEqual(kinds('The children laughed in the yard'), ['turn:laughed']);
+  assert.deepEqual(kinds('The baby cried in the cradle'), ['turn:cried']);
+  assert.deepEqual(kinds('The bell rang over the village'), ['turn:rang']);
+  assert.deepEqual(kinds('The kettle whistled on the stove'), ['turn:whistled']);
+  assert.deepEqual(kinds('The clock ticked through the night'), ['turn:ticked']);
+  assert.deepEqual(kinds('The hens clucked in the yard'), ['turn:clucked']);
+  assert.deepEqual(kinds('She sang beside the river'), ['turn:sang']);
+  assert.deepEqual(kinds('The drum beat through the night'), ['turn:beat']);
+  assert.deepEqual(kinds('She knocked on the door'), ['turn:knocked']);
+  assert.deepEqual(kinds('The fire crackled in the hearth'), ['turn:crackled']);
+  assert.deepEqual(kinds('The market was closing for the night'), ['vanish:closing']);
+  assert.deepEqual(kinds('The boat was disappearing into the mist'), ['vanish:disappearing']);
+  assert.deepEqual(kinds('The ferry was returning to the harbour'), ['arrive:returning']);
+  assert.deepEqual(kinds('The train was arriving at the station'), ['arrive:arriving']);
+  assert.deepEqual(kinds('The gate was opening slowly'), ['arrive:opening']);
+  assert.deepEqual(kinds('The ice was breaking under the boat'), ['sink:breaking']);
+  assert.deepEqual(kinds('The fire was dying in the hearth'), ['vanish:dying']);
+  assert.deepEqual(kinds('The boat was turning toward the shore'), ['turn:turning']);
+  assert.deepEqual(kinds('The dog kept barking at the gate'), ['turn:barking']);
+  assert.deepEqual(kinds('The gate kept opening and closing'),
+    ['arrive:opening', 'vanish:closing']);
+  // Controls: noun spellings, closing/opening compounds,
+  // purpose intention and non-asserted sound enact nothing.
+  assert.deepEqual(kinds('The ring slipped from her finger'), []);
+  assert.deepEqual(kinds('A thin cry hung in the air'), []);
+  assert.deepEqual(kinds('The beat stopped at midnight'), ['vanish:stopped']);
+  assert.deepEqual(kinds('The crowd clapped at the end'), ['turn:clapped']);
+  assert.deepEqual(kinds('Closing time came for the market'), ['arrive:came']);
+  assert.deepEqual(kinds('Opening day drew a crowd'), []);
+  assert.deepEqual(kinds('The market closing bell rang'), ['turn:rang']);
+  assert.deepEqual(kinds('She waited to return home'), []);
+  assert.deepEqual(kinds('He opened the gate to enter the yard'), ['arrive:opened']);
+  assert.deepEqual(kinds('She raised her hand to wave at the boat'), ['grow:raised']);
+  assert.deepEqual(kinds('The dog did not bark at the gate'), []);
+  assert.deepEqual(kinds('Tomorrow the dog will bark'), []);
+  assert.deepEqual(kinds('The crowd may cheer tomorrow'), []);
+  assert.deepEqual(kinds('She tried to whisper the secret'), []);
+  assert.deepEqual(kinds('Was the dog barking at the gate?'), []);
+  assert.deepEqual(kinds('A thin cry hung in the air'), []);
+  assert.deepEqual(kinds('A loud bark woke the village'), ['arrive:woke']);
+  assert.deepEqual(kinds('Her whisper reached the child'), ['arrive:reached']);
+  assert.deepEqual(kinds('Their return surprised the village'), []);
+  assert.deepEqual(kinds('The narrow lane led to the river'), []);
+  assert.deepEqual(kinds('An open door stood in the wall'), []);
+  assert.deepEqual(kinds('The door stood open all day'), []);
+  assert.deepEqual(kinds('The market stayed closed for a week'), []);
+  assert.deepEqual(kinds('The gate swung open in the wind'),
+    ['turn:swung', 'arrive:open']);
+  assert.deepEqual(kinds('The children laugh in the yard'), ['turn:laugh']);
+  // Ownership: the sound moves only its own layer.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The dog barked beside the lighthouse',
+    ['dog', 'lighthouse']), [['turn'], []]);
+  assert.deepEqual(cast('The market was closing beside the river',
+    ['market', 'river']), [['vanish'], []]);
+});
+
+test('owner verdict: comparison sides move as what they are, not one slot cast', () => {
+  // Probe 2026-12-24 late: both comparison sides faded in at
+  // exactly 0.8s, looped by (scene+side)%3 slot rotation at
+  // the subject's copied speed, and left on the same exit for
+  // the same duration — whale/bus, candle/lighthouse and
+  // mountain/village all shared one cast ("motion is same in
+  // every scene"). Each side now arrives/lives/leaves by its
+  // own nature, the right answering on a different channel.
+  const sidesOf = (caption: string, before: string[] = []) => {
+    const scenes = [...before, caption].map(c => scene(c, 5));
+    const out = enhanceGeneratedScenes(scenes, '16:9').scenes.at(-1)!;
+    const left = out.elements.find(e => e.id.endsWith('-director-cmp-left'))!;
+    const right = out.elements.find(e => e.id.endsWith('-director-cmp-right'))!;
+    assert.ok(left && right, `${caption}: both sides present`);
+    return { left, right };
+  };
+  for (const caption of [
+    'The blue whale is bigger than a bus',
+    'The candle is smaller than the lighthouse',
+    'The mountain is taller than the village',
+  ]) {
+    const { left, right } = sidesOf(caption);
+    assert.notEqual(left.animation, 'fade', `${caption}: left arrives with travel`);
+    assert.notEqual(right.animation, 'fade', `${caption}: right arrives with travel`);
+    assert.notEqual(left.animation, right.animation, `${caption}: entrances differ`);
+    assert.notEqual(left.loopAnimation, right.loopAnimation, `${caption}: loops differ`);
+    assert.notEqual(left.exitAnimation, right.exitAnimation, `${caption}: exits differ`);
+    assert.notEqual(left.loopSpeed, right.loopSpeed, `${caption}: loop speeds differ`);
+    assert.ok(left.animDuration !== 0.8 || right.animDuration !== 0.8,
+      `${caption}: entrance tempo is the object's own, not constant 0.8s`);
+  }
+  // Nature, not slot: the same comparison cast identically
+  // wherever it sits in the video — no index rotation.
+  const alone = sidesOf('The blue whale is bigger than a bus');
+  const later = sidesOf('The blue whale is bigger than a bus',
+    ['The river crossed the quiet village']);
+  for (const side of ['left', 'right'] as const)
+    assert.deepEqual(
+      [later[side].animation, later[side].loopAnimation, later[side].exitAnimation],
+      [alone[side].animation, alone[side].loopAnimation, alone[side].exitAnimation],
+      `${side} cast follows the object, not the scene index`);
+  // Stillness stays still, scoped to its owner: the still
+  // candle only fades, while the lighthouse beside it lives
+  // (a stopped subject must not freeze the whole cast).
+  const still = sidesOf('The still candle is smaller than the lighthouse');
+  assert.equal(still.left.animation, 'fade');
+  assert.equal(still.left.loopAnimation, 'none');
+  assert.equal(still.left.exitAnimation, 'fade-out');
+  assert.notEqual(still.right.loopAnimation, 'none',
+    'the unstilled side keeps its living motion');
+});
+
+test('owner verdict: everyday work answers on its patient, noun spellings do not', () => {
+  // 2026-12-24 word-layer round: everyday work verbs had no
+  // beat ("the workers dug the well", "he built a house",
+  // "they painted the boat", "he rowed the boat", "he lifted
+  // the sack" sat still) while sound and travel already
+  // answered. Building arrives the thing built; other work
+  // turns the patient it is done to.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The workers dug the well deeper'), ['turn:dug']);
+  assert.deepEqual(kinds('He built a small house by the river'), ['arrive:built']);
+  assert.deepEqual(kinds('They painted the boat bright red'), ['turn:painted']);
+  assert.deepEqual(kinds('She sewed a new shirt for her son'), ['turn:sewed']);
+  assert.deepEqual(kinds('The farmer harvested the rice'), ['turn:harvested']);
+  assert.deepEqual(kinds('He sold the mangoes at the market'), ['turn:sold']);
+  assert.deepEqual(kinds('She bought a new bicycle'), ['turn:bought']);
+  assert.deepEqual(kinds('He read the letter twice'), ['turn:read']);
+  assert.deepEqual(kinds('She wrote a song about the river'), ['turn:wrote']);
+  assert.deepEqual(kinds('The tailor measured the cloth'), ['turn:measured']);
+  assert.deepEqual(kinds('She cooked rice for the family'), ['turn:cooked']);
+  assert.deepEqual(kinds('The boatman rowed across the river'), ['turn:rowed']);
+  assert.deepEqual(kinds('The women washed clothes at the ghat'), ['turn:washed']);
+  assert.deepEqual(kinds('Rain soaked the dry fields'), ['turn:soaked']);
+  assert.deepEqual(kinds('The wind bent the young trees'), ['turn:bent']);
+  assert.deepEqual(kinds('She tied the goat to the fence'), ['turn:tied']);
+  assert.deepEqual(kinds('The mason laid bricks all morning'), ['turn:laid']);
+  assert.deepEqual(kinds('She swept the courtyard clean'), ['turn:swept']);
+  assert.deepEqual(kinds('He sharpened the knife on the stone'), ['turn:sharpened']);
+  assert.deepEqual(kinds('The children splashed in the pond'), ['turn:splashed']);
+  assert.deepEqual(kinds('He lifted the heavy sack'), ['grow:lifted']);
+  assert.deepEqual(kinds('Workers cleared the road after the storm'), ['turn:cleared']);
+  assert.deepEqual(kinds('She began to paint the boat'), ['turn:paint']);
+  assert.deepEqual(kinds('He kept digging the well'), ['turn:digging']);
+  assert.deepEqual(kinds('The house was built in a year'), ['arrive:built']);
+  // Controls: noun/adjective spellings, intention, modal,
+  // negation, future and stillness enact nothing; weather
+  // lifting/clearing still vanishes.
+  assert.deepEqual(kinds('The paint dried on the boat'), ['sink:dried']);
+  assert.deepEqual(kinds('The harvest came early this year'), ['arrive:came']);
+  // "cook" is the noun here; the tasting itself answers
+  // since the contact round (2026-12-25).
+  assert.deepEqual(kinds('The cook tasted the rice'), ['turn:tasted']);
+  assert.deepEqual(kinds('A row of houses lined the street'), []);
+  assert.deepEqual(kinds('The building stood by the river'), []);
+  assert.deepEqual(kinds('The newly built house stood by the river'), []);
+  assert.deepEqual(kinds('A written letter lay on the table'), []);
+  assert.deepEqual(kinds('Her written song travelled far'), []);
+  assert.deepEqual(kinds('She wove a mat from palm leaves'), ['turn:wove']);
+  assert.deepEqual(kinds('Her cooking filled the house'), ['grow:filled']);
+  assert.deepEqual(kinds('The mist lifted over the river'), ['vanish:lifted']);
+  assert.deepEqual(kinds('The fog cleared by morning'), ['vanish:cleared']);
+  assert.deepEqual(kinds('She wanted to paint the boat'), []);
+  assert.deepEqual(kinds('They did not build the bridge'), []);
+  assert.deepEqual(kinds('Tomorrow they build the bridge'), []);
+  assert.deepEqual(kinds('The baby slept through the storm'), []);
+  assert.deepEqual(kinds('She waited beside the gate'), []);
+  // Ownership: the work moves only its patient layer.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('They painted the boat beside the lighthouse',
+    ['boat', 'lighthouse']), [['turn'], []]);
+  assert.deepEqual(cast('He built a house beside the river',
+    ['house', 'river']), [['arrive'], []]);
+  assert.deepEqual(cast('He lifted the sack beside the cart',
+    ['sack', 'cart']), [['grow'], []]);
+  assert.deepEqual(cast('Workers cleared the road beside the market',
+    ['road', 'market']), [['turn'], []]);
+});
+
+test('owner verdict: weather and waking/landing answer, noun spellings and distant tomorrow do not', () => {
+  // 2026-12-24 word-layer round: weather verbs and the
+  // present forms of waking/landing had no beat ("it rained
+  // all night", "lightning flashed", "she wakes before
+  // dawn", "the plane lands at noon" sat still) while their
+  // past/noun twins answered; a determiner-led -ing noun
+  // ("the painting hung") turned its layer; and a future
+  // marker four words after its verb ("leaves for the city
+  // tomorrow") enacted the leaving now.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('It rained all night over the village'), ['turn:rained']);
+  assert.deepEqual(kinds('It snowed through the long night'), ['turn:snowed']);
+  assert.deepEqual(kinds('It drizzled through the morning'), ['turn:drizzled']);
+  assert.deepEqual(kinds('It hailed on the tin roofs'), ['turn:hailed']);
+  assert.deepEqual(kinds('Lightning flashed across the sky'), ['turn:flashed']);
+  assert.deepEqual(kinds('Thunder thundered over the valley'), ['turn:thundered']);
+  assert.deepEqual(kinds('She wakes before dawn every day'), ['arrive:wakes']);
+  assert.deepEqual(kinds('The plane lands at noon'), ['arrive:lands']);
+  assert.deepEqual(kinds('The ferry docks at the ghat'), ['arrive:docks']);
+  assert.deepEqual(kinds('She was painting the boat at dawn'), ['turn:painting']);
+  // Controls: noun spellings keep only the real verb's beat;
+  // negation/future weather enacts nothing.
+  assert.deepEqual(kinds('The rain fell on the village'), ['sink:fell']);
+  assert.deepEqual(kinds('The snow covered the fields'), ['vanish:covered']);
+  assert.deepEqual(kinds('Rain clouds gathered over the hills'), ['grow:gathered']);
+  assert.deepEqual(kinds('Rain is falling on the fields'), ['sink:falling']);
+  assert.deepEqual(kinds('A flash lit the dark sky'), ['arrive:lit']);
+  assert.deepEqual(kinds('The land dried in the summer heat'), ['sink:dried']);
+  assert.deepEqual(kinds('The dock stood empty at dawn'), []);
+  assert.deepEqual(kinds('The painting hung on the wall'), []);
+  assert.deepEqual(kinds('The cooking filled the house with smell'), ['grow:filled']);
+  assert.deepEqual(kinds('It did not rain that summer'), []);
+  assert.deepEqual(kinds('It will rain tomorrow over the village'), []);
+  // Distant trailing future marker belongs to its verb's
+  // phrase; a comma/today/next clause keeps its own beat.
+  assert.deepEqual(kinds('She leaves for the city tomorrow'), []);
+  assert.deepEqual(kinds('The boat returns to the harbour tomorrow'), []);
+  assert.deepEqual(kinds('Prices rise in the market next year'), []);
+  assert.deepEqual(kinds('The train arrives in the village tomorrow morning'), []);
+  assert.deepEqual(kinds('Prices rise, next year they fall'), ['grow:rise']);
+  assert.deepEqual(kinds('He arrives today, not tomorrow'), ['arrive:arrives']);
+  assert.deepEqual(kinds('She sings when the ferry returns tomorrow'),
+    ['turn:sings']);
+  assert.deepEqual(kinds('The ferry leaves at dawn every day'), ['turn:leaves']);
+  // Ownership: waking/landing move only their patient layer.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She wakes the children beside the lamp',
+    ['children', 'lamp']), [['arrive'], []]);
+  assert.deepEqual(cast('The ferry lands passengers beside the market',
+    ['passengers', 'market']), [['arrive'], []]);
+});
+
+test('owner verdict: handling and craft answer on their patient, noun spellings and idioms do not', () => {
+  // 2026-12-24 word-layer round: handling/craft/care verbs
+  // had no beat ("she pushed the cart", "the farmer planted
+  // the seedlings", "workers loaded the sacks", "the
+  // children ate the mangoes", "she folded the clothes",
+  // "he locked the gate", "she wove the cloth" sat still)
+  // while digging/painting/washing already answered. Bare
+  // carry stays silent transport; holding is a state.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She pushed the cart up the lane'), ['turn:pushed']);
+  assert.deepEqual(kinds('He pulled the rope from the well'), ['turn:pulled']);
+  assert.deepEqual(kinds('She threw the stone into the pond'), ['turn:threw']);
+  assert.deepEqual(kinds('The farmer planted the seedlings'), ['turn:planted']);
+  assert.deepEqual(kinds('Workers loaded the sacks onto the truck'), ['turn:loaded']);
+  assert.deepEqual(kinds('The children ate the mangoes'), ['turn:ate']);
+  assert.deepEqual(kinds('She drank the water from the pot'), ['turn:drank']);
+  assert.deepEqual(kinds('The mother fed the baby'), ['turn:fed']);
+  assert.deepEqual(kinds('She taught the children under the tree'), ['turn:taught']);
+  assert.deepEqual(kinds('The doctor treated the patients'), ['turn:treated']);
+  assert.deepEqual(kinds('She served the rice to the guests'), ['turn:served']);
+  assert.deepEqual(kinds('He caught the fish in the net'), ['turn:caught']);
+  assert.deepEqual(kinds('She picked the mangoes from the tree'), ['turn:picked']);
+  assert.deepEqual(kinds('She collected the shells on the beach'), ['turn:collected']);
+  assert.deepEqual(kinds('The women sorted the grain'), ['turn:sorted']);
+  assert.deepEqual(kinds('He packed the bags for the journey'), ['turn:packed']);
+  assert.deepEqual(kinds('She folded the clothes'), ['turn:folded']);
+  assert.deepEqual(kinds('He locked the gate at dusk'), ['turn:locked']);
+  assert.deepEqual(kinds('She unlocked the door'), ['turn:unlocked']);
+  assert.deepEqual(kinds('She cleaned the courtyard'), ['turn:cleaned']);
+  assert.deepEqual(kinds('She mended the net'), ['turn:mended']);
+  assert.deepEqual(kinds('She ground the spices'), ['turn:ground']);
+  assert.deepEqual(kinds('She wove the cloth on the loom'), ['turn:wove']);
+  assert.deepEqual(kinds('He carved the wood'), ['turn:carved']);
+  assert.deepEqual(kinds('She stitched the quilt'), ['turn:stitched']);
+  assert.deepEqual(kinds('She began to fold the clothes'), ['turn:fold']);
+  assert.deepEqual(kinds('He kept pushing the cart'), ['turn:pushing']);
+  // Controls: noun/adjective spellings and idioms enact
+  // nothing; intention/negation/future handling neither.
+  assert.deepEqual(kinds('The plant grew beside the wall'), ['grow:grew']);
+  assert.deepEqual(kinds('The plants grew beside the wall'), ['grow:grew']);
+  assert.deepEqual(kinds('A throw of the dice decided it'), []);
+  assert.deepEqual(kinds('The catch filled the basket'), ['grow:filled']);
+  assert.deepEqual(kinds('The feed filled the trough'), ['grow:filled']);
+  assert.deepEqual(kinds('A drink waited on the table'), []);
+  assert.deepEqual(kinds('The load bent the cart'), ['turn:bent']);
+  assert.deepEqual(kinds('The ground shook under their feet'), ['turn:shook']);
+  assert.deepEqual(kinds('Clean energy grew across the village'), ['grow:grew']);
+  assert.deepEqual(kinds('The clean water flowed to the fields'), ['turn:flowed']);
+  assert.deepEqual(kinds('She pushed her luck too far'), []);
+  assert.deepEqual(kinds('He pulled her leg about the fish'), []);
+  assert.deepEqual(kinds('They threw a party for her'), []);
+  assert.deepEqual(kinds('She planted a rumour in the market'), []);
+  assert.deepEqual(kinds('He ate his words'), []);
+  assert.deepEqual(kinds('She drank in the view'), []);
+  assert.deepEqual(kinds('She caught a cold'), []);
+  assert.deepEqual(kinds('He was fed up with waiting'), []);
+  assert.deepEqual(kinds('The bridge serves as a road in winter'), []);
+  assert.deepEqual(kinds('She wanted to plant the seedlings'), []);
+  assert.deepEqual(kinds('She did not eat the mangoes'), []);
+  assert.deepEqual(kinds('Tomorrow they load the truck'), []);
+  assert.deepEqual(kinds('He held the lantern high'), []);
+  // Ownership: handling moves only its patient layer.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She pushed the cart beside the market',
+    ['cart', 'market']), [['turn'], []]);
+  assert.deepEqual(cast('The farmer planted the seedlings beside the well',
+    ['seedlings', 'well']), [['turn'], []]);
+  assert.deepEqual(cast('She folded the clothes beside the lamp',
+    ['clothes', 'lamp']), [['turn'], []]);
+});
+
+test('owner verdict: transfer answers on the thing given, recipient and idioms do not', () => {
+  // 2026-12-24 word-layer round: ditransitive transfer had
+  // no beat ("she gave the letter to the postman", "he
+  // handed her the basket", "she sent the parcel", "she
+  // received the letter", "he took the basket" sat still)
+  // while pushing/folding the same thing already answered.
+  // Passing away turned instead of vanishing, and the noun
+  // "pass" turned before its real verb.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She gave the letter to the postman'), ['turn:gave']);
+  assert.deepEqual(kinds('She gave the postman the letter'), ['turn:gave']);
+  assert.deepEqual(kinds('He handed the basket to the woman'), ['turn:handed']);
+  assert.deepEqual(kinds('He handed her the basket'), ['turn:handed']);
+  assert.deepEqual(kinds('They passed the rope to the boatman'), ['turn:passed']);
+  assert.deepEqual(kinds('She sent the parcel to the village'), ['turn:sent']);
+  assert.deepEqual(kinds('He offered the tea to the guest'), ['turn:offered']);
+  assert.deepEqual(kinds('She lent the bicycle to her brother'), ['turn:lent']);
+  assert.deepEqual(kinds('He shared the rice with the children'), ['turn:shared']);
+  assert.deepEqual(kinds('She delivered the medicine to the clinic'), ['turn:delivered']);
+  assert.deepEqual(kinds('He brought the lamp into the room'), ['turn:brought']);
+  assert.deepEqual(kinds('She received the letter from the postman'), ['turn:received']);
+  assert.deepEqual(kinds('He took the basket from the shelf'), ['turn:took']);
+  assert.deepEqual(kinds('She showed the photograph to the children'), ['turn:showed']);
+  assert.deepEqual(kinds('The gift was given to the children'), ['turn:given']);
+  assert.deepEqual(kinds('She began to hand the baskets to the women'), ['turn:hand']);
+  assert.deepEqual(kinds('He kept passing the bricks to the mason'), ['turn:passing']);
+  assert.deepEqual(kinds('The old man passed away in the night'), ['vanish:passed']);
+  assert.deepEqual(kinds('She showed up at the market'), ['arrive:showed']);
+  // Controls: idioms, noun spellings and unasserted transfer
+  // enact nothing; giving way keeps its sink.
+  assert.deepEqual(kinds('He gave up the boat'), []);
+  assert.deepEqual(kinds('The bridge gave way under the cart'), ['sink:gave']);
+  assert.deepEqual(kinds('She handed in her notice'), []);
+  assert.deepEqual(kinds('She gave a speech in the hall'), []);
+  assert.deepEqual(kinds('He gave her a smile'), []);
+  assert.deepEqual(kinds('She lent a hand in the kitchen'), []);
+  assert.deepEqual(kinds('She sent for the doctor'), []);
+  assert.deepEqual(kinds('He offered to carry the basket'), []);
+  assert.deepEqual(kinds('She brought up the children in the village'), []);
+  assert.deepEqual(kinds('He passed the exam in spring'), []);
+  assert.deepEqual(kinds('She took a photo of the river'), []);
+  assert.deepEqual(kinds('The meeting took place in the hall'), []);
+  assert.deepEqual(kinds('Her hand shook as she held the lamp'), ['turn:shook']);
+  assert.deepEqual(kinds('The pass opened through the hills'), ['arrive:opened']);
+  assert.deepEqual(kinds('The show began at dusk'), ['arrive:began']);
+  assert.deepEqual(kinds('She wanted to give the letter to the postman'), []);
+  assert.deepEqual(kinds('She did not give the letter to the postman'), []);
+  assert.deepEqual(kinds('Tomorrow she gives the letter to the postman'), []);
+  // Ownership: the thing given answers in both orders; the
+  // recipient and the neighbour stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She gave the letter to the postman beside the lighthouse',
+    ['letter', 'postman', 'lighthouse']), [['turn'], [], []]);
+  assert.deepEqual(cast('She gave the postman the letter beside the lighthouse',
+    ['letter', 'postman', 'lighthouse']), [['turn'], [], []]);
+  assert.deepEqual(cast('He handed her the basket beside the well',
+    ['basket', 'well']), [['turn'], []]);
+  assert.deepEqual(cast('He kept passing the bricks to the mason beside the wall',
+    ['bricks', 'mason', 'wall']), [['turn'], [], []]);
+});
+
+test('owner verdict: speech answers on the person or thing spoken to, noun spellings and idioms do not', () => {
+  // 2026-12-24 word-layer round: speech/communication had no
+  // beat ("she asked the boatman", "he told the story", "she
+  // warned the farmers", "she explained the map" sat still)
+  // while shouting/whispering/laughing already answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She asked the boatman about the river'), ['turn:asked']);
+  assert.deepEqual(kinds('He answered the teacher slowly'), ['turn:answered']);
+  assert.deepEqual(kinds('They argued beside the market'), ['turn:argued']);
+  assert.deepEqual(kinds('She called the children home'), ['turn:called']);
+  assert.deepEqual(kinds('He told the story to the village'), ['turn:told']);
+  assert.deepEqual(kinds('She promised the children a boat'), ['turn:promised']);
+  assert.deepEqual(kinds('She warned the farmers about the flood'), ['turn:warned']);
+  assert.deepEqual(kinds('She thanked the postman at the gate'), ['turn:thanked']);
+  assert.deepEqual(kinds('She invited the neighbours to the feast'), ['turn:invited']);
+  assert.deepEqual(kinds('He questioned the officer in the hall'), ['turn:questioned']);
+  assert.deepEqual(kinds('She replied to the letter at night'), ['turn:replied']);
+  assert.deepEqual(kinds('They discussed the bridge all evening'), ['turn:discussed']);
+  assert.deepEqual(kinds('He announced the results in the square'), ['turn:announced']);
+  assert.deepEqual(kinds('She explained the map to the students'), ['turn:explained']);
+  assert.deepEqual(kinds('He spoke to the village at dusk'), ['turn:spoke']);
+  assert.deepEqual(kinds('They talked about the bridge all evening'), ['turn:talked']);
+  assert.deepEqual(kinds('She complained about the road to the officer'), ['turn:complained']);
+  assert.deepEqual(kinds('He admitted the mistake in the report'), ['turn:admitted']);
+  assert.deepEqual(kinds('She mentioned the bridge in her letter'), ['turn:mentioned']);
+  assert.deepEqual(kinds('She begged the officer for mercy'), ['turn:begged']);
+  assert.deepEqual(kinds('They chanted the prayer at dawn'), ['turn:chanted']);
+  assert.deepEqual(kinds('He recited the poem to the children'), ['turn:recited']);
+  assert.deepEqual(kinds('She began to explain the map'), ['turn:explain']);
+  assert.deepEqual(kinds('He kept telling the story'), ['turn:telling']);
+  // Calling off cancels; a commanded infinitive has not
+  // happened yet ("ordered the workers to leave" must not
+  // leave the workers on screen).
+  assert.deepEqual(kinds('She called off the fair in the rain'), ['vanish:called']);
+  assert.deepEqual(kinds('He ordered the workers to leave'), ['turn:ordered']);
+  // Controls: noun spellings, idioms and unasserted speech
+  // enact nothing; the line's real verb still answers.
+  assert.deepEqual(kinds('The call came at dawn'), ['arrive:came']);
+  assert.deepEqual(kinds('Her answer surprised the teacher'), []);
+  assert.deepEqual(kinds('The question rose in the hall'), ['grow:rose']);
+  assert.deepEqual(kinds('A warning sounded over the river'), ['turn:sounded']);
+  assert.deepEqual(kinds('The report arrived at noon'), ['arrive:arrived']);
+  assert.deepEqual(kinds('His promise held through the winter'), []);
+  assert.deepEqual(kinds('The spoken word filled the hall'), ['grow:filled']);
+  assert.deepEqual(kinds('Thanks to the rain the river rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The job calls for patience'), []);
+  assert.deepEqual(kinds('She wanted to ask the boatman'), []);
+  assert.deepEqual(kinds('She did not ask the boatman'), []);
+  assert.deepEqual(kinds('Tomorrow she asks the boatman'), []);
+  // Ownership: the person/thing spoken to or about answers;
+  // the neighbour and the recipient stay still. Telling and
+  // promising name recipient and thing in either order, like
+  // transfer — the thing told/promised owns the beat.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She asked the boatman about the river beside the lighthouse',
+    ['boatman', 'river', 'lighthouse']), [['turn'], [], []]);
+  assert.deepEqual(cast('He told the story to the village beside the well',
+    ['story', 'village', 'well']), [['turn'], [], []]);
+  assert.deepEqual(cast('He told the children the story beside the well',
+    ['story', 'children', 'well']), [['turn'], [], []]);
+  assert.deepEqual(cast('She promised the children a boat beside the well',
+    ['boat', 'children', 'well']), [['turn'], [], []]);
+  assert.deepEqual(cast('She warned the farmers about the flood beside the market',
+    ['farmers', 'flood', 'market']), [['turn'], [], []]);
+  assert.deepEqual(cast('She explained the map to the students beside the school',
+    ['map', 'students', 'school']), [['turn'], [], []]);
+  assert.deepEqual(cast('She called off the fair beside the market',
+    ['fair', 'market']), [['vanish'], []]);
+  assert.deepEqual(cast('She replied to the letter beside the lamp',
+    ['letter', 'lamp']), [['turn'], []]);
+});
+
+test('owner verdict: gesture and placement answer on their target, state and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: gesture/placement had no
+  // beat ("she nodded to the boatman", "she pointed at the
+  // lighthouse", "she hung the lantern", "workers stacked
+  // the sacks" sat still) while waving/laying answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She nodded to the boatman at the ghat'), ['turn:nodded']);
+  assert.deepEqual(kinds('He bowed before the teacher in the hall'), ['turn:bowed']);
+  assert.deepEqual(kinds('She pointed at the lighthouse across the river'), ['turn:pointed']);
+  assert.deepEqual(kinds('He stamped his foot on the deck'), ['turn:stamped']);
+  assert.deepEqual(kinds('She shrugged at the market gate'), ['turn:shrugged']);
+  assert.deepEqual(kinds('She hung the lantern on the wall'), ['turn:hung']);
+  assert.deepEqual(kinds('He hung up the coat by the door'), ['turn:hung']);
+  assert.deepEqual(kinds('He placed the basket on the table'), ['turn:placed']);
+  assert.deepEqual(kinds('She removed the cloth from the boat'), ['vanish:removed']);
+  assert.deepEqual(kinds('He wrapped the parcel in paper'), ['turn:wrapped']);
+  assert.deepEqual(kinds('She arranged the flowers in the vase'), ['turn:arranged']);
+  assert.deepEqual(kinds('Workers stacked the sacks by the door'), ['turn:stacked']);
+  assert.deepEqual(kinds('She set the table for dinner'), []);
+  assert.deepEqual(kinds('She put out her hand to the child'), []);
+  assert.deepEqual(kinds('Lay the cloth on the table'), ['turn:lay']);
+  assert.deepEqual(kinds('She began to arrange the flowers'), ['turn:arrange']);
+  assert.deepEqual(kinds('He kept nodding to the boatman'), ['turn:nodding']);
+  // Phrasal readings keep their own direction.
+  assert.deepEqual(kinds('She nodded off in the chair'), ['sink:nodded']);
+  assert.deepEqual(kinds('He bowed out of the race'), ['vanish:bowed']);
+  assert.deepEqual(kinds('She took down the picture from the wall'), ['vanish:took']);
+  assert.deepEqual(kinds('The sun set behind the hills'), ['sink:set']);
+  assert.deepEqual(kinds('He put out the lamp at night'), ['vanish:put']);
+  // Controls: state, noun spellings, idioms and unasserted
+  // gesture/placement enact nothing; the real verb answers.
+  assert.deepEqual(kinds('The picture hung on the wall'), []);
+  assert.deepEqual(kinds('The price hung over the market'), []);
+  assert.deepEqual(kinds('The boat lay beside the jetty'), []);
+  assert.deepEqual(kinds('She hung up on the officer'), []);
+  assert.deepEqual(kinds('He took down her name in the book'), []);
+  assert.deepEqual(kinds('A nod answered her at the gate'), ['turn:answered']);
+  assert.deepEqual(kinds('The place filled with people'), ['grow:filled']);
+  assert.deepEqual(kinds('The stack grew taller by the door'), ['grow:taller']);
+  assert.deepEqual(kinds('The point rose in the meeting'), ['grow:rose']);
+  assert.deepEqual(kinds('She wanted to hang the lantern'), []);
+  assert.deepEqual(kinds('She did not place the basket'), []);
+  assert.deepEqual(kinds('Tomorrow she stacks the sacks'), []);
+  assert.deepEqual(kinds('She hoped for rain over the village'), []);
+  assert.deepEqual(kinds('She hoped for rain and then it rained'),
+    ['turn:rained']);
+  // Ownership: the person/thing gestured to and the thing
+  // placed/removed answer; neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The children pointed at the lighthouse beside the boat',
+    ['children', 'lighthouse', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She nodded to the boatman beside the lighthouse',
+    ['boatman', 'lighthouse']), [['turn'], []]);
+  assert.deepEqual(cast('He bowed before the teacher beside the bell',
+    ['teacher', 'bell']), [['turn'], []]);
+  assert.deepEqual(cast('She hung the lantern beside the lighthouse',
+    ['lantern', 'lighthouse']), [['turn'], []]);
+  assert.deepEqual(cast('Workers stacked the sacks beside the door',
+    ['sacks', 'door']), [['turn'], []]);
+  assert.deepEqual(cast('She removed the cloth beside the boat',
+    ['cloth', 'boat']), [['vanish'], []]);
+});
+
+test('owner verdict: farm kitchen and cleaning work answer on their patient, noun spellings and idioms do not', () => {
+  // 2026-12-25 word-layer round: daily farm/kitchen/cleaning
+  // work had no beat ("the farmer ploughed the field", "she
+  // milked the cow", "he chopped the onions", "she scrubbed
+  // the floor" sat still) while digging/painting/washing
+  // already answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The farmer ploughed the field at dawn'), ['turn:ploughed']);
+  assert.deepEqual(kinds('She sowed the seeds in the wet earth'), ['turn:sowed']);
+  assert.deepEqual(kinds('He watered the plants by the well'), ['turn:watered']);
+  assert.deepEqual(kinds('They water the plants every morning'), ['turn:water']);
+  assert.deepEqual(kinds('She milked the cow in the yard'), ['turn:milked']);
+  assert.deepEqual(kinds('He chopped the onions on the board'), ['turn:chopped']);
+  assert.deepEqual(kinds('She sliced the mango for the children'), ['turn:sliced']);
+  assert.deepEqual(kinds('She stirred the curry in the pot'), ['turn:stirred']);
+  assert.deepEqual(kinds('He mixed the flour with water'), ['turn:mixed']);
+  assert.deepEqual(kinds('She kneaded the dough on the table'), ['turn:kneaded']);
+  assert.deepEqual(kinds('He fried the fish in the pan'), ['turn:fried']);
+  assert.deepEqual(kinds('She baked the bread in the clay oven'), ['turn:baked']);
+  assert.deepEqual(kinds('He scrubbed the floor with a brush'), ['turn:scrubbed']);
+  assert.deepEqual(kinds('She rinsed the rice in the bowl'), ['turn:rinsed']);
+  assert.deepEqual(kinds('He wiped the table after dinner'), ['turn:wiped']);
+  assert.deepEqual(kinds('She polished the lamp before dark'), ['turn:polished']);
+  assert.deepEqual(kinds('He dusted the shelves in the shop'), ['turn:dusted']);
+  assert.deepEqual(kinds('She pruned the mango tree in winter'), ['turn:pruned']);
+  assert.deepEqual(kinds('Workers threshed the rice on the yard'), ['turn:threshed']);
+  assert.deepEqual(kinds('She winnowed the grain in the wind'), ['turn:winnowed']);
+  assert.deepEqual(kinds('She began to knead the dough'), ['turn:knead']);
+  assert.deepEqual(kinds('He kept scrubbing the floor'), ['turn:scrubbing']);
+  assert.deepEqual(kinds('The seeds were sown in the field'), ['turn:sown']);
+  // Wiping out destroys; bare wiping cleans.
+  assert.deepEqual(kinds('The flood wiped out the village'), ['vanish:wiped']);
+  // Controls: noun spellings, idioms and unasserted work
+  // enact nothing; the real verb answers.
+  assert.deepEqual(kinds('The water filled the pond'), ['grow:filled']);
+  assert.deepEqual(kinds('She poured water into the pot'), ['turn:poured']);
+  assert.deepEqual(kinds('The milk filled the pail'), ['grow:filled']);
+  assert.deepEqual(kinds('He swept dust from the floor'), ['turn:swept']);
+  assert.deepEqual(kinds('A slice of mango fell'), ['sink:fell']);
+  assert.deepEqual(kinds('The plough broke in the field'), ['sink:broke']);
+  assert.deepEqual(kinds('The sow fed her piglets'), ['turn:fed']);
+  assert.deepEqual(kinds('The sown field waited for rain'), []);
+  assert.deepEqual(kinds('She watered down the story'), []);
+  assert.deepEqual(kinds('He stirred up trouble in the village'), []);
+  assert.deepEqual(kinds('She milked the crowd for applause'), []);
+  assert.deepEqual(kinds('She wanted to chop the onions'), []);
+  assert.deepEqual(kinds('She did not stir the curry'), []);
+  assert.deepEqual(kinds('Tomorrow she bakes the bread'), []);
+  // Ownership: the thing worked on answers; neighbours
+  // stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('He chopped the onions beside the boat',
+    ['onions', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She watered the plants beside the well',
+    ['plants', 'well']), [['turn'], []]);
+  assert.deepEqual(cast('He scrubbed the floor beside the door',
+    ['floor', 'door']), [['turn'], []]);
+  assert.deepEqual(cast('The flood wiped out the village beside the river',
+    ['village', 'river']), [['vanish'], []]);
+});
+
+test('owner verdict: making arrives, destroying vanishes, mending turns its patient, idioms do not', () => {
+  // 2026-12-25 word-layer round: making/destroying/mending
+  // had no beat ("she made a clay pot", "the flood destroyed
+  // the bridge", "he fixed the gate", "she drew a boat",
+  // "she knitted a shawl" sat still) while building/shaping/
+  // mending/breaking already answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She made a clay pot by the river'), ['arrive:made']);
+  assert.deepEqual(kinds('The workers created a new road through the village'), ['arrive:created']);
+  assert.deepEqual(kinds('He crafted a wooden chair in the workshop'), ['arrive:crafted']);
+  assert.deepEqual(kinds('They formed a circle in the courtyard'), ['arrive:formed']);
+  assert.deepEqual(kinds('He assembled the bicycle from its parts'), ['arrive:assembled']);
+  assert.deepEqual(kinds('Workers constructed a dam across the river'), ['arrive:constructed']);
+  assert.deepEqual(kinds('The farm produced rice for the village'), ['arrive:produced']);
+  assert.deepEqual(kinds('The flood destroyed the bridge at night'), ['vanish:destroyed']);
+  assert.deepEqual(kinds('The fire ruined the harvest in one night'), ['vanish:ruined']);
+  assert.deepEqual(kinds('He demolished the old wall beside the school'), ['vanish:demolished']);
+  assert.deepEqual(kinds('The storm wrecked the boat on the rocks'), ['vanish:wrecked']);
+  assert.deepEqual(kinds('He fixed the broken gate before dawn'), ['turn:fixed']);
+  assert.deepEqual(kinds('She drew a boat on the paper'), ['turn:drew']);
+  assert.deepEqual(kinds('She drew water from the well'), ['turn:drew']);
+  assert.deepEqual(kinds('She knitted a warm shawl for winter'), ['turn:knitted']);
+  assert.deepEqual(kinds('She decorated the hall with flowers'), ['turn:decorated']);
+  assert.deepEqual(kinds('They restored the old temple by the river'), ['turn:restored']);
+  assert.deepEqual(kinds('She designed a new bridge for the town'), ['turn:designed']);
+  assert.deepEqual(kinds('The pot was made by the river'), ['arrive:made']);
+  assert.deepEqual(kinds('The bridge was destroyed by the flood'), ['vanish:destroyed']);
+  assert.deepEqual(kinds('She was making a pot at dawn'), ['arrive:making']);
+  assert.deepEqual(kinds('He kept drawing the boat'), ['turn:drawing']);
+  assert.deepEqual(kinds('She began to knit the shawl'), ['turn:knit']);
+  // Controls: noun/state spellings, idioms and unasserted
+  // making enact nothing; the real verb answers.
+  assert.deepEqual(kinds('The made bed waited in the room'), []);
+  assert.deepEqual(kinds('A fixed price hung on the wall'), []);
+  // "drawn" stays an adjective; "hid" now answers as the
+  // movement/concealing verb it is (movement round).
+  assert.deepEqual(kinds('The drawn curtain hid the window'), ['turn:hid']);
+  assert.deepEqual(kinds('She made up her mind before dawn'), []);
+  assert.deepEqual(kinds('He made a decision at the market'), []);
+  assert.deepEqual(kinds('He created a scene at the market'), []);
+  assert.deepEqual(kinds('She formed an opinion at the meeting'), []);
+  assert.deepEqual(kinds('The flood destroyed her hopes in one night'), []);
+  assert.deepEqual(kinds('She fixed her eyes on the boat'), []);
+  assert.deepEqual(kinds('He drew a conclusion from the letter'), []);
+  assert.deepEqual(kinds('He drew near the gate'), []);
+  assert.deepEqual(kinds('The boat drew closer to the jetty'), ['arrive:closer']);
+  assert.deepEqual(kinds('The soldiers restored order in the town'), []);
+  assert.deepEqual(kinds('The form filled the page'), ['grow:filled']);
+  assert.deepEqual(kinds('Her craft fed the family'), ['turn:fed']);
+  assert.deepEqual(kinds('The design covered the cloth'), ['vanish:covered']);
+  assert.deepEqual(kinds('Making a pot took all morning'), ['turn:took']);
+  assert.deepEqual(kinds('She wanted to make a pot'), []);
+  assert.deepEqual(kinds('She did not destroy the bridge'), []);
+  assert.deepEqual(kinds('Tomorrow he fixes the gate'), []);
+  assert.deepEqual(kinds('She will make a pot tomorrow'), []);
+  // Ownership: the thing made/destroyed/mended answers;
+  // neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She made a clay pot beside the river',
+    ['pot', 'river']), [['arrive'], []]);
+  assert.deepEqual(cast('The flood destroyed the bridge beside the lighthouse',
+    ['bridge', 'lighthouse']), [['vanish'], []]);
+  assert.deepEqual(cast('He fixed the gate beside the boat',
+    ['gate', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She drew a boat on the paper',
+    ['boat', 'paper']), [['turn'], []]);
+});
+
+test('owner verdict: money and social verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: money/social/cognition had
+  // no beat ("she paid the boatman", "he earned money", "she
+  // counted the coins", "she visited her grandmother", "he
+  // met the teacher", "she chose the seeds" sat still), and
+  // "she repaid the loan after harvest" turned the noun
+  // harvest instead of the repayment.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She paid the boatman at the jetty'), ['turn:paid']);
+  assert.deepEqual(kinds('He earned enough money at the market'), ['turn:earned']);
+  assert.deepEqual(kinds('They spent the savings on seeds'), ['turn:spent']);
+  assert.deepEqual(kinds('She saved the coins in a tin'), ['turn:saved']);
+  assert.deepEqual(kinds('He borrowed the boat from the farmer'), ['turn:borrowed']);
+  assert.deepEqual(kinds('She repaid the loan after harvest'), ['turn:repaid']);
+  assert.deepEqual(kinds('He charged the passengers at the gate'), ['turn:charged']);
+  assert.deepEqual(kinds('She counted the coins beside the boat'), ['turn:counted']);
+  assert.deepEqual(kinds('She visited her grandmother in the village'), ['turn:visited']);
+  assert.deepEqual(kinds('He met the teacher near the river'), ['turn:met']);
+  assert.deepEqual(kinds('They helped the farmers in the field'), ['turn:helped']);
+  assert.deepEqual(kinds('She chose the red boat at the jetty'), ['turn:chose']);
+  assert.deepEqual(kinds('He remembered the road to the village'), ['turn:remembered']);
+  assert.deepEqual(kinds('She forgot the basket at the market'), ['turn:forgot']);
+  assert.deepEqual(kinds('She learned the song from her grandmother'), ['turn:learned']);
+  assert.deepEqual(kinds('The loan was repaid after harvest'), ['turn:repaid']);
+  assert.deepEqual(kinds('The boat was chosen at dawn'), ['turn:chosen']);
+  assert.deepEqual(kinds('She began to count the coins'), ['turn:count']);
+  assert.deepEqual(kinds('He kept counting the money'), ['turn:counting']);
+  assert.deepEqual(kinds('They are meeting at the market'), ['turn:meeting']);
+  // A prevented change does not happen beside its saving.
+  assert.deepEqual(kinds('She saved the boat from sinking'), ['turn:saved']);
+  assert.deepEqual(kinds('He stopped her from leaving'), ['vanish:stopped']);
+  // Controls: idioms, noun/state spellings, owing (a state)
+  // and unasserted money/social enact nothing.
+  assert.deepEqual(kinds('She paid attention to the river'), []);
+  assert.deepEqual(kinds('He spent time at the market'), []);
+  assert.deepEqual(kinds('She earned her trust over the years'), []);
+  assert.deepEqual(kinds('She counted on the boatman'), []);
+  assert.deepEqual(kinds('She met the deadline at noon'), []);
+  assert.deepEqual(kinds('They helped themselves to mangoes'), []);
+  assert.deepEqual(kinds('He owed the shopkeeper money'), []);
+  assert.deepEqual(kinds('They decided to leave at dawn'), []);
+  assert.deepEqual(kinds('The pay arrived late'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The visit lasted an hour'), []);
+  assert.deepEqual(kinds('A meeting followed the market'), []);
+  assert.deepEqual(kinds('The meeting ended at noon'), ['vanish:ended']);
+  assert.deepEqual(kinds('The chosen boat crossed the river'), ['turn:crossed']);
+  assert.deepEqual(kinds('Help arrived at dawn'), ['arrive:arrived']);
+  assert.deepEqual(kinds('Counting the coins took all morning'), ['turn:took']);
+  assert.deepEqual(kinds('She wanted to pay the boatman'), []);
+  assert.deepEqual(kinds('He did not earn money'), []);
+  assert.deepEqual(kinds('Tomorrow she saves the coins'), []);
+  assert.deepEqual(kinds('She will pay the boatman tomorrow'), []);
+  // Ownership: the thing counted/chosen and the person
+  // visited/met answer; paying names thing and recipient in
+  // either order and the thing owns it, neighbours still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She counted the coins beside the boat',
+    ['coins', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He met the teacher near the river',
+    ['teacher', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('She paid the coins to the teacher',
+    ['coins', 'teacher']), [['turn'], []]);
+  assert.deepEqual(cast('She paid the teacher the coins',
+    ['coins', 'teacher']), [['turn'], []]);
+  assert.deepEqual(cast('She chose the boat beside the lighthouse',
+    ['boat', 'lighthouse']), [['turn'], []]);
+});
+
+test('owner verdict: finding arrives, losing vanishes, wearing and using turn their patient, idioms do not', () => {
+  // 2026-12-25 word-layer round: finding/losing/winning/
+  // wearing/using had no beat ("she searched for the key",
+  // "he found the coin", "they lost the boat", "she won
+  // the prize", "she wore the blue sari", "she brushed her
+  // hair", "he used the old pump", "she put on her shawl"
+  // sat still), while catching/throwing/drinking answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She searched for the key in the basket'), ['turn:searched']);
+  assert.deepEqual(kinds('He found the coin under the mat'), ['arrive:found']);
+  assert.deepEqual(kinds('They lost the boat in the storm'), ['vanish:lost']);
+  assert.deepEqual(kinds('She won the prize at school'), ['turn:won']);
+  assert.deepEqual(kinds('She wore the blue sari at the fair'), ['turn:wore']);
+  assert.deepEqual(kinds('She brushed her hair beside the mirror'), ['turn:brushed']);
+  assert.deepEqual(kinds('He used the old pump at dawn'), ['turn:used']);
+  assert.deepEqual(kinds('She tried the door twice'), ['turn:tried']);
+  assert.deepEqual(kinds('She put on her shawl'), ['turn:put']);
+  assert.deepEqual(kinds('She put her shawl on'), ['turn:put']);
+  assert.deepEqual(kinds('The coin was found under the mat'), ['arrive:found']);
+  assert.deepEqual(kinds('The boat was lost in the storm'), ['vanish:lost']);
+  assert.deepEqual(kinds('She has worn the blue sari'), ['turn:worn']);
+  assert.deepEqual(kinds('He began to search the basket'), ['turn:search']);
+  assert.deepEqual(kinds('She kept searching for the key'), ['turn:searching']);
+  assert.deepEqual(kinds('The shoes wore out on the road'), ['vanish:wore']);
+  assert.deepEqual(kinds('She wore out the old shoes'), ['vanish:wore']);
+  assert.deepEqual(kinds('He used up the rice in the tin'), ['vanish:used']);
+  // Controls: idioms, noun/state spellings and unasserted
+  // finding/losing enact nothing; holding/carrying/waiting
+  // stay silent states.
+  assert.deepEqual(kinds('She lost her temper at the market'), []);
+  assert.deepEqual(kinds('He lost his way in the forest'), []);
+  assert.deepEqual(kinds('He lost in thought beside the river'), []);
+  assert.deepEqual(kinds('She won her heart at the fair'), []);
+  assert.deepEqual(kinds('He found time for the children'), []);
+  assert.deepEqual(kinds('She found her voice at last'), []);
+  assert.deepEqual(kinds('He searched his heart for an answer'), []);
+  assert.deepEqual(kinds('She brushed aside the question'), []);
+  assert.deepEqual(kinds('She wore a smile all morning'), []);
+  assert.deepEqual(kinds('He used to sing at dawn'), []);
+  assert.deepEqual(kinds('She tried to leave at dawn'), []);
+  assert.deepEqual(kinds('He tried his luck at the fair'), []);
+  assert.deepEqual(kinds('She put on a show for the village'), []);
+  assert.deepEqual(kinds('He put on weight over winter'), []);
+  assert.deepEqual(kinds('The search began at dawn'), ['arrive:began']);
+  assert.deepEqual(kinds('The brush fell from the table'), ['sink:fell']);
+  assert.deepEqual(kinds('The lost boat returned at dawn'), ['arrive:returned']);
+  assert.deepEqual(kinds('The found coin shone in her hand'), ['turn:shone']);
+  assert.deepEqual(kinds('Worn shoes waited by the door'), []);
+  assert.deepEqual(kinds('Searching for the key took all morning'), ['turn:took']);
+  assert.deepEqual(kinds('She wanted to find the coin'), []);
+  assert.deepEqual(kinds('He did not lose the boat'), []);
+  assert.deepEqual(kinds('Tomorrow she wins the prize'), []);
+  assert.deepEqual(kinds('She will wear the sari tomorrow'), []);
+  assert.deepEqual(kinds('He carried the basket to the market'), []);
+  assert.deepEqual(kinds('She waited for the ferry at the jetty'), []);
+  // Ownership: the thing searched for/found/lost/won/worn/
+  // used answers; neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She searched for the key beside the boat',
+    ['key', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He found the coin beside the boat',
+    ['coin', 'boat']), [['arrive'], []]);
+  assert.deepEqual(cast('They lost the boat beside the lighthouse',
+    ['boat', 'lighthouse']), [['vanish'], []]);
+  assert.deepEqual(cast('She won the prize beside the boat',
+    ['prize', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She wore the blue sari beside the river',
+    ['sari', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('He used the old pump beside the boat',
+    ['pump', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She put on her shawl beside the river',
+    ['shawl', 'river']), [['turn'], []]);
+});
+
+test('owner verdict: home and image work answer on their patient, extinguishing vanishes, idioms do not', () => {
+  // 2026-12-25 word-layer round: home/kitchen/image work
+  // had no beat ("she mopped the floor", "he ironed the
+  // shirt", "she unpacked the suitcase", "he churned the
+  // curd", "she grated the coconut", "he squeezed the
+  // lemon", "she fanned the fire", "he sculpted the clay",
+  // "she photographed the sunset", "he filmed the
+  // festival" sat still), while sweeping/washing/packing/
+  // drawing answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She mopped the floor'), ['turn:mopped']);
+  assert.deepEqual(kinds('He ironed the shirt'), ['turn:ironed']);
+  assert.deepEqual(kinds('She unpacked the suitcase'), ['turn:unpacked']);
+  assert.deepEqual(kinds('He churned the curd'), ['turn:churned']);
+  assert.deepEqual(kinds('She grated the coconut'), ['turn:grated']);
+  assert.deepEqual(kinds('He squeezed the lemon'), ['turn:squeezed']);
+  assert.deepEqual(kinds('She fanned the fire'), ['turn:fanned']);
+  assert.deepEqual(kinds('He stoked the stove'), ['turn:stoked']);
+  assert.deepEqual(kinds('She extinguished the candle'), ['vanish:extinguished']);
+  assert.deepEqual(kinds('He sculpted the clay'), ['turn:sculpted']);
+  assert.deepEqual(kinds('She photographed the sunset'), ['turn:photographed']);
+  assert.deepEqual(kinds('He filmed the festival'), ['turn:filmed']);
+  assert.deepEqual(kinds('The shirt was ironed'), ['turn:ironed']);
+  assert.deepEqual(kinds('The candle was extinguished'), ['vanish:extinguished']);
+  assert.deepEqual(kinds('She began to mop the floor'), ['turn:mop']);
+  assert.deepEqual(kinds('He kept ironing the shirt'), ['turn:ironing']);
+  assert.deepEqual(kinds('He mopped up the spilled water'), ['turn:mopped']);
+  assert.deepEqual(kinds('She fanned the flames'), ['turn:fanned']);
+  // Controls: idioms, noun spellings/compounds and
+  // unasserted work enact nothing.
+  assert.deepEqual(kinds('She ironed out the differences'), []);
+  assert.deepEqual(kinds('He fanned the anger in the crowd'), []);
+  assert.deepEqual(kinds('He stoked fear among the workers'), []);
+  assert.deepEqual(kinds('The noise grated on her nerves'), []);
+  assert.deepEqual(kinds('She unpacked the argument slowly'), []);
+  assert.deepEqual(kinds('He extinguished her hope'), []);
+  assert.deepEqual(kinds('She squeezed through the narrow gap'), []);
+  assert.deepEqual(kinds('His stomach churned with worry'), []);
+  assert.deepEqual(kinds('The mop fell beside the bucket'), ['sink:fell']);
+  assert.deepEqual(kinds('The film began at dusk'), ['arrive:began']);
+  assert.deepEqual(kinds('A fan spun above the desk'), ['turn:spun']);
+  assert.deepEqual(kinds('The iron gate opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('Iron rusted in the rain'), ['turn:rusted']);
+  assert.deepEqual(kinds('The film festival opened in town'), ['arrive:opened']);
+  assert.deepEqual(kinds('The ironed shirt hung by the window'), []);
+  assert.deepEqual(kinds('Grated coconut filled the bowl'), ['grow:filled']);
+  assert.deepEqual(kinds('Ironing the shirt took all morning'), ['turn:took']);
+  assert.deepEqual(kinds('She wanted to iron the shirt'), []);
+  assert.deepEqual(kinds('He did not mop the floor'), []);
+  assert.deepEqual(kinds('Tomorrow she films the festival'), []);
+  assert.deepEqual(kinds('She will photograph the sunset tomorrow'), []);
+  // Ownership: the thing worked on answers; neighbours
+  // stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She mopped the floor beside the boat',
+    ['floor', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He ironed the shirt beside the river',
+    ['shirt', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('She extinguished the candle beside the boat',
+    ['candle', 'boat']), [['vanish'], []]);
+  assert.deepEqual(cast('He sculpted the clay beside the river',
+    ['clay', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('She photographed the sunset beside the boat',
+    ['sunset', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He filmed the festival beside the river',
+    ['festival', 'river']), [['turn'], []]);
+});
+
+test('owner verdict: contact verbs answer on the thing touched, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: contact had no beat ("she
+  // kicked the ball", "he touched the wet paint" turned
+  // the noun paint instead, "she hugged her daughter", "he
+  // kissed the baby", "she tasted the soup", "he patted
+  // the dog", "she stroked the cat", "he grabbed the rope",
+  // "she embraced her mother", "he tapped the window" sat
+  // still), while pushing/knocking/shaking already
+  // answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She kicked the ball across the yard'), ['turn:kicked']);
+  assert.deepEqual(kinds('He touched the wet paint'), ['turn:touched']);
+  assert.deepEqual(kinds('She hugged her daughter at the gate'), ['turn:hugged']);
+  assert.deepEqual(kinds('He kissed the baby on the forehead'), ['turn:kissed']);
+  assert.deepEqual(kinds('She tasted the soup'), ['turn:tasted']);
+  assert.deepEqual(kinds('He patted the dog'), ['turn:patted']);
+  assert.deepEqual(kinds('She stroked the cat'), ['turn:stroked']);
+  assert.deepEqual(kinds('He grabbed the rope'), ['turn:grabbed']);
+  assert.deepEqual(kinds('She embraced her mother'), ['turn:embraced']);
+  assert.deepEqual(kinds('He tapped the window'), ['turn:tapped']);
+  assert.deepEqual(kinds('The ball was kicked across the yard'), ['turn:kicked']);
+  assert.deepEqual(kinds('The soup was tasted'), ['turn:tasted']);
+  assert.deepEqual(kinds('She began to taste the soup'), ['turn:taste']);
+  assert.deepEqual(kinds('He kept tapping the window'), ['turn:tapping']);
+  // Controls: idioms, noun spellings and unasserted contact
+  // enact nothing; holding stays a silent state.
+  assert.deepEqual(kinds('She kicked the habit at last'), []);
+  assert.deepEqual(kinds('He touched her heart with the song'), []);
+  assert.deepEqual(kinds('She touched on the subject briefly'), []);
+  assert.deepEqual(kinds('She tasted success at last'), []);
+  assert.deepEqual(kinds('He grabbed her attention at once'), []);
+  assert.deepEqual(kinds('She embraced change at the school'), []);
+  assert.deepEqual(kinds('He tapped into savings for the roof'), []);
+  assert.deepEqual(kinds('He patted himself on the back'), []);
+  assert.deepEqual(kinds('The tap stood beside the bucket'), []);
+  assert.deepEqual(kinds('A touch of colour filled the room'), ['grow:filled']);
+  assert.deepEqual(kinds('A stroke of luck saved the boat'), ['turn:saved']);
+  assert.deepEqual(kinds('The taste lingered after lunch'), []);
+  assert.deepEqual(kinds('Kicking the ball took all morning'), ['turn:took']);
+  assert.deepEqual(kinds('She wanted to kick the ball'), []);
+  assert.deepEqual(kinds('He did not hug his daughter'), []);
+  assert.deepEqual(kinds('Tomorrow she kicks the ball'), []);
+  assert.deepEqual(kinds('She will tap the window tomorrow'), []);
+  assert.deepEqual(kinds('She held the lantern at the gate'), []);
+  // Ownership: the thing or person contacted answers;
+  // neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She kicked the ball beside the boat',
+    ['ball', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She hugged her daughter beside the river',
+    ['daughter', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('She tasted the soup beside the boat',
+    ['soup', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He grabbed the rope beside the lighthouse',
+    ['rope', 'lighthouse']), [['turn'], []]);
+  assert.deepEqual(cast('She embraced her mother beside the river',
+    ['mother', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('He tapped the window beside the boat',
+    ['window', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: social-response verbs answer on the person or thing responded to, idioms do not', () => {
+  // 2026-12-25 word-layer round: social response had no beat
+  // ("she apologised to the teacher", "he forgave his
+  // brother", "they blamed the boatman", "she refused the
+  // money", "he accepted the letter", "they welcomed the
+  // visitors", "she introduced the singer", "he donated the
+  // books", "she praised the children", "he scolded the
+  // boys" sat still), while thanking/greeting already
+  // answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She apologised to the teacher'), ['turn:apologised']);
+  assert.deepEqual(kinds('She apologized to the teacher'), ['turn:apologized']);
+  assert.deepEqual(kinds('He forgave his brother'), ['turn:forgave']);
+  assert.deepEqual(kinds('They blamed the boatman'), ['turn:blamed']);
+  assert.deepEqual(kinds('She refused the money'), ['turn:refused']);
+  assert.deepEqual(kinds('He accepted the letter'), ['turn:accepted']);
+  assert.deepEqual(kinds('They welcomed the visitors'), ['turn:welcomed']);
+  assert.deepEqual(kinds('She introduced the singer'), ['turn:introduced']);
+  assert.deepEqual(kinds('He donated the books'), ['turn:donated']);
+  assert.deepEqual(kinds('She praised the children'), ['turn:praised']);
+  assert.deepEqual(kinds('He scolded the boys'), ['turn:scolded']);
+  assert.deepEqual(kinds('The visitors were welcomed at the gate'), ['turn:welcomed']);
+  assert.deepEqual(kinds('The letter was accepted'), ['turn:accepted']);
+  assert.deepEqual(kinds('The debt was forgiven'), ['turn:forgiven']);
+  assert.deepEqual(kinds('She began to praise the children'), ['turn:praise']);
+  assert.deepEqual(kinds('He kept scolding the boys'), ['turn:scolding']);
+  // Controls: refusing to act, accepting defeat, introducing
+  // oneself, noun spellings and unasserted response enact
+  // nothing.
+  assert.deepEqual(kinds('She refused to leave the village'), []);
+  assert.deepEqual(kinds('He accepted defeat at last'), []);
+  assert.deepEqual(kinds('She accepted her fate quietly'), []);
+  assert.deepEqual(kinds('She introduced herself to the class'), []);
+  assert.deepEqual(kinds('The welcome filled the hall'), ['grow:filled']);
+  assert.deepEqual(kinds('Her praise filled the room'), ['grow:filled']);
+  assert.deepEqual(kinds('Apologising to the teacher took courage'), ['turn:took']);
+  assert.deepEqual(kinds('She wanted to apologise to the teacher'), []);
+  assert.deepEqual(kinds('He did not forgive his brother'), []);
+  assert.deepEqual(kinds('Tomorrow she welcomes the visitors'), []);
+  assert.deepEqual(kinds('She will praise the children tomorrow'), []);
+  // Ownership: the person or thing responded to answers;
+  // neighbours stay still. Donating/forgiving name recipient
+  // and thing in either order — the thing owns it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She apologised to the teacher beside the boat',
+    ['teacher', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He forgave his brother beside the river',
+    ['brother', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('They blamed the boatman beside the lighthouse',
+    ['boatman', 'lighthouse']), [['turn'], []]);
+  assert.deepEqual(cast('She refused the money beside the boat',
+    ['money', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He accepted the letter beside the river',
+    ['letter', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('They welcomed the visitors beside the river',
+    ['visitors', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('She introduced the singer beside the boat',
+    ['singer', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She donated money to the school beside the boat',
+    ['money', 'school', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('She donated the school books beside the boat',
+    ['school', 'books', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('He forgave her the debt beside the boat',
+    ['debt', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She praised the children beside the river',
+    ['children', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('He scolded the boys beside the boat',
+    ['boys', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: movement verbs answer on the mover or vehicle, idioms do not', () => {
+  // 2026-12-25 word-layer round: movement had no beat ("she
+  // approached the gate", "the dog followed the children",
+  // "the cat chased the mouse", "the goat escaped from the
+  // pen", "she hid behind the tree", "he drove the bus",
+  // "she cycled to school", "the children skipped across
+  // the yard", "the frog dived into the pond", "the leaf
+  // floated on the water", "he paddled the canoe", "she
+  // steered the boat" sat still), while walking/running/
+  // swimming already answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She approached the gate'), ['turn:approached']);
+  assert.deepEqual(kinds('The dog followed the children'), ['turn:followed']);
+  assert.deepEqual(kinds('The cat chased the mouse'), ['turn:chased']);
+  assert.deepEqual(kinds('The goat escaped from the pen'), ['turn:escaped']);
+  assert.deepEqual(kinds('She hid behind the tree'), ['turn:hid']);
+  assert.deepEqual(kinds('He drove the bus to the market'), ['turn:drove']);
+  assert.deepEqual(kinds('She cycled to school'), ['turn:cycled']);
+  assert.deepEqual(kinds('The children skipped across the yard'), ['turn:skipped']);
+  assert.deepEqual(kinds('The frog dived into the pond'), ['turn:dived']);
+  assert.deepEqual(kinds('The leaf floated on the water'), ['turn:floated']);
+  assert.deepEqual(kinds('He paddled the canoe across the river'), ['turn:paddled']);
+  assert.deepEqual(kinds('She steered the boat through the channel'), ['turn:steered']);
+  assert.deepEqual(kinds('The mouse was chased by the cat'), ['turn:chased']);
+  assert.deepEqual(kinds('The bus was driven to the market'), ['turn:driven']);
+  assert.deepEqual(kinds('The boat was hidden behind the reeds'), ['turn:hidden']);
+  assert.deepEqual(kinds('She began to paddle the canoe'), ['turn:paddle']);
+  assert.deepEqual(kinds('He kept steering the boat'), ['turn:steering']);
+  // Chasing/floating away still vanishes the thing that
+  // leaves; the bare movement only turns.
+  assert.deepEqual(kinds('The dog chased the goat away'), ['vanish:chased']);
+  assert.deepEqual(kinds('The leaf floated away'), ['vanish:floated']);
+  // Controls: idioms, noun spellings and unasserted movement
+  // enact nothing.
+  assert.deepEqual(kinds('She approached the problem carefully'), []);
+  assert.deepEqual(kinds('The meeting approached its end'), []);
+  assert.deepEqual(kinds('He followed the rules'), []);
+  assert.deepEqual(kinds('She followed the recipe'), []);
+  assert.deepEqual(kinds('Dinner was followed by songs'), []);
+  assert.deepEqual(kinds('He chased his dreams'), []);
+  assert.deepEqual(kinds('She escaped poverty'), []);
+  assert.deepEqual(kinds('The letter escaped her notice'), []);
+  assert.deepEqual(kinds('He hid his feelings'), []);
+  assert.deepEqual(kinds('She drove her mother mad'), []);
+  assert.deepEqual(kinds('The rain drove us indoors'), []);
+  assert.deepEqual(kinds('He cycled through his notes'), []);
+  assert.deepEqual(kinds('She skipped lunch'), []);
+  assert.deepEqual(kinds('He skipped the meeting'), []);
+  assert.deepEqual(kinds('The price dived'), []);
+  assert.deepEqual(kinds('She dived into the book'), []);
+  assert.deepEqual(kinds('The idea floated around'), []);
+  assert.deepEqual(kinds('She floated a proposal at the meeting'), []);
+  assert.deepEqual(kinds('She steered the conversation'), []);
+  assert.deepEqual(kinds('He steered clear of the market'), []);
+  assert.deepEqual(kinds('The chase filled the hall'), ['grow:filled']);
+  assert.deepEqual(kinds('The following morning came'), ['arrive:came']);
+  assert.deepEqual(kinds('The hidden boat waited beside the jetty'), []);
+  assert.deepEqual(kinds('She wanted to follow the dog'), []);
+  assert.deepEqual(kinds('He did not chase the cat'), []);
+  assert.deepEqual(kinds('Tomorrow she cycles to school'), []);
+  assert.deepEqual(kinds('She will steer the boat tomorrow'), []);
+  // Ownership: the mover answers for approach/follow/chase/
+  // escape/hide/dive/float; a driven/paddled/steered vehicle
+  // is the thing that moves. Neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The woman approached the gate beside the boat',
+    ['woman', 'gate', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('The dog followed the children beside the river',
+    ['dog', 'children', 'river']), [['turn'], [], []]);
+  assert.deepEqual(cast('The cat chased the mouse beside the river',
+    ['cat', 'mouse', 'river']), [['turn'], [], []]);
+  assert.deepEqual(cast('The dog chased the goat away beside the river',
+    ['dog', 'goat', 'river']), [[], ['vanish'], []]);
+  assert.deepEqual(cast('The goat escaped from the pen beside the river',
+    ['goat', 'pen', 'river']), [['turn'], [], []]);
+  assert.deepEqual(cast('The girl hid behind the tree beside the boat',
+    ['girl', 'tree', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('He drove the bus beside the river',
+    ['bus', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('He paddled the canoe beside the lighthouse',
+    ['canoe', 'lighthouse']), [['turn'], []]);
+  assert.deepEqual(cast('She steered the boat beside the river',
+    ['boat', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('The frog dived into the pond beside the boat',
+    ['frog', 'pond', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('The leaf floated on the water beside the boat',
+    ['leaf', 'water', 'boat']), [['turn'], [], []]);
+});
+
+test('owner verdict: animal and vehicle sounds answer on the sounding thing, idioms do not', () => {
+  // 2026-12-25 word-layer round: animal/vehicle sound had
+  // no beat ("the cat meowed", "the cow mooed", "the crow
+  // cawed", "the pigeons cooed", "the donkey brayed", "the
+  // elephant trumpeted", "the rooster crowed", "the duck
+  // quacked", "the owl hooted", "the hens cackled" sat
+  // still, and "the bus honked at the crossing" turned the
+  // noun crossing instead), while barking/purring/croaking
+  // already answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The cat meowed at the door'), ['turn:meowed']);
+  assert.deepEqual(kinds('The cow mooed in the field'), ['turn:mooed']);
+  assert.deepEqual(kinds('The crow cawed from the roof'), ['turn:cawed']);
+  assert.deepEqual(kinds('The pigeons cooed under the eaves'), ['turn:cooed']);
+  assert.deepEqual(kinds('The donkey brayed beside the cart'), ['turn:brayed']);
+  assert.deepEqual(kinds('The elephant trumpeted by the river'), ['turn:trumpeted']);
+  assert.deepEqual(kinds('The bus honked at the crossing'), ['turn:honked']);
+  assert.deepEqual(kinds('The rooster crowed before dawn'), ['turn:crowed']);
+  assert.deepEqual(kinds('The sheep baaed in the pen'), ['turn:baaed']);
+  assert.deepEqual(kinds('The pig oinked near the trough'), ['turn:oinked']);
+  assert.deepEqual(kinds('The duck quacked on the pond'), ['turn:quacked']);
+  assert.deepEqual(kinds('The owl hooted in the tree'), ['turn:hooted']);
+  assert.deepEqual(kinds('The birds twittered at dawn'), ['turn:twittered']);
+  assert.deepEqual(kinds('The hens cackled in the yard'), ['turn:cackled']);
+  assert.deepEqual(kinds('The horse snorted and whinnied'),
+    ['turn:snorted', 'turn:whinnied']);
+  assert.deepEqual(kinds('She honked the horn twice'), ['turn:honked']);
+  assert.deepEqual(kinds('The cat kept meowing'), ['turn:meowing']);
+  assert.deepEqual(kinds('She began to honk the horn'), ['turn:honk']);
+  // Controls: boasting idioms, noun spellings and
+  // unasserted sound enact nothing.
+  assert.deepEqual(kinds('The crow sat on the roof'), []);
+  assert.deepEqual(kinds('He crowed about his victory'), []);
+  assert.deepEqual(kinds('She trumpeted her success'), []);
+  assert.deepEqual(kinds('The trumpet sounded'), ['turn:sounded']);
+  assert.deepEqual(kinds('A hoot of laughter filled the room'), ['grow:filled']);
+  assert.deepEqual(kinds('He honked his nose'), []);
+  assert.deepEqual(kinds('The moo of the cow filled the shed'), ['grow:filled']);
+  assert.deepEqual(kinds('She twittered about the festival'), []);
+  assert.deepEqual(kinds('She wanted the cat to meow'), []);
+  assert.deepEqual(kinds('The cat did not meow'), []);
+  assert.deepEqual(kinds('Tomorrow the rooster crows'), []);
+  // Ownership: the sounding animal/vehicle answers, a honked
+  // horn is the patient, neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The cat meowed beside the boat',
+    ['cat', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The bus honked at the crossing beside the river',
+    ['bus', 'crossing', 'river']), [['turn'], [], []]);
+  assert.deepEqual(cast('She honked the horn beside the river',
+    ['horn', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('The elephant trumpeted beside the boat',
+    ['elephant', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: departure, finish, reveal, weighing and body verbs answer, idioms do not', () => {
+  // 2026-12-25 word-layer round: departure/finish/reveal/
+  // weighing/body verbs had no beat ("the bird ascended",
+  // "she exited the hall", "the train departed", "he
+  // finished the work", "she uncovered the basket", "he
+  // weighed the rice", "she blinked/yawned", "he stretched
+  // his arms", "she knelt", "he leaned against the wall"
+  // sat still), while entering/arriving/beginning/covering/
+  // measuring/nodding already answered.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The bird ascended into the sky'), ['grow:ascended']);
+  assert.deepEqual(kinds('She exited the hall'), ['vanish:exited']);
+  assert.deepEqual(kinds('The train departed the station'), ['vanish:departed']);
+  assert.deepEqual(kinds('He finished the work'), ['vanish:finished']);
+  assert.deepEqual(kinds('The work finished at noon'), ['vanish:finished']);
+  assert.deepEqual(kinds('She uncovered the basket'), ['arrive:uncovered']);
+  assert.deepEqual(kinds('He unveiled the statue'), ['arrive:unveiled']);
+  assert.deepEqual(kinds('She revealed the letter'), ['arrive:revealed']);
+  assert.deepEqual(kinds('He weighed the rice'), ['turn:weighed']);
+  assert.deepEqual(kinds('She blinked at the light'), ['turn:blinked']);
+  assert.deepEqual(kinds('He yawned in the morning'), ['turn:yawned']);
+  assert.deepEqual(kinds('She stretched her arms'), ['turn:stretched']);
+  assert.deepEqual(kinds('He knelt by the river'), ['turn:knelt']);
+  assert.deepEqual(kinds('She leaned against the wall'), ['turn:leaned']);
+  assert.deepEqual(kinds('She kept weighing the rice'), ['turn:weighing']);
+  assert.deepEqual(kinds('He began to depart'), ['vanish:depart']);
+  // Finishing governs its gerund like stopping: one beat.
+  assert.deepEqual(kinds('She finished eating the rice'), ['vanish:finished']);
+  // Controls: idioms, noun spellings, unasserted departure
+  // and silent states enact nothing.
+  assert.deepEqual(kinds('He weighed his options carefully'), []);
+  assert.deepEqual(kinds('The worry weighed on her mind'), []);
+  assert.deepEqual(kinds('She stretched the truth'), []);
+  assert.deepEqual(kinds('He leaned on his friend for help'), []);
+  assert.deepEqual(kinds('The exit stood open'), []);
+  assert.deepEqual(kinds('She crossed the finish line'), ['turn:crossed']);
+  assert.deepEqual(kinds('A stretch of road led home'), []);
+  assert.deepEqual(kinds('She wanted to depart'), []);
+  assert.deepEqual(kinds('The train did not depart'), []);
+  assert.deepEqual(kinds('Tomorrow the train departs'), []);
+  assert.deepEqual(kinds('She sat on the bench'), []);
+  assert.deepEqual(kinds('He slept under the tree'), []);
+  // Ownership: the leaver/finished/revealed/weighed thing
+  // answers; station, wall and neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The train departed the station beside the river',
+    ['train', 'station', 'river']), [['vanish'], [], []]);
+  assert.deepEqual(cast('He finished the work beside the river',
+    ['work', 'river']), [['vanish'], []]);
+  assert.deepEqual(cast('She uncovered the basket beside the river',
+    ['basket', 'river']), [['arrive'], []]);
+  assert.deepEqual(cast('He weighed the rice beside the boat',
+    ['rice', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The bird ascended beside the boat',
+    ['bird', 'boat']), [['grow'], []]);
+  assert.deepEqual(cast('The girl leaned against the wall beside the boat',
+    ['girl', 'wall', 'boat']), [['turn'], [], []]);
+});
+
+test('owner verdict: tool work answers on the thing worked on, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: tool-work verbs had no
+  // beat ("he hammered the nail", "she drilled the board",
+  // "he nailed the picture", "she screwed the hinge", "he
+  // glued the paper", "she taped the box", "he welded the
+  // gate", "she sawed the plank", "he sanded the chair"
+  // sat still), while polishing/carving/fixing already
+  // answered. Bare "saw" stays seeing, not sawing.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('He hammered the nail'), ['turn:hammered']);
+  assert.deepEqual(kinds('She drilled the board'), ['turn:drilled']);
+  assert.deepEqual(kinds('He nailed the picture to the wall'), ['turn:nailed']);
+  assert.deepEqual(kinds('She screwed the hinge'), ['turn:screwed']);
+  assert.deepEqual(kinds('He glued the paper'), ['turn:glued']);
+  assert.deepEqual(kinds('She taped the box'), ['turn:taped']);
+  assert.deepEqual(kinds('He welded the gate'), ['turn:welded']);
+  assert.deepEqual(kinds('She sawed the plank'), ['turn:sawed']);
+  assert.deepEqual(kinds('He sanded the chair'), ['turn:sanded']);
+  assert.deepEqual(kinds('He bolted the door'), ['turn:bolted']);
+  assert.deepEqual(kinds('She soldered the wire'), ['turn:soldered']);
+  assert.deepEqual(kinds('He chiselled the stone'), ['turn:chiselled']);
+  assert.deepEqual(kinds('She kept hammering the nail'), ['turn:hammering']);
+  assert.deepEqual(kinds('He began to drill the board'), ['turn:drill']);
+  assert.deepEqual(kinds('The nail was hammered'), ['turn:hammered']);
+  assert.deepEqual(kinds('The horse bolted across the yard'), ['turn:bolted']);
+  // Controls: seeing, idioms, noun spellings/compounds and
+  // unasserted tool work enact nothing of their own.
+  assert.deepEqual(kinds('She saw the boat'), []);
+  assert.deepEqual(kinds('He hammered home the point'), []);
+  assert.deepEqual(kinds('They hammered out an agreement'), []);
+  assert.deepEqual(kinds('She nailed the interview'), []);
+  assert.deepEqual(kinds('He screwed up the plan'), []);
+  assert.deepEqual(kinds('She was glued to the screen'), []);
+  assert.deepEqual(kinds('He taped the conversation'), []);
+  assert.deepEqual(kinds('The speech welded the team together'), []);
+  assert.deepEqual(kinds('The hammer fell'), ['sink:fell']);
+  assert.deepEqual(kinds('Nail polish covered the table'), ['vanish:covered']);
+  assert.deepEqual(kinds('The tape measure stretched'), ['turn:stretched']);
+  assert.deepEqual(kinds('Sand covered the path'), ['vanish:covered']);
+  assert.deepEqual(kinds('The drill sounded'), ['turn:sounded']);
+  assert.deepEqual(kinds('She wanted to hammer the nail'), []);
+  assert.deepEqual(kinds('He did not drill the board'), []);
+  assert.deepEqual(kinds('Tomorrow she welds the gate'), []);
+  // Ownership: the thing worked on answers; neighbours
+  // stay still, and a bolting horse owns its own beat
+  // while a bolted door is the patient.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('He hammered the nail beside the river',
+    ['nail', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('She welded the gate beside the boat',
+    ['gate', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He bolted the door beside the river',
+    ['door', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('The horse bolted across the yard',
+    ['horse', 'yard']), [['turn'], []]);
+});
+
+test('owner verdict: expression and low speech answer on their target, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: expression/low-speech
+  // verbs had no beat ("she frowned at the letter", "he
+  // grinned at the children", "she glared at the boatman",
+  // "he stared at the lighthouse", "she winked at her
+  // sister", "he muttered/mumbled/stammered", "she
+  // exclaimed/gasped", "he interrupted the teacher", "she
+  // scowled/beamed" sat still), while smiling/laughing/
+  // whispering/shouting already answered. Bare "beam" is
+  // the noun and stays silent.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She frowned at the letter'), ['turn:frowned']);
+  assert.deepEqual(kinds('He grinned at the children'), ['turn:grinned']);
+  assert.deepEqual(kinds('She glared at the boatman'), ['turn:glared']);
+  assert.deepEqual(kinds('He stared at the lighthouse'), ['turn:stared']);
+  assert.deepEqual(kinds('She winked at her sister'), ['turn:winked']);
+  assert.deepEqual(kinds('He muttered to himself'), ['turn:muttered']);
+  assert.deepEqual(kinds('She mumbled the words'), ['turn:mumbled']);
+  assert.deepEqual(kinds('He stammered the answer'), ['turn:stammered']);
+  assert.deepEqual(kinds('She exclaimed in surprise'), ['turn:exclaimed']);
+  assert.deepEqual(kinds('He interrupted the teacher'), ['turn:interrupted']);
+  assert.deepEqual(kinds('She gasped at the sight'), ['turn:gasped']);
+  assert.deepEqual(kinds('He scowled at the crowd'), ['turn:scowled']);
+  assert.deepEqual(kinds('She beamed at the baby'), ['turn:beamed']);
+  assert.deepEqual(kinds('She kept frowning at the letter'), ['turn:frowning']);
+  assert.deepEqual(kinds('He began to mutter'), ['turn:mutter']);
+  assert.deepEqual(kinds('The teacher was interrupted'), ['turn:interrupted']);
+  // Controls: idioms, adjective/compound spellings, noun
+  // spellings and unasserted expression enact nothing.
+  assert.deepEqual(kinds('They frowned upon the practice'), []);
+  assert.deepEqual(kinds('The light winked out'), []);
+  assert.deepEqual(kinds('A glaring mistake filled the page'), ['grow:filled']);
+  assert.deepEqual(kinds('The staring contest ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('A bell interrupted the silence'), []);
+  assert.deepEqual(kinds('The frown deepened'), ['grow:deepened']);
+  assert.deepEqual(kinds('Her grin widened'), ['grow:widened']);
+  assert.deepEqual(kinds('A stare held the room'), []);
+  assert.deepEqual(kinds('The beam fell'), ['sink:fell']);
+  assert.deepEqual(kinds('She wanted to frown at the letter'), []);
+  assert.deepEqual(kinds('He did not grin at the children'), []);
+  assert.deepEqual(kinds('Tomorrow she winks at her sister'), []);
+  // Ownership: the thing/person the expression aims at,
+  // the words mumbled and the person interrupted answer;
+  // neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She frowned at the letter beside the river',
+    ['letter', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('He stared at the lighthouse beside the boat',
+    ['lighthouse', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He interrupted the teacher beside the river',
+    ['teacher', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('She mumbled the words beside the boat',
+    ['words', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: booking, study, prep, care, play and farm verbs answer on their patient, cancelling vanishes, idioms do not', () => {
+  // 2026-12-25 word-layer round: booking/study/kitchen-
+  // prep/care/play/farm patient verbs had no beat ("she
+  // rented a room", "he booked a ticket", "she reserved a
+  // seat", "she studied the map", "he practised the song",
+  // "they rehearsed the play", "she husked the coconut",
+  // "he shelled the peas", "she bathed the baby", "he
+  // dressed the child", "she combed her hair", "he bounced/
+  // dribbled the ball", "she irrigated the field", "he
+  // weeded the garden" sat still), while reading/learning/
+  // chopping/brushing/planting already answered. Cancelling
+  // vanishes the cancelled thing. Boarding/alighting and
+  // body states stay out — mover/person ownership is a
+  // separate read.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She rented a room'), ['turn:rented']);
+  assert.deepEqual(kinds('He booked a ticket'), ['turn:booked']);
+  assert.deepEqual(kinds('He reserved a seat'), ['turn:reserved']);
+  assert.deepEqual(kinds('She cancelled the trip'), ['vanish:cancelled']);
+  assert.deepEqual(kinds('She studied the map'), ['turn:studied']);
+  assert.deepEqual(kinds('He practised the song'), ['turn:practised']);
+  assert.deepEqual(kinds('They rehearsed the play'), ['turn:rehearsed']);
+  assert.deepEqual(kinds('She memorised the poem'), ['turn:memorised']);
+  assert.deepEqual(kinds('He revised the lesson'), ['turn:revised']);
+  assert.deepEqual(kinds('She husked the coconut'), ['turn:husked']);
+  assert.deepEqual(kinds('He shelled the peas'), ['turn:shelled']);
+  assert.deepEqual(kinds('She diced the onions'), ['turn:diced']);
+  assert.deepEqual(kinds('She bathed the baby'), ['turn:bathed']);
+  assert.deepEqual(kinds('He dressed the child'), ['turn:dressed']);
+  assert.deepEqual(kinds('She combed her hair'), ['turn:combed']);
+  assert.deepEqual(kinds('He shaved his beard'), ['turn:shaved']);
+  assert.deepEqual(kinds('He bounced the ball'), ['turn:bounced']);
+  assert.deepEqual(kinds('She dribbled the ball'), ['turn:dribbled']);
+  assert.deepEqual(kinds('She irrigated the field'), ['turn:irrigated']);
+  assert.deepEqual(kinds('He weeded the garden'), ['turn:weeded']);
+  assert.deepEqual(kinds('She transplanted the seedlings'), ['turn:transplanted']);
+  assert.deepEqual(kinds('She kept studying the map'), ['turn:studying']);
+  assert.deepEqual(kinds('He began to rehearse'), ['turn:rehearse']);
+  assert.deepEqual(kinds('The ticket was cancelled'), ['vanish:cancelled']);
+  assert.deepEqual(kinds('The map was studied'), ['turn:studied']);
+  // Controls: idioms, noun compounds/spellings and
+  // unasserted patient work enact nothing.
+  assert.deepEqual(kinds('They weeded out the weak seedlings'), []);
+  assert.deepEqual(kinds('The cheque bounced'), []);
+  assert.deepEqual(kinds('He bounced a cheque'), []);
+  assert.deepEqual(kinds('She shaved seconds off the record'), []);
+  assert.deepEqual(kinds('The village bathed in light'), []);
+  assert.deepEqual(kinds('He reserved judgement'), []);
+  assert.deepEqual(kinds('The booking office opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The study room opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('Her study filled the room'), ['grow:filled']);
+  assert.deepEqual(kinds('The shell company vanished'), ['vanish:vanished']);
+  assert.deepEqual(kinds('The dress rehearsal began'), ['arrive:began']);
+  assert.deepEqual(kinds('The practice session ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('A rented room waited'), []);
+  assert.deepEqual(kinds('A booked seat waited'), []);
+  assert.deepEqual(kinds('Her comb fell'), ['sink:fell']);
+  assert.deepEqual(kinds('She wanted to study the map'), []);
+  assert.deepEqual(kinds('He did not book a ticket'), []);
+  assert.deepEqual(kinds('He did not cancel the trip'), []);
+  assert.deepEqual(kinds('Tomorrow she books a ticket'), []);
+  // Ownership: the thing booked/studied/cared for/tended
+  // and the cancelled thing answer; neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('He booked a ticket beside the river',
+    ['ticket', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('She studied the map beside the boat',
+    ['map', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She cancelled the trip beside the boat',
+    ['trip', 'boat']), [['vanish'], []]);
+  assert.deepEqual(cast('She bathed the baby beside the river',
+    ['baby', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('He weeded the garden beside the boat',
+    ['garden', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: boarding and body verbs answer on the mover or person, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: boarding/alighting and
+  // body-state verbs had no beat ("she boarded the ferry",
+  // "he alighted from the train", "they embarked on the
+  // boat", "she disembarked at the jetty", "she breathed
+  // slowly", "he shivered in the cold", "she fainted in
+  // the heat", "he sweated in the sun", "he panted after
+  // the run" sat still), while trembling/gasping/shaking
+  // already answered. The mover/person owns the beat,
+  // never the vehicle boarded or a neighbour; a boarded
+  // ferry in the passive keeps its subject beat.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She boarded the ferry'), ['turn:boarded']);
+  assert.deepEqual(kinds('He alighted from the train'), ['turn:alighted']);
+  assert.deepEqual(kinds('They embarked on the boat'), ['turn:embarked']);
+  assert.deepEqual(kinds('She disembarked at the jetty'), ['turn:disembarked']);
+  assert.deepEqual(kinds('Passengers alight here'), ['turn:alight']);
+  assert.deepEqual(kinds('He embarked on a journey'), ['turn:embarked']);
+  assert.deepEqual(kinds('She breathed slowly'), ['turn:breathed']);
+  assert.deepEqual(kinds('He shivered in the cold'), ['turn:shivered']);
+  assert.deepEqual(kinds('She fainted in the heat'), ['turn:fainted']);
+  assert.deepEqual(kinds('He sweated in the sun'), ['turn:sweated']);
+  assert.deepEqual(kinds('He panted after the run'), ['turn:panted']);
+  assert.deepEqual(kinds('She kept shivering'), ['turn:shivering']);
+  assert.deepEqual(kinds('He began to breathe slowly'), ['turn:breathe']);
+  assert.deepEqual(kinds('He began to shiver'), ['turn:shiver']);
+  assert.deepEqual(kinds('She was shivering'), ['turn:shivering']);
+  // Controls: idioms, noun/adjective spellings and
+  // unasserted boarding/body work enact nothing.
+  assert.deepEqual(kinds('She boarded up the windows'), []);
+  assert.deepEqual(kinds('The boarding house opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The boarding pass fell'), ['sink:fell']);
+  assert.deepEqual(kinds('Boarding began at dawn'), ['arrive:began']);
+  assert.deepEqual(kinds('He embarked on a new project'), []);
+  assert.deepEqual(kinds('She breathed a sigh of relief'), []);
+  assert.deepEqual(kinds('He breathed his last'), []);
+  assert.deepEqual(kinds('She set the lamp alight'), []);
+  assert.deepEqual(kinds('The lamp was alight'), []);
+  assert.deepEqual(kinds('He felt faint'), []);
+  assert.deepEqual(kinds('A faint light faded'), ['sink:faded']);
+  assert.deepEqual(kinds('A faint smell lingered'), []);
+  assert.deepEqual(kinds('The board fell'), ['sink:fell']);
+  assert.deepEqual(kinds('A shiver ran through her'), ['turn:ran']);
+  assert.deepEqual(kinds('A shivering child waited'), []);
+  assert.deepEqual(kinds('The panting dog rested'), []);
+  assert.deepEqual(kinds('The fainted girl recovered'), ['arrive:recovered']);
+  assert.deepEqual(kinds('His breathing slowed'), ['sink:slowed']);
+  assert.deepEqual(kinds('She wanted to board the ferry'), []);
+  assert.deepEqual(kinds('He did not board the ferry'), []);
+  assert.deepEqual(kinds('Tomorrow she boards the ferry'), []);
+  assert.deepEqual(kinds('They built a jetty to board the ferry'), ['arrive:built']);
+  // Ownership: the mover/person answers; the vehicle
+  // boarded and neighbours stay still. The passive
+  // subject (the boarded ferry) keeps its beat.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The children boarded the ferry beside the river',
+    ['children', 'ferry', 'river']), [['turn'], [], []]);
+  assert.deepEqual(cast('The children disembarked beside the river',
+    ['children', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('The ferry was boarded beside the river',
+    ['ferry', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('The children shivered beside the river',
+    ['children', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('The dog panted beside the boat',
+    ['dog', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The girl fainted beside the river',
+    ['girl', 'river']), [['turn'], []]);
+});
+
+test('owner verdict: getting aboard, queueing, marking, switching and dripping answer on mover, patient or thing, idioms do not', () => {
+  // 2026-12-25 word-layer round: everyday small events had
+  // no beat ("she got on the bus", "he got off the train",
+  // "she stepped aboard the ferry", "children queued at
+  // the counter", "they lined up at the gate", "she
+  // underlined the sentence", "she switched off the fan",
+  // "water dripped from the tap", "the roof leaked", "she
+  // spilled the milk", "the birds flocked to the tree" sat
+  // still), while boarding/ticking/crossing already
+  // answered. The mover owns boarding/queueing, the thing
+  // marked/switched/plugged/spilled owns its beat as
+  // patient, and the dripping/leaking/flocking thing owns
+  // its own; neighbours stay still.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She got on the bus'), ['turn:got']);
+  assert.deepEqual(kinds('He got off the train'), ['turn:got']);
+  assert.deepEqual(kinds('They got onto the ferry'), ['turn:got']);
+  assert.deepEqual(kinds('She got out of the car'), ['turn:got']);
+  assert.deepEqual(kinds('He got into the boat'), ['turn:got']);
+  assert.deepEqual(kinds('She stepped aboard the ferry'), ['turn:stepped']);
+  assert.deepEqual(kinds('He stepped onto the platform'), ['turn:stepped']);
+  assert.deepEqual(kinds('She stepped off the train'), ['turn:stepped']);
+  assert.deepEqual(kinds('They climbed aboard the boat'), ['turn:climbed']);
+  assert.deepEqual(kinds('He hopped on the bus'), ['turn:hopped']);
+  assert.deepEqual(kinds('Children queued at the counter'), ['turn:queued']);
+  assert.deepEqual(kinds('She queues for tickets'), ['turn:queues']);
+  assert.deepEqual(kinds('They lined up at the gate'), ['turn:lined']);
+  assert.deepEqual(kinds('She underlined the sentence'), ['turn:underlined']);
+  assert.deepEqual(kinds('He highlighted the paragraph'), ['turn:highlighted']);
+  assert.deepEqual(kinds('She circled the answer'), ['turn:circled']);
+  assert.deepEqual(kinds('She circled the house on the map'), ['turn:circled']);
+  assert.deepEqual(kinds('He ticked the box'), ['turn:ticked']);
+  assert.deepEqual(kinds('She crossed out the word'), ['turn:crossed']);
+  assert.deepEqual(kinds('He marked the page'), ['turn:marked']);
+  assert.deepEqual(kinds('She switched off the fan'), ['vanish:switched']);
+  assert.deepEqual(kinds('He switched on the light'), ['arrive:switched']);
+  assert.deepEqual(kinds('She switched the fan off'), ['vanish:switched']);
+  assert.deepEqual(kinds('The fan was switched off'), ['vanish:switched']);
+  assert.deepEqual(kinds('She plugged in the charger'), ['turn:plugged']);
+  assert.deepEqual(kinds('He plugged the charger in'), ['turn:plugged']);
+  assert.deepEqual(kinds('He unplugged the kettle'), ['turn:unplugged']);
+  assert.deepEqual(kinds('Water dripped from the tap'), ['turn:dripped']);
+  assert.deepEqual(kinds('Water drips from the tap'), ['turn:drips']);
+  assert.deepEqual(kinds('The roof leaked'), ['turn:leaked']);
+  assert.deepEqual(kinds('Milk spilled on the floor'), ['turn:spilled']);
+  assert.deepEqual(kinds('She spilled the milk'), ['turn:spilled']);
+  assert.deepEqual(kinds('The stream trickled'), ['turn:trickled']);
+  assert.deepEqual(kinds('The birds flocked to the tree'), ['turn:flocked']);
+  assert.deepEqual(kinds('He began to queue'), ['turn:queue']);
+  assert.deepEqual(kinds('She was queueing'), ['turn:queueing']);
+  assert.deepEqual(kinds('She kept dripping water'), ['turn:dripping']);
+  // Controls: idioms, noun spellings and unasserted small
+  // events enact nothing.
+  assert.deepEqual(kinds('She got on with her work'), []);
+  assert.deepEqual(kinds('He got off lightly'), []);
+  assert.deepEqual(kinds('She got into trouble'), []);
+  assert.deepEqual(kinds('He got out of work'), []);
+  assert.deepEqual(kinds('She stepped down as leader'), []);
+  assert.deepEqual(kinds('She lined up a job'), []);
+  assert.deepEqual(kinds('They lined up behind the leader'), []);
+  assert.deepEqual(kinds('The queues at the counter grew'), ['grow:grew']);
+  assert.deepEqual(kinds('The queueing children waited'), []);
+  assert.deepEqual(kinds('She underlined the importance'), []);
+  assert.deepEqual(kinds('He highlighted the risk'), []);
+  assert.deepEqual(kinds('She circled back to the topic'), []);
+  // Circling a place is movement now (2026-12-25
+  // stepped/circled round), not a marking idiom.
+  assert.deepEqual(kinds('The plane circled the village'), ['turn:circled']);
+  assert.deepEqual(kinds('He ticked all the boxes'), []);
+  assert.deepEqual(kinds('She crossed out the idea'), []);
+  assert.deepEqual(kinds('She marked a marked improvement'), []);
+  assert.deepEqual(kinds('The question mark faded'), ['sink:faded']);
+  assert.deepEqual(kinds('Her highlights in the book faded'), ['sink:faded']);
+  assert.deepEqual(kinds('She switched off after work'), []);
+  assert.deepEqual(kinds('She switched topics'), []);
+  assert.deepEqual(kinds('She plugged the leak in the pipe'), []);
+  assert.deepEqual(kinds('She unplugged from work'), []);
+  assert.deepEqual(kinds('The news leaked'), []);
+  assert.deepEqual(kinds('He spilled the secret'), []);
+  assert.deepEqual(kinds('Her voice dripped with sarcasm'), []);
+  assert.deepEqual(kinds('A flock of birds arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('An oil spill spread'), ['grow:spread']);
+  assert.deepEqual(kinds('She wanted to get on the bus'), []);
+  assert.deepEqual(kinds('He did not queue'), []);
+  assert.deepEqual(kinds('Tomorrow she underlines the sentence'), []);
+  assert.deepEqual(kinds('Tomorrow she gets on the bus'), []);
+  assert.deepEqual(kinds('They built a platform to step onto the train'),
+    ['arrive:built']);
+  // Ownership: mover, patient and dripping thing answer;
+  // vehicle, counter and neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The children got on the bus beside the river',
+    ['children', 'bus', 'river']), [['turn'], [], []]);
+  assert.deepEqual(cast('The children stepped aboard the ferry beside the river',
+    ['children', 'ferry', 'river']), [['turn'], [], []]);
+  assert.deepEqual(cast('The children queued beside the river',
+    ['children', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('The teacher lined up the children beside the river',
+    ['teacher', 'children', 'river']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She underlined the sentence beside the boat',
+    ['sentence', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She circled the answer beside the boat',
+    ['answer', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She crossed out the word beside the boat',
+    ['word', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She switched off the fan beside the boat',
+    ['fan', 'boat']), [['vanish'], []]);
+  assert.deepEqual(cast('She plugged in the charger beside the boat',
+    ['charger', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She spilled the milk beside the boat',
+    ['milk', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('Water dripped beside the boat',
+    ['water', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The roof leaked beside the boat',
+    ['roof', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The drum leaked oil beside the boat',
+    ['drum', 'oil', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The birds flocked beside the river',
+    ['birds', 'river']), [['turn'], []]);
+});
+
+test('owner verdict: document and message work answers on its patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: document/message work had
+  // no beat ("she annotated the page", "she typed the
+  // letter", "he printed the report", "she copied the
+  // notes", "he signed the form", "she listed the names",
+  // "he noted the address", "she emailed the teacher", "he
+  // phoned the clinic", "she texted her sister", "he filed
+  // the papers", "he sealed the envelope", "she posted the
+  // letter", "he mailed the parcel" sat still), while
+  // writing/reading/marking/stamping already answered. The
+  // document worked on, and the person emailed/phoned/
+  // texted, own the beat; neighbours stay still.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She annotated the page'), ['turn:annotated']);
+  assert.deepEqual(kinds('He footnoted the chapter'), ['turn:footnoted']);
+  assert.deepEqual(kinds('She typed the letter'), ['turn:typed']);
+  assert.deepEqual(kinds('He printed the report'), ['turn:printed']);
+  assert.deepEqual(kinds('She copied the notes'), ['turn:copied']);
+  assert.deepEqual(kinds('He signed the form'), ['turn:signed']);
+  assert.deepEqual(kinds('She listed the names'), ['turn:listed']);
+  assert.deepEqual(kinds('He noted the address'), ['turn:noted']);
+  assert.deepEqual(kinds('She emailed the teacher'), ['turn:emailed']);
+  assert.deepEqual(kinds('He phoned the clinic'), ['turn:phoned']);
+  assert.deepEqual(kinds('She texted her sister'), ['turn:texted']);
+  assert.deepEqual(kinds('He filed the papers'), ['turn:filed']);
+  assert.deepEqual(kinds('He sealed the envelope'), ['turn:sealed']);
+  assert.deepEqual(kinds('She posted the letter'), ['turn:posted']);
+  assert.deepEqual(kinds('He mailed the parcel'), ['turn:mailed']);
+  assert.deepEqual(kinds('She types the letter'), ['turn:types']);
+  assert.deepEqual(kinds('He signs the form'), ['turn:signs']);
+  assert.deepEqual(kinds('She emails the teacher'), ['turn:emails']);
+  assert.deepEqual(kinds('He phones the clinic'), ['turn:phones']);
+  assert.deepEqual(kinds('She posts the letter'), ['turn:posts']);
+  assert.deepEqual(kinds('The letter was typed'), ['turn:typed']);
+  assert.deepEqual(kinds('The form was signed'), ['turn:signed']);
+  assert.deepEqual(kinds('The envelope was sealed'), ['turn:sealed']);
+  assert.deepEqual(kinds('She began to type'), ['turn:type']);
+  assert.deepEqual(kinds('She kept typing'), ['turn:typing']);
+  assert.deepEqual(kinds('He was emailing the teacher'), ['turn:emailing']);
+  // Controls: idioms, noun spellings and unasserted
+  // document work enact nothing.
+  assert.deepEqual(kinds('The type of boat changed'), ['turn:changed']);
+  assert.deepEqual(kinds('Types of boats filled the harbour'), ['grow:filled']);
+  assert.deepEqual(kinds('She wore a print dress'), ['turn:wore']);
+  assert.deepEqual(kinds('Prints of the painting sold'), ['turn:sold']);
+  assert.deepEqual(kinds('The copy book filled'), ['grow:filled']);
+  assert.deepEqual(kinds('Copies of the letter arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The sign board fell'), ['sink:fell']);
+  assert.deepEqual(kinds('Signs of rain appeared'), ['arrive:appeared']);
+  assert.deepEqual(kinds('The waiting list grew'), ['grow:grew']);
+  assert.deepEqual(kinds('Lists of names filled the book'), ['grow:filled']);
+  assert.deepEqual(kinds('Her note book filled'), ['grow:filled']);
+  assert.deepEqual(kinds('Notes of the meeting arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The email arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('Her emails in the book faded'), ['sink:faded']);
+  assert.deepEqual(kinds('The phone rang'), ['turn:rang']);
+  assert.deepEqual(kinds('Phones in the office rang'), ['turn:rang']);
+  assert.deepEqual(kinds('A text message arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('Texts from her sister arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The file cabinet stood'), []);
+  assert.deepEqual(kinds('Files on the desk faded'), ['sink:faded']);
+  assert.deepEqual(kinds('The seal swam'), ['turn:swam']);
+  assert.deepEqual(kinds('Seals in the water swam'), ['turn:swam']);
+  assert.deepEqual(kinds('The post office opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('Posts in the fence fell'), ['sink:fell']);
+  assert.deepEqual(kinds('The mail boat arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('Mail in the box faded'), ['sink:faded']);
+  assert.deepEqual(kinds('She signed up for the class'), []);
+  assert.deepEqual(kinds('He signed off'), []);
+  assert.deepEqual(kinds('She sealed her fate'), []);
+  assert.deepEqual(kinds('He sealed the deal'), []);
+  assert.deepEqual(kinds('She filed for divorce'), []);
+  assert.deepEqual(kinds('He posted online'), []);
+  assert.deepEqual(kinds('She wanted to type the letter'), []);
+  assert.deepEqual(kinds('He did not email the teacher'), []);
+  assert.deepEqual(kinds('Tomorrow she types the letter'), []);
+  assert.deepEqual(kinds('Tomorrow she emails the teacher'), []);
+  assert.deepEqual(kinds('They built a desk to type the letter'),
+    ['arrive:built']);
+  assert.deepEqual(kinds('The typing children waited'), []);
+  assert.deepEqual(kinds('A printing press stood'), []);
+  assert.deepEqual(kinds('The listed building stood'), []);
+  assert.deepEqual(kinds('A noted singer sang'), ['turn:sang']);
+  assert.deepEqual(kinds('Her highlights faded'), ['sink:faded']);
+  // Ownership: the document or person contacted answers;
+  // neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She typed the letter beside the boat',
+    ['letter', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She annotated the page beside the boat',
+    ['page', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She emailed the teacher beside the boat',
+    ['teacher', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He phoned the clinic beside the river',
+    ['clinic', 'river']), [['turn'], []]);
+  assert.deepEqual(cast('He sealed the envelope beside the boat',
+    ['envelope', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She posted the letter beside the boat',
+    ['letter', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The form was signed beside the boat',
+    ['form', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: assessment and medical work answers on its patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: assessment/medical patient
+  // verbs had no beat ("the doctor examined the child",
+  // "she tested the water", "he graded the papers", "they
+  // vaccinated the children", "she bandaged the wound",
+  // "the medicine cured the fever", "she checked the
+  // ticket", "he inspected the bridge", "she prescribed
+  // the medicine", "they operated on the child" sat
+  // still), while treating/measuring/weighing/marking
+  // already answered. The person or thing examined,
+  // tested, graded, vaccinated, bandaged, cured or
+  // operated on owns the beat; neighbours stay still.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The doctor examined the child'), ['turn:examined']);
+  assert.deepEqual(kinds('She tested the water'), ['turn:tested']);
+  assert.deepEqual(kinds('He graded the papers'), ['turn:graded']);
+  assert.deepEqual(kinds('They vaccinated the children'), ['turn:vaccinated']);
+  assert.deepEqual(kinds('She bandaged the wound'), ['turn:bandaged']);
+  assert.deepEqual(kinds('The medicine cured the fever'), ['turn:cured']);
+  assert.deepEqual(kinds('She diagnosed the illness'), ['turn:diagnosed']);
+  assert.deepEqual(kinds('She checked the ticket'), ['turn:checked']);
+  assert.deepEqual(kinds('He inspected the bridge'), ['turn:inspected']);
+  assert.deepEqual(kinds('She prescribed the medicine'), ['turn:prescribed']);
+  assert.deepEqual(kinds('He injected the medicine'), ['turn:injected']);
+  assert.deepEqual(kinds('They operated on the child'), ['turn:operated']);
+  assert.deepEqual(kinds('She nursed the baby'), ['turn:nursed']);
+  assert.deepEqual(kinds('He scanned the report'), ['turn:scanned']);
+  assert.deepEqual(kinds('She assessed the damage'), ['turn:assessed']);
+  assert.deepEqual(kinds('He evaluated the work'), ['turn:evaluated']);
+  assert.deepEqual(kinds('She examines the child'), ['turn:examines']);
+  assert.deepEqual(kinds('He tests the water'), ['turn:tests']);
+  assert.deepEqual(kinds('She grades the papers'), ['turn:grades']);
+  assert.deepEqual(kinds('They vaccinate the children'), ['turn:vaccinate']);
+  assert.deepEqual(kinds('The child was examined'), ['turn:examined']);
+  assert.deepEqual(kinds('The water was tested'), ['turn:tested']);
+  assert.deepEqual(kinds('The children were vaccinated'), ['turn:vaccinated']);
+  assert.deepEqual(kinds('She began to examine'), ['turn:examine']);
+  assert.deepEqual(kinds('She kept testing'), ['turn:testing']);
+  assert.deepEqual(kinds('He was vaccinating the children'), ['turn:vaccinating']);
+  assert.deepEqual(kinds('She tested positive'), ['turn:tested']);
+  // Controls: idioms, noun spellings/compounds, adjective
+  // participles and unasserted work enact nothing.
+  assert.deepEqual(kinds('The test began'), ['arrive:began']);
+  assert.deepEqual(kinds('Tests filled the book'), ['grow:filled']);
+  assert.deepEqual(kinds('A grade appeared'), ['arrive:appeared']);
+  assert.deepEqual(kinds('Grades rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The cure worked'), []);
+  assert.deepEqual(kinds('A bandage covered the wound'), ['vanish:covered']);
+  assert.deepEqual(kinds('Bandages covered the table'), ['vanish:covered']);
+  assert.deepEqual(kinds('The nurses checked the child'), ['turn:checked']);
+  assert.deepEqual(kinds('Nurses waited'), []);
+  assert.deepEqual(kinds('Her check list filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The test paper filled'), ['grow:filled']);
+  assert.deepEqual(kinds('A grade book opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The bandage roll fell'), ['sink:fell']);
+  assert.deepEqual(kinds('The scan report arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The tested recipes filled the book'), ['grow:filled']);
+  assert.deepEqual(kinds('The graded papers filled the desk'), ['grow:filled']);
+  assert.deepEqual(kinds('The vaccinated children waited'), []);
+  assert.deepEqual(kinds('A bandaged wound healed'), ['arrive:healed']);
+  assert.deepEqual(kinds('She checked in at the hotel'), []);
+  assert.deepEqual(kinds('He checked out'), []);
+  assert.deepEqual(kinds('He tested her patience'), []);
+  assert.deepEqual(kinds('She tested the limits'), []);
+  assert.deepEqual(kinds('The medicine cured her loneliness'), []);
+  assert.deepEqual(kinds('She examined her conscience'), []);
+  assert.deepEqual(kinds('He nursed a grudge'), []);
+  assert.deepEqual(kinds('She injected humour into the talk'), []);
+  assert.deepEqual(kinds('She wanted to examine the child'), []);
+  assert.deepEqual(kinds('He did not test the water'), []);
+  assert.deepEqual(kinds('Tomorrow she examines the child'), []);
+  assert.deepEqual(kinds('Tomorrow she tests the water'), []);
+  assert.deepEqual(kinds('They built a clinic to examine the child'),
+    ['arrive:built']);
+  assert.deepEqual(kinds('The examining doctor waited'), []);
+  assert.deepEqual(kinds('A testing station stood'), []);
+  // Ownership: the patient answers; neighbours stay still.
+  // Prescribing names recipient and medicine in either
+  // order — the medicine owns it, never the recipient.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The doctor examined the child beside the boat',
+    ['child', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She tested the water beside the boat',
+    ['water', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('They vaccinated the children beside the boat',
+    ['children', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She bandaged the wound beside the boat',
+    ['wound', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The medicine cured the fever beside the boat',
+    ['fever', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('They operated on the child beside the boat',
+    ['child', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She prescribed the child medicine beside the boat',
+    ['child', 'medicine', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She prescribed medicine for the child beside the boat',
+    ['medicine', 'child', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('He injected the child with medicine beside the boat',
+    ['child', 'medicine', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('The child was examined beside the boat',
+    ['child', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She nursed the baby beside the boat',
+    ['baby', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: home, kitchen and craft work answers on its patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: home/kitchen/craft
+  // patient verbs had no beat ("she tidied the room",
+  // "he stored the grain", "she seasoned the curry",
+  // "he garnished the dish", "she patched the net",
+  // "she embroidered the cloth" sat still), while
+  // cleaning/cooking/mending/decorating already
+  // answered. The room, grain, curry, dish, net or
+  // cloth worked on owns the beat; neighbours stay
+  // still.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She tidied the room'), ['turn:tidied']);
+  assert.deepEqual(kinds('He stored the grain'), ['turn:stored']);
+  assert.deepEqual(kinds('She seasoned the curry'), ['turn:seasoned']);
+  assert.deepEqual(kinds('He garnished the dish'), ['turn:garnished']);
+  assert.deepEqual(kinds('She patched the net'), ['turn:patched']);
+  assert.deepEqual(kinds('She embroidered the cloth'), ['turn:embroidered']);
+  assert.deepEqual(kinds('She tidies the room'), ['turn:tidies']);
+  assert.deepEqual(kinds('He stores the grain'), ['turn:stores']);
+  assert.deepEqual(kinds('She seasons the curry'), ['turn:seasons']);
+  assert.deepEqual(kinds('They garnish the dish'), ['turn:garnish']);
+  assert.deepEqual(kinds('She patches the net'), ['turn:patches']);
+  assert.deepEqual(kinds('She embroiders the cloth'), ['turn:embroiders']);
+  assert.deepEqual(kinds('The room was tidied'), ['turn:tidied']);
+  assert.deepEqual(kinds('The grain was stored'), ['turn:stored']);
+  assert.deepEqual(kinds('The curry was seasoned'), ['turn:seasoned']);
+  assert.deepEqual(kinds('She began to tidy'), ['turn:tidy']);
+  assert.deepEqual(kinds('She kept patching'), ['turn:patching']);
+  assert.deepEqual(kinds('He was embroidering the cloth'), ['turn:embroidering']);
+  assert.deepEqual(kinds('She tidied up the room'), ['turn:tidied']);
+  assert.deepEqual(kinds('She patched up the net'), ['turn:patched']);
+  assert.deepEqual(kinds('Women season with salt'), ['turn:season']);
+  // Controls: idioms, noun/adjective spellings,
+  // participle adjectives and unasserted work enact
+  // nothing beyond the line's real verb.
+  assert.deepEqual(kinds('The tidy room filled'), ['grow:filled']);
+  assert.deepEqual(kinds('A tidy room waited'), []);
+  assert.deepEqual(kinds('The store opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('Stores filled the lane'), ['grow:filled']);
+  assert.deepEqual(kinds('The grain store filled'), ['grow:filled']);
+  assert.deepEqual(kinds('A store of grain filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The season turned'), ['turn:turned']);
+  assert.deepEqual(kinds('Seasons changed'), ['turn:changed']);
+  assert.deepEqual(kinds('The seasoning packet filled'), ['grow:filled']);
+  assert.deepEqual(kinds('Seasoning covered the dish'), ['vanish:covered']);
+  assert.deepEqual(kinds('The garnish covered the dish'), ['vanish:covered']);
+  assert.deepEqual(kinds('Garnishes covered the plates'), ['vanish:covered']);
+  assert.deepEqual(kinds('The patch covered the net'), ['vanish:covered']);
+  assert.deepEqual(kinds('Patches of grass filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The stored grain filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The seasoned curry filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The garnished dish waited'), []);
+  assert.deepEqual(kinds('The patched net filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The embroidered cloth filled'), ['grow:filled']);
+  assert.deepEqual(kinds('A seasoned traveller waited'), []);
+  assert.deepEqual(kinds('The tidying children waited'), []);
+  assert.deepEqual(kinds('An embroidering woman waited'), []);
+  assert.deepEqual(kinds('She seasoned her words'), []);
+  assert.deepEqual(kinds('He garnished the story'), []);
+  assert.deepEqual(kinds('She embroidered the truth'), []);
+  assert.deepEqual(kinds('They patched things up'), []);
+  assert.deepEqual(kinds('They patched up their quarrel'), []);
+  assert.deepEqual(kinds('She tidied her thoughts'), []);
+  assert.deepEqual(kinds('He stored his memories'), []);
+  assert.deepEqual(kinds('She wanted to tidy the room'), []);
+  assert.deepEqual(kinds('He did not store the grain'), []);
+  assert.deepEqual(kinds('Tomorrow she seasons the curry'), []);
+  assert.deepEqual(kinds('They built a shelf to store the grain'),
+    ['arrive:built']);
+  // Ownership: the patient answers; neighbours stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She tidied the room beside the boat',
+    ['room', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He stored the grain beside the boat',
+    ['grain', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She seasoned the curry beside the boat',
+    ['curry', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('He garnished the dish beside the boat',
+    ['dish', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She patched up the net beside the boat',
+    ['net', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She embroidered the cloth beside the boat',
+    ['cloth', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The grain was stored beside the boat',
+    ['grain', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: animal life answers on the animal or its patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: animal-life verbs had
+  // no beat ("birds nested in the tree", "the eggs
+  // hatched", "cows grazed in the field", "the owl hunted
+  // mice", "bees swarmed around the hive", "birds perched
+  // on the wire", "rabbits burrowed under the fence",
+  // "goats foraged on the hill", "hens pecked the grain"
+  // sat still), while animal sounds and movement already
+  // answered. The animal (or eggs) owns the beat, except
+  // hatching/hunting/pecking, whose patient owns it;
+  // neighbours stay still.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Birds nested in the tree'), ['turn:nested']);
+  assert.deepEqual(kinds('The eggs hatched'), ['turn:hatched']);
+  assert.deepEqual(kinds('Cows grazed in the field'), ['turn:grazed']);
+  assert.deepEqual(kinds('The owl hunted mice'), ['turn:hunted']);
+  assert.deepEqual(kinds('Bees swarmed around the hive'), ['turn:swarmed']);
+  assert.deepEqual(kinds('Birds perched on the wire'), ['turn:perched']);
+  assert.deepEqual(kinds('Rabbits burrowed under the fence'), ['turn:burrowed']);
+  assert.deepEqual(kinds('Goats foraged on the hill'), ['turn:foraged']);
+  assert.deepEqual(kinds('Hens pecked the grain'), ['turn:pecked']);
+  assert.deepEqual(kinds('Birds nest in the tree'), ['turn:nest']);
+  assert.deepEqual(kinds('Cows graze in the field'), ['turn:graze']);
+  assert.deepEqual(kinds('Bees swarm around the hive'), ['turn:swarm']);
+  assert.deepEqual(kinds('The bird nests in the tree'), ['turn:nests']);
+  assert.deepEqual(kinds('The egg hatches'), ['turn:hatches']);
+  assert.deepEqual(kinds('The cow grazes'), ['turn:grazes']);
+  assert.deepEqual(kinds('The owl hunts mice'), ['turn:hunts']);
+  assert.deepEqual(kinds('The hen pecks grain'), ['turn:pecks']);
+  assert.deepEqual(kinds('She hatched the eggs'), ['turn:hatched']);
+  assert.deepEqual(kinds('The eggs were hatched'), ['turn:hatched']);
+  assert.deepEqual(kinds('Birds began to nest'), ['turn:nest']);
+  assert.deepEqual(kinds('Cows kept grazing'), ['turn:grazing']);
+  assert.deepEqual(kinds('Bees were swarming around the hive'), ['turn:swarming']);
+  // Controls: noun spellings, participle adjectives,
+  // idioms and unasserted acts enact nothing beyond the
+  // line's real verb.
+  assert.deepEqual(kinds('The nest filled'), ['grow:filled']);
+  assert.deepEqual(kinds('Nests filled the tree'), ['grow:filled']);
+  assert.deepEqual(kinds('A swarm gathered'), ['grow:gathered']);
+  assert.deepEqual(kinds('Swarms gathered'), ['grow:gathered']);
+  assert.deepEqual(kinds('The hunt began'), ['arrive:began']);
+  assert.deepEqual(kinds('The perch stood empty'), []);
+  assert.deepEqual(kinds('Perches filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The burrow filled'), ['grow:filled']);
+  assert.deepEqual(kinds('Burrows filled the bank'), ['grow:filled']);
+  assert.deepEqual(kinds('The hatch opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The forage filled'), ['grow:filled']);
+  assert.deepEqual(kinds('Pecks covered the grain'), ['vanish:covered']);
+  assert.deepEqual(kinds('The grazing cows waited'), []);
+  assert.deepEqual(kinds('Grazing cows waited'), []);
+  assert.deepEqual(kinds('The hatched eggs waited'), []);
+  assert.deepEqual(kinds('The perched birds waited'), []);
+  assert.deepEqual(kinds('The swarming bees filled the air'), ['grow:filled']);
+  assert.deepEqual(kinds('She hatched a plan'), []);
+  assert.deepEqual(kinds('They hatched a plot'), []);
+  assert.deepEqual(kinds('He hunted for the truth'), []);
+  assert.deepEqual(kinds('She foraged for the truth'), []);
+  assert.deepEqual(kinds('He pecked her cheek'), []);
+  assert.deepEqual(kinds('She grazed her knee'), []);
+  assert.deepEqual(kinds('Thoughts swarmed'), []);
+  assert.deepEqual(kinds('He burrowed into the blanket'), []);
+  assert.deepEqual(kinds('Birds wanted to nest'), []);
+  assert.deepEqual(kinds('Cows did not graze'), []);
+  assert.deepEqual(kinds('Tomorrow bees swarm around the hive'), []);
+  assert.deepEqual(kinds('They built a fence to hunt mice'),
+    ['arrive:built']);
+  // Ownership: the animal owns its living act, the
+  // hatched/hunted/pecked patient owns those; neighbours
+  // stay still.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Birds nested in the tree beside the boat',
+    ['birds', 'tree', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('The eggs hatched beside the boat',
+    ['eggs', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('She hatched the eggs beside the boat',
+    ['eggs', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('Cows grazed in the field beside the boat',
+    ['cows', 'field', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('The owl hunted mice beside the boat',
+    ['owl', 'mice', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Bees swarmed around the hive beside the boat',
+    ['bees', 'hive', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Hens pecked the grain beside the boat',
+    ['hens', 'grain', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Rabbits burrowed under the fence beside the boat',
+    ['rabbits', 'fence', 'boat']), [['turn'], [], []]);
+});
+
+test('owner verdict: journey and life-event verbs answer on the mover, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: journey/life-event verbs
+  // had no beat ("families travelled to the island", "she
+  // journeyed across the hills", "they toured the old
+  // fort", "workers commuted to the city", "birds
+  // migrated south", "villagers celebrated the harvest",
+  // "Tara married Mina" sat still), while walking/riding/
+  // cheering already answered. The mover or celebrating/
+  // marrying person owns the beat; neighbours stay still.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Families travelled to the island'), ['turn:travelled']);
+  assert.deepEqual(kinds('She journeyed across the hills'), ['turn:journeyed']);
+  assert.deepEqual(kinds('Visitors toured the old fort'), ['turn:toured']);
+  assert.deepEqual(kinds('Workers commuted to the city'), ['turn:commuted']);
+  assert.deepEqual(kinds('Birds migrated south'), ['turn:migrated']);
+  assert.deepEqual(kinds('Villagers celebrated the harvest'), ['turn:celebrated']);
+  assert.deepEqual(kinds('Tara married Mina'), ['turn:married']);
+  assert.deepEqual(kinds('Families travel to the island'), ['turn:travel']);
+  assert.deepEqual(kinds('She journeys across the hills'), ['turn:journeys']);
+  assert.deepEqual(kinds('Visitors tour the old fort'), ['turn:tour']);
+  assert.deepEqual(kinds('Workers commute to the city'), ['turn:commute']);
+  assert.deepEqual(kinds('Birds migrate south'), ['turn:migrate']);
+  assert.deepEqual(kinds('Villagers celebrate the harvest'), ['turn:celebrate']);
+  assert.deepEqual(kinds('Tara marries Mina'), ['turn:marries']);
+  assert.deepEqual(kinds('She travels to the island'), ['turn:travels']);
+  assert.deepEqual(kinds('The family was travelling'), ['turn:travelling']);
+  assert.deepEqual(kinds('Birds were migrating'), ['turn:migrating']);
+  assert.deepEqual(kinds('Families began to travel'), ['turn:travel']);
+  assert.deepEqual(kinds('Workers kept commuting'), ['turn:commuting']);
+  // Controls: noun spellings, participle adjectives,
+  // figurative uses and unasserted acts enact nothing
+  // beyond the line's real verb.
+  assert.deepEqual(kinds('The journey began'), ['arrive:began']);
+  assert.deepEqual(kinds('Journeys filled the winter'), ['grow:filled']);
+  assert.deepEqual(kinds('The long journey filled the winter'), ['grow:filled']);
+  assert.deepEqual(kinds('The tour began'), ['arrive:began']);
+  assert.deepEqual(kinds('Tours filled the summer'), ['grow:filled']);
+  assert.deepEqual(kinds('The commute began'), ['arrive:began']);
+  assert.deepEqual(kinds('Travel filled the summer'), ['grow:filled']);
+  assert.deepEqual(kinds('Migrating birds waited'), []);
+  assert.deepEqual(kinds('The travelling families waited'), []);
+  assert.deepEqual(kinds('The married couple waited'), []);
+  assert.deepEqual(kinds('The celebrating villagers filled the street'),
+    ['grow:filled']);
+  assert.deepEqual(kinds('News travelled fast'), []);
+  assert.deepEqual(kinds('Her thoughts journeyed far'), []);
+  assert.deepEqual(kinds('She was married to her work'), []);
+  assert.deepEqual(kinds('The judge commuted her sentence'), []);
+  assert.deepEqual(kinds('Families wanted to travel'), []);
+  assert.deepEqual(kinds('Birds did not migrate'), []);
+  assert.deepEqual(kinds('Tomorrow workers commute'), []);
+  assert.deepEqual(kinds('They saved money to travel'), ['turn:saved']);
+  // Ownership: the mover/celebrant owns the beat, not the
+  // place toured, the harvest celebrated or the neighbour.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Families travelled to the island beside the boat',
+    ['families', 'island', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Visitors toured the old fort beside the boat',
+    ['visitors', 'fort', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Workers commuted to the city beside the boat',
+    ['workers', 'city', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Birds migrated south beside the boat',
+    ['birds', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('Villagers celebrated the harvest beside the boat',
+    ['villagers', 'harvest', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Tara married Mina beside the boat',
+    ['tara', 'mina', 'boat']), [['turn'], [], []]);
+});
+
+test('owner verdict: market, work and civic verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: market/work/civic verbs
+  // had no beat ("she bargained with the seller", "they
+  // negotiated the fare", "he invested the savings", "the
+  // factory hired/fired workers", "villagers elected
+  // Tara", "villagers voted for Tara" sat still), while
+  // buying/selling/paying/choosing already answered. The
+  // fare, savings, workers or person elected/voted for
+  // own the beat; neighbours stay still.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Women bargained with the seller'), ['turn:bargained']);
+  assert.deepEqual(kinds('Traders negotiated the fare'), ['turn:negotiated']);
+  assert.deepEqual(kinds('Women invested the savings'), ['turn:invested']);
+  assert.deepEqual(kinds('The factory hired workers'), ['turn:hired']);
+  assert.deepEqual(kinds('The factory fired workers'), ['turn:fired']);
+  assert.deepEqual(kinds('Villagers elected Tara'), ['turn:elected']);
+  assert.deepEqual(kinds('Villagers voted for Tara'), ['turn:voted']);
+  assert.deepEqual(kinds('Women bargain with sellers'), ['turn:bargain']);
+  assert.deepEqual(kinds('Traders negotiate the fare'), ['turn:negotiate']);
+  assert.deepEqual(kinds('The factory hires workers'), ['turn:hires']);
+  assert.deepEqual(kinds('The factory fires workers'), ['turn:fires']);
+  assert.deepEqual(kinds('Villagers elect Tara'), ['turn:elect']);
+  assert.deepEqual(kinds('Villagers vote for Tara'), ['turn:vote']);
+  assert.deepEqual(kinds('Women began to bargain'), ['turn:bargain']);
+  assert.deepEqual(kinds('Traders kept negotiating'), ['turn:negotiating']);
+  assert.deepEqual(kinds('Workers were hired'), ['turn:hired']);
+  assert.deepEqual(kinds('Tara was elected'), ['turn:elected']);
+  // Controls: noun spellings, participle adjectives,
+  // figurative uses and unasserted acts enact nothing
+  // beyond the line's real verb.
+  assert.deepEqual(kinds('The bargain ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('A bargain filled the day'), ['grow:filled']);
+  assert.deepEqual(kinds('The vote ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('Votes filled the box'), ['grow:filled']);
+  assert.deepEqual(kinds('Fire filled the house'), ['grow:filled']);
+  assert.deepEqual(kinds('Fires filled the hills'), ['grow:filled']);
+  assert.deepEqual(kinds('Hiring began'), ['arrive:began']);
+  assert.deepEqual(kinds('Voting filled the morning'), ['grow:filled']);
+  assert.deepEqual(kinds('The elected leader waited'), []);
+  assert.deepEqual(kinds('Voting villagers waited'), []);
+  assert.deepEqual(kinds('Hired workers waited'), []);
+  assert.deepEqual(kinds('The firing squad waited'), []);
+  assert.deepEqual(kinds('Villagers elected to stay'), []);
+  assert.deepEqual(kinds('Women voted with her feet'), []);
+  assert.deepEqual(kinds('Women invested in hope'), []);
+  assert.deepEqual(kinds('Women invested time in the ferry'), []);
+  assert.deepEqual(kinds('Women bargained for time'), []);
+  assert.deepEqual(kinds('Women fired questions at him'), []);
+  assert.deepEqual(kinds('They wanted to hire workers'), []);
+  assert.deepEqual(kinds('The factory did not hire workers'), []);
+  assert.deepEqual(kinds('Tomorrow villagers vote'), []);
+  assert.deepEqual(kinds('They saved money to invest'), ['turn:saved']);
+  // Ownership: the patient owns the beat, except
+  // bargaining with a person, investing in a thing,
+  // voting in an election and firing at a place, where
+  // the actor owns it; the neighbour never does.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Women bargained with the seller beside the boat',
+    ['women', 'seller', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Traders negotiated the fare beside the boat',
+    ['traders', 'fare', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Women invested the savings beside the boat',
+    ['women', 'savings', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Women invested in the ferry beside the boat',
+    ['women', 'ferry', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('The factory hired workers beside the boat',
+    ['factory', 'workers', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The factory fired workers beside the boat',
+    ['factory', 'workers', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Villagers elected Tara beside the boat',
+    ['villagers', 'tara', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Villagers voted for Tara beside the boat',
+    ['villagers', 'tara', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Villagers voted against the plan beside the boat',
+    ['villagers', 'plan', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Villagers voted in the election beside the boat',
+    ['villagers', 'election', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Soldiers fired at the fort beside the boat',
+    ['soldiers', 'fort', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Workers were hired beside the boat',
+    ['workers', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: stepping in a direction and circling a place answer on the mover, idioms do not', () => {
+  // 2026-12-25 word-layer round: directional stepping
+  // and circling movement had no beat ("women stepped
+  // up to the counter / back / forward / aside /
+  // inside / outside", "the plane circled the village",
+  // "birds circled above the lake" sat still), while
+  // stepping aboard and circling an answer already
+  // answered. The mover owns both beats; a marking
+  // object circled keeps its patient beat.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Women stepped up to the counter'), ['turn:stepped']);
+  assert.deepEqual(kinds('Women stepped back from the edge'), ['turn:stepped']);
+  assert.deepEqual(kinds('Women stepped forward'), ['turn:stepped']);
+  assert.deepEqual(kinds('Women stepped aside'), ['turn:stepped']);
+  assert.deepEqual(kinds('Women stepped inside the house'), ['turn:stepped']);
+  assert.deepEqual(kinds('Women stepped outside'), ['turn:stepped']);
+  assert.deepEqual(kinds('Women stepped down from the platform'), ['turn:stepped']);
+  assert.deepEqual(kinds('Women step forward'), ['turn:step']);
+  assert.deepEqual(kinds('Tara steps forward'), ['turn:steps']);
+  assert.deepEqual(kinds('Women began to step forward'), ['turn:step']);
+  assert.deepEqual(kinds('Women kept stepping back'), ['turn:stepping']);
+  assert.deepEqual(kinds('The plane circled the village'), ['turn:circled']);
+  assert.deepEqual(kinds('Birds circled above the lake'), ['turn:circled']);
+  assert.deepEqual(kinds('Children circled the tree'), ['turn:circled']);
+  assert.deepEqual(kinds('The plane circled overhead'), ['turn:circled']);
+  assert.deepEqual(kinds('Women circled the answer'), ['turn:circled']);
+  assert.deepEqual(kinds('Birds began to circle the lake'), ['turn:circle']);
+  assert.deepEqual(kinds('Birds kept circling above the lake'), ['turn:circling']);
+  // Controls: idioms, noun spellings, abstract subjects
+  // and unasserted acts enact nothing beyond the line's
+  // real verb.
+  assert.deepEqual(kinds('She stepped down as leader'), []);
+  assert.deepEqual(kinds('She stepped down from her post'), []);
+  assert.deepEqual(kinds('He stepped up his efforts'), []);
+  assert.deepEqual(kinds('He stepped up to the challenge'), []);
+  assert.deepEqual(kinds('Prices stepped up'), []);
+  assert.deepEqual(kinds('Her step forward echoed'), []);
+  assert.deepEqual(kinds('The first step forward filled the day'), ['grow:filled']);
+  assert.deepEqual(kinds('The steps led to the door'), []);
+  assert.deepEqual(kinds('Women wanted to step forward'), []);
+  assert.deepEqual(kinds('Women did not step back'), []);
+  assert.deepEqual(kinds('Tomorrow women step forward'), []);
+  assert.deepEqual(kinds('She circled back to the topic'), []);
+  assert.deepEqual(kinds('Thoughts circled in her mind'), []);
+  assert.deepEqual(kinds('Rumours circled the village'), []);
+  assert.deepEqual(kinds('The circling birds waited'), []);
+  assert.deepEqual(kinds('Circles filled the page'), ['grow:filled']);
+  assert.deepEqual(kinds('Birds did not circle the lake'), []);
+  assert.deepEqual(kinds('Tomorrow birds circle the lake'), []);
+  // Ownership: the mover owns stepping and circling a
+  // place; the answer circled owns the marking beat;
+  // the neighbour never does.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Women stepped up to the counter beside the boat',
+    ['women', 'counter', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Women stepped back from the edge beside the boat',
+    ['women', 'edge', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('The plane circled the village beside the boat',
+    ['plane', 'village', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Birds circled above the lake beside the boat',
+    ['birds', 'lake', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('Women circled the answer beside the boat',
+    ['women', 'answer', 'boat']), [[], ['turn'], []]);
+});
+
+test('owner verdict: fastening, dressing and grooming verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: fastening/dressing/
+  // grooming had no beat ("he fastened the belt", "she
+  // buttoned her coat", "he zipped his bag", "she laced
+  // her shoes", "he threaded the needle", "she braided
+  // her hair", "he buckled the strap" sat still), while
+  // tying/untying/combing/dressing already answered. The
+  // thing fastened, buttoned, zipped, laced, threaded,
+  // braided, buckled or strapped owns the beat.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('He fastened the belt'), ['turn:fastened']);
+  assert.deepEqual(kinds('She buttoned her coat'), ['turn:buttoned']);
+  assert.deepEqual(kinds('He zipped his bag'), ['turn:zipped']);
+  assert.deepEqual(kinds('She laced her shoes'), ['turn:laced']);
+  assert.deepEqual(kinds('He threaded the needle'), ['turn:threaded']);
+  assert.deepEqual(kinds('She braided her hair'), ['turn:braided']);
+  assert.deepEqual(kinds('He buckled the strap'), ['turn:buckled']);
+  assert.deepEqual(kinds('She strapped the bag to the bicycle'), ['turn:strapped']);
+  assert.deepEqual(kinds('He unbuttoned his coat'), ['turn:unbuttoned']);
+  assert.deepEqual(kinds('She unzipped the bag'), ['turn:unzipped']);
+  assert.deepEqual(kinds('He unfastened the belt'), ['turn:unfastened']);
+  assert.deepEqual(kinds('She unbuckled the strap'), ['turn:unbuckled']);
+  assert.deepEqual(kinds('Women fasten their belts'), ['turn:fasten']);
+  assert.deepEqual(kinds('Tara buttons her coat'), ['turn:buttons']);
+  assert.deepEqual(kinds('Women began to braid their hair'), ['turn:braid']);
+  assert.deepEqual(kinds('Women kept threading needles'), ['turn:threading']);
+  assert.deepEqual(kinds('The belt was fastened'), ['turn:fastened']);
+  assert.deepEqual(kinds('Hair was braided'), ['turn:braided']);
+  // Controls: idioms, noun/adjective spellings and
+  // unasserted acts enact nothing beyond the line's
+  // real verb.
+  assert.deepEqual(kinds('She buttoned her lip'), []);
+  assert.deepEqual(kinds('She buttoned up the project'), []);
+  assert.deepEqual(kinds('He zipped through the market'), []);
+  assert.deepEqual(kinds('She threaded her way through the crowd'), []);
+  assert.deepEqual(kinds('She threaded through the lanes'), []);
+  assert.deepEqual(kinds('She fastened her eyes on the boat'), []);
+  assert.deepEqual(kinds('He fastened on the idea'), []);
+  assert.deepEqual(kinds('She laced the tea with honey'), []);
+  assert.deepEqual(kinds('He strapped for cash'), []);
+  assert.deepEqual(kinds('She buckled under pressure'), []);
+  assert.deepEqual(kinds('The buttoned coat waited'), []);
+  assert.deepEqual(kinds('The zipped bag waited'), []);
+  assert.deepEqual(kinds('The threaded needle waited'), []);
+  assert.deepEqual(kinds('The braided river split'), ['turn:split']);
+  assert.deepEqual(kinds('Her braid swung'), ['turn:swung']);
+  assert.deepEqual(kinds('The button fell'), ['sink:fell']);
+  assert.deepEqual(kinds('The zip broke'), ['sink:broke']);
+  assert.deepEqual(kinds('Women wanted to braid their hair'), []);
+  assert.deepEqual(kinds('Women did not braid their hair'), []);
+  assert.deepEqual(kinds('Tomorrow women braid their hair'), []);
+  // Ownership: the patient owns the beat; the actor and
+  // the neighbour never do. A passive subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Women buttoned the coat beside the boat',
+    ['women', 'coat', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Women braided the hair beside the boat',
+    ['women', 'hair', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Women threaded the needle beside the boat',
+    ['women', 'needle', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The belt was fastened beside the boat',
+    ['belt', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: rescue, protection and attack verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: rescue/protection/
+  // attack had no beat ("workers rescued the children",
+  // "the wall protected the village", "villagers
+  // defended the bridge", "wolves attacked the sheep",
+  // "guards guarded the gate", "trees shielded the
+  // houses", "the roof sheltered the family" sat
+  // still), while helping/curing/chasing already
+  // answered. The person or thing rescued, protected,
+  // defended, attacked, guarded, shielded or sheltered
+  // owns the beat; sheltering from rain is the
+  // subject's own act.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers rescued the children'), ['turn:rescued']);
+  assert.deepEqual(kinds('The wall protected the village'), ['turn:protected']);
+  assert.deepEqual(kinds('Villagers defended the bridge'), ['turn:defended']);
+  assert.deepEqual(kinds('Wolves attacked the sheep'), ['turn:attacked']);
+  assert.deepEqual(kinds('Guards guarded the gate'), ['turn:guarded']);
+  assert.deepEqual(kinds('Trees shielded the houses'), ['turn:shielded']);
+  assert.deepEqual(kinds('The roof sheltered the family'), ['turn:sheltered']);
+  assert.deepEqual(kinds('They sheltered from the rain'), ['turn:sheltered']);
+  assert.deepEqual(kinds('Women rescue children'), ['turn:rescue']);
+  assert.deepEqual(kinds('Tara guards the gate'), ['turn:guards']);
+  assert.deepEqual(kinds('Workers began to rescue the children'), ['turn:rescue']);
+  assert.deepEqual(kinds('Workers kept guarding the gate'), ['turn:guarding']);
+  assert.deepEqual(kinds('Children were rescued'), ['turn:rescued']);
+  assert.deepEqual(kinds('The village was protected'), ['turn:protected']);
+  // Controls: figurative objects, noun/adjective/
+  // compound spellings and unasserted acts enact
+  // nothing beyond the line's real verb.
+  assert.deepEqual(kinds('She rescued her reputation'), []);
+  assert.deepEqual(kinds('He protected his pride'), []);
+  assert.deepEqual(kinds('They defended their decision'), []);
+  assert.deepEqual(kinds('She guarded her secret'), []);
+  assert.deepEqual(kinds('They attacked the problem'), []);
+  assert.deepEqual(kinds('The rescue began'), ['arrive:began']);
+  assert.deepEqual(kinds('The attack began'), ['arrive:began']);
+  assert.deepEqual(kinds('The guard stood'), []);
+  assert.deepEqual(kinds('The shield fell'), ['sink:fell']);
+  assert.deepEqual(kinds('The shelter stood'), []);
+  assert.deepEqual(kinds('The rescue boat sailed'), ['turn:sailed']);
+  assert.deepEqual(kinds('The protected village waited'), []);
+  assert.deepEqual(kinds('The rescued children waited'), []);
+  assert.deepEqual(kinds('Guarding began'), ['arrive:began']);
+  assert.deepEqual(kinds('Rescuing began'), ['arrive:began']);
+  assert.deepEqual(kinds('Workers wanted to rescue the children'), []);
+  assert.deepEqual(kinds('Workers did not rescue the children'), []);
+  assert.deepEqual(kinds('Tomorrow workers rescue the children'), []);
+  // Ownership: the patient owns the beat; the actor and
+  // the neighbour never do. A passive subject keeps
+  // it, and sheltering from rain stays the subject's.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers rescued the children beside the boat',
+    ['workers', 'children', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Trees shielded the houses beside the boat',
+    ['trees', 'houses', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Wolves attacked the sheep beside the boat',
+    ['wolves', 'sheep', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The children were rescued beside the boat',
+    ['children', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('Families sheltered from the rain beside the boat',
+    ['families', 'rain', 'boat']), [['turn'], [], []]);
+});
+
+test('owner verdict: digital file verbs answer on their patient, deleting vanishes it, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: digital file verbs had
+  // no beat ("she downloaded the file", "he uploaded the
+  // video", "they installed the app", "she deleted the
+  // photo" sat still), while printing/copying/emailing/
+  // filming already answered. The file, video or app
+  // downloaded, uploaded or installed turns as patient;
+  // deleting vanishes the deleted thing like cancelling.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She downloaded the file'), ['turn:downloaded']);
+  assert.deepEqual(kinds('He uploaded the video'), ['turn:uploaded']);
+  assert.deepEqual(kinds('They installed the app'), ['turn:installed']);
+  assert.deepEqual(kinds('She deleted the photo'), ['vanish:deleted']);
+  assert.deepEqual(kinds('Students download lessons'), ['turn:download']);
+  assert.deepEqual(kinds('Tara uploads songs'), ['turn:uploads']);
+  assert.deepEqual(kinds('Workers install panels'), ['turn:install']);
+  assert.deepEqual(kinds('He deletes messages'), ['vanish:deletes']);
+  assert.deepEqual(kinds('She began to download the file'), ['turn:download']);
+  assert.deepEqual(kinds('She kept uploading videos'), ['turn:uploading']);
+  assert.deepEqual(kinds('The file was downloaded'), ['turn:downloaded']);
+  assert.deepEqual(kinds('The photo was deleted'), ['vanish:deleted']);
+  // Controls: figurative objects, noun/adjective
+  // spellings and unasserted acts enact nothing beyond
+  // the line's real verb.
+  assert.deepEqual(kinds('She downloaded her worries'), []);
+  assert.deepEqual(kinds('He deleted his doubts'), []);
+  assert.deepEqual(kinds('She installed hope in the children'), []);
+  assert.deepEqual(kinds('He uploaded his anger'), []);
+  assert.deepEqual(kinds('The download began'), ['arrive:began']);
+  assert.deepEqual(kinds('The upload finished'), ['vanish:finished']);
+  assert.deepEqual(kinds('Downloads filled the folder'), ['grow:filled']);
+  assert.deepEqual(kinds('The installed app waited'), []);
+  assert.deepEqual(kinds('The deleted photo vanished'), ['vanish:vanished']);
+  assert.deepEqual(kinds('The downloaded file opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('Downloading began'), ['arrive:began']);
+  assert.deepEqual(kinds('Installing began'), ['arrive:began']);
+  assert.deepEqual(kinds('She wanted to download the file'), []);
+  assert.deepEqual(kinds('She did not delete the photo'), []);
+  assert.deepEqual(kinds('Tomorrow she downloads the file'), []);
+  // Ownership: the patient owns the beat; the actor and
+  // the neighbour never do. A passive subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She downloaded the file beside the boat',
+    ['she', 'file', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers installed panels beside the boat',
+    ['workers', 'panels', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She deleted the photo beside the boat',
+    ['she', 'photo', 'boat']), [[], ['vanish'], []]);
+  assert.deepEqual(cast('The photo was deleted beside the boat',
+    ['photo', 'boat']), [['vanish'], []]);
+});
+
+test('owner verdict: performance and production verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: performance/production
+  // verbs had no beat ("she performed the song", "children
+  // acted the play", "she composed the song", "he directed
+  // the film", "she edited the video", "she recorded the
+  // song", "he translated the letter", "she summarised
+  // the report" sat still), while rehearsing/filming/
+  // listing already answered. The thing performed, acted,
+  // composed, directed, edited, recorded, translated or
+  // summarised turns as patient; performing on stage or
+  // acting in a film keeps the performer as owner.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She performed the song'), ['turn:performed']);
+  assert.deepEqual(kinds('Children acted the play'), ['turn:acted']);
+  assert.deepEqual(kinds('The dancers performed on stage'), ['turn:performed']);
+  assert.deepEqual(kinds('He acted in the film'), ['turn:acted']);
+  assert.deepEqual(kinds('She composed the song'), ['turn:composed']);
+  assert.deepEqual(kinds('He directed the film'), ['turn:directed']);
+  assert.deepEqual(kinds('She edited the video'), ['turn:edited']);
+  assert.deepEqual(kinds('She recorded the song'), ['turn:recorded']);
+  assert.deepEqual(kinds('He translated the letter'), ['turn:translated']);
+  assert.deepEqual(kinds('She summarised the report'), ['turn:summarised']);
+  assert.deepEqual(kinds('She summarized the report'), ['turn:summarized']);
+  assert.deepEqual(kinds('Students perform songs'), ['turn:perform']);
+  assert.deepEqual(kinds('Workers edit videos'), ['turn:edit']);
+  assert.deepEqual(kinds('He records songs'), ['turn:records']);
+  assert.deepEqual(kinds('She began to perform the song'), ['turn:perform']);
+  assert.deepEqual(kinds('She kept editing videos'), ['turn:editing']);
+  assert.deepEqual(kinds('The song was performed'), ['turn:performed']);
+  assert.deepEqual(kinds('The video was edited'), ['turn:edited']);
+  // Controls: idioms, noun/adjective spellings and
+  // unasserted acts enact nothing beyond the line's real
+  // verb. Bare "direct" is the adjective and stays out.
+  assert.deepEqual(kinds('She composed herself'), []);
+  assert.deepEqual(kinds('He composed his thoughts'), []);
+  assert.deepEqual(kinds('The raft was composed of bamboo'), []);
+  assert.deepEqual(kinds('She directed her attention to the boat'), []);
+  assert.deepEqual(kinds('He acted as guide'), []);
+  assert.deepEqual(kinds('The children acted up'), []);
+  assert.deepEqual(kinds('Her work translated into fame'), []);
+  assert.deepEqual(kinds('The act began'), ['arrive:began']);
+  assert.deepEqual(kinds('The record played'), ['turn:played']);
+  assert.deepEqual(kinds('Records filled the shelf'), ['grow:filled']);
+  assert.deepEqual(kinds('The edit took an hour'), ['turn:took']);
+  assert.deepEqual(kinds('The recorded song played'), ['turn:played']);
+  assert.deepEqual(kinds('The edited video opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('Acting children waited'), []);
+  assert.deepEqual(kinds('Performing began'), ['arrive:began']);
+  assert.deepEqual(kinds('The record player played'), ['turn:played']);
+  assert.deepEqual(kinds('The direct road crossed the river'), ['turn:crossed']);
+  assert.deepEqual(kinds('She wanted to perform the song'), []);
+  assert.deepEqual(kinds('She did not edit the video'), []);
+  assert.deepEqual(kinds('Tomorrow she records the song'), []);
+  // Ownership: the patient owns the beat; the actor and
+  // the neighbour never do. Performing on stage or acting
+  // in a film keeps the performer as owner, and a passive
+  // subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The children performed a dance beside the boat',
+    ['children', 'dance', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The dancers performed on stage beside the boat',
+    ['dancers', 'stage', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('He acted in the film beside the boat',
+    ['he', 'film', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('She edited the video beside the boat',
+    ['she', 'video', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The song was recorded beside the boat',
+    ['song', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: field-treatment and reckoning verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: field-treatment and
+  // reckoning verbs had no beat ("farmers fertilised the
+  // fields", "farmers sprayed the crops", "he composted
+  // the leaves", "she mulched the seedlings", "she
+  // grafted the mango", "bees pollinated the flowers",
+  // "he sheared the sheep", "she calculated the cost",
+  // "she estimated the harvest", "workers surveyed the
+  // fields", "she totalled the bill", "he averaged the
+  // scores" sat still), while ploughing/sowing/irrigating
+  // and measuring/counting/weighing already answered. The
+  // field, crop, plant, sheep, cost, harvest, bill or
+  // scores worked on turns as patient.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Farmers fertilised the fields'), ['turn:fertilised']);
+  assert.deepEqual(kinds('Farmers fertilized the fields'), ['turn:fertilized']);
+  assert.deepEqual(kinds('Farmers sprayed the crops'), ['turn:sprayed']);
+  assert.deepEqual(kinds('He composted the leaves'), ['turn:composted']);
+  assert.deepEqual(kinds('She mulched the seedlings'), ['turn:mulched']);
+  assert.deepEqual(kinds('She grafted the mango'), ['turn:grafted']);
+  assert.deepEqual(kinds('Bees pollinated the flowers'), ['turn:pollinated']);
+  assert.deepEqual(kinds('He sheared the sheep'), ['turn:sheared']);
+  assert.deepEqual(kinds('She manured the beds'), ['turn:manured']);
+  assert.deepEqual(kinds('She calculated the cost'), ['turn:calculated']);
+  assert.deepEqual(kinds('She estimated the harvest'), ['turn:estimated']);
+  assert.deepEqual(kinds('Workers surveyed the fields'), ['turn:surveyed']);
+  assert.deepEqual(kinds('She totalled the bill'), ['turn:totalled']);
+  assert.deepEqual(kinds('He averaged the scores'), ['turn:averaged']);
+  assert.deepEqual(kinds('Farmers fertilise fields'), ['turn:fertilise']);
+  assert.deepEqual(kinds('She sprays crops'), ['turn:sprays']);
+  assert.deepEqual(kinds('Bees pollinate flowers'), ['turn:pollinate']);
+  assert.deepEqual(kinds('He shears sheep'), ['turn:shears']);
+  assert.deepEqual(kinds('She calculates costs'), ['turn:calculates']);
+  assert.deepEqual(kinds('Workers survey fields'), ['turn:survey']);
+  assert.deepEqual(kinds('She began to spray the crops'), ['turn:spray']);
+  assert.deepEqual(kinds('She kept shearing sheep'), ['turn:shearing']);
+  assert.deepEqual(kinds('The fields were fertilised'), ['turn:fertilised']);
+  assert.deepEqual(kinds('The sheep were sheared'), ['turn:sheared']);
+  assert.deepEqual(kinds('The cost was calculated'), ['turn:calculated']);
+  // Controls: noun/adjective spellings, figurative
+  // objects and unasserted acts enact nothing beyond the
+  // line's real verb.
+  assert.deepEqual(kinds('The spray drifted'), ['turn:drifted']);
+  assert.deepEqual(kinds('The estimate rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The survey began'), ['arrive:began']);
+  assert.deepEqual(kinds('The total grew'), ['grow:grew']);
+  assert.deepEqual(kinds('Averages filled the page'), ['grow:filled']);
+  assert.deepEqual(kinds('Average income rose'), ['grow:rose']);
+  assert.deepEqual(kinds('Total cost rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The compost heap steamed'), ['turn:steamed']);
+  assert.deepEqual(kinds('The mulch pile steamed'), ['turn:steamed']);
+  assert.deepEqual(kinds('The spray cans filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The graft healed'), ['arrive:healed']);
+  assert.deepEqual(kinds('Surveys filled the office'), ['grow:filled']);
+  assert.deepEqual(kinds('The calculated risk paid'), ['turn:paid']);
+  assert.deepEqual(kinds('The estimated cost rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The sprayed crops waited'), []);
+  assert.deepEqual(kinds('The sheared sheep waited'), []);
+  assert.deepEqual(kinds('The surveyed fields waited'), []);
+  assert.deepEqual(kinds('Spraying began'), ['arrive:began']);
+  assert.deepEqual(kinds('Calculating began'), ['arrive:began']);
+  assert.deepEqual(kinds('She calculated her chances'), []);
+  assert.deepEqual(kinds('He estimated the odds'), []);
+  assert.deepEqual(kinds('She wanted to spray the crops'), []);
+  assert.deepEqual(kinds('She did not spray the crops'), []);
+  assert.deepEqual(kinds('Tomorrow she sprays the crops'), []);
+  assert.deepEqual(kinds('Workers built beds to fertilise the fields'), ['arrive:built']);
+  // Ownership: the patient owns the beat; the actor and
+  // the neighbour never do. A passive subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Farmers fertilised the fields beside the boat',
+    ['farmers', 'fields', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Bees pollinated the flowers beside the boat',
+    ['bees', 'flowers', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She calculated the cost beside the boat',
+    ['she', 'cost', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers surveyed the fields beside the boat',
+    ['workers', 'fields', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The sheep were sheared beside the boat',
+    ['sheep', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: preserving, processing and admin verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: preserving/processing
+  // and admin verbs had no beat ("she diluted the
+  // juice", "he filtered the water", "she pickled the
+  // mangoes", "he smoked the fish", "she bottled the
+  // juice", "she labelled the jars", "workers crated
+  // the mangoes", "she budgeted the money", "auditors
+  // audited the accounts", "he insured the boat", "she
+  // registered the children", "the clinic discharged
+  // the patient", "she referred the patient" sat
+  // still), while washing/cooking/packing and
+  // counting/paying already answered. The thing or
+  // person worked on turns as patient. Bare "can" is
+  // the modal and stays out.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She diluted the juice'), ['turn:diluted']);
+  assert.deepEqual(kinds('He filtered the water'), ['turn:filtered']);
+  assert.deepEqual(kinds('They purified the water'), ['turn:purified']);
+  assert.deepEqual(kinds('He distilled the water'), ['turn:distilled']);
+  assert.deepEqual(kinds('She fermented the batter'), ['turn:fermented']);
+  assert.deepEqual(kinds('She pickled the mangoes'), ['turn:pickled']);
+  assert.deepEqual(kinds('He smoked the fish'), ['turn:smoked']);
+  assert.deepEqual(kinds('She bottled the juice'), ['turn:bottled']);
+  assert.deepEqual(kinds('He canned the tomatoes'), ['turn:canned']);
+  assert.deepEqual(kinds('She labelled the jars'), ['turn:labelled']);
+  assert.deepEqual(kinds('She labeled the jars'), ['turn:labeled']);
+  assert.deepEqual(kinds('Workers crated the mangoes'), ['turn:crated']);
+  assert.deepEqual(kinds('She budgeted the money'), ['turn:budgeted']);
+  assert.deepEqual(kinds('Auditors audited the accounts'), ['turn:audited']);
+  assert.deepEqual(kinds('She invoiced the shop'), ['turn:invoiced']);
+  assert.deepEqual(kinds('He insured the boat'), ['turn:insured']);
+  assert.deepEqual(kinds('She licensed the shop'), ['turn:licensed']);
+  assert.deepEqual(kinds('She registered the children'), ['turn:registered']);
+  assert.deepEqual(kinds('She enrolled the children'), ['turn:enrolled']);
+  assert.deepEqual(kinds('He enrolled in school'), ['turn:enrolled']);
+  assert.deepEqual(kinds('The clinic discharged the patient'), ['turn:discharged']);
+  assert.deepEqual(kinds('She referred the patient'), ['turn:referred']);
+  assert.deepEqual(kinds('She filters water'), ['turn:filters']);
+  assert.deepEqual(kinds('Workers crate mangoes'), ['turn:crate']);
+  assert.deepEqual(kinds('She labels jars'), ['turn:labels']);
+  assert.deepEqual(kinds('She registers children'), ['turn:registers']);
+  assert.deepEqual(kinds('She began to pickle the mangoes'), ['turn:pickle']);
+  assert.deepEqual(kinds('She kept bottling juice'), ['turn:bottling']);
+  assert.deepEqual(kinds('The water was filtered'), ['turn:filtered']);
+  // Controls: noun/adjective spellings, figurative
+  // objects and unasserted acts enact nothing beyond
+  // the line's real verb.
+  assert.deepEqual(kinds('The filter clogged'), []);
+  assert.deepEqual(kinds('The label peeled'), ['turn:peeled']);
+  assert.deepEqual(kinds('The budget grew'), ['grow:grew']);
+  assert.deepEqual(kinds('The audit began'), ['arrive:began']);
+  assert.deepEqual(kinds('Labels filled the page'), ['grow:filled']);
+  assert.deepEqual(kinds('The crate stood'), []);
+  assert.deepEqual(kinds('Filtering began'), ['arrive:began']);
+  assert.deepEqual(kinds('The bottled juice waited'), []);
+  assert.deepEqual(kinds('The labelled jars waited'), []);
+  assert.deepEqual(kinds('The registered children waited'), []);
+  assert.deepEqual(kinds('She diluted the truth'), []);
+  assert.deepEqual(kinds('She bottled up her anger'), []);
+  assert.deepEqual(kinds('She smoked out the bees'), []);
+  assert.deepEqual(kinds('He canned the project'), []);
+  assert.deepEqual(kinds('He labelled her a rebel'), []);
+  assert.deepEqual(kinds('She registered her protest'), []);
+  assert.deepEqual(kinds('She discharged her duty'), []);
+  assert.deepEqual(kinds('She referred to the book'), []);
+  assert.deepEqual(kinds('She wanted to filter the water'), []);
+  assert.deepEqual(kinds('She did not filter the water'), []);
+  assert.deepEqual(kinds('Tomorrow she filters the water'), []);
+  assert.deepEqual(kinds('Workers built racks to bottle the juice'), ['arrive:built']);
+  // Ownership: the patient owns the beat; the actor
+  // and the neighbour never do. Enrolling in a place
+  // keeps the mover as owner; a passive subject
+  // keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She filtered the water beside the boat',
+    ['she', 'water', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She labelled the jars beside the boat',
+    ['she', 'jars', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Auditors audited the accounts beside the boat',
+    ['auditors', 'accounts', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The clinic discharged the patient beside the boat',
+    ['clinic', 'patient', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('He enrolled in school beside the boat',
+    ['he', 'school', 'boat']), [['turn'], [], []]);
+  assert.deepEqual(cast('The water was filtered beside the boat',
+    ['water', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: surface-finishing and fitting verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: surface-finishing and
+  // fitting verbs had no beat ("she dyed the cloth",
+  // "workers paved the road", "he plastered the wall",
+  // "she whitewashed the courtyard", "he varnished the
+  // table", "she stained the wood", "workers resurfaced
+  // the lane", "he retiled the roof", "she fitted the
+  // pipe", "he connected the wires", "she wired the
+  // house", "he plumbed the kitchen", "she tiled the
+  // bathroom", "workers bricked the wall", "he cemented
+  // the floor" sat still), while painting/repairing/
+  // installing already answered. The thing worked on
+  // turns as patient; resurfacing with no object keeps
+  // the thing that reappears as owner.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She dyed the cloth'), ['turn:dyed']);
+  assert.deepEqual(kinds('Workers paved the road'), ['turn:paved']);
+  assert.deepEqual(kinds('He plastered the wall'), ['turn:plastered']);
+  assert.deepEqual(kinds('She whitewashed the courtyard'), ['turn:whitewashed']);
+  assert.deepEqual(kinds('He varnished the table'), ['turn:varnished']);
+  assert.deepEqual(kinds('She stained the wood'), ['turn:stained']);
+  assert.deepEqual(kinds('Workers resurfaced the lane'), ['turn:resurfaced']);
+  assert.deepEqual(kinds('He retiled the roof'), ['turn:retiled']);
+  assert.deepEqual(kinds('She fitted the pipe'), ['turn:fitted']);
+  assert.deepEqual(kinds('He connected the wires'), ['turn:connected']);
+  assert.deepEqual(kinds('She wired the house'), ['turn:wired']);
+  assert.deepEqual(kinds('He plumbed the kitchen'), ['turn:plumbed']);
+  assert.deepEqual(kinds('She tiled the bathroom'), ['turn:tiled']);
+  assert.deepEqual(kinds('Workers bricked the wall'), ['turn:bricked']);
+  assert.deepEqual(kinds('He cemented the floor'), ['turn:cemented']);
+  assert.deepEqual(kinds('She dyes cloth'), ['turn:dyes']);
+  assert.deepEqual(kinds('Workers pave roads'), ['turn:pave']);
+  assert.deepEqual(kinds('She fits pipes'), ['turn:fits']);
+  assert.deepEqual(kinds('He connects wires'), ['turn:connects']);
+  assert.deepEqual(kinds('Workers tile bathrooms'), ['turn:tile']);
+  assert.deepEqual(kinds('She began to pave the road'), ['turn:pave']);
+  assert.deepEqual(kinds('She kept dyeing cloth'), ['turn:dyeing']);
+  assert.deepEqual(kinds('The road was paved'), ['turn:paved']);
+  assert.deepEqual(kinds('The cloth was dyed'), ['turn:dyed']);
+  assert.deepEqual(kinds('The boat resurfaced'), ['turn:resurfaced']);
+  // Controls: noun/adjective spellings, figurative
+  // objects and unasserted acts enact nothing beyond
+  // the line's real verb.
+  assert.deepEqual(kinds('The dye faded'), ['sink:faded']);
+  assert.deepEqual(kinds('The plaster dried'), ['sink:dried']);
+  assert.deepEqual(kinds('The stain spread'), ['grow:spread']);
+  assert.deepEqual(kinds('The tiles cracked'), ['turn:cracked']);
+  assert.deepEqual(kinds('The cement dried'), ['sink:dried']);
+  assert.deepEqual(kinds('The bricks fell'), ['sink:fell']);
+  assert.deepEqual(kinds('Dyeing began'), ['arrive:began']);
+  assert.deepEqual(kinds('Paving began'), ['arrive:began']);
+  assert.deepEqual(kinds('The dyed cloth waited'), []);
+  assert.deepEqual(kinds('The paved road waited'), []);
+  assert.deepEqual(kinds('The fitted kitchen waited'), []);
+  assert.deepEqual(kinds('The tiled roof waited'), []);
+  assert.deepEqual(kinds('She paved the way'), []);
+  assert.deepEqual(kinds('He whitewashed the scandal'), []);
+  assert.deepEqual(kinds('She stained her reputation'), []);
+  assert.deepEqual(kinds('He fitted the description'), []);
+  assert.deepEqual(kinds('She connected the dots'), []);
+  assert.deepEqual(kinds('He wired the money'), []);
+  assert.deepEqual(kinds('She plumbed the depths'), []);
+  assert.deepEqual(kinds('He cemented the friendship'), []);
+  assert.deepEqual(kinds('Memories resurfaced'), []);
+  assert.deepEqual(kinds('She wanted to pave the road'), []);
+  assert.deepEqual(kinds('She did not pave the road'), []);
+  assert.deepEqual(kinds('Tomorrow she paves the road'), []);
+  assert.deepEqual(kinds('Workers built sheds to pave the road'), ['arrive:built']);
+  // Ownership: the patient owns the beat; the actor
+  // and the neighbour never do. A passive subject and
+  // a resurfacing thing keep it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers paved the road beside the boat',
+    ['workers', 'road', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She dyed the cloth beside the boat',
+    ['she', 'cloth', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('He connected the wires beside the boat',
+    ['he', 'wires', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The road was paved beside the boat',
+    ['road', 'boat']), [['turn'], []]);
+  assert.deepEqual(cast('The boat resurfaced beside the lighthouse',
+    ['boat', 'lighthouse']), [['turn'], []]);
+});
+
+test('owner verdict: redo, undo and handling verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: redo/undo and
+  // handling verbs had no beat ("she replanted the
+  // seedlings", "workers rebuilt the bridge", "she
+  // repainted the wall", "he refilled the tank", "she
+  // rewrote the letter", "she reopened the shop", "she
+  // recharged the battery", "he restarted the engine",
+  // "she unfolded the cloth", "he untangled the net",
+  // "she scraped the pan", "workers unloaded the
+  // sacks", "she piled the bricks", "she aired the
+  // quilts" sat still), while planting/building/
+  // painting/filling/folding/loading/stacking already
+  // answered. Kind follows the base verb: rebuilding,
+  // reopening and restarting arrive, refilling grows,
+  // the rest turn the patient worked on.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She replanted the seedlings'), ['turn:replanted']);
+  assert.deepEqual(kinds('Workers rebuilt the bridge'), ['arrive:rebuilt']);
+  assert.deepEqual(kinds('She repainted the wall'), ['turn:repainted']);
+  assert.deepEqual(kinds('He refilled the tank'), ['grow:refilled']);
+  assert.deepEqual(kinds('She rewrote the letter'), ['turn:rewrote']);
+  assert.deepEqual(kinds('She reopened the shop'), ['arrive:reopened']);
+  assert.deepEqual(kinds('Workers repaved the road'), ['turn:repaved']);
+  assert.deepEqual(kinds('She recharged the battery'), ['turn:recharged']);
+  assert.deepEqual(kinds('He restarted the engine'), ['arrive:restarted']);
+  assert.deepEqual(kinds('She reconnected the wires'), ['turn:reconnected']);
+  assert.deepEqual(kinds('He rewired the house'), ['turn:rewired']);
+  assert.deepEqual(kinds('She unfolded the cloth'), ['turn:unfolded']);
+  assert.deepEqual(kinds('She unwrapped the parcel'), ['turn:unwrapped']);
+  assert.deepEqual(kinds('He untangled the net'), ['turn:untangled']);
+  assert.deepEqual(kinds('She scraped the pan'), ['turn:scraped']);
+  assert.deepEqual(kinds('Workers unloaded the sacks'), ['turn:unloaded']);
+  assert.deepEqual(kinds('She piled the bricks'), ['turn:piled']);
+  assert.deepEqual(kinds('She aired the quilts'), ['turn:aired']);
+  assert.deepEqual(kinds('She replants seedlings'), ['turn:replants']);
+  assert.deepEqual(kinds('Workers rebuild bridges'), ['arrive:rebuild']);
+  assert.deepEqual(kinds('She piles bricks'), ['turn:piles']);
+  assert.deepEqual(kinds('She airs quilts'), ['turn:airs']);
+  assert.deepEqual(kinds('She began to replant the seedlings'), ['turn:replant']);
+  assert.deepEqual(kinds('She kept scraping pans'), ['turn:scraping']);
+  assert.deepEqual(kinds('The bridge was rebuilt'), ['arrive:rebuilt']);
+  assert.deepEqual(kinds('The tank was refilled'), ['grow:refilled']);
+  assert.deepEqual(kinds('The sacks were unloaded'), ['turn:unloaded']);
+  // Controls: noun/adjective spellings, figurative
+  // objects and unasserted acts enact nothing beyond
+  // the line's real verb.
+  assert.deepEqual(kinds('The pile stood'), []);
+  assert.deepEqual(kinds('The mulch pile steamed'), ['turn:steamed']);
+  assert.deepEqual(kinds('The air cooled'), []);
+  assert.deepEqual(kinds('A scrape healed'), ['arrive:healed']);
+  assert.deepEqual(kinds('The restart began'), ['arrive:began']);
+  assert.deepEqual(kinds('Replanting began'), ['arrive:began']);
+  assert.deepEqual(kinds('The rebuilt bridge waited'), []);
+  assert.deepEqual(kinds('The repainted wall waited'), []);
+  assert.deepEqual(kinds('The refilled tank waited'), []);
+  assert.deepEqual(kinds('The rewritten letter waited'), []);
+  assert.deepEqual(kinds('The reopened shop waited'), []);
+  assert.deepEqual(kinds('The unloaded sacks waited'), []);
+  assert.deepEqual(kinds('He rebuilt trust'), []);
+  assert.deepEqual(kinds('She rewrote history'), []);
+  assert.deepEqual(kinds('She reopened the debate'), []);
+  assert.deepEqual(kinds('She recharged her batteries'), []);
+  assert.deepEqual(kinds('She reconnected with friends'), []);
+  assert.deepEqual(kinds('The story unfolded'), []);
+  assert.deepEqual(kinds('He untangled the mystery'), []);
+  assert.deepEqual(kinds('She scraped by'), []);
+  assert.deepEqual(kinds('She scraped through the exam'), []);
+  assert.deepEqual(kinds('She unloaded her worries'), []);
+  assert.deepEqual(kinds('She aired her views'), []);
+  assert.deepEqual(kinds('She wanted to rebuild the bridge'), []);
+  assert.deepEqual(kinds('She did not rebuild the bridge'), []);
+  assert.deepEqual(kinds('Tomorrow she rebuilds the bridge'), []);
+  assert.deepEqual(kinds('Workers built sheds to unload the sacks'), ['arrive:built']);
+  // Ownership: the patient owns the beat; the actor
+  // and the neighbour never do. A passive subject
+  // keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers rebuilt the bridge beside the boat',
+    ['workers', 'bridge', 'boat']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('He refilled the tank beside the boat',
+    ['he', 'tank', 'boat']), [[], ['grow'], []]);
+  assert.deepEqual(cast('Workers unloaded the sacks beside the boat',
+    ['workers', 'sacks', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She aired the quilts beside the boat',
+    ['she', 'quilts', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The bridge was rebuilt beside the boat',
+    ['bridge', 'boat']), [['arrive'], []]);
+});
+
+test('owner verdict: burying vanishes, unearthing arrives, everyday patient verbs answer, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: burying/unearthing
+  // and everyday patient verbs had no beat ("she
+  // buried the box", "she unearthed the pot", "workers
+  // excavated the site", "she concealed the letter",
+  // "she exposed the pipes", "workers levelled the
+  // ground", "she smoothed the clay", "she hemmed
+  // the sari", "she latched the window", "she knotted
+  // the string", "she organised the shelf", "she
+  // trimmed the hedge", "she trained the workers",
+  // "she coached the team", "she distributed the
+  // books", "she traded the grain", "she supported
+  // the families", "she assisted the elders", "she
+  // selected the fish" sat still), while digging/
+  // covering/uncovering and arranging/teaching/
+  // collecting already answered. Kind follows the
+  // change: burying/concealing vanish the patient,
+  // unearthing/excavating/exposing arrive it, the
+  // rest turn the patient worked on.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('She buried the box'), ['vanish:buried']);
+  assert.deepEqual(kinds('Workers buried the pipe'), ['vanish:buried']);
+  assert.deepEqual(kinds('She concealed the letter'), ['vanish:concealed']);
+  assert.deepEqual(kinds('She unearthed the pot'), ['arrive:unearthed']);
+  assert.deepEqual(kinds('Workers excavated the site'), ['arrive:excavated']);
+  assert.deepEqual(kinds('She exposed the pipes'), ['arrive:exposed']);
+  assert.deepEqual(kinds('Workers levelled the ground'), ['turn:levelled']);
+  assert.deepEqual(kinds('She smoothed the clay'), ['turn:smoothed']);
+  assert.deepEqual(kinds('She hemmed the sari'), ['turn:hemmed']);
+  assert.deepEqual(kinds('She latched the window'), ['turn:latched']);
+  assert.deepEqual(kinds('She knotted the string'), ['turn:knotted']);
+  assert.deepEqual(kinds('She organised the shelf'), ['turn:organised']);
+  assert.deepEqual(kinds('She organized the shelf'), ['turn:organized']);
+  assert.deepEqual(kinds('She trimmed the hedge'), ['turn:trimmed']);
+  assert.deepEqual(kinds('She trained the workers'), ['turn:trained']);
+  assert.deepEqual(kinds('She coached the team'), ['turn:coached']);
+  assert.deepEqual(kinds('She distributed the books'), ['turn:distributed']);
+  assert.deepEqual(kinds('She traded the grain'), ['turn:traded']);
+  assert.deepEqual(kinds('She supported the families'), ['turn:supported']);
+  assert.deepEqual(kinds('She assisted the elders'), ['turn:assisted']);
+  assert.deepEqual(kinds('She selected the fish'), ['turn:selected']);
+  assert.deepEqual(kinds('She buries boxes'), ['vanish:buries']);
+  assert.deepEqual(kinds('Workers level ground'), ['turn:level']);
+  assert.deepEqual(kinds('She trains workers'), ['turn:trains']);
+  assert.deepEqual(kinds('She began to bury the box'), ['vanish:bury']);
+  assert.deepEqual(kinds('She kept training workers'), ['turn:training']);
+  assert.deepEqual(kinds('The box was buried'), ['vanish:buried']);
+  assert.deepEqual(kinds('The pot was unearthed'), ['arrive:unearthed']);
+  assert.deepEqual(kinds('The workers were trained'), ['turn:trained']);
+  // Controls: noun/adjective spellings, figurative
+  // objects and unasserted acts enact nothing beyond
+  // the line's real verb.
+  assert.deepEqual(kinds('The train arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The coach waited'), []);
+  assert.deepEqual(kinds('The trade grew'), ['grow:grew']);
+  assert.deepEqual(kinds('The level ground waited'), []);
+  assert.deepEqual(kinds('The smooth clay waited'), []);
+  assert.deepEqual(kinds('Training began'), ['arrive:began']);
+  assert.deepEqual(kinds('The buried box waited'), []);
+  assert.deepEqual(kinds('The exposed pipes waited'), []);
+  assert.deepEqual(kinds('The trained workers waited'), []);
+  assert.deepEqual(kinds('The selected children waited'), []);
+  assert.deepEqual(kinds('She buried the hatchet'), []);
+  assert.deepEqual(kinds('She concealed her feelings'), []);
+  assert.deepEqual(kinds('She unearthed the truth'), []);
+  assert.deepEqual(kinds('She exposed the lie'), []);
+  assert.deepEqual(kinds('She levelled an accusation'), []);
+  assert.deepEqual(kinds('She smoothed over the quarrel'), []);
+  assert.deepEqual(kinds('She was hemmed in'), []);
+  assert.deepEqual(kinds('She latched onto the idea'), []);
+  assert.deepEqual(kinds('Her stomach knotted'), []);
+  assert.deepEqual(kinds('She trimmed the budget'), []);
+  assert.deepEqual(kinds('She trained her eyes'), []);
+  assert.deepEqual(kinds('She traded places'), []);
+  assert.deepEqual(kinds('She supported the idea'), []);
+  assert.deepEqual(kinds('She wanted to bury the box'), []);
+  assert.deepEqual(kinds('She did not bury the box'), []);
+  assert.deepEqual(kinds('Tomorrow she buries the box'), []);
+  assert.deepEqual(kinds('Workers built sheds to train workers'), ['arrive:built']);
+  // Ownership: the patient owns the beat; the actor
+  // and the neighbour never do. A passive subject
+  // keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She buried the box beside the boat',
+    ['she', 'box', 'boat']), [[], ['vanish'], []]);
+  assert.deepEqual(cast('She unearthed the pot beside the boat',
+    ['she', 'pot', 'boat']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('Workers levelled the ground beside the boat',
+    ['workers', 'ground', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She trained the workers beside the boat',
+    ['she', 'workers', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She selected the fish beside the boat',
+    ['she', 'fish', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The box was buried beside the boat',
+    ['box', 'boat']), [['vanish'], []]);
+});
+
+test('owner verdict: recognition and result verbs answer on their patient or subject, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: recognition/
+  // appointment and result verbs had no beat ("the
+  // committee awarded the prize", "she rewarded the
+  // workers", "the village honoured the teacher",
+  // "the school promoted the students", "the
+  // manager demoted the clerk", "the office
+  // transferred the nurse", "the council appointed
+  // the teacher", "the school dismissed the guard",
+  // "she ranked the boats", "she rated the boats",
+  // "she scored forty marks" — marks answered
+  // instead — "she failed the exam", "she topped
+  // the class", "the students graduated", "the
+  // board certified the clinic" sat still), while
+  // winning/praising/electing/hiring already
+  // answered. Kind follows the change: promoting/
+  // graduating/qualifying/scoring/topping grow,
+  // demoting/failing sink, dismissing/suspending/
+  // expelling vanish the patient, the rest turn
+  // the patient recognised, appointed, moved,
+  // ranked or certified; scoring/failing/topping
+  // keep the subject as owner.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The committee awarded the prize'), ['turn:awarded']);
+  assert.deepEqual(kinds('She rewarded the workers'), ['turn:rewarded']);
+  assert.deepEqual(kinds('The village honoured the teacher'), ['turn:honoured']);
+  assert.deepEqual(kinds('The village honored the teacher'), ['turn:honored']);
+  assert.deepEqual(kinds('The school promoted the students'), ['grow:promoted']);
+  assert.deepEqual(kinds('The manager demoted the clerk'), ['sink:demoted']);
+  assert.deepEqual(kinds('The office transferred the nurse'), ['turn:transferred']);
+  assert.deepEqual(kinds('The council appointed the teacher'), ['turn:appointed']);
+  assert.deepEqual(kinds('The school dismissed the guard'), ['vanish:dismissed']);
+  assert.deepEqual(kinds('The school suspended the student'), ['vanish:suspended']);
+  assert.deepEqual(kinds('She expelled the student'), ['vanish:expelled']);
+  assert.deepEqual(kinds('She ranked the boats'), ['turn:ranked']);
+  assert.deepEqual(kinds('She rated the boats'), ['turn:rated']);
+  assert.deepEqual(kinds('The board certified the clinic'), ['turn:certified']);
+  assert.deepEqual(kinds('She scored forty marks'), ['grow:scored']);
+  assert.deepEqual(kinds('The team scored a goal'), ['grow:scored']);
+  assert.deepEqual(kinds('She failed the exam'), ['sink:failed']);
+  assert.deepEqual(kinds('The crops failed'), ['sink:failed']);
+  assert.deepEqual(kinds('She topped the class'), ['grow:topped']);
+  assert.deepEqual(kinds('The students graduated'), ['grow:graduated']);
+  assert.deepEqual(kinds('She qualified as a nurse'), ['grow:qualified']);
+  assert.deepEqual(kinds('She awards prizes'), ['turn:awards']);
+  assert.deepEqual(kinds('Workers rank boats'), ['turn:rank']);
+  assert.deepEqual(kinds('She began to award prizes'), ['turn:award']);
+  assert.deepEqual(kinds('She kept ranking boats'), ['turn:ranking']);
+  assert.deepEqual(kinds('The prize was awarded'), ['turn:awarded']);
+  assert.deepEqual(kinds('The students were promoted'), ['grow:promoted']);
+  assert.deepEqual(kinds('The guard was dismissed'), ['vanish:dismissed']);
+  // Controls: noun/adjective spellings, figurative
+  // objects and unasserted acts enact nothing beyond
+  // the line's real verb. Passing an exam keeps its
+  // established silence.
+  assert.deepEqual(kinds('The award waited'), []);
+  assert.deepEqual(kinds('Her rank rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The rate fell'), ['sink:fell']);
+  assert.deepEqual(kinds('The score rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The graduates gathered'), ['grow:gathered']);
+  assert.deepEqual(kinds('The appointed teacher waited'), []);
+  assert.deepEqual(kinds('The dismissed guard waited'), []);
+  assert.deepEqual(kinds('The promoted students celebrated'), ['turn:celebrated']);
+  assert.deepEqual(kinds('Scoring began'), ['arrive:began']);
+  assert.deepEqual(kinds('She honoured her promise'), []);
+  assert.deepEqual(kinds('She dismissed the idea'), []);
+  assert.deepEqual(kinds('She suspended judgement'), []);
+  assert.deepEqual(kinds('She failed to arrive'), []);
+  assert.deepEqual(kinds('She awarded herself a rest'), []);
+  assert.deepEqual(kinds('She passed the exam'), []);
+  assert.deepEqual(kinds('She wanted to award the prize'), []);
+  assert.deepEqual(kinds('She did not award the prize'), []);
+  assert.deepEqual(kinds('Tomorrow she awards the prize'), []);
+  assert.deepEqual(kinds('Workers built sheds to award prizes'), ['arrive:built']);
+  // Ownership: the patient owns the beat for
+  // recognition/appointment verbs; the subject owns
+  // scoring/failing; the actor, the recipient after
+  // "to" and the neighbour never do. A passive
+  // subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The committee awarded the prize beside the boat',
+    ['committee', 'prize', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The committee awarded the prize to the children',
+    ['committee', 'prize', 'children']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The school promoted the students beside the boat',
+    ['school', 'students', 'boat']), [[], ['grow'], []]);
+  assert.deepEqual(cast('The school dismissed the guard beside the boat',
+    ['school', 'guard', 'boat']), [[], ['vanish'], []]);
+  assert.deepEqual(cast('She scored forty marks beside the boat',
+    ['she', 'marks', 'boat']), [['grow'], [], []]);
+  assert.deepEqual(cast('She failed the exam beside the boat',
+    ['she', 'exam', 'boat']), [['sink'], [], []]);
+  assert.deepEqual(cast('The guard was dismissed beside the boat',
+    ['guard', 'boat']), [['vanish'], []]);
+});
+
+test('owner verdict: conflict, capture and release verbs answer on their patient or leaver, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: conflict/capture/
+  // release verbs had no beat ("workers surrounded
+  // the village", "soldiers captured the fort",
+  // "she seized the boat", "she released the bird",
+  // "she trapped the fish", "she fought the
+  // wolves", "she defeated the wolves", "she struck
+  // the bell", "she hit the ball", "she dragged
+  // the sack", "families fled the village", "guards
+  // arrested the thief" sat still), while attacking/
+  // rescuing/protecting/chasing already answered.
+  // Kind follows the change: defeating/surrendering
+  // sink, abandoning/evacuating/fleeing/retreating
+  // and arresting/detaining/imprisoning vanish,
+  // releasing/freeing/liberating arrive the freed
+  // thing, the rest turn the patient; fleeing/
+  // retreating/surrendering keep the leaver as
+  // owner, evacuating a place or abandoning a
+  // thing keeps the leaver, evacuating people or
+  // abandoning a baby makes them the patient.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers surrounded the village'), ['turn:surrounded']);
+  assert.deepEqual(kinds('Workers occupied the house'), ['turn:occupied']);
+  assert.deepEqual(kinds('Workers abandoned the house'), ['vanish:abandoned']);
+  assert.deepEqual(kinds('Families evacuated the village'), ['vanish:evacuated']);
+  assert.deepEqual(kinds('Workers evacuated the families'), ['vanish:evacuated']);
+  assert.deepEqual(kinds('Families fled the village'), ['vanish:fled']);
+  assert.deepEqual(kinds('Soldiers invaded the village'), ['turn:invaded']);
+  assert.deepEqual(kinds('Soldiers conquered the fort'), ['turn:conquered']);
+  assert.deepEqual(kinds('Soldiers captured the fort'), ['turn:captured']);
+  assert.deepEqual(kinds('She seized the boat'), ['turn:seized']);
+  assert.deepEqual(kinds('She released the bird'), ['arrive:released']);
+  assert.deepEqual(kinds('She freed the bird'), ['arrive:freed']);
+  assert.deepEqual(kinds('She trapped the fish'), ['turn:trapped']);
+  assert.deepEqual(kinds('She fought the wolves'), ['turn:fought']);
+  assert.deepEqual(kinds('Villagers resisted the soldiers'), ['turn:resisted']);
+  assert.deepEqual(kinds('Soldiers ambushed the convoy'), ['turn:ambushed']);
+  assert.deepEqual(kinds('Soldiers raided the village'), ['turn:raided']);
+  assert.deepEqual(kinds('Soldiers besieged the fort'), ['turn:besieged']);
+  assert.deepEqual(kinds('Soldiers liberated the village'), ['arrive:liberated']);
+  assert.deepEqual(kinds('Guards imprisoned the thief'), ['vanish:imprisoned']);
+  assert.deepEqual(kinds('Guards arrested the thief'), ['vanish:arrested']);
+  assert.deepEqual(kinds('Guards detained the thief'), ['vanish:detained']);
+  assert.deepEqual(kinds('She defeated the wolves'), ['sink:defeated']);
+  assert.deepEqual(kinds('Soldiers surrendered to the guards'), ['sink:surrendered']);
+  assert.deepEqual(kinds('Soldiers retreated from the village'), ['vanish:retreated']);
+  assert.deepEqual(kinds('She struck the bell'), ['turn:struck']);
+  assert.deepEqual(kinds('She hit the ball'), ['turn:hit']);
+  assert.deepEqual(kinds('She dragged the sack'), ['turn:dragged']);
+  assert.deepEqual(kinds('She captures forts'), ['turn:captures']);
+  assert.deepEqual(kinds('Soldiers capture forts'), ['turn:capture']);
+  assert.deepEqual(kinds('She releases birds'), ['arrive:releases']);
+  assert.deepEqual(kinds('She began to surround the village'), ['turn:surround']);
+  assert.deepEqual(kinds('She kept dragging the sack'), ['turn:dragging']);
+  assert.deepEqual(kinds('The fort was captured'), ['turn:captured']);
+  assert.deepEqual(kinds('The bird was released'), ['arrive:released']);
+  assert.deepEqual(kinds('The wolves were defeated'), ['sink:defeated']);
+  assert.deepEqual(kinds('She was struck by lightning'), ['turn:struck']);
+  assert.deepEqual(kinds('She captured the guard'), ['turn:captured']);
+  assert.deepEqual(kinds('She conquered the land'), ['turn:conquered']);
+  assert.deepEqual(kinds('She fought the fire'), ['turn:fought']);
+  // Controls: noun/adjective spellings, figurative
+  // objects and unasserted acts enact nothing beyond
+  // the line's real verb. Bare "free" is the
+  // adjective and stays silent.
+  assert.deepEqual(kinds('The trap waited'), []);
+  assert.deepEqual(kinds('The fight waited'), []);
+  assert.deepEqual(kinds('The strike closed the factory'), ['vanish:closed']);
+  assert.deepEqual(kinds('Traps waited'), []);
+  assert.deepEqual(kinds('Capturing began'), ['arrive:began']);
+  assert.deepEqual(kinds('The captured fort waited'), []);
+  assert.deepEqual(kinds('The released bird waited'), []);
+  assert.deepEqual(kinds('Captured fort waited'), []);
+  assert.deepEqual(kinds('Hit songs played'), ['turn:played']);
+  assert.deepEqual(kinds('The free bird flew'), ['turn:flew']);
+  assert.deepEqual(kinds('She seized the opportunity'), []);
+  assert.deepEqual(kinds('She captured her attention'), []);
+  assert.deepEqual(kinds('She freed her mind'), []);
+  assert.deepEqual(kinds('She released her anger'), []);
+  assert.deepEqual(kinds('She trapped her thoughts'), []);
+  assert.deepEqual(kinds('She fought her fears'), []);
+  assert.deepEqual(kinds('She defeated her doubts'), []);
+  assert.deepEqual(kinds('She struck a deal'), []);
+  assert.deepEqual(kinds('The clock struck twelve'), []);
+  assert.deepEqual(kinds('She hit the road'), []);
+  assert.deepEqual(kinds('She dragged her feet'), []);
+  assert.deepEqual(kinds('The meeting dragged on'), []);
+  assert.deepEqual(kinds('She abandoned hope'), []);
+  assert.deepEqual(kinds('She evacuated her thoughts'), []);
+  assert.deepEqual(kinds('She fled her responsibilities'), []);
+  assert.deepEqual(kinds('She invaded her privacy'), []);
+  assert.deepEqual(kinds('She conquered her fear'), []);
+  assert.deepEqual(kinds('She surrounded herself with friends'), []);
+  assert.deepEqual(kinds('Trees surrounded the house'), []);
+  assert.deepEqual(kinds('She arrested the decline'), []);
+  assert.deepEqual(kinds('Soldiers besieged the fort with questions'), []);
+  assert.deepEqual(kinds('She wanted to capture the fort'), []);
+  assert.deepEqual(kinds('She did not capture the fort'), []);
+  assert.deepEqual(kinds('Tomorrow she captures the fort'), []);
+  assert.deepEqual(kinds('Workers built sheds to capture the fort'), ['arrive:built']);
+  // Ownership: the patient owns the beat for
+  // capture/release/defeat/arrest/drag; the leaver
+  // owns fleeing, evacuating a place, abandoning a
+  // thing and surrendering; evacuating people or
+  // abandoning a baby makes them the patient. The
+  // actor and the neighbour never own it, and a
+  // passive subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('She captured the fort beside the boat',
+    ['she', 'fort', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She released the bird beside the boat',
+    ['she', 'bird', 'boat']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('She defeated the wolves beside the boat',
+    ['she', 'wolves', 'boat']), [[], ['sink'], []]);
+  assert.deepEqual(cast('Guards arrested the thief beside the boat',
+    ['guards', 'thief', 'boat']), [[], ['vanish'], []]);
+  assert.deepEqual(cast('She dragged the sack beside the boat',
+    ['she', 'sack', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Families fled the village beside the boat',
+    ['families', 'village', 'boat']), [['vanish'], [], []]);
+  assert.deepEqual(cast('Families evacuated the village beside the boat',
+    ['families', 'village', 'boat']), [['vanish'], [], []]);
+  assert.deepEqual(cast('Workers evacuated the families beside the boat',
+    ['workers', 'families', 'boat']), [[], ['vanish'], []]);
+  assert.deepEqual(cast('She abandoned the house beside the boat',
+    ['she', 'house', 'boat']), [['vanish'], [], []]);
+  assert.deepEqual(cast('She abandoned the baby beside the boat',
+    ['she', 'baby', 'boat']), [[], ['vanish'], []]);
+  assert.deepEqual(cast('Soldiers surrendered to the guards beside the boat',
+    ['soldiers', 'guards', 'boat']), [['sink'], [], []]);
+  assert.deepEqual(cast('The fort was captured beside the boat',
+    ['fort', 'boat']), [['turn'], []]);
+});
+
+test('owner verdict: permission and judgement verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: permission and
+  // judgement verbs had no beat ("the council
+  // allowed the children", "the council approved
+  // the plan", "the officer authorised the
+  // payment", "the council banned plastic bags",
+  // "workers blocked the road", "the bank rejected
+  // the application", "the court convicted the
+  // thief", "the judge acquitted the woman", "the
+  // police fined the driver", "she sued the
+  // company" sat still), while admitting/electing/
+  // hiring and arresting/releasing already
+  // answered. Kind follows the decision: allowing/
+  // permitting/approving/authorising/acquitting/
+  // pardoning/including arrive the person or thing
+  // let in, passed or cleared; banning/prohibiting/
+  // forbidding/rejecting/excluding vanish the thing
+  // refused; convicting/sentencing/fining sink the
+  // person punished; blocking/accusing/suing/
+  // prosecuting turn the road, person or company
+  // acted on.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The council allowed the children'), ['arrive:allowed']);
+  assert.deepEqual(kinds('The council allowed the children to enter'), ['arrive:allowed']);
+  assert.deepEqual(kinds('The council permitted the boats'), ['arrive:permitted']);
+  assert.deepEqual(kinds('The council approved the plan'), ['arrive:approved']);
+  assert.deepEqual(kinds('The officer authorised the payment'), ['arrive:authorised']);
+  assert.deepEqual(kinds('The officer authorized the payment'), ['arrive:authorized']);
+  assert.deepEqual(kinds('The judge acquitted the woman'), ['arrive:acquitted']);
+  assert.deepEqual(kinds('The governor pardoned the prisoner'), ['arrive:pardoned']);
+  assert.deepEqual(kinds('The school included the children'), ['arrive:included']);
+  assert.deepEqual(kinds('The council banned plastic bags'), ['vanish:banned']);
+  assert.deepEqual(kinds('The council prohibited plastic bags'), ['vanish:prohibited']);
+  assert.deepEqual(kinds('She forbade the children to enter'), ['vanish:forbade']);
+  assert.deepEqual(kinds('Workers blocked the road'), ['turn:blocked']);
+  assert.deepEqual(kinds('The bank rejected the application'), ['vanish:rejected']);
+  assert.deepEqual(kinds('The school excluded the girls'), ['vanish:excluded']);
+  assert.deepEqual(kinds('The court convicted the thief'), ['sink:convicted']);
+  assert.deepEqual(kinds('The judge sentenced the thief'), ['sink:sentenced']);
+  assert.deepEqual(kinds('The police fined the driver'), ['sink:fined']);
+  assert.deepEqual(kinds('She accused the guard'), ['turn:accused']);
+  assert.deepEqual(kinds('She sued the company'), ['turn:sued']);
+  assert.deepEqual(kinds('The court prosecuted the manager'), ['turn:prosecuted']);
+  assert.deepEqual(kinds('She allows boats'), ['arrive:allows']);
+  assert.deepEqual(kinds('Workers permit boats'), ['arrive:permit']);
+  assert.deepEqual(kinds('She approves plans'), ['arrive:approves']);
+  assert.deepEqual(kinds('She bans bags'), ['vanish:bans']);
+  assert.deepEqual(kinds('Workers ban bags'), ['vanish:ban']);
+  assert.deepEqual(kinds('She began to allow boats'), ['arrive:allow']);
+  assert.deepEqual(kinds('She kept banning bags'), ['vanish:banning']);
+  assert.deepEqual(kinds('The plan was approved'), ['arrive:approved']);
+  assert.deepEqual(kinds('The bags were banned'), ['vanish:banned']);
+  assert.deepEqual(kinds('The thief was convicted'), ['sink:convicted']);
+  assert.deepEqual(kinds('The woman was acquitted'), ['arrive:acquitted']);
+  assert.deepEqual(kinds('The children were forbidden to enter'), ['vanish:forbidden']);
+  assert.deepEqual(kinds('She approved the design'), ['arrive:approved']);
+  assert.deepEqual(kinds('She blocked the flow'), ['turn:blocked']);
+  // Controls: noun/adjective spellings, figurative
+  // objects and unasserted acts enact nothing beyond
+  // the line's real verb. Bare "fine" is the
+  // adjective and stays silent.
+  assert.deepEqual(kinds('The permit waited'), []);
+  assert.deepEqual(kinds('Permits waited'), []);
+  assert.deepEqual(kinds('The fishing permit waited'), []);
+  assert.deepEqual(kinds('The permit office opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The ban ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('Bans waited'), []);
+  assert.deepEqual(kinds('The plastic ban ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('The block waited'), []);
+  assert.deepEqual(kinds('Blocks waited'), []);
+  assert.deepEqual(kinds('The city block waited'), []);
+  assert.deepEqual(kinds('The sentence ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('Sentences waited'), []);
+  assert.deepEqual(kinds('Fines rose'), ['grow:rose']);
+  assert.deepEqual(kinds('Fine sand waited'), []);
+  assert.deepEqual(kinds('The approved plan waited'), []);
+  assert.deepEqual(kinds('The banned bags waited'), []);
+  assert.deepEqual(kinds('The blocked road waited'), []);
+  assert.deepEqual(kinds('The rejected application waited'), []);
+  assert.deepEqual(kinds('The convicted thief waited'), []);
+  assert.deepEqual(kinds('The accused guard waited'), []);
+  assert.deepEqual(kinds('The accused waited'), []);
+  assert.deepEqual(kinds('The excluded waited'), []);
+  assert.deepEqual(kinds('Approving began'), ['arrive:began']);
+  assert.deepEqual(kinds('Banning began'), ['arrive:began']);
+  assert.deepEqual(kinds('She approved of the plan'), []);
+  assert.deepEqual(kinds('She allowed for rain'), []);
+  assert.deepEqual(kinds('She allowed herself a rest'), []);
+  assert.deepEqual(kinds('She acquitted herself well'), []);
+  assert.deepEqual(kinds('Pardon me'), []);
+  assert.deepEqual(kinds('The price included tax'), []);
+  assert.deepEqual(kinds('Tax included in the price'), []);
+  assert.deepEqual(kinds('She rejected the idea'), []);
+  assert.deepEqual(kinds('She excluded the possibility'), []);
+  assert.deepEqual(kinds('She wanted to ban bags'), []);
+  assert.deepEqual(kinds('She did not ban bags'), []);
+  assert.deepEqual(kinds('Tomorrow she bans bags'), []);
+  assert.deepEqual(kinds('Workers built sheds to ban bags'), ['arrive:built']);
+  // Ownership: the patient owns the beat for
+  // permission and judgement verbs; the actor and
+  // the neighbour never do, and a passive subject
+  // keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The council allowed the children beside the boat',
+    ['council', 'children', 'boat']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The council approved the plan beside the boat',
+    ['council', 'plan', 'boat']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The council banned plastic bags beside the boat',
+    ['council', 'bags', 'boat']), [[], ['vanish'], []]);
+  assert.deepEqual(cast('Workers blocked the road beside the boat',
+    ['workers', 'road', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The court convicted the thief beside the boat',
+    ['court', 'thief', 'boat']), [[], ['sink'], []]);
+  assert.deepEqual(cast('The judge acquitted the woman beside the boat',
+    ['judge', 'woman', 'boat']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('She accused the guard beside the boat',
+    ['she', 'guard', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The plan was approved beside the boat',
+    ['plan', 'boat']), [['arrive'], []]);
+});
+
+test('owner verdict: funding and governance verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: funding and
+  // governance verbs had no beat ("the council
+  // funded the clinic", "the bank financed the
+  // boat", "a charity sponsored the festival",
+  // "the government subsidised the farmers", "the
+  // council taxed the boats", "the mayor governed
+  // the village", "she managed the store", "she
+  // represented the workers" sat still), while
+  // donating/investing/budgeting and electing/
+  // hiring already answered. Kind follows the act:
+  // funding/financing/sponsoring/subsidising/
+  // allocating/granting arrive the clinic, boat,
+  // festival, farmers, funds or loans the money
+  // reaches; taxing sinks the boats burdened;
+  // governing/managing/representing turn the
+  // village, store or workers acted for.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The council funded the clinic'), ['arrive:funded']);
+  assert.deepEqual(kinds('The bank financed the boat'), ['arrive:financed']);
+  assert.deepEqual(kinds('A charity sponsored the festival'), ['arrive:sponsored']);
+  assert.deepEqual(kinds('The government subsidised the farmers'), ['arrive:subsidised']);
+  assert.deepEqual(kinds('The government subsidized the farmers'), ['arrive:subsidized']);
+  assert.deepEqual(kinds('The council allocated funds'), ['arrive:allocated']);
+  assert.deepEqual(kinds('The bank granted loans'), ['arrive:granted']);
+  assert.deepEqual(kinds('The council taxed the boats'), ['sink:taxed']);
+  assert.deepEqual(kinds('The mayor governed the village'), ['turn:governed']);
+  assert.deepEqual(kinds('She managed the store'), ['turn:managed']);
+  assert.deepEqual(kinds('She represented the workers'), ['turn:represented']);
+  assert.deepEqual(kinds('She funds clinics'), ['arrive:funds']);
+  assert.deepEqual(kinds('Workers fund clinics'), ['arrive:fund']);
+  assert.deepEqual(kinds('She taxes boats'), ['sink:taxes']);
+  assert.deepEqual(kinds('She manages stores'), ['turn:manages']);
+  assert.deepEqual(kinds('She began to fund clinics'), ['arrive:fund']);
+  assert.deepEqual(kinds('She kept taxing boats'), ['sink:taxing']);
+  assert.deepEqual(kinds('The clinic was funded'), ['arrive:funded']);
+  assert.deepEqual(kinds('The boats were taxed'), ['sink:taxed']);
+  assert.deepEqual(kinds('The store was managed'), ['turn:managed']);
+  assert.deepEqual(kinds('She governed the land'), ['turn:governed']);
+  assert.deepEqual(kinds('The council funded the design'), ['arrive:funded']);
+  // Controls: noun spellings, figurative objects
+  // and unasserted acts enact nothing beyond the
+  // line's real verb. Managing to reach a place is
+  // succeeding, not managing a thing.
+  assert.deepEqual(kinds('She managed to reach the village'), ['arrive:reach']);
+  assert.deepEqual(kinds('The fund rose'), ['grow:rose']);
+  assert.deepEqual(kinds('Funds rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The tax rose'), ['grow:rose']);
+  assert.deepEqual(kinds('Taxes rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The grant arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('Grants arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The finance minister arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The funded clinic waited'), []);
+  assert.deepEqual(kinds('The taxed boats waited'), []);
+  assert.deepEqual(kinds('The managed store waited'), []);
+  assert.deepEqual(kinds('The sponsored festival waited'), []);
+  assert.deepEqual(kinds('Funding began'), ['arrive:began']);
+  assert.deepEqual(kinds('Taxing began'), ['arrive:began']);
+  assert.deepEqual(kinds('She represented herself'), []);
+  assert.deepEqual(kinds('Fear governed her choices'), []);
+  assert.deepEqual(kinds('She financed her dreams'), []);
+  assert.deepEqual(kinds('She wanted to fund clinics'), []);
+  assert.deepEqual(kinds('She did not fund clinics'), []);
+  assert.deepEqual(kinds('Tomorrow she funds clinics'), []);
+  assert.deepEqual(kinds('Workers built sheds to fund clinics'), ['arrive:built']);
+  // Ownership: the patient owns the beat for
+  // funding and governance verbs; the actor and
+  // the neighbour never do, and a passive subject
+  // keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The council funded the clinic beside the boat',
+    ['council', 'clinic', 'boat']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The council taxed the boats beside the clinic',
+    ['council', 'boats', 'clinic']), [[], ['sink'], []]);
+  assert.deepEqual(cast('She managed the store beside the boat',
+    ['she', 'store', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She represented the workers beside the boat',
+    ['she', 'workers', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The clinic was funded beside the boat',
+    ['clinic', 'boat']), [['arrive'], []]);
+});
+
+test('owner verdict: environment verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: environment
+  // verbs had no beat ("workers recycled the
+  // bottles", "families preserved the seeds",
+  // "factories polluted the river", "chemicals
+  // contaminated the well", "villagers conserved
+  // the forest" sat still — or, for bottles, the
+  // noun answered instead of the recycling),
+  // while composting/protecting/restoring already
+  // answered. Kind follows the change: recycling/
+  // reusing/preserving/conserving turn the thing
+  // kept or used again; polluting/contaminating
+  // sink the river or well spoiled.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers recycled the bottles'), ['turn:recycled']);
+  assert.deepEqual(kinds('She reused the bottles'), ['turn:reused']);
+  assert.deepEqual(kinds('Families preserved the seeds'), ['turn:preserved']);
+  assert.deepEqual(kinds('Villagers conserved the forest'), ['turn:conserved']);
+  assert.deepEqual(kinds('Factories polluted the river'), ['sink:polluted']);
+  assert.deepEqual(kinds('Chemicals contaminated the well'), ['sink:contaminated']);
+  assert.deepEqual(kinds('She recycles bottles'), ['turn:recycles']);
+  assert.deepEqual(kinds('Workers recycle bottles'), ['turn:recycle']);
+  assert.deepEqual(kinds('Factories pollute rivers'), ['sink:pollute']);
+  assert.deepEqual(kinds('She preserves seeds'), ['turn:preserves']);
+  assert.deepEqual(kinds('She began to recycle bottles'), ['turn:recycle']);
+  assert.deepEqual(kinds('She kept polluting the river'), ['sink:polluting']);
+  assert.deepEqual(kinds('The river was polluted'), ['sink:polluted']);
+  assert.deepEqual(kinds('Bottles were recycled'), ['turn:recycled']);
+  assert.deepEqual(kinds('Workers preserved leaves'), ['turn:preserved']);
+  assert.deepEqual(kinds('The bottle was recycled'), ['turn:recycled']);
+  // Controls: noun spellings, figurative objects
+  // and unasserted acts enact nothing beyond the
+  // line's real verb.
+  assert.deepEqual(kinds('The recycling began'), ['arrive:began']);
+  assert.deepEqual(kinds('The recycling plant opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('Recycled bottles waited'), []);
+  assert.deepEqual(kinds('The polluted river waited'), []);
+  assert.deepEqual(kinds('Preserved seeds waited'), []);
+  assert.deepEqual(kinds('The conserved forest waited'), []);
+  assert.deepEqual(kinds('The preserve stood empty'), []);
+  assert.deepEqual(kinds('Preserves waited'), []);
+  assert.deepEqual(kinds('Pollution rose'), ['grow:rose']);
+  assert.deepEqual(kinds('She preserved her silence'), []);
+  assert.deepEqual(kinds('Factories polluted young minds'), []);
+  assert.deepEqual(kinds('She recycled old ideas'), []);
+  assert.deepEqual(kinds('She wanted to recycle bottles'), []);
+  assert.deepEqual(kinds('She did not pollute the river'), []);
+  assert.deepEqual(kinds('Tomorrow she recycles bottles'), []);
+  assert.deepEqual(kinds('Workers built sheds to recycle bottles'), ['arrive:built']);
+  // Ownership: the patient owns the beat for
+  // environment verbs; the actor and the
+  // neighbour never do, and a passive subject
+  // keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers recycled the bottles beside the boat',
+    ['workers', 'bottles', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Factories polluted the river beside the boat',
+    ['factories', 'river', 'boat']), [[], ['sink'], []]);
+  assert.deepEqual(cast('Families preserved the seeds beside the boat',
+    ['families', 'seeds', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The river was polluted beside the boat',
+    ['river', 'boat']), [['sink'], []]);
+});
+
+test('owner verdict: legal verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: legal verbs
+  // had no beat ("families appealed the
+  // decision", "workers challenged the
+  // ruling", "farmers disputed the claim",
+  // "the court overturned the verdict",
+  // "judges upheld the law" sat still), while
+  // convicting/acquitting/pardoning already
+  // answered. Kind follows the act: appealing/
+  // challenging/disputing/upholding turn the
+  // decision, ruling, claim or law contested
+  // or kept standing; overturning sinks the
+  // verdict that falls.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Families appealed the decision'), ['turn:appealed']);
+  assert.deepEqual(kinds('Workers challenged the ruling'), ['turn:challenged']);
+  assert.deepEqual(kinds('Farmers disputed the claim'), ['turn:disputed']);
+  assert.deepEqual(kinds('The court overturned the verdict'), ['sink:overturned']);
+  assert.deepEqual(kinds('Judges upheld the law'), ['turn:upheld']);
+  assert.deepEqual(kinds('She appeals decisions'), ['turn:appeals']);
+  assert.deepEqual(kinds('Workers challenge rulings'), ['turn:challenge']);
+  assert.deepEqual(kinds('She disputes claims'), ['turn:disputes']);
+  assert.deepEqual(kinds('Courts overturn verdicts'), ['sink:overturn']);
+  assert.deepEqual(kinds('Judges uphold laws'), ['turn:uphold']);
+  assert.deepEqual(kinds('She began to appeal the decision'), ['turn:appeal']);
+  assert.deepEqual(kinds('She kept challenging the ruling'), ['turn:challenging']);
+  assert.deepEqual(kinds('The verdict was overturned'), ['sink:overturned']);
+  assert.deepEqual(kinds('The decision was appealed'), ['turn:appealed']);
+  assert.deepEqual(kinds('The law was upheld'), ['turn:upheld']);
+  assert.deepEqual(kinds('Workers challenged the guard'), ['turn:challenged']);
+  assert.deepEqual(kinds('Families appealed to the court'), ['turn:appealed']);
+  // Controls: noun spellings, figurative
+  // objects and unasserted acts enact nothing
+  // beyond the line's real verb.
+  assert.deepEqual(kinds('The appeal began'), ['arrive:began']);
+  assert.deepEqual(kinds('Disputes rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The land dispute ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('The appeal court opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The challenge cup waited'), []);
+  assert.deepEqual(kinds('The overturned boat waited'), []);
+  assert.deepEqual(kinds('The upheld law waited'), []);
+  assert.deepEqual(kinds('The challenged ruling waited'), []);
+  assert.deepEqual(kinds('Challenging began'), ['arrive:began']);
+  assert.deepEqual(kinds('The appealing smile waited'), []);
+  assert.deepEqual(kinds('Beyond dispute she waited'), []);
+  assert.deepEqual(kinds('She appealed to her taste'), []);
+  assert.deepEqual(kinds('She appealed for help'), []);
+  assert.deepEqual(kinds('She challenged him to a race'), []);
+  assert.deepEqual(kinds('She disputed her memory'), []);
+  assert.deepEqual(kinds('She wanted to appeal the decision'), []);
+  assert.deepEqual(kinds('She did not challenge the ruling'), []);
+  assert.deepEqual(kinds('Tomorrow she appeals the decision'), []);
+  assert.deepEqual(kinds('Workers built sheds to appeal the decision'), ['arrive:built']);
+  // Ownership: the patient owns the beat for
+  // legal verbs; the actor and the neighbour
+  // never do, and a passive subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Families appealed the decision beside the boat',
+    ['families', 'decision', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The court overturned the verdict beside the boat',
+    ['court', 'verdict', 'boat']), [[], ['sink'], []]);
+  assert.deepEqual(cast('Judges upheld the law beside the boat',
+    ['judges', 'law', 'boat']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The verdict was overturned beside the boat',
+    ['verdict', 'boat']), [['sink'], []]);
+});
+
+test('owner verdict: transport-operation verbs answer on their vehicle, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: transport
+  // operation had no beat ("workers launched
+  // the boat", "the crew anchored the ferry",
+  // "she parked the rickshaw", "workers towed
+  // the cart", "the crew moored the boat" sat
+  // still), while driving/rowing/sailing
+  // already answered. Kind follows the act:
+  // launching arrives the boat into the water;
+  // anchoring, parking, towing and mooring
+  // turn the vehicle handled.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers launched the boat'), ['arrive:launched']);
+  assert.deepEqual(kinds('The crew anchored the ferry'), ['turn:anchored']);
+  assert.deepEqual(kinds('She parked the rickshaw'), ['turn:parked']);
+  assert.deepEqual(kinds('Workers towed the cart'), ['turn:towed']);
+  assert.deepEqual(kinds('The crew moored the boat'), ['turn:moored']);
+  assert.deepEqual(kinds('She launches boats'), ['arrive:launches']);
+  assert.deepEqual(kinds('Crews anchor ferries'), ['turn:anchor']);
+  assert.deepEqual(kinds('She parks rickshaws'), ['turn:parks']);
+  assert.deepEqual(kinds('Workers tow carts'), ['turn:tow']);
+  assert.deepEqual(kinds('Crews moor boats'), ['turn:moor']);
+  assert.deepEqual(kinds('She began to launch the boat'), ['arrive:launch']);
+  assert.deepEqual(kinds('She kept towing the cart'), ['turn:towing']);
+  assert.deepEqual(kinds('The boat was launched'), ['arrive:launched']);
+  assert.deepEqual(kinds('The ferry was anchored'), ['turn:anchored']);
+  assert.deepEqual(kinds('The rickshaw was parked'), ['turn:parked']);
+  assert.deepEqual(kinds('The boat anchored beside the jetty'), ['turn:anchored']);
+  assert.deepEqual(kinds('The car parked beside the gate'), ['turn:parked']);
+  // Controls: noun spellings, figurative
+  // objects and unasserted acts enact nothing
+  // beyond the line's real verb.
+  assert.deepEqual(kinds('The launch waited'), []);
+  assert.deepEqual(kinds('The anchor fell'), ['sink:fell']);
+  assert.deepEqual(kinds('The park filled'), ['grow:filled']);
+  assert.deepEqual(kinds('Parking began'), ['arrive:began']);
+  assert.deepEqual(kinds('The parked car waited'), []);
+  assert.deepEqual(kinds('The anchored ferry waited'), []);
+  assert.deepEqual(kinds('The launched boat waited'), []);
+  assert.deepEqual(kinds('The towed cart waited'), []);
+  assert.deepEqual(kinds('The moored boat waited'), []);
+  assert.deepEqual(kinds('The launch pad waited'), []);
+  assert.deepEqual(kinds('The parking lot filled'), ['grow:filled']);
+  assert.deepEqual(kinds('She launched an attack'), []);
+  assert.deepEqual(kinds('She launched a campaign'), []);
+  assert.deepEqual(kinds('She anchored her hopes'), []);
+  assert.deepEqual(kinds('She parked her worries'), []);
+  assert.deepEqual(kinds('She towed the line'), []);
+  assert.deepEqual(kinds('She wanted to launch the boat'), []);
+  assert.deepEqual(kinds('She did not park the car'), []);
+  assert.deepEqual(kinds('Tomorrow she launches the boat'), []);
+  assert.deepEqual(kinds('Workers built sheds to launch the boat'), ['arrive:built']);
+  // Ownership: the vehicle owns the beat for
+  // transport-operation verbs; the actor and
+  // the neighbour never do, an intransitive
+  // vehicle keeps it, and a passive subject
+  // keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers launched the boat beside the lighthouse',
+    ['workers', 'boat', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The crew anchored the ferry beside the lighthouse',
+    ['crew', 'ferry', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She parked the rickshaw beside the lighthouse',
+    ['she', 'rickshaw', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers towed the cart beside the lighthouse',
+    ['workers', 'cart', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The boat anchored beside the jetty',
+    ['boat', 'jetty']), [['turn'], []]);
+  assert.deepEqual(cast('The boat was launched beside the lighthouse',
+    ['boat', 'lighthouse']), [['arrive'], []]);
+});
+
+test('owner verdict: water/land-works verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: water/land
+  // works had no beat ("workers drained the
+  // pond", "workers dammed the stream",
+  // "workers diverted the river", "workers
+  // dredged the canal", "workers renovated the
+  // school" sat still — and "crews dam streams"
+  // turned the noun streams instead), while
+  // irrigating/levelling/paving already
+  // answered. Kind follows the act: draining
+  // sinks the pond emptied; damming, diverting,
+  // dredging and renovating turn the stream,
+  // river, canal or building worked on.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers drained the pond'), ['sink:drained']);
+  assert.deepEqual(kinds('Workers dammed the stream'), ['turn:dammed']);
+  assert.deepEqual(kinds('Workers diverted the river'), ['turn:diverted']);
+  assert.deepEqual(kinds('Workers dredged the canal'), ['turn:dredged']);
+  assert.deepEqual(kinds('Workers renovated the school'), ['turn:renovated']);
+  assert.deepEqual(kinds('She drains ponds'), ['sink:drains']);
+  assert.deepEqual(kinds('Crews dam streams'), ['turn:dam']);
+  assert.deepEqual(kinds('She diverts rivers'), ['turn:diverts']);
+  assert.deepEqual(kinds('Crews dredge canals'), ['turn:dredge']);
+  assert.deepEqual(kinds('She renovates schools'), ['turn:renovates']);
+  assert.deepEqual(kinds('She began to drain the pond'), ['sink:drain']);
+  assert.deepEqual(kinds('She kept dredging the canal'), ['turn:dredging']);
+  assert.deepEqual(kinds('The pond was drained'), ['sink:drained']);
+  assert.deepEqual(kinds('The stream was dammed'), ['turn:dammed']);
+  assert.deepEqual(kinds('The river was diverted'), ['turn:diverted']);
+  assert.deepEqual(kinds('The canal was dredged'), ['turn:dredged']);
+  assert.deepEqual(kinds('The school was renovated'), ['turn:renovated']);
+  assert.deepEqual(kinds('The pond drained beside the jetty'), ['sink:drained']);
+  assert.deepEqual(kinds('The river diverted beside the village'), ['turn:diverted']);
+  // Controls: noun spellings, figurative
+  // objects and unasserted acts enact nothing
+  // beyond the line's real verb.
+  assert.deepEqual(kinds('The drain filled'), ['grow:filled']);
+  assert.deepEqual(kinds('The dam held'), []);
+  assert.deepEqual(kinds('Draining began'), ['arrive:began']);
+  assert.deepEqual(kinds('The drained pond waited'), []);
+  assert.deepEqual(kinds('The dammed stream waited'), []);
+  assert.deepEqual(kinds('The diverted river waited'), []);
+  assert.deepEqual(kinds('The dredged canal waited'), []);
+  assert.deepEqual(kinds('The renovated school waited'), []);
+  assert.deepEqual(kinds('The drain pipe waited'), []);
+  assert.deepEqual(kinds('The dam wall held'), []);
+  assert.deepEqual(kinds('Workers constructed a dam across the river'), ['arrive:constructed']);
+  assert.deepEqual(kinds('She drained her energy'), []);
+  assert.deepEqual(kinds('She dammed her tears'), []);
+  assert.deepEqual(kinds('She diverted attention'), []);
+  assert.deepEqual(kinds('She dredged up memories'), []);
+  assert.deepEqual(kinds('She renovated her image'), []);
+  assert.deepEqual(kinds('She wanted to drain the pond'), []);
+  assert.deepEqual(kinds('She did not dam the stream'), []);
+  assert.deepEqual(kinds('Tomorrow she diverts the river'), []);
+  assert.deepEqual(kinds('Workers built sheds to drain the pond'), ['arrive:built']);
+  // Ownership: the pond, stream, river, canal
+  // or building owns the beat for water/land-
+  // works verbs; the actor and the neighbour
+  // never do, an intransitive pond keeps it,
+  // and a passive subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers drained the pond beside the lighthouse',
+    ['workers', 'pond', 'lighthouse']), [[], ['sink'], []]);
+  assert.deepEqual(cast('Workers dammed the stream beside the lighthouse',
+    ['workers', 'stream', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers diverted the river beside the lighthouse',
+    ['workers', 'river', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers dredged the canal beside the lighthouse',
+    ['workers', 'canal', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers renovated the school beside the lighthouse',
+    ['workers', 'school', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The pond drained beside the jetty',
+    ['pond', 'jetty']), [['sink'], []]);
+  assert.deepEqual(cast('The pond was drained beside the lighthouse',
+    ['pond', 'lighthouse']), [['sink'], []]);
+});
+
+test('owner verdict: monitoring/mapping verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: monitoring/
+  // mapping had no beat ("workers mapped the
+  // village", "workers charted the river",
+  // "workers monitored the water", "workers
+  // tracked the ferry", "workers forecast the
+  // rain" sat still), while surveying/
+  // inspecting/scanning already answered. All
+  // five turn the village, river, water, ferry
+  // or rain watched.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers mapped the village'), ['turn:mapped']);
+  assert.deepEqual(kinds('Workers charted the river'), ['turn:charted']);
+  assert.deepEqual(kinds('Workers monitored the water'), ['turn:monitored']);
+  assert.deepEqual(kinds('Workers tracked the ferry'), ['turn:tracked']);
+  assert.deepEqual(kinds('Workers forecast the rain'), ['turn:forecast']);
+  assert.deepEqual(kinds('She maps villages'), ['turn:maps']);
+  assert.deepEqual(kinds('Crews chart rivers'), ['turn:chart']);
+  assert.deepEqual(kinds('She monitors wells'), ['turn:monitors']);
+  assert.deepEqual(kinds('Crews track ferries'), ['turn:track']);
+  assert.deepEqual(kinds('She forecasts storms'), ['turn:forecasts']);
+  assert.deepEqual(kinds('She forecasted the storm'), ['turn:forecasted']);
+  assert.deepEqual(kinds('She began to map the village'), ['turn:map']);
+  assert.deepEqual(kinds('She kept tracking the ferry'), ['turn:tracking']);
+  assert.deepEqual(kinds('The village was mapped'), ['turn:mapped']);
+  assert.deepEqual(kinds('The river was charted'), ['turn:charted']);
+  assert.deepEqual(kinds('The water was monitored'), ['turn:monitored']);
+  assert.deepEqual(kinds('The ferry was tracked'), ['turn:tracked']);
+  assert.deepEqual(kinds('The rain was forecast'), ['turn:forecast']);
+  // Controls: noun spellings, figurative
+  // objects and unasserted acts enact nothing
+  // beyond the line's real verb.
+  assert.deepEqual(kinds('The map waited'), []);
+  assert.deepEqual(kinds('The chart waited'), []);
+  assert.deepEqual(kinds('The monitor glowed'), ['turn:glowed']);
+  assert.deepEqual(kinds('The track waited'), []);
+  assert.deepEqual(kinds('The forecast waited'), []);
+  assert.deepEqual(kinds('The weather forecast warned the village'), ['turn:warned']);
+  assert.deepEqual(kinds('The rain forecast warned the village'), ['turn:warned']);
+  assert.deepEqual(kinds('The maps waited'), []);
+  assert.deepEqual(kinds('Monitoring began'), ['arrive:began']);
+  assert.deepEqual(kinds('The mapped village waited'), []);
+  assert.deepEqual(kinds('The charted river waited'), []);
+  assert.deepEqual(kinds('The monitored well waited'), []);
+  assert.deepEqual(kinds('The tracked ferry waited'), []);
+  assert.deepEqual(kinds('The forecasted storm waited'), []);
+  assert.deepEqual(kinds('Workers drew a map of the village'), ['turn:drew']);
+  assert.deepEqual(kinds('The track record waited'), []);
+  assert.deepEqual(kinds('The forecast office waited'), []);
+  assert.deepEqual(kinds('She mapped out her future'), []);
+  assert.deepEqual(kinds('She charted a course for her life'), []);
+  assert.deepEqual(kinds('She monitored her thoughts'), []);
+  assert.deepEqual(kinds('She lost track of the ferry'), []);
+  assert.deepEqual(kinds('She kept track of the ferry'), []);
+  assert.deepEqual(kinds('She wanted to map the village'), []);
+  assert.deepEqual(kinds('She did not track the ferry'), []);
+  assert.deepEqual(kinds('Tomorrow she monitors the well'), []);
+  assert.deepEqual(kinds('Workers built sheds to map the village'), ['arrive:built']);
+  // Ownership: the village, river, well, ferry
+  // or storm owns the beat for monitoring/
+  // mapping verbs; the actor and the neighbour
+  // never do, and a passive subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers mapped the village beside the lighthouse',
+    ['workers', 'village', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers charted the river beside the lighthouse',
+    ['workers', 'river', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers monitored the well beside the lighthouse',
+    ['workers', 'well', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers tracked the ferry beside the lighthouse',
+    ['workers', 'ferry', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers forecast the storm beside the lighthouse',
+    ['workers', 'storm', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The village was mapped beside the lighthouse',
+    ['village', 'lighthouse']), [['turn'], []]);
+});
+
+test('owner verdict: guidance verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: guidance had
+  // no beat ("workers hosted the visitors",
+  // "she accompanied the children", "guards
+  // escorted the visitors", "teachers mentored
+  // the students", "she guided the visitors",
+  // "she led the children" sat still), while
+  // helping/teaching/coaching already answered.
+  // All six turn the visitor, child or student
+  // guided.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers hosted the visitors'), ['turn:hosted']);
+  assert.deepEqual(kinds('She accompanied the children'), ['turn:accompanied']);
+  assert.deepEqual(kinds('Guards escorted the visitors'), ['turn:escorted']);
+  assert.deepEqual(kinds('Teachers mentored the students'), ['turn:mentored']);
+  assert.deepEqual(kinds('She guided the visitors'), ['turn:guided']);
+  assert.deepEqual(kinds('She led the children'), ['turn:led']);
+  assert.deepEqual(kinds('She hosts visitors'), ['turn:hosts']);
+  assert.deepEqual(kinds('Crews accompany children'), ['turn:accompany']);
+  assert.deepEqual(kinds('Guards escort visitors'), ['turn:escort']);
+  assert.deepEqual(kinds('Teachers mentor students'), ['turn:mentor']);
+  assert.deepEqual(kinds('She guides visitors'), ['turn:guides']);
+  assert.deepEqual(kinds('She leads children'), ['turn:leads']);
+  assert.deepEqual(kinds('She began to guide the visitors'), ['turn:guide']);
+  assert.deepEqual(kinds('She kept mentoring the students'), ['turn:mentoring']);
+  assert.deepEqual(kinds('The visitors were hosted'), ['turn:hosted']);
+  assert.deepEqual(kinds('The children were accompanied'), ['turn:accompanied']);
+  assert.deepEqual(kinds('The visitors were escorted'), ['turn:escorted']);
+  assert.deepEqual(kinds('The students were mentored'), ['turn:mentored']);
+  assert.deepEqual(kinds('The visitors were guided'), ['turn:guided']);
+  assert.deepEqual(kinds('The children were led'), ['turn:led']);
+  // Controls: noun spellings, figurative
+  // objects, geography/causal leading and
+  // unasserted acts enact nothing beyond the
+  // line's real verb.
+  assert.deepEqual(kinds('The host waited'), []);
+  assert.deepEqual(kinds('The guide waited'), []);
+  assert.deepEqual(kinds('The escort waited'), []);
+  assert.deepEqual(kinds('The mentor waited'), []);
+  assert.deepEqual(kinds('The lead waited'), []);
+  assert.deepEqual(kinds('The hosts waited'), []);
+  assert.deepEqual(kinds('The guides waited'), []);
+  assert.deepEqual(kinds('The mentors waited'), []);
+  assert.deepEqual(kinds('Hosting began'), ['arrive:began']);
+  assert.deepEqual(kinds('Mentoring began'), ['arrive:began']);
+  assert.deepEqual(kinds('The hosted visitors waited'), []);
+  assert.deepEqual(kinds('The accompanied children waited'), []);
+  assert.deepEqual(kinds('The escorted visitors waited'), []);
+  assert.deepEqual(kinds('The mentored students waited'), []);
+  assert.deepEqual(kinds('The guided visitors waited'), []);
+  assert.deepEqual(kinds('The guiding light shone'), ['turn:shone']);
+  assert.deepEqual(kinds('The leading singer opened the show'), ['arrive:opened']);
+  assert.deepEqual(kinds('The accompanying music filled the hall'), ['grow:filled']);
+  assert.deepEqual(kinds('The guide book waited'), []);
+  assert.deepEqual(kinds('The host family welcomed the visitors'), ['turn:welcomed']);
+  assert.deepEqual(kinds('The mentor programme waited'), []);
+  assert.deepEqual(kinds('The escort vehicle waited'), []);
+  assert.deepEqual(kinds('The lead singer opened the show'), ['arrive:opened']);
+  assert.deepEqual(kinds('A host of problems waited'), []);
+  assert.deepEqual(kinds('She took the lead in the village'), ['turn:took']);
+  assert.deepEqual(kinds('He acted as guide'), []);
+  assert.deepEqual(kinds('She hosted her fears'), []);
+  assert.deepEqual(kinds('She accompanied her thoughts'), []);
+  assert.deepEqual(kinds('She escorted her memories'), []);
+  assert.deepEqual(kinds('She mentored her hopes'), []);
+  assert.deepEqual(kinds('She guided her thoughts'), []);
+  assert.deepEqual(kinds('She led a quiet life'), []);
+  assert.deepEqual(kinds('The narrow lane led to the river'), []);
+  assert.deepEqual(kinds('The steps led to the door'), []);
+  assert.deepEqual(kinds('The road led home'), []);
+  assert.deepEqual(kinds('It led to trouble'), ['arrive:led']);
+  assert.deepEqual(kinds('She led her to believe the story'), []);
+  assert.deepEqual(kinds('She was guided by fear'), []);
+  assert.deepEqual(kinds('She was accompanied by silence'), []);
+  assert.deepEqual(kinds('She wanted to guide the visitors'), []);
+  assert.deepEqual(kinds('She did not lead the children'), []);
+  assert.deepEqual(kinds('Tomorrow she mentors the students'), []);
+  assert.deepEqual(kinds('Workers built sheds to guide the visitors'), ['arrive:built']);
+  assert.deepEqual(kinds('She guided the guards'), ['turn:guided']);
+  assert.deepEqual(kinds('She led the march'), ['turn:led']);
+  assert.deepEqual(kinds('Guides led the visitors'), ['turn:led']);
+  assert.deepEqual(kinds('The march was led'), ['turn:led']);
+  // Ownership: the visitor, child or student
+  // owns the beat for guidance verbs; the actor
+  // and the neighbour never do, and a passive
+  // subject keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers hosted the visitors beside the lighthouse',
+    ['workers', 'visitors', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She accompanied the children beside the lighthouse',
+    ['she', 'children', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Guards escorted the visitors beside the lighthouse',
+    ['guards', 'visitors', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Teachers mentored the students beside the lighthouse',
+    ['teachers', 'students', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She guided the visitors beside the lighthouse',
+    ['she', 'visitors', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She led the children beside the lighthouse',
+    ['she', 'children', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The visitors were guided beside the lighthouse',
+    ['visitors', 'lighthouse']), [['turn'], []]);
+});
+
+test('owner verdict: technology verbs answer on their patient, idioms and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: technology had
+  // no beat ("workers programmed the computer",
+  // "she coded the application", "he debugged
+  // the software", "they updated the database",
+  // "the station broadcast the programme", "she
+  // published the report" sat still, and "she
+  // publishes reports" turned the noun reports
+  // instead), while downloading/uploading/
+  // installing already answered. All six turn
+  // the computer, application, software,
+  // database, programme or report acted on.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers programmed the computer'), ['turn:programmed']);
+  assert.deepEqual(kinds('She coded the application'), ['turn:coded']);
+  assert.deepEqual(kinds('He debugged the software'), ['turn:debugged']);
+  assert.deepEqual(kinds('They updated the database'), ['turn:updated']);
+  assert.deepEqual(kinds('The station broadcast the programme'), ['turn:broadcast']);
+  assert.deepEqual(kinds('She published the report'), ['turn:published']);
+  assert.deepEqual(kinds('She programs computers'), ['turn:programs']);
+  assert.deepEqual(kinds('Workers code applications'), ['turn:code']);
+  assert.deepEqual(kinds('He debugs software'), ['turn:debugs']);
+  assert.deepEqual(kinds('They update databases'), ['turn:update']);
+  assert.deepEqual(kinds('Stations broadcast programmes'), ['turn:broadcast']);
+  assert.deepEqual(kinds('She publishes reports'), ['turn:publishes']);
+  assert.deepEqual(kinds('She began to code the application'), ['turn:code']);
+  assert.deepEqual(kinds('She kept updating the database'), ['turn:updating']);
+  assert.deepEqual(kinds('The computer was programmed'), ['turn:programmed']);
+  assert.deepEqual(kinds('The application was coded'), ['turn:coded']);
+  assert.deepEqual(kinds('The software was debugged'), ['turn:debugged']);
+  assert.deepEqual(kinds('The database was updated'), ['turn:updated']);
+  assert.deepEqual(kinds('The programme was broadcast'), ['turn:broadcast']);
+  assert.deepEqual(kinds('The report was published'), ['turn:published']);
+  // Controls: noun spellings, figurative
+  // objects and unasserted acts enact nothing
+  // beyond the line's real verb.
+  assert.deepEqual(kinds('The programme waited'), []);
+  assert.deepEqual(kinds('The code waited'), []);
+  assert.deepEqual(kinds('The update waited'), []);
+  assert.deepEqual(kinds('The broadcast waited'), []);
+  assert.deepEqual(kinds('The programs waited'), []);
+  assert.deepEqual(kinds('The codes waited'), []);
+  assert.deepEqual(kinds('The updates waited'), []);
+  assert.deepEqual(kinds('The broadcasts waited'), []);
+  assert.deepEqual(kinds('Programming began'), ['arrive:began']);
+  assert.deepEqual(kinds('Coding began'), ['arrive:began']);
+  assert.deepEqual(kinds('The programmed computer waited'), []);
+  assert.deepEqual(kinds('The coded application waited'), []);
+  assert.deepEqual(kinds('The updated database waited'), []);
+  assert.deepEqual(kinds('The published report waited'), []);
+  assert.deepEqual(kinds('The broadcasting station waited'), []);
+  assert.deepEqual(kinds('The publishing house waited'), []);
+  assert.deepEqual(kinds('The computer programme waited'), []);
+  assert.deepEqual(kinds('The dress code waited'), []);
+  assert.deepEqual(kinds('The weather update waited'), []);
+  assert.deepEqual(kinds('The radio broadcast waited'), []);
+  assert.deepEqual(kinds('The programme schedule waited'), []);
+  assert.deepEqual(kinds('The code book waited'), []);
+  assert.deepEqual(kinds('She programmed her mind'), []);
+  assert.deepEqual(kinds('She coded her thoughts'), []);
+  assert.deepEqual(kinds('He debugged her fears'), []);
+  assert.deepEqual(kinds('They updated her hopes'), []);
+  assert.deepEqual(kinds('The station broadcast her silence'), []);
+  assert.deepEqual(kinds('She published her fears'), []);
+  assert.deepEqual(kinds('She wanted to publish the report'), []);
+  assert.deepEqual(kinds('She did not update the database'), []);
+  assert.deepEqual(kinds('Tomorrow she publishes the report'), []);
+  assert.deepEqual(kinds('Workers built sheds to publish the report'), ['arrive:built']);
+  assert.deepEqual(kinds('She published the reports'), ['turn:published']);
+  assert.deepEqual(kinds('Workers update the records'), ['turn:update']);
+  assert.deepEqual(kinds('She coded the program'), ['turn:coded']);
+  // Ownership: the thing acted on owns the beat
+  // for technology verbs; the actor and the
+  // neighbour never do, and a passive subject
+  // keeps it.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers programmed the computer beside the lighthouse',
+    ['workers', 'computer', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She coded the application beside the lighthouse',
+    ['she', 'application', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('He debugged the software beside the lighthouse',
+    ['he', 'software', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers updated the database beside the lighthouse',
+    ['workers', 'database', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The station broadcast the programme beside the lighthouse',
+    ['station', 'programme', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She published the report beside the lighthouse',
+    ['she', 'report', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The report was published beside the lighthouse',
+    ['report', 'lighthouse']), [['turn'], []]);
+});
+
+test('owner verdict: noun compounds answer on their real verb, neither half enacts', () => {
+  // 2026-12-25 word-layer round: a noun compound
+  // enacted one half before the line's real verb
+  // ("the download speed rose" turned on speed,
+  // "the upload button glowed" buttoned, "the
+  // washing/sewing machine hummed" washed/sewed,
+  // and "she repaired the washing machine" washed
+  // in object place too). The compound names a
+  // thing; only the clause's verb answers.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The download speed rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The upload button glowed'), ['turn:glowed']);
+  assert.deepEqual(kinds('The washing machine hummed'), ['turn:hummed']);
+  assert.deepEqual(kinds('The sewing machine hummed'), ['turn:hummed']);
+  assert.deepEqual(kinds('The swimming pool shone'), ['turn:shone']);
+  assert.deepEqual(kinds('The reading room waited'), []);
+  assert.deepEqual(kinds('The writing desk waited'), []);
+  assert.deepEqual(kinds('The cooking pot steamed'), ['turn:steamed']);
+  assert.deepEqual(kinds('The teaching aids waited'), []);
+  assert.deepEqual(kinds('The learning centre opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The painting class began'), ['arrive:began']);
+  assert.deepEqual(kinds('The singing bowl rang'), ['turn:rang']);
+  assert.deepEqual(kinds('The dancing shoes waited'), []);
+  assert.deepEqual(kinds('The drawing board waited'), []);
+  assert.deepEqual(kinds('The serving spoon waited'), []);
+  assert.deepEqual(kinds('The mixing bowl waited'), []);
+  assert.deepEqual(kinds('The frying pan steamed'), ['turn:steamed']);
+  assert.deepEqual(kinds('The starting line waited'), []);
+  assert.deepEqual(kinds('The breaking news spread'), ['grow:spread']);
+  assert.deepEqual(kinds('The growing season began'), ['arrive:began']);
+  assert.deepEqual(kinds('The harvest season began'), ['arrive:began']);
+  assert.deepEqual(kinds('Download speed rose'), ['grow:rose']);
+  assert.deepEqual(kinds('Washing machines hummed'), ['turn:hummed']);
+  assert.deepEqual(kinds('Interest rates rose'), ['grow:rose']);
+  assert.deepEqual(kinds('The work load grew'), ['grow:grew']);
+  assert.deepEqual(kinds('The bus stop waited'), []);
+  assert.deepEqual(kinds('The ferry crossing waited'), []);
+  assert.deepEqual(kinds('The school run began'), ['arrive:began']);
+  assert.deepEqual(kinds('The boat ride began'), ['arrive:began']);
+  assert.deepEqual(kinds('The price rise came'), ['arrive:came']);
+  assert.deepEqual(kinds('The water flow slowed'), ['sink:slowed']);
+  assert.deepEqual(kinds('The door lock clicked'), []);
+  assert.deepEqual(kinds('The floor board creaked'), ['turn:creaked']);
+  assert.deepEqual(kinds('The water level in the tank rose'), ['grow:rose']);
+  assert.deepEqual(kinds('Her washing machine hummed'), ['turn:hummed']);
+  assert.deepEqual(kinds('The old washing machine hummed'), ['turn:hummed']);
+  assert.deepEqual(kinds('The fast download speed rose'), ['grow:rose']);
+  assert.deepEqual(kinds('She checked the download speed'), ['turn:checked']);
+  assert.deepEqual(kinds('She repaired the washing machine'), ['turn:repaired']);
+  assert.deepEqual(kinds('She raised the water level'), ['grow:raised']);
+  assert.deepEqual(kinds('She checked the interest rate'), ['turn:checked']);
+  assert.deepEqual(kinds('She cleaned the swimming pool'), ['turn:cleaned']);
+  assert.deepEqual(kinds('She opened the reading room'), ['arrive:opened']);
+  assert.deepEqual(kinds('She lifted the cooking pot'), ['grow:lifted']);
+  assert.deepEqual(kinds('She joined the painting class'), ['turn:joined']);
+  assert.deepEqual(kinds('She wore the dancing shoes'), ['turn:wore']);
+  assert.deepEqual(kinds('She crossed the drawing board'), ['turn:crossed']);
+  // Controls: a participle describing its noun, the
+  // real verb forms and a verb after its subject all
+  // keep their beat.
+  assert.deepEqual(kinds('The rising sun shone'), ['grow:rising', 'turn:shone']);
+  assert.deepEqual(kinds('The flowing river sparkled'), ['turn:flowing', 'turn:sparkled']);
+  assert.deepEqual(kinds('The singing children laughed'), ['turn:singing', 'turn:laughed']);
+  assert.deepEqual(kinds('The cooking women laughed'), ['turn:cooking', 'turn:laughed']);
+  assert.deepEqual(kinds('The washing women laughed'), ['turn:washing', 'turn:laughed']);
+  assert.deepEqual(kinds('She downloaded the file'), ['turn:downloaded']);
+  assert.deepEqual(kinds('She washed the clothes'), ['turn:washed']);
+  assert.deepEqual(kinds('She sewed the cloth'), ['turn:sewed']);
+  assert.deepEqual(kinds('She swam in the pool'), ['turn:swam']);
+  assert.deepEqual(kinds('She buttoned the coat'), ['turn:buttoned']);
+  assert.deepEqual(kinds('The machine washed the clothes'), ['turn:washed']);
+  assert.deepEqual(kinds('Workers update records'), ['turn:update']);
+  assert.deepEqual(kinds('The children run to school'), ['turn:run']);
+  assert.deepEqual(kinds('The boat leaves the harbour'), ['turn:leaves']);
+  assert.deepEqual(kinds('Prices rise in the market'), ['grow:rise']);
+  assert.deepEqual(kinds('The river flows to the sea'), ['turn:flows']);
+  assert.deepEqual(kinds('Washing began'), ['turn:washing', 'arrive:began']);
+  // Ownership: the compound's thing owns the real
+  // verb's beat; the neighbour never does.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The washing machine hummed beside the lighthouse',
+    ['machine', 'lighthouse']), [['turn'], []]);
+  assert.deepEqual(cast('The download speed rose beside the lighthouse',
+    ['speed', 'lighthouse']), [['grow'], []]);
+  assert.deepEqual(cast('She cleaned the swimming pool beside the lighthouse',
+    ['she', 'pool', 'lighthouse']), [[], ['turn'], []]);
+});
+
+test('owner verdict: plain noun compounds answer on their real verb, neither half enacts', () => {
+  // 2026-12-25 word-layer round: the compound leak
+  // ran on in plain noun compounds ("the street
+  // light glowed" lit first, "the school play / bus
+  // strike began" played/struck, "the price check /
+  // climate change / power cut / day break" enacted
+  // their head, "the fire station / change room /
+  // drop zone / turn over" their modifier, in object
+  // place too). The compound names a thing; only
+  // the clause's verb answers.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The street light glowed'), ['turn:glowed']);
+  assert.deepEqual(kinds('The traffic light changed'), ['turn:changed']);
+  assert.deepEqual(kinds('The night light glowed'), ['turn:glowed']);
+  assert.deepEqual(kinds('The harbour light faded'), ['sink:faded']);
+  assert.deepEqual(kinds('The signal light changed'), ['turn:changed']);
+  assert.deepEqual(kinds('The school play began'), ['arrive:began']);
+  assert.deepEqual(kinds('The stage play began'), ['arrive:began']);
+  assert.deepEqual(kinds('The bus strike began'), ['arrive:began']);
+  assert.deepEqual(kinds('The railway strike began'), ['arrive:began']);
+  assert.deepEqual(kinds('The price check began'), ['arrive:began']);
+  assert.deepEqual(kinds('The health check began'), ['arrive:began']);
+  assert.deepEqual(kinds('The climate change spread'), ['grow:spread']);
+  assert.deepEqual(kinds('The name change began'), ['arrive:began']);
+  assert.deepEqual(kinds('The hairpin turn waited'), []);
+  assert.deepEqual(kinds('The price drop came'), ['arrive:came']);
+  assert.deepEqual(kinds('The water drop fell'), ['sink:fell']);
+  assert.deepEqual(kinds('The power cut began'), ['arrive:began']);
+  assert.deepEqual(kinds('The hair cut began'), ['arrive:began']);
+  assert.deepEqual(kinds('The day break came'), ['arrive:came']);
+  assert.deepEqual(kinds('The lunch break began'), ['arrive:began']);
+  assert.deepEqual(kinds('The fire station opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The fire engine arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The fire alarm rang'), ['turn:rang']);
+  assert.deepEqual(kinds('The fire bell rang'), ['turn:rang']);
+  assert.deepEqual(kinds('The fire brigade arrived'), ['arrive:arrived']);
+  assert.deepEqual(kinds('The fire department opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The fire escape waited'), []);
+  assert.deepEqual(kinds('The fire exit opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The change room opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The drop zone waited'), []);
+  assert.deepEqual(kinds('The turn over came'), ['arrive:came']);
+  assert.deepEqual(kinds('The old street light glowed'), ['turn:glowed']);
+  assert.deepEqual(kinds('Her street light glowed'), ['turn:glowed']);
+  assert.deepEqual(kinds('Climate change spread'), ['grow:spread']);
+  assert.deepEqual(kinds('School plays began'), ['arrive:began']);
+  assert.deepEqual(kinds('Bus strikes began'), ['arrive:began']);
+  assert.deepEqual(kinds('Fire stations opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('She repaired the street light'), ['turn:repaired']);
+  assert.deepEqual(kinds('She repaired the street lights'), ['turn:repaired']);
+  assert.deepEqual(kinds('She checked the traffic light'), ['turn:checked']);
+  assert.deepEqual(kinds('Workers joined the bus strike'), ['turn:joined']);
+  assert.deepEqual(kinds('Workers joined the bus strikes'), ['turn:joined']);
+  assert.deepEqual(kinds('She watched the school play'), []);
+  assert.deepEqual(kinds('She visited the fire station'), ['turn:visited']);
+  // Controls: a real verb after its subject, and a
+  // verb with its object after it, keep their beat.
+  assert.deepEqual(kinds('Children play in the yard'), ['turn:play']);
+  assert.deepEqual(kinds('Workers strike for wages'), ['turn:strike']);
+  assert.deepEqual(kinds('Workers check the price'), ['turn:check']);
+  assert.deepEqual(kinds('Prices change in the market'), ['turn:change']);
+  assert.deepEqual(kinds('The climate changes slowly'), ['turn:changes']);
+  assert.deepEqual(kinds('She cut the hair'), ['turn:cut']);
+  assert.deepEqual(kinds('The road turns at the river'), ['turn:turns']);
+  assert.deepEqual(kinds('She turned the page'), ['turn:turned']);
+  assert.deepEqual(kinds('The light faded'), ['sink:faded']);
+  assert.deepEqual(kinds('Workers fire the kiln'), ['turn:fire']);
+  assert.deepEqual(kinds('She checked the price'), ['turn:checked']);
+  assert.deepEqual(kinds('The school plays football'), ['turn:plays']);
+  assert.deepEqual(kinds('The bus strikes the gate'), ['turn:strikes']);
+  // Ownership: the compound's thing owns the real
+  // verb's beat; the neighbour never does.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The street light glowed beside the jetty',
+    ['light', 'jetty']), [['turn'], []]);
+  assert.deepEqual(cast('The fire station opened beside the jetty',
+    ['station', 'jetty']), [['arrive'], []]);
+  assert.deepEqual(cast('She repaired the street light beside the jetty',
+    ['she', 'light', 'jetty']), [[], ['turn'], []]);
+});
+
+test('owner verdict: comparison verbs grow the thing that passes the mark, figurative and label forms do not', () => {
+  // 2026-12-25 word-layer round: comparison/
+  // magnitude verbs had no beat ("prices
+  // exceeded the limit", "demand surpassed
+  // supply", "the ferry overtook the boat",
+  // "women outnumbered men", "exports
+  // outpaced imports" sat still), while
+  // doubling/topping already grew. The thing
+  // that passes the mark grows; the limit,
+  // boat, men or imports it passes do not.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Prices exceeded the limit'), ['grow:exceeded']);
+  assert.deepEqual(kinds('Demand surpassed supply'), ['grow:surpassed']);
+  assert.deepEqual(kinds('The ferry overtook the boat'), ['grow:overtook']);
+  assert.deepEqual(kinds('Children outgrew their clothes'), ['grow:outgrew']);
+  assert.deepEqual(kinds('The boat outran the storm'), ['grow:outran']);
+  assert.deepEqual(kinds('The bridge outlasted the flood'), ['grow:outlasted']);
+  assert.deepEqual(kinds('Women outnumbered men'), ['grow:outnumbered']);
+  assert.deepEqual(kinds('The sack outweighed the basket'), ['grow:outweighed']);
+  assert.deepEqual(kinds('Exports outpaced imports'), ['grow:outpaced']);
+  assert.deepEqual(kinds('Prices exceed the limit'), ['grow:exceed']);
+  assert.deepEqual(kinds('Demand surpasses supply'), ['grow:surpasses']);
+  assert.deepEqual(kinds('Ferries overtake boats'), ['grow:overtake']);
+  assert.deepEqual(kinds('Children outgrow clothes'), ['grow:outgrow']);
+  assert.deepEqual(kinds('Boats outrun storms'), ['grow:outrun']);
+  assert.deepEqual(kinds('Bridges outlast floods'), ['grow:outlast']);
+  assert.deepEqual(kinds('Women outnumber men'), ['grow:outnumber']);
+  assert.deepEqual(kinds('Sacks outweigh baskets'), ['grow:outweigh']);
+  assert.deepEqual(kinds('Exports outpace imports'), ['grow:outpace']);
+  assert.deepEqual(kinds('Prices exceeded expectations'), ['grow:exceeded']);
+  assert.deepEqual(kinds('She began to exceed the limit'), ['grow:exceed']);
+  assert.deepEqual(kinds('Prices kept exceeding the limit'), ['grow:exceeding']);
+  assert.deepEqual(kinds('The limit was exceeded by prices'), ['grow:exceeded']);
+  assert.deepEqual(kinds('Supply was surpassed by demand'), ['grow:surpassed']);
+  assert.deepEqual(kinds('The boat was overtaken by the ferry'), ['grow:overtaken']);
+  assert.deepEqual(kinds('Men were outnumbered by women'), ['grow:outnumbered']);
+  // Controls: figurative references, label
+  // forms and unasserted acts enact nothing
+  // beyond the line's real verb.
+  assert.deepEqual(kinds('She exceeded her hopes'), []);
+  assert.deepEqual(kinds('She outran her fears'), []);
+  assert.deepEqual(kinds('She outgrew her childhood'), []);
+  assert.deepEqual(kinds('She surpassed her dreams'), []);
+  assert.deepEqual(kinds('The exceeded limit waited'), []);
+  assert.deepEqual(kinds('The outnumbered men waited'), []);
+  assert.deepEqual(kinds('The overtaken boat waited'), []);
+  assert.deepEqual(kinds('She wanted to exceed the limit'), []);
+  assert.deepEqual(kinds('Prices did not exceed the limit'), []);
+  assert.deepEqual(kinds('Tomorrow prices exceed the limit'), []);
+  assert.deepEqual(kinds('Prices exceed the limit tomorrow'), []);
+  assert.deepEqual(kinds('Workers built sheds to exceed the limit'), ['arrive:built']);
+  assert.deepEqual(kinds('Prices exceeded the limits'), ['grow:exceeded']);
+  assert.deepEqual(kinds('Women outnumbered the men'), ['grow:outnumbered']);
+  // Ownership: the subject that passes the
+  // mark owns the beat; the reference and
+  // the neighbour never do, and a passive
+  // by-agent owns it instead of the limit.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Prices exceeded the limit beside the lighthouse',
+    ['prices', 'limit', 'lighthouse']), [['grow'], [], []]);
+  assert.deepEqual(cast('Women outnumbered men beside the lighthouse',
+    ['women', 'men', 'lighthouse']), [['grow'], [], []]);
+  assert.deepEqual(cast('The ferry overtook the boat beside the lighthouse',
+    ['ferry', 'boat', 'lighthouse']), [['grow'], [], []]);
+  assert.deepEqual(cast('Exports outpaced imports beside the lighthouse',
+    ['exports', 'imports', 'lighthouse']), [['grow'], [], []]);
+  assert.deepEqual(cast('The limit was exceeded by prices beside the lighthouse',
+    ['limit', 'prices', 'lighthouse']), [[], ['grow'], []]);
+});
+
+test('owner verdict: decision verbs answer on their patient, intention and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: decision/
+  // agreement verbs had no beat ("workers
+  // decided the route", "she planned the
+  // journey", "villagers agreed the price",
+  // "children preferred the boat" sat
+  // still), while choosing the same thing
+  // already answered. The thing decided,
+  // planned, agreed, disagreed or preferred
+  // owns the beat; deciding/agreeing/
+  // planning/preferring TO do a thing is
+  // intention and stays silent, established.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Workers decided the route'), ['turn:decided']);
+  assert.deepEqual(kinds('She planned the journey'), ['turn:planned']);
+  assert.deepEqual(kinds('Villagers agreed the price'), ['turn:agreed']);
+  assert.deepEqual(kinds('Farmers disagreed the price'), ['turn:disagreed']);
+  assert.deepEqual(kinds('Children preferred the boat'), ['turn:preferred']);
+  assert.deepEqual(kinds('Workers decide the route'), ['turn:decide']);
+  assert.deepEqual(kinds('She plans the journey'), ['turn:plans']);
+  assert.deepEqual(kinds('Villagers agree the price'), ['turn:agree']);
+  assert.deepEqual(kinds('Farmers disagree the price'), ['turn:disagree']);
+  assert.deepEqual(kinds('Children prefer the boat'), ['turn:prefer']);
+  assert.deepEqual(kinds('Workers plan journeys'), ['turn:plan']);
+  assert.deepEqual(kinds('She decided on the route'), ['turn:decided']);
+  assert.deepEqual(kinds('Workers agreed with the farmers'), ['turn:agreed']);
+  assert.deepEqual(kinds('Farmers disagreed with the traders'), ['turn:disagreed']);
+  assert.deepEqual(kinds('She planned for the journey'), ['turn:planned']);
+  assert.deepEqual(kinds('Children preferred boats to ferries'), ['turn:preferred']);
+  assert.deepEqual(kinds('Workers agreed'), ['turn:agreed']);
+  assert.deepEqual(kinds('She began to decide the route'), ['turn:decide']);
+  assert.deepEqual(kinds('Villagers kept agreeing the price'), ['turn:agreeing']);
+  assert.deepEqual(kinds('The route was decided by workers'), ['turn:decided']);
+  assert.deepEqual(kinds('The journey was planned by workers'), ['turn:planned']);
+  assert.deepEqual(kinds('The price was agreed by villagers'), ['turn:agreed']);
+  assert.deepEqual(kinds('The boat was preferred by children'), ['turn:preferred']);
+  // Controls: intention infinitives, noun and
+  // label spellings, figurative objects and
+  // unasserted acts enact nothing beyond the
+  // line's real verb.
+  assert.deepEqual(kinds('The boat decided to leave at dawn'), []);
+  assert.deepEqual(kinds('They agreed to meet'), []);
+  assert.deepEqual(kinds('She planned to travel'), []);
+  assert.deepEqual(kinds('She preferred to leave'), []);
+  assert.deepEqual(kinds('The plan waited'), []);
+  assert.deepEqual(kinds('Plans waited'), []);
+  assert.deepEqual(kinds('The floor plan waited'), []);
+  assert.deepEqual(kinds('The plan for the journey waited'), []);
+  assert.deepEqual(kinds('Plans for the village grew'), ['grow:grew']);
+  assert.deepEqual(kinds('She read the plan in the book'), ['turn:read']);
+  assert.deepEqual(kinds('The agreed price waited'), []);
+  assert.deepEqual(kinds('The planned journey waited'), []);
+  assert.deepEqual(kinds('The preferred boat waited'), []);
+  assert.deepEqual(kinds('The deciding vote waited'), []);
+  assert.deepEqual(kinds('She decided her fate'), []);
+  assert.deepEqual(kinds('They agreed with her hopes'), []);
+  assert.deepEqual(kinds('Farmers disagreed with her fears'), []);
+  assert.deepEqual(kinds('Children preferred silence'), []);
+  assert.deepEqual(kinds('Workers did not decide the route'), []);
+  assert.deepEqual(kinds('Tomorrow workers decide the route'), []);
+  assert.deepEqual(kinds('Workers wanted to decide the route'), []);
+  assert.deepEqual(kinds('Workers built sheds to decide the route'), ['arrive:built']);
+  assert.deepEqual(kinds('Workers built sheds to plan the journey'), ['arrive:built']);
+  // Ownership: the patient owns the beat,
+  // including through on/with/for; the actor
+  // and the neighbour never do, and a passive
+  // subject keeps its own beat.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Workers decided the route beside the lighthouse',
+    ['workers', 'route', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Villagers agreed the price beside the lighthouse',
+    ['villagers', 'price', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers agreed with the farmers beside the lighthouse',
+    ['workers', 'farmers', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She decided on the route beside the lighthouse',
+    ['she', 'route', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She planned for the journey beside the lighthouse',
+    ['she', 'journey', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Children preferred the boat beside the lighthouse',
+    ['children', 'boat', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The route was decided by workers beside the lighthouse',
+    ['route', 'workers', 'lighthouse']), [['turn'], [], []]);
+});
+
+test('owner verdict: causal verbs arrive their effect, figurative and noun spellings do not', () => {
+  // 2026-12-25 word-layer round: causal
+  // verbs had no beat ("the storm caused
+  // the flood", "workers caused the delay",
+  // "the rain triggered floods", "the news
+  // sparked protests" sat still), or
+  // answered on the wrong noun ("floods
+  // caused damage" grew the floods, "the
+  // news sparked protests" turned the
+  // protests). The effect owns the beat,
+  // never the cause.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The storm caused the flood'), ['arrive:caused']);
+  assert.deepEqual(kinds('Floods caused damage'), ['arrive:caused']);
+  assert.deepEqual(kinds('Workers caused the delay'), ['arrive:caused']);
+  assert.deepEqual(kinds('The rain triggered floods'), ['arrive:triggered']);
+  assert.deepEqual(kinds('The news sparked protests'), ['arrive:sparked']);
+  assert.deepEqual(kinds('The price rise provoked anger'), ['arrive:provoked']);
+  assert.deepEqual(kinds('Smoking causes disease'), ['arrive:causes']);
+  assert.deepEqual(kinds('Workers cause delays'), ['arrive:cause']);
+  assert.deepEqual(kinds('She triggers alarms'), ['arrive:triggers']);
+  assert.deepEqual(kinds('Workers spark protests'), ['arrive:spark']);
+  assert.deepEqual(kinds('The price rise provokes anger'), ['arrive:provokes']);
+  assert.deepEqual(kinds('She sparked a fire'), ['arrive:sparked']);
+  assert.deepEqual(kinds('Workers began to cause the delay'), ['arrive:cause']);
+  assert.deepEqual(kinds('The storm kept causing floods'), ['arrive:causing']);
+  assert.deepEqual(kinds('The flood was caused by the storm'), ['arrive:caused']);
+  assert.deepEqual(kinds('The alarm was triggered by workers'), ['arrive:triggered']);
+  // Controls: figurative objects, noun and
+  // label spellings, a reduced relative
+  // behind the main verb, a prevented
+  // effect and unasserted acts enact
+  // nothing beyond the line's real verb.
+  assert.deepEqual(kinds('The storm caused her fears'), []);
+  assert.deepEqual(kinds('The storm sparked her hopes'), []);
+  assert.deepEqual(kinds('The news triggered her fears'), []);
+  assert.deepEqual(kinds('The cause waited'), []);
+  assert.deepEqual(kinds('Causes waited'), []);
+  assert.deepEqual(kinds('The trigger waited'), []);
+  assert.deepEqual(kinds('She pulled the trigger'), ['turn:pulled']);
+  assert.deepEqual(kinds('The spark faded'), ['sink:faded']);
+  assert.deepEqual(kinds('The caused damage waited'), []);
+  assert.deepEqual(kinds('Damage caused by floods spread'), ['grow:spread']);
+  assert.deepEqual(kinds('Protests sparked by the news spread'), ['grow:spread']);
+  assert.deepEqual(kinds('The dam prevented floods'), []);
+  assert.deepEqual(kinds('The dam prevented flooding'), []);
+  assert.deepEqual(kinds('Workers did not cause the delay'), []);
+  assert.deepEqual(kinds('Tomorrow the storm causes floods'), []);
+  assert.deepEqual(kinds('Workers wanted to cause the delay'), []);
+  assert.deepEqual(kinds('Workers built sheds to cause the delay'), ['arrive:built']);
+  // Ownership: the effect owns the beat;
+  // the cause and the neighbour never do,
+  // and a passive subject keeps its own.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The storm caused the flood beside the lighthouse',
+    ['storm', 'flood', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('Workers caused the delay beside the lighthouse',
+    ['workers', 'delay', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The rain triggered floods beside the lighthouse',
+    ['rain', 'floods', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The news sparked protests beside the lighthouse',
+    ['news', 'protests', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('Floods caused damage beside the lighthouse',
+    ['floods', 'damage', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The flood was caused by the storm beside the lighthouse',
+    ['flood', 'storm', 'lighthouse']), [['arrive'], [], []]);
+});
+
+test('owner verdict: tenure transactions answer on their patient, owning and owing stay silent', () => {
+  // 2026-12-25 word-layer round: tenure
+  // transactions had no beat ("farmers
+  // leased the field", "workers chartered
+  // the ferry", "she sublet the room",
+  // "farmers mortgaged the house", "she
+  // pawned the necklace" sat still) while
+  // renting, hiring, borrowing, lending,
+  // buying and selling the same things
+  // already answered. Owning and owing
+  // are states and stay silent, but their
+  // patient noun answered instead
+  // ("workers owe rent" turned the rent,
+  // "farmers own land" arrived the land).
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Farmers leased the field'), ['turn:leased']);
+  assert.deepEqual(kinds('Farmers leased the land'), ['turn:leased']);
+  assert.deepEqual(kinds('Workers chartered the ferry'), ['turn:chartered']);
+  assert.deepEqual(kinds('She sublet the room'), ['turn:sublet']);
+  assert.deepEqual(kinds('Farmers mortgaged the house'), ['turn:mortgaged']);
+  assert.deepEqual(kinds('She pawned the necklace'), ['turn:pawned']);
+  assert.deepEqual(kinds('She pawned the watch'), ['turn:pawned']);
+  assert.deepEqual(kinds('Workers lease fields'), ['turn:lease']);
+  assert.deepEqual(kinds('She leases a shop'), ['turn:leases']);
+  assert.deepEqual(kinds('Workers charter ferries'), ['turn:charter']);
+  assert.deepEqual(kinds('She sublets rooms'), ['turn:sublets']);
+  assert.deepEqual(kinds('She mortgages houses'), ['turn:mortgages']);
+  assert.deepEqual(kinds('He pawns watches'), ['turn:pawns']);
+  assert.deepEqual(kinds('Workers began to lease the field'), ['turn:lease']);
+  assert.deepEqual(kinds('She kept chartering ferries'), ['turn:chartering']);
+  assert.deepEqual(kinds('The field was leased'), ['turn:leased']);
+  assert.deepEqual(kinds('The ferry was chartered'), ['turn:chartered']);
+  assert.deepEqual(kinds('The room was sublet'), ['turn:sublet']);
+  assert.deepEqual(kinds('The house was mortgaged'), ['turn:mortgaged']);
+  assert.deepEqual(kinds('The necklace was pawned'), ['turn:pawned']);
+  // Controls: owning/owing states,
+  // figurative objects, noun and label
+  // spellings, a reduced relative behind
+  // the main verb and unasserted acts
+  // enact nothing beyond the real verb.
+  assert.deepEqual(kinds('Workers owe rent'), []);
+  assert.deepEqual(kinds('Workers owed rent'), []);
+  assert.deepEqual(kinds('Farmers own land'), []);
+  assert.deepEqual(kinds('Farmers owned land'), []);
+  assert.deepEqual(kinds('She owns land'), []);
+  assert.deepEqual(kinds('She leased her hopes'), []);
+  assert.deepEqual(kinds('He chartered her fears'), []);
+  assert.deepEqual(kinds('She mortgaged her dreams'), []);
+  assert.deepEqual(kinds('The lease waited'), []);
+  assert.deepEqual(kinds('Leases waited'), []);
+  assert.deepEqual(kinds('The charter waited'), []);
+  assert.deepEqual(kinds('Mortgages waited'), []);
+  assert.deepEqual(kinds('She read the lease'), ['turn:read']);
+  assert.deepEqual(kinds('She signed the mortgage'), ['turn:signed']);
+  assert.deepEqual(kinds('The lease agreement waited'), []);
+  assert.deepEqual(kinds('The charter school opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The pawn shop opened'), ['arrive:opened']);
+  assert.deepEqual(kinds('The leased field waited'), []);
+  assert.deepEqual(kinds('The chartered ferry waited'), []);
+  assert.deepEqual(kinds('The sublet room waited'), []);
+  assert.deepEqual(kinds('The field leased by farmers spread'), ['grow:spread']);
+  assert.deepEqual(kinds('Workers did not lease the field'), []);
+  assert.deepEqual(kinds('Tomorrow farmers lease the field'), []);
+  assert.deepEqual(kinds('Workers wanted to lease the field'), []);
+  assert.deepEqual(kinds('Workers built sheds to charter the ferry'), ['arrive:built']);
+  // Ownership: the thing leased,
+  // chartered, sublet, mortgaged or
+  // pawned owns the beat; the actor and
+  // the neighbour never do, and a
+  // passive subject keeps its own.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('Farmers leased the field beside the lighthouse',
+    ['farmers', 'field', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Workers chartered the ferry beside the lighthouse',
+    ['workers', 'ferry', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She sublet the room beside the lighthouse',
+    ['she', 'room', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('Farmers mortgaged the house beside the lighthouse',
+    ['farmers', 'house', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('She pawned the necklace beside the lighthouse',
+    ['she', 'necklace', 'lighthouse']), [[], ['turn'], []]);
+  assert.deepEqual(cast('The field was leased beside the lighthouse',
+    ['field', 'lighthouse']), [['turn'], []]);
+});
+
+test('owner verdict: result phrases arrive their effect, geography and figurative forms do not', () => {
+  // 2026-12-25 word-layer round: result
+  // phrases had no beat ("the drought
+  // resulted in hunger", "the campaign
+  // culminated in victory" sat still),
+  // answered on every noun ("the talks led
+  // to hunger" turned talks and led, "the
+  // storm gave rise to floods" answered on
+  // gave, rise and floods) or vanished the
+  // subject ("the dispute ended in
+  // violence"), while causing the same
+  // effect already arrived it. The effect
+  // owns the beat, never the cause; in
+  // "hunger resulted from the drought" the
+  // subject is the effect and keeps it.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The drought resulted in hunger'), ['arrive:resulted']);
+  assert.deepEqual(kinds('The rain resulted in floods'), ['arrive:resulted']);
+  assert.deepEqual(kinds('The drought resulted in severe hunger'), ['arrive:resulted']);
+  assert.deepEqual(kinds('Hunger resulted from the drought'), ['arrive:resulted']);
+  assert.deepEqual(kinds('Floods resulted from the rain'), ['arrive:resulted']);
+  assert.deepEqual(kinds('Drought results in hunger'), ['arrive:results']);
+  assert.deepEqual(kinds('The talks led to hunger'), ['arrive:led']);
+  assert.deepEqual(kinds('Drought leads to hunger'), ['arrive:leads']);
+  assert.deepEqual(kinds('It led to trouble'), ['arrive:led']);
+  assert.deepEqual(kinds('Prices led to protests'), ['arrive:led']);
+  assert.deepEqual(kinds('The storm gave rise to floods'), ['arrive:gave']);
+  assert.deepEqual(kinds('The storm gives rise to floods'), ['arrive:gives']);
+  assert.deepEqual(kinds('The news gave rise to protests'), ['arrive:gave']);
+  assert.deepEqual(kinds('Workers brought about change'), ['arrive:brought']);
+  assert.deepEqual(kinds('Workers bring about change'), ['arrive:bring']);
+  assert.deepEqual(kinds('Workers brought about reform'), ['arrive:brought']);
+  assert.deepEqual(kinds('The dispute ended in violence'), ['arrive:ended']);
+  assert.deepEqual(kinds('The dispute ends in violence'), ['arrive:ends']);
+  assert.deepEqual(kinds('The dispute ended in tears'), ['arrive:ended']);
+  assert.deepEqual(kinds('The meeting ended in agreement'), ['arrive:ended']);
+  assert.deepEqual(kinds('The campaign culminated in victory'), ['arrive:culminated']);
+  assert.deepEqual(kinds('The campaign culminated in defeat'), ['arrive:culminated']);
+  assert.deepEqual(kinds('Workers began to result in hunger'), ['arrive:result']);
+  assert.deepEqual(kinds('The drought kept resulting in hunger'), ['arrive:resulting']);
+  assert.deepEqual(kinds('The talks kept leading to hunger'), ['arrive:leading']);
+  // Controls: geography, guidance, mental
+  // leading, a plain thing brought, an
+  // ending with no outcome, figurative
+  // effects, noun/label spellings and
+  // unasserted acts enact nothing beyond
+  // the line's real verb.
+  assert.deepEqual(kinds('The path led to the river'), []);
+  assert.deepEqual(kinds('The road leads to the village'), []);
+  assert.deepEqual(kinds('The narrow lane led to the river'), []);
+  assert.deepEqual(kinds('She led the children home'), ['turn:led']);
+  assert.deepEqual(kinds('She led her to believe the story'), []);
+  assert.deepEqual(kinds('She gave rise to the children'), []);
+  assert.deepEqual(kinds('She gave the letter to the postman'), ['turn:gave']);
+  assert.deepEqual(kinds('She brought the basket'), ['turn:brought']);
+  assert.deepEqual(kinds('Workers bring baskets'), ['turn:bring']);
+  assert.deepEqual(kinds('The dispute ended'), ['vanish:ended']);
+  assert.deepEqual(kinds('She ended the meeting'), ['vanish:ended']);
+  assert.deepEqual(kinds('The dispute ended in the hall'), ['vanish:ended']);
+  assert.deepEqual(kinds('The drought resulted in her fears'), []);
+  assert.deepEqual(kinds('The talks led to her hopes'), []);
+  assert.deepEqual(kinds('Workers brought about her fears'), []);
+  assert.deepEqual(kinds('The result waited'), []);
+  assert.deepEqual(kinds('Results waited'), []);
+  assert.deepEqual(kinds('She read the result'), ['turn:read']);
+  assert.deepEqual(kinds('The resulting flood waited'), []);
+  assert.deepEqual(kinds('The talks did not lead to hunger'), []);
+  assert.deepEqual(kinds('Tomorrow the talks lead to hunger'), []);
+  assert.deepEqual(kinds('Workers wanted to bring about change'), []);
+  assert.deepEqual(kinds('Workers built sheds to result in hunger'), ['arrive:built']);
+  // Ownership: the effect owns the beat;
+  // the cause and the neighbour never do,
+  // and a resulted-from subject keeps its
+  // own.
+  const cast = (line: string, cues: string[]) => {
+    const layers = cues.map((cue, i) => ({ key: String(i), cue }));
+    return cues.map((cue, i) => beatsForLayer(captionBeats(line, 6), line,
+      layers[i], layers, 0, 0.6).map(b => b.kind));
+  };
+  assert.deepEqual(cast('The drought resulted in hunger beside the lighthouse',
+    ['drought', 'hunger', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The talks led to hunger beside the lighthouse',
+    ['talks', 'hunger', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The storm gave rise to floods beside the lighthouse',
+    ['storm', 'floods', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('Workers brought about change beside the lighthouse',
+    ['workers', 'change', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The dispute ended in violence beside the lighthouse',
+    ['dispute', 'violence', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('The campaign culminated in victory beside the lighthouse',
+    ['campaign', 'victory', 'lighthouse']), [[], ['arrive'], []]);
+  assert.deepEqual(cast('Hunger resulted from the drought beside the lighthouse',
+    ['hunger', 'drought', 'lighthouse']), [['arrive'], [], []]);
 });

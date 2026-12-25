@@ -27,10 +27,10 @@ test('staged backdrop fades to the ground, no hard bottom edge, shadow stays und
     const op = Number(svg.match(/offset="0"[^>]*stop-opacity="([\d.]+)"/)?.[1] ?? 1);
     assert.ok(op <= 0.44, `${stage} backdrop opacity ${op} too strong`);
     // ground shadow travels with the object layer (object coords,
-    // rx 106 of the 480-wide art = ~55 stage units at subject scale)
-    const shadow = svg.match(/<ellipse cx="[\d.]+" cy="[\d.]+" rx="([\d.]+)" ry="[\d.]+" fill="#000" opacity="\.13"\/>/);
+    // rx 112 of the 480-wide art, diffused visible28)
+    const shadow = svg.match(/<ellipse cx="[\d.]+" cy="[\d.]+" rx="([\d.]+)" ry="[\d.]+" fill="#000" opacity="\.018"\/>/);
     assert.ok(shadow, `${stage} shadow present`);
-    assert.ok(Number(shadow![1]) <= 110, `${stage} shadow rx ${shadow![1]} too wide`);
+    assert.ok(Number(shadow![1]) <= 120, `${stage} shadow rx ${shadow![1]} too wide`);
   }
 });
 
@@ -228,7 +228,7 @@ test('owner verdict: relation object carries no baked background band', () => {
     assert.doesNotMatch(svg, plank, `${kind} object has no baked ground plank`);
     assert.doesNotMatch(svg, /<rect width="480" height="300"/, `${kind} object is transparent`);
     // Ground shadow travels with the object instead of the band.
-    assert.match(svg, /<ellipse cx="240" cy="272" rx="106"/, `${kind} object shadow`);
+    assert.match(svg, /<ellipse cx="240" cy="272" rx="112"/, `${kind} object shadow`); // visible28: diffuse shadow, no oval rim
   }
   // Subject shapes survive the cut-out.
   assert.ok(subjectArtSvg('boat', '#E8873A', '#BFD8C8', {}).includes('M105 205'), 'boat hull stays');

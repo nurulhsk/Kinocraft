@@ -153,7 +153,7 @@ test('every template builds non-empty full-bleed scenes above the caption safe a
 
 test('list build items are separate cards with staggered delays synced to duration', () => {
   const result = build('It includes search, files, code editing, and web browsing');
-  const cards = result.elements.filter(e => e.label === 'MotionForge / list build card');
+  const cards = result.elements.filter(e => e.label.startsWith('MotionForge / list build card'));
   assert.ok(cards.length >= 3);
   const delays = cards.map(e => e.delay);
   for (let i = 1; i < delays.length; i += 1) assert.ok(delays[i] > delays[i - 1]);
@@ -165,10 +165,10 @@ test('list build items are separate cards with staggered delays synced to durati
 
 test('chart bars are separate layers and the top value counts via clipWindow slices', () => {
   const result = build('Benchmark results: 92 points against 88 points, 30% faster');
-  const bars = result.elements.filter(e => e.label === 'Evidence / chart bar');
+  const bars = result.elements.filter(e => e.label.startsWith('Evidence / chart bar'));
   assert.ok(bars.length >= 2);
   assert.ok(bars.every(e => e.fullBleed && e.chartValues?.length === 1));
-  const slices = result.elements.filter(e => e.label === 'Evidence / counting value');
+  const slices = result.elements.filter(e => e.label.startsWith('Evidence / counting value'));
   assert.ok(slices.length >= 3);
   assert.ok(slices.every(e => e.clipWindow));
   const starts = slices.map(e => e.clipWindow!.start);
@@ -186,7 +186,7 @@ test('pricing cards show literal prices only, pulled from the whole script', () 
   assert.match(texts, /\$100/);
   const shown = [...texts.matchAll(/\$(\d+)/g)].map(m => m[1]);
   for (const amount of shown) assert.ok(['20', '100'].includes(amount), amount);
-  const values = result.elements.filter(e => e.label === 'Evidence / pricing value');
+  const values = result.elements.filter(e => e.label.startsWith('Evidence / pricing value'));
   assert.ok(values.length >= 2);
   assert.ok(values.every(e => e.accentValue));
 });
@@ -208,12 +208,12 @@ test('headline template invents no numbers', () => {
 
 test('gauge arc segments reveal sequentially with clipWindows', () => {
   const result = build('Accuracy score of 94% on the hardest suite');
-  const segments = result.elements.filter(e => e.label === 'Evidence / gauge arc segment');
+  const segments = result.elements.filter(e => e.label.startsWith('Evidence / gauge arc segment'));
   assert.ok(segments.length >= 5);
   assert.ok(segments.every(e => e.clipWindow && e.clipWindow.end === 4));
   const starts = segments.map(e => e.clipWindow!.start);
   for (let i = 1; i < starts.length; i += 1) assert.ok(starts[i] > starts[i - 1]);
-  const counting = result.elements.filter(e => e.label === 'Evidence / counting value');
+  const counting = result.elements.filter(e => e.label.startsWith('Evidence / counting value'));
   assert.match(counting[counting.length - 1].text ?? '', /94%/);
 });
 
@@ -330,7 +330,7 @@ const proofBuild = (index: number) =>
   });
 
 const textsOf = (result: ReturnType<typeof proofBuild>, label: string) =>
-  result.elements.filter(e => e.label === label).map(e => e.text ?? '');
+  result.elements.filter(e => e.label === label || e.label.startsWith(`${label}: `)).map(e => e.text ?? '');
 
 test('proof script: every scene classifies to its intended template', () => {
   assert.deepEqual(
@@ -364,7 +364,7 @@ test('proof list build: five capability cards, all above the caption pill', () =
   assert.equal(result.template, 'list-build');
   assert.deepEqual(textsOf(result, 'Type Motion / list item'),
     ['Write', 'Code', 'Reason', 'Plan', 'Search']);
-  const cards = result.elements.filter(e => e.label === 'MotionForge / list build card');
+  const cards = result.elements.filter(e => e.label.startsWith('MotionForge / list build card'));
   assert.equal(cards.length, 5);
   for (const element of result.elements) {
     if (!element.fullBleed) {
@@ -380,7 +380,7 @@ test('proof split comparison: clean sides, text beside the icon, no overlap', ()
   assert.deepEqual(textsOf(result, 'Type Motion / comparison side'),
     ['LUMEN 2.5', 'THE PREVIOUS VERSION']);
   const icons = result.elements.filter(e => e.type === 'vector-icon');
-  const sides = result.elements.filter(e => e.label === 'Type Motion / comparison side');
+  const sides = result.elements.filter(e => e.label.startsWith('Type Motion / comparison side'));
   assert.equal(icons.length, 2);
   sides.forEach((side, i) => {
     assert.ok(side.x >= icons[i].x + icons[i].width - 0.01,
@@ -392,14 +392,14 @@ test('proof split comparison: clean sides, text beside the icon, no overlap', ()
 test('proof chart: 64 before, 87 now, accent bar visible, counting to 87', () => {
   const result = proofBuild(4);
   assert.equal(result.template, 'chart-bars');
-  const bars = result.elements.filter(e => e.label === 'Evidence / chart bar');
+  const bars = result.elements.filter(e => e.label.startsWith('Evidence / chart bar'));
   assert.deepEqual(bars.map(e => e.chartValues), [[64], [87]]);
   assert.deepEqual(bars.map(e => e.chartLabels), [['BEFORE'], ['NOW']]);
   assert.deepEqual(textsOf(result, 'Evidence / chart label'), ['BEFORE', 'NOW']);
   const fills = bars.map(e => e.vectorGraphic!.paths[0].fill);
   assert.notEqual(fills[0], fills[1]);
   for (const fill of fills) assert.notEqual(fill, result.background);
-  const counting = result.elements.filter(e => e.label === 'Evidence / counting value');
+  const counting = result.elements.filter(e => e.label.startsWith('Evidence / counting value'));
   assert.equal(counting[counting.length - 1].text, '87%');
   assert.equal(textsOf(result, 'Evidence / chart value')[0], '64%');
   const headline = result.elements.find(e => e.label === 'Type Motion / headline');
@@ -428,10 +428,10 @@ test('proof gauge: context limit gauges 92%, not the 400K token figure', () => {
   assert.equal(result.template, 'gauge');
   const track = result.elements.find(e => e.label === 'Evidence / gauge track');
   assert.deepEqual(track?.chartValues, [92]);
-  const counting = result.elements.filter(e => e.label === 'Evidence / counting value');
+  const counting = result.elements.filter(e => e.label.startsWith('Evidence / counting value'));
   assert.equal(counting[counting.length - 1].text, '92%');
   assert.deepEqual(textsOf(result, 'Evidence / gauge label'), ['400K tokens']);
-  const segments = result.elements.filter(e => e.label === 'Evidence / gauge arc segment');
+  const segments = result.elements.filter(e => e.label.startsWith('Evidence / gauge arc segment'));
   assert.equal(segments.length, 9);
   assert.equal(
     typographicTemplateFor('Accuracy score of 94% on the hardest suite', 0, PROOF_SCRIPT),
@@ -541,7 +541,7 @@ test('owner verdict: typographic objects are separate own-box layers, only groun
       'Benchmark results: 92 points against 88 points, 30% faster',
       1, 'arch', 10, aspect,
       { captions: LAUNCH_SCRIPT, index: 1, duration: 4 });
-    const bars = chart.elements.filter(e => e.label === 'Evidence / chart bar');
+    const bars = chart.elements.filter(e => e.label.startsWith('Evidence / chart bar'));
     assert.ok(bars.length >= 2, aspect);
     for (const bar of bars) {
       assert.ok(bar.width < 40 && bar.height < 60,
@@ -609,4 +609,47 @@ test('owner verdict: title-case run is not a brand, fuller known name wins', () 
     'iPhone 17 launched today.',
     'Pricing plans and benchmark scores are here.',
   ]).subject, 'iPhone 17');
+});
+
+test('owner verdict: repeated typographic parts own distinct layer identities', () => {
+  // Background and object are separate, and every object layer is
+  // individually editable — but comparison sides, chart bars, list
+  // cards, pricing cards and icons all shared one label, so the
+  // Layers panel showed indistinguishable rows and label targeting
+  // could only mean the first. First keeps the exact label (her
+  // existing manual edits still match it); later parts carry their
+  // own content or an ordinal. No label repeats in any template.
+  const captions = [
+    'Clean energy for every home',
+    'Prices rose 40 percent this year',
+    'First the boat, then the lighthouse, then the market',
+    'Coal versus solar',
+    'Only 3 rupees a day',
+    'Growth reached 90 percent of villages',
+    'The old way is not the new way',
+    'Step one, step two, step three, step four',
+    'It includes maps, charts, photos and songs',
+    'Basic 10 dollars, pro 25 dollars, team 60 dollars',
+    'The score reached 8 out of 10',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    captions.forEach((caption, i) => {
+      const { elements } = typographicElements(caption, i, `id${i}`, 0, aspect,
+        { captions, index: i, duration: 4 });
+      const labels = elements.map(e => e.label);
+      assert.equal(new Set(labels).size, labels.length,
+        `${aspect} "${caption}" duplicate labels: ${labels.filter((l, j) => labels.indexOf(l) !== j)}`);
+    });
+  }
+  const split = typographicElements('Coal versus solar', 3, 'id', 0, '16:9',
+    { captions, index: 3, duration: 4 });
+  const sides = split.elements.filter(e => e.label.startsWith('Type Motion / comparison side'));
+  assert.equal(sides.length, 2);
+  assert.equal(sides[0].label, 'Type Motion / comparison side');
+  assert.match(sides[1].label, /SOLAR/i);
+  const list = typographicElements('It includes maps, charts, photos and songs', 8, 'id', 0, '9:16',
+    { captions, index: 8, duration: 4 });
+  const items = list.elements.filter(e => e.label.startsWith('Type Motion / list item'));
+  assert.ok(items.length >= 3);
+  assert.equal(new Set(items.map(e => e.label)).size, items.length);
 });

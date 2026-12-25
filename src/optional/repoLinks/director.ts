@@ -1,6 +1,8 @@
 import type { CanvasElement, CaptionFontFamily, LayerSfxPreset, Scene } from '../../types/studio';
 import { bnSafeMatch, bnSafeTest, stagedSubjectElements, subjectArtElement, subjectForCaption, subjectsForCaption, type ArtTreatment, type SubjectKind } from './subjectVisual';
 import { estimateVoiceSec, splitScriptLines, type AutoVideoAspect } from './autoVideo';
+import { backgroundEffectMotionFor } from './motionDirector';
+import { captionIsAbsentOrNonEvent } from '../../utils/pulseSilence';
 
 /**
  * Kinocraft director (owner 2026-12-24: "তুমি যেভাবে এই ভিডিওটা
@@ -461,6 +463,12 @@ const EVENT_SFX: { re: RegExp; preset: LayerSfxPreset; sound: string; setting?: 
   { re: /(?<![\u0980-\u09FF])টাকা|\bmoney\b/i, preset: 'pro-coin-drop', sound: 'coins' },
 ];
 export function eventSfxFor(line: string): { preset: LayerSfxPreset; word: string; sound: string } | null {
+  // A sound the line says did not happen is no event: "the bell
+  // almost rang", "she dreamed the thunder cracked", "the rain
+  // nearly fell" all sounded their absent event here, while the
+  // model path and detectSfxEvents already stayed silent. A
+  // bare model phrase ("bell") is not a caption and still maps.
+  if (captionIsAbsentOrNonEvent(line)) return null;
   // Earliest named sound in the line wins, so timing follows the words.
   let best: { preset: LayerSfxPreset; word: string; sound: string; at: number; setting: boolean } | null = null;
   for (const e of EVENT_SFX) {
@@ -540,7 +548,7 @@ export function extractMeaning(line: string): LineMeaning {
     /অদ্ভুত|রহস্য|wonder|amazing|incredible|magical|myster\w+|astonish\w+|breathtaking|অবাক/i.test(line) ? 'wonder'
     : /বিপদ|ভয়|danger|fear|afraid|terrify\w+|terror|threat|darkness closing|panic|scream\w*|horror|dread|flood|burst|explod\w+|collapse\w*|trapped|drown\w*/i.test(line) ? 'fear'
     : /হাস|আনন্দ|happy|joy|celebrat\w*|delight|laugh\w*|cheer\w*|festival|danc\w+|মজা/i.test(line) ? 'joy'
-    : /দুঃখ|মন খারাপ|sad|lonely|grief|mourning|lost forever|empty chair|tear\w*|weep\w*|cry|crying|goodbye|হারিয়ে/i.test(line) ? 'sad'
+    : /দুঃখ|মন খারাপ|sad|lonely|grief|mourning|lost forever|empty chair|tear\w*|weep\w*|\b(?:cry|crying|cries|cried)\b|goodbye|হারিয়ে/i.test(line) ? 'sad'
     : /জরুরি|দ্রুত|urgent|emergency|crisis|angry|anger|furious|rage|hurry|quickly|now or never|deadline/i.test(line) ? 'urgent' : 'calm';
   const intent: LineMeaning['intent'] =
     /\?|কী হবে|কেন|what if|why/i.test(line) ? 'question'
@@ -726,7 +734,7 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
     // drift never exposes an edge / empty screen.
     el({ type: 'pattern-visual', label: `Director background effect: ${world.name}`, x: -1.5, y: -1.5, width: 103, height: 103,
       color: world.soft, bgColor: bg[0], patternKind: world.pattern, animation: 'fade', zIndex: 0,
-      loopAnimation: 'float', loopSpeed: 0.35, exitAnimation: 'none',
+      ...backgroundEffectMotionFor(sp.line, sp.subject, sp.meaning.emotion), exitAnimation: 'none',
       opacity: world.patternOpacity }),
   ];
   if (world.letterbox) {

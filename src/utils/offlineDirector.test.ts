@@ -37,3 +37,14 @@ test('uncertain or negated causation is not promoted to factual diagrams',()=>{
  const segments=['Factories may cause water pollution.','Factories do not cause this effect.','Could this cause water pollution?'].map(caption=>({...bp[0],caption}));
  assert.ok(buildOfflinePlans(segments,'data').every(p=>!p.calloutTag&&!p.beforeText));
 });
+test('owner verdict: comparison sides own distinct layer identities',()=>{
+ const segments=[{...bp[0],caption:'A whale is bigger than a bus but smaller than a ship'}];
+ const scenes=compileOfflineScenes(segments,buildOfflinePlans(segments,'editorial'),'editorial',false);
+ const labels=scenes[0].elements.map(e=>e.label);
+ assert.equal(new Set(labels).size,labels.length,'no identical Layers panel rows');
+ // First side keeps its exact label; second side is named by side and words.
+ assert.ok(labels.includes('Comparison panel'));
+ assert.ok(labels.some(l=>l.startsWith('Comparison panel · right:')));
+ assert.ok(labels.includes('Narrated comparison'));
+ assert.ok(labels.some(l=>l.startsWith('Narrated comparison · right:')));
+});

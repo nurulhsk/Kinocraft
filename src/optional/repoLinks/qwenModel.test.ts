@@ -7485,3 +7485,375 @@ test('owner verdict: handled or looked-at source does not sound, asserted event 
   assert.equal(sfxOf('She held the bell and rang it twice.', 'bell', 'bell toll'), 'bell toll');
   assert.equal(sfxOf('The dog slept and barked at the gate.', 'dog', 'dog bark'), 'dog bark');
 });
+
+test('owner verdict: alternating eyebrow and colours rest, grounded return stays', () => {
+  // Consecutive-repeat repairs never fired on a lazy model
+  // cycling two templates: THE BOAT / THE RIVER eyebrows
+  // over children, train and women lines, and two
+  // background/accent colours flipping every scene — the
+  // same frame in alternating dress.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Farmers carried rice to the market in the morning.',
+    'Children opened their books beside the school garden.',
+    'The train reached the station after the rain.',
+    'Women filled pots at the village well.',
+    'The ferry returned to the harbour at dusk.',
+  ];
+  const subjects = ['boat', 'farmers', 'children', 'train', 'women', 'ferry'];
+  const plan = validateModelPlan({ lines: caps.map((_, i) => ({
+    i, subject: subjects[i], action: '', visual: subjects[i],
+    hero: '', eyebrow: i % 2 ? 'THE RIVER' : 'THE BOAT',
+    grammar: 'subject', transition: 'cut', camera: 'static',
+    cueWord: subjects[i], sfx: null,
+    bg: i % 2 ? '#123A5A' : '#5A123A',
+    accent: i % 2 ? '#FFCC66' : '#66CCFF', layers: [],
+  })) }, caps, 'sample');
+  assert.ok(plan);
+  // First cycle is a choice; stale returns rest.
+  assert.equal(plan.lines[0].eyebrow, 'THE BOAT');
+  assert.deepEqual(plan.lines.slice(2).map(l => l.eyebrow),
+    ['', '', '', '']);
+  assert.deepEqual(plan.lines.map(l => l.bg),
+    ['#5A123A', '#123A5A', null, null, null, null]);
+  assert.deepEqual(plan.lines.map(l => l.accent),
+    ['#66CCFF', '#FFCC66', null, null, null, null]);
+  // A grounded eyebrow return and a section colour
+  // returning after a longer gap are continuity, kept.
+  const caps2 = [
+    'The boat crossed the river.',
+    'Farmers carried rice to the market.',
+    'The boat returned past the lighthouse.',
+    'Children opened books at school.',
+    'Women filled pots at the well.',
+    'The train reached the station.',
+    'The ferry returned to the harbour.',
+  ];
+  const subjects2 = ['boat', 'farmers', 'boat', 'children', 'women',
+    'train', 'ferry'];
+  const plan2 = validateModelPlan({ lines: caps2.map((_, i) => ({
+    i, subject: subjects2[i], action: '', visual: subjects2[i],
+    hero: '', eyebrow: i === 2 ? 'THE BOAT' : i === 0 ? 'THE BOAT' : '',
+    grammar: 'subject', transition: 'cut', camera: 'static',
+    cueWord: subjects2[i], sfx: null,
+    bg: ['#5A123A', '#123A5A', '#1E5B4A', '#33566E', '#6B4A2A',
+      '#5A123A', '#123A5A'][i],
+    accent: null, layers: [],
+  })) }, caps2, 'sample');
+  assert.ok(plan2);
+  assert.equal(plan2.lines[2].eyebrow, 'THE BOAT');
+  assert.equal(plan2.lines[5].bg, '#5A123A');
+  // The cycle rests across a chunk seam too.
+  const seam = repairModelContinuity(plan.lines.map(l => ({ ...l,
+    eyebrow: l.i % 2 ? 'THE RIVER' : 'THE BOAT',
+    bg: l.i % 2 ? '#123A5A' : '#5A123A',
+    accent: l.i % 2 ? '#FFCC66' : '#66CCFF' })), caps);
+  assert.deepEqual(seam.slice(2).map(l => l.eyebrow), ['', '', '', '']);
+  assert.deepEqual(seam.slice(2).map(l => l.bg), [null, null, null, null]);
+});
+
+test('owner verdict: frozen and alternating concept type composes objects, needed concept stays', () => {
+  // Frozen-typography repair judged only grammar
+  // 'typography': a lazy model sticking on 'concept', or
+  // alternating typography/concept so no run formed, over
+  // joined lines rendered the same one-word-of-type scene
+  // every time, layers zeroed either way.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Children carried baskets through the market to school.',
+    'The train reached the station in heavy rain.',
+    'Women filled pots at the village well.',
+  ];
+  const hero = ['Boat', 'Children', 'Train', 'Women'];
+  const mk = (grammars: string[], heroes: string[] = hero) =>
+    validateModelPlan({ lines: caps.map((_, i) => ({
+      i, subject: heroes[i].toLowerCase(), visual: heroes[i].toLowerCase(),
+      action: '', hero: heroes[i], eyebrow: '', grammar: grammars[i],
+      transition: 'cut', camera: 'static',
+      cueWord: heroes[i].toLowerCase(), sfx: null, bg: null,
+      accent: null, emotion: 'calm', layers: [],
+    })) }, caps, 'sample');
+  // Concept freeze: first keeps its type, the rest compose.
+  const frozen = mk(['concept', 'concept', 'concept', 'concept']);
+  assert.ok(frozen);
+  assert.deepEqual(frozen.lines.map(l => l.grammar),
+    ['concept', 'subject', 'subject', 'subject']);
+  assert.deepEqual(frozen.lines[1].layers.map(x => x.object),
+    ['children', 'baskets', 'market', 'school']);
+  assert.deepEqual(frozen.lines[3].layers.map(x => x.cueWord),
+    ['women', 'pots', 'village', 'well']);
+  // Alternating dress is the same freeze.
+  const alternating = mk(['typography', 'concept', 'typography', 'concept']);
+  assert.ok(alternating);
+  assert.deepEqual(alternating.lines.map(l => l.grammar),
+    ['typography', 'subject', 'subject', 'subject']);
+  // A concept hero the objects cannot say keeps its run.
+  const needed = mk(['concept', 'concept', 'concept', 'concept'],
+    ['Freedom', 'Freedom', 'Freedom', 'Freedom']);
+  assert.ok(needed);
+  // "Freedom" spoken nowhere, repeated over joined lines,
+  // is stale type and rests like a repeated unspoken
+  // typography hero; a grounded concept word below is
+  // never flattened into the objects it names the
+  // meaning of.
+  assert.deepEqual(needed.lines.map(l => l.grammar),
+    ['concept', 'subject', 'subject', 'subject']);
+  const groundedCaps = [
+    'Freedom meant the bird over the river.',
+    'Freedom was the open road past the village.',
+    'Freedom sounded like rain on the tin roof.',
+    'Freedom waited beside the harbour gate.',
+  ];
+  const grounded = validateModelPlan({ lines: groundedCaps.map((_, i) => ({
+    i, subject: 'freedom', visual: 'freedom', action: '', hero: 'Freedom',
+    eyebrow: '', grammar: 'concept', transition: 'cut', camera: 'static',
+    cueWord: 'Freedom', sfx: null, bg: null, accent: null,
+    emotion: 'calm', layers: [],
+  })) }, groundedCaps, 'sample');
+  assert.ok(grounded);
+  assert.deepEqual(grounded.lines.map(l => l.grammar),
+    ['concept', 'concept', 'concept', 'concept']);
+  assert.deepEqual(grounded.lines.map(l => l.hero),
+    ['Freedom', 'Freedom', 'Freedom', 'Freedom']);
+  // The freeze rests across a chunk seam too: two type
+  // scenes ending a chunk, two opening the next.
+  const seamLines = caps.map((_, i) => ({
+    i, role: 'build' as const, emotion: 'calm' as const,
+    subject: hero[i].toLowerCase(), action: '',
+    visual: hero[i].toLowerCase(), hero: hero[i], eyebrow: '',
+    grammar: (i < 2 ? 'typography' : 'concept') as 'typography' | 'concept',
+    transition: 'cut' as const, camera: 'static' as const,
+    cueWord: hero[i].toLowerCase(), sfx: null, bg: null, accent: null,
+    left: null, right: null, leftValue: null, rightValue: null,
+    value: null, items: [], layers: [],
+  }));
+  const seam = repairModelContinuity(seamLines, caps);
+  assert.deepEqual(seam.map(l => l.grammar),
+    ['typography', 'subject', 'subject', 'subject']);
+  assert.deepEqual(seam[2].layers.map(x => x.object),
+    ['train', 'station', 'rain']);
+});
+
+test('owner verdict: alternating emotion rests, evidence-backed alternation stays', () => {
+  // The frozen-emotion repair judged a run of one emotion,
+  // so a lazy model flipping joy/sad/joy/sad over neutral
+  // lines never formed a run — yet emotion drives the BGM
+  // section, accent, grade and motion pace, and every
+  // second scene was a grief-still fade.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Children carried baskets through the market to school.',
+    'The train reached the station in heavy rain.',
+    'Women filled pots at the village well.',
+    'Farmers loaded rice onto the ferry at dawn.',
+    'The bell rang over the harbour at noon.',
+  ];
+  const subj = ['boat', 'children', 'train', 'women', 'farmers', 'bell'];
+  const mk = (emotions: string[], captions: string[] = caps,
+      subjects: string[] = subj) =>
+    validateModelPlan({ lines: captions.map((_, i) => ({
+      i, subject: subjects[i], visual: subjects[i], action: '',
+      hero: '', eyebrow: '', grammar: 'subject', transition: 'cut',
+      camera: 'static', cueWord: subjects[i], sfx: null, bg: null,
+      accent: null, emotion: emotions[i], layers: [],
+    })) }, captions, 'sample');
+  const alt = mk(['joy', 'sad', 'joy', 'sad', 'joy', 'sad']);
+  assert.ok(alt);
+  assert.deepEqual(alt.lines.map(l => l.emotion),
+    ['calm', 'calm', 'calm', 'calm', 'calm', 'calm']);
+  // A real celebration/loss alternation carries its
+  // evidence in every caption and stays as directed.
+  const evCaps = [
+    'The children cheered and laughed at the fair.',
+    'That night the old ferryman died alone.',
+    'In the morning they celebrated the harvest.',
+    'The widow wept beside the empty house.',
+  ];
+  const ev = mk(['joy', 'sad', 'joy', 'sad'], evCaps,
+    ['children', 'ferryman', 'harvest', 'widow']);
+  assert.ok(ev);
+  assert.deepEqual(ev.lines.map(l => l.emotion),
+    ['joy', 'sad', 'joy', 'sad']);
+  // One evidence-backed line inside a template cycle
+  // keeps its feeling; the rest rest.
+  const mixedCaps = [...caps];
+  mixedCaps[1] = 'That night the old ferryman died alone.';
+  const mixed = mk(['joy', 'sad', 'joy', 'sad', 'joy', 'sad'], mixedCaps);
+  assert.ok(mixed);
+  assert.deepEqual(mixed.lines.map(l => l.emotion),
+    ['calm', 'sad', 'calm', 'calm', 'calm', 'calm']);
+  // A single return is an arc, not a cycle.
+  const arc = mk(['joy', 'sad', 'joy', 'calm', 'wonder', 'calm']);
+  assert.ok(arc);
+  assert.deepEqual(arc.lines.map(l => l.emotion),
+    ['joy', 'sad', 'joy', 'calm', 'wonder', 'calm']);
+  // The cycle rests across a chunk seam too.
+  const seamLines = caps.slice(0, 4).map((_, i) => ({
+    i, role: 'build' as const,
+    emotion: (i % 2 ? 'sad' : 'joy') as 'joy' | 'sad',
+    subject: subj[i], action: '', visual: subj[i], hero: '',
+    eyebrow: '', grammar: 'subject' as const,
+    transition: 'cut' as const, camera: 'static' as const,
+    cueWord: subj[i], sfx: null, bg: null, accent: null,
+    left: null, right: null, leftValue: null, rightValue: null,
+    value: null, items: [], layers: [],
+  }));
+  const seam = repairModelContinuity(seamLines, caps.slice(0, 4));
+  assert.deepEqual(seam.map(l => l.emotion),
+    ['calm', 'calm', 'calm', 'calm']);
+});
+
+test('owner verdict: three-emotion cycle rests, evidence-backed cycle stays', () => {
+  // The alternating-emotion rest judged a strict
+  // two-emotion flip, so the same lazy template in
+  // period three — joy/sad/wonder/joy/sad/wonder over
+  // neutral lines — passed untouched, flipping the
+  // BGM section, accent and motion pace every scene.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Children carried baskets through the market to school.',
+    'The train reached the station in heavy rain.',
+    'Women filled pots at the village well.',
+    'Farmers loaded rice onto the ferry at dawn.',
+    'The bell rang over the harbour at noon.',
+  ];
+  const subj = ['boat', 'children', 'train', 'women', 'farmers', 'bell'];
+  const mk = (emotions: string[], captions: string[] = caps,
+      subjects: string[] = subj) =>
+    validateModelPlan({ lines: captions.map((_, i) => ({
+      i, subject: subjects[i], visual: subjects[i], action: '',
+      hero: '', eyebrow: '', grammar: 'subject', transition: 'cut',
+      camera: 'static', cueWord: subjects[i], sfx: null, bg: null,
+      accent: null, emotion: emotions[i], layers: [],
+    })) }, captions, 'sample');
+  const cycle = mk(['joy', 'sad', 'wonder', 'joy', 'sad', 'wonder']);
+  assert.ok(cycle);
+  assert.deepEqual(cycle.lines.map(l => l.emotion),
+    ['calm', 'calm', 'calm', 'calm', 'calm', 'calm']);
+  // A real celebration/loss/mystery cycle carries its
+  // evidence in every caption and stays as directed.
+  const evCaps = [
+    'The children cheered and laughed at the fair.',
+    'That night the old ferryman died alone.',
+    'Nobody knew what waited under the ice.',
+    'In the morning they celebrated the harvest.',
+    'The widow wept beside the empty house.',
+    'An amazing light rose over the harbour.',
+  ];
+  const ev = mk(['joy', 'sad', 'wonder', 'joy', 'sad', 'wonder'],
+    evCaps, ['children', 'ferryman', 'ice', 'harvest', 'widow', 'light']);
+  assert.ok(ev);
+  assert.deepEqual(ev.lines.map(l => l.emotion),
+    ['joy', 'sad', 'wonder', 'joy', 'sad', 'wonder']);
+  // One evidence-backed line inside a template cycle
+  // keeps its feeling; the rest rest.
+  const mixedCaps = [...caps];
+  mixedCaps[4] = 'That night the old ferryman died alone.';
+  const mixed = mk(['joy', 'sad', 'wonder', 'joy', 'sad', 'wonder'],
+    mixedCaps);
+  assert.ok(mixed);
+  assert.deepEqual(mixed.lines.map(l => l.emotion),
+    ['calm', 'calm', 'calm', 'calm', 'sad', 'calm']);
+  // One turn plus a return is an arc, not a cycle.
+  const arc = mk(['joy', 'sad', 'wonder', 'joy', 'calm', 'wonder']);
+  assert.ok(arc);
+  assert.deepEqual(arc.lines.map(l => l.emotion),
+    ['joy', 'sad', 'wonder', 'joy', 'calm', 'wonder']);
+  // The cycle rests across a chunk seam too.
+  const seamLines = caps.map((_, i) => ({
+    i, role: 'build' as const,
+    emotion: (['joy', 'sad', 'wonder'] as const)[i % 3],
+    subject: subj[i], action: '', visual: subj[i], hero: '',
+    eyebrow: '', grammar: 'subject' as const,
+    transition: 'cut' as const, camera: 'static' as const,
+    cueWord: subj[i], sfx: null, bg: null, accent: null,
+    left: null, right: null, leftValue: null, rightValue: null,
+    value: null, items: [], layers: [],
+  }));
+  const seam = repairModelContinuity(seamLines, caps);
+  assert.deepEqual(seam.map(l => l.emotion),
+    ['calm', 'calm', 'calm', 'calm', 'calm', 'calm']);
+});
+
+test('owner verdict: frozen and alternating action rests, grounded repeat stays', () => {
+  // Subject, eyebrow, colour, emotion, transition and
+  // type-grammar templates all rest when a lazy model
+  // cycles them, but the action field never did: probe
+  // showed "waits quietly" on all six neutral lines (and
+  // a waits/stands alternation) passing untouched, so
+  // every beyond-library subject was drawn in the same
+  // still pose whatever the line said it was doing.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Children carried baskets through the market to school.',
+    'The train reached the station in heavy rain.',
+    'Women filled pots at the village well.',
+    'Farmers loaded rice onto the ferry at dawn.',
+    'The bell rang over the harbour at noon.',
+  ];
+  const subj = ['boat', 'children', 'train', 'women', 'farmers', 'bell'];
+  const mk = (actions: string[], captions: string[] = caps,
+      subjects: string[] = subj, layers?: (i: number) => unknown[]) =>
+    validateModelPlan({ lines: captions.map((_, i) => ({
+      i, subject: subjects[i], visual: subjects[i],
+      action: actions[i], hero: '', eyebrow: '',
+      grammar: 'subject', transition: 'cut', camera: 'static',
+      cueWord: subjects[i], sfx: null, bg: null, accent: null,
+      emotion: 'calm', layers: layers ? layers(i) : [],
+    })) }, captions, 'sample');
+  // Frozen: first scene keeps it, the cycle rests, a
+  // return after a longer gap is a motif and stays.
+  const frozen = mk(Array(6).fill('waits quietly'));
+  assert.ok(frozen);
+  assert.deepEqual(frozen.lines.map(l => l.action),
+    ['waits quietly', '', '', '', '', 'waits quietly']);
+  // Alternating two poses is the same cycle in dress.
+  const alt = mk(caps.map((_, i) =>
+    i % 2 ? 'stands still' : 'waits quietly'));
+  assert.ok(alt);
+  assert.deepEqual(alt.lines.map(l => l.action),
+    ['waits quietly', 'stands still', '', '', '', '']);
+  // A real waiting sequence grounds its action in every
+  // caption and keeps it every scene.
+  const waitCaps = [
+    'The boat waited quietly by the jetty.',
+    'All morning the ferry waited quietly for the tide.',
+    'The children waited quietly at the gate.',
+    'She waited quietly beside the well.',
+  ];
+  const grounded = mk(Array(4).fill('waits quietly'),
+    waitCaps, ['boat', 'ferry', 'children', 'well']);
+  assert.ok(grounded);
+  assert.deepEqual(grounded.lines.map(l => l.action),
+    Array(4).fill('waits quietly'));
+  // Varied grounded actions are untouched.
+  const varied = mk(['crosses river', 'carries baskets',
+    'reaches station', 'fills pots', 'loads rice',
+    'rings harbour']);
+  assert.ok(varied);
+  assert.deepEqual(varied.lines.map(l => l.action),
+    ['crosses river', 'carries baskets', 'reaches station',
+     'fills pots', 'loads rice', 'rings harbour']);
+  // Layer actions rest across scenes the same way.
+  const layered = mk(Array(6).fill(''), caps, subj,
+    i => [{ object: subj[i], cueWord: subj[i],
+            action: 'waits quietly' }]);
+  assert.ok(layered);
+  assert.deepEqual(
+    layered.lines.map(l => l.layers[0]?.action ?? ''),
+    ['waits quietly', '', '', '', '', 'waits quietly']);
+  // The cycle rests across a chunk seam too.
+  const seamLines = caps.slice(0, 4).map((_, i) => ({
+    i, role: 'build' as const, emotion: 'calm' as const,
+    subject: subj[i], action: 'waits quietly',
+    visual: subj[i], hero: '', eyebrow: '',
+    grammar: 'subject' as const, transition: 'cut' as const,
+    camera: 'static' as const, cueWord: subj[i], sfx: null,
+    bg: null, accent: null, left: null, right: null,
+    leftValue: null, rightValue: null, value: null,
+    items: [], layers: [],
+  }));
+  const seam = repairModelContinuity(seamLines, caps.slice(0, 4));
+  assert.deepEqual(seam.map(l => l.action),
+    ['waits quietly', '', '', '']);
+});

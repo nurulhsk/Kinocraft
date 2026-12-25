@@ -112,6 +112,16 @@ export function applyAgentBgm(
   };
 }
 
+/** Apply agent caption-pill intent onto her showCaptions
+ * toggle. Undefined intent leaves it exactly as she set it;
+ * autonomous/repair rounds never produce one (kinoAgent). */
+export function applyAgentCaptions(
+  current: boolean,
+  captions: AgentRunResult['captions'],
+): boolean {
+  return captions ?? current;
+}
+
 export interface RebuildSpliceResult { scenes: Scene[]; rebuilt: number[] }
 
 /**

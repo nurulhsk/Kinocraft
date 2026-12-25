@@ -5,3 +5,14 @@ test('suggests literal topic, figure and comparison layouts',()=>{const beats=sp
 test('segments Hindi and Bengali',()=>{assert.equal(splitScript('जंगल महत्वपूर्ण हैं। पानी आवश्यक है।',145,'hi').length,2);assert.equal(splitScript('গাছ আমাদের সম্পদ। নদী আমাদের জীবন।',145,'bn').length,2);});
 test('preserves long narration',()=>{const long=Array.from({length:100},(_,i)=>`word${i}`).join(' ');assert.equal(splitScript(long).map(b=>b.text).join(' '),long);});
 test('validates timing and text',()=>{assert.throws(()=>splitScript('hi',0));assert.throws(()=>compileScriptScenes([{text:'',duration:3,layout:'editorial'}],'data','16:9'));});
+test('owner verdict: comparison sides own distinct layer identities',()=>{
+ for(const ratio of ['16:9','9:16'] as const){
+  const scenes=compileScriptScenes([{text:'Solar versus coal',duration:3,layout:'comparison'}],'editorial',ratio);
+  const labels=scenes[0].elements.map(e=>e.label);
+  assert.equal(new Set(labels).size,labels.length,'no identical Layers panel rows');
+  assert.ok(labels.includes('Comparison panel'));
+  assert.ok(labels.some(l=>l.startsWith(`Comparison panel · ${ratio==='9:16'?'bottom':'right'}:`)));
+  assert.ok(labels.includes('Comparison text'));
+  assert.ok(labels.some(l=>l.startsWith('Comparison text · ')));
+ }
+});

@@ -772,3 +772,53 @@ test('owner verdict: frame-spanning setting band never moves, hero and effect st
     assert.ok(heroMoves >= 1, `${aspect} hero subject still moves (${heroMoves})`);
   }
 });
+
+test('owner verdict: split setting subparts stay still, atmosphere and midground life still move', () => {
+  // The background plane splits into named pieces (library
+  // shelf, bank columns, market bunting) and the midground
+  // into fixtures (counter, bench, cabinet). Each piece used
+  // to drift on its own sign, so the room tore itself apart —
+  // background motion in pieces, which the owner forbids.
+  // Setting pieces fade in still; sun/cloud/birds atmosphere,
+  // midground people/vehicles/water and the hero keep living.
+  const lines = [
+    'The library opened its doors to every child in the village.',
+    'Prices rose forty percent while wages fell.',
+    'The train sped through the tunnel under the mountain.',
+    'The boat crossed the river past the lighthouse toward the village market at dawn.',
+    'Clean energy means solar panels and wind turbines for every village.',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    let stillSetting = 0;
+    let livingSetting = 0;
+    let heroMoves = 0;
+    lines.forEach((line, i) => {
+      const { elements } = sentenceIllustrationElements(line, i, `ss${i}`, 0, aspect, { captions: lines, index: i });
+      for (const el of elements) {
+        const part = el.label.split('/').pop()?.trim() ?? '';
+        const settingPiece = /\/ Setting (background|midground) \//.test(el.label);
+        const living = /\b(sun|cloud|birds|teller|pupil|teacher|train|ripple|clothes)\b/i.test(part);
+        const travel = el.motionTracks?.x || el.motionTracks?.y
+          || el.motionTracks?.scale || el.motionTracks?.rotation;
+        if (settingPiece && !living) {
+          stillSetting += 1;
+          assert.equal(el.animation, 'fade', `${aspect} setting piece fades still: ${el.label}`);
+          assert.equal(travel, undefined, `${aspect} setting piece no travel: ${el.label}`);
+          assert.ok(!el.loopAnimation || el.loopAnimation === 'none',
+            `${aspect} setting piece no loop: ${el.label}`);
+        }
+        if (settingPiece && living && travel) livingSetting += 1;
+        if (/(^|\/ )Hero\b/.test(el.label) && travel) heroMoves += 1;
+        // Near-frame-spanning foreground ground band is ground.
+        if (/\/ Foreground and people \//.test(el.label) && el.width >= 85
+          && /\b(foreground|reed|fence)\b/i.test(part)) {
+          assert.equal(el.animation, 'fade', `${aspect} ground band fades still: ${el.label}`);
+          assert.equal(travel, undefined, `${aspect} ground band no travel: ${el.label}`);
+        }
+      }
+    });
+    assert.ok(stillSetting >= 10, `${aspect} probe really carried setting pieces (${stillSetting})`);
+    assert.ok(livingSetting >= 1, `${aspect} atmosphere/midground life still moves (${livingSetting})`);
+    assert.ok(heroMoves >= 1, `${aspect} hero subject still moves (${heroMoves})`);
+  }
+});

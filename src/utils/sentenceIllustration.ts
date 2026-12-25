@@ -3,7 +3,7 @@ import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForg
 import { generalComposition, matchGeneral } from './sentenceGeneral';
 import { analyzeIntention, type IntentionContext } from './sentenceIntention';
 import { analyzeWorld, worldComposition } from './sentenceWorld';
-import { analyzeStoryMotion, applyStoryMotion, cameraMotionFor } from './storyMotion';
+import { analyzeStoryMotion, applyStoryMotion, cameraMotionFor, isStillSettingLabel } from './storyMotion';
 import {
   analyzeTypographicScript, typographicElements,
   type TypographicSceneEnginePlan,
@@ -2050,8 +2050,17 @@ export function sentenceIllustrationElements(
     // its art spans the frame) and effect overlays keep their life.
     const isHeroPlane = /(^|\/ )Hero\b/.test(layer.name) || /^Chip hero\b/.test(layer.name);
     const isEffectPlane = /^(Intention|Relation|Paper grain|Foreground frame)\b/.test(layer.name);
+    // Split setting subparts are still setting (see
+    // isStillSettingLabel): the shelf/columns/bunting pieces of
+    // the background plane and the counter/bench/cabinet
+    // fixtures of the midground each drifted on their own
+    // sign, tearing the room apart — background motion in
+    // pieces. They fade in still at exact composition
+    // position; sun/cloud/birds, midground people/vehicles/
+    // water, the hero and effect overlays keep their life.
     const environmentBand = !isBackgroundPlane && !isHeroPlane && !isEffectPlane
-      && !!ownBox && (ownBox.width >= 99 || ownBox.height >= 99);
+      && (isStillSettingLabel(layer.name, ownBox?.width ?? 100)
+        || (!!ownBox && (ownBox.width >= 99 || ownBox.height >= 99)));
     // Visible living drift (owner live 9638a16: "no animation
     // at all"). The old amplitude formula crossed zero at
     // depth 0.5 — exactly where hero planes sit — so the

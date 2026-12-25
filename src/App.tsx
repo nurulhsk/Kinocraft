@@ -1,16 +1,16 @@
-import { shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
+import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directPulseMusic} from './utils/pulseMusicDirection';
 import {directPulseAudio} from './utils/pulseAudioDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
 import {handDeleteScene,prepareGeneratedTimelineCommit,preserveManualEdits} from './utils/pulseUiCommit';
-import {applyGeneratedProjectCommit,applyHandElementPatch,markManualFields} from './utils/manualEdit';
+import {applyGeneratedProjectCommit,applyHandElementPatch,duplicateHandLayer,duplicateSceneLayers,markManualFields,pasteHandLayer,placeLibraryLayer} from './utils/manualEdit';
 import {claimGenBuild,GenBuildAlreadyRunning,GenBuildCancelled,genProgressIsFinal,nextGenProgress,raceGenBuild,releaseGenBuild,yieldToPaint,type GenBuildToken,type GenProgress} from './utils/genProgress';
 import {GenProgressBar} from './components/GenProgressBar';
 import { KinoAgentBar } from './components/KinoAgentBar';
 import { AgentDecisionCache, createOllamaAgentModel, runAgentLoop, type AgentModel } from './utils/kinoAgent';
-import { agentResultSummary, applyAgentBgm, fillAgentArt, spliceRebuiltScenes } from './utils/kinoAgentHost';
+import { agentResultSummary, applyAgentBgm, applyAgentCaptions, fillAgentArt, spliceRebuiltScenes } from './utils/kinoAgentHost';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
 import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,qwenPlanCoverageMessage,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
 import {subjectForCaption} from './optional/repoLinks/subjectVisual';
@@ -77,6 +77,7 @@ import { smartBridgeProject } from './utils/smartBridge';
 import { LayerTimeline } from './components/LayerTimeline';
 import { canPatchLayer } from './utils/stability';
 import { staggerLayerInOut } from './utils/layerClips';
+import { moveLayerOrder } from './utils/layerOrder';
 import { loadProjects, recoverLegacyVoiceovers, saveProjects, releaseUnusedProjectUrls, createManagedMediaUrl } from './utils/projectStore';
 import { createSaveTrigger, shouldWarnBeforeLeaving } from './utils/autosaveLifecycle';
 import { lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -128,8 +129,13 @@ import {
   kinetiFoleyEngine, KinetiFoleyAudioEngine,
 } from './utils/kinetiFoley';
 import {
+  addedElementPosition,
+  aspectRatioValue,
   createTimelineIndex,
+  droppedElementPosition,
+  duplicateElementPosition,
   getSceneStartTime,
+  nudgeElementPosition,
   reorderItems,
 } from './utils/timeline';
 import {
@@ -203,6 +209,10 @@ export default function App() {
   const [activeView, setActiveView] = useState<StudioView>('editor');
   const [activeSceneIndex, setActiveSceneIndex] = useState(0);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  // Ctrl+C layer clipboard: a deep copy plus how many times it
+  // has been pasted, so repeated Ctrl+V cascades instead of
+  // stacking every copy on the exact same spot.
+  const layerClipboardRef = useRef<{ element: CanvasElement; pastes: number } | null>(null);
   const [focusedBridgeToIndex, setFocusedBridgeToIndex] = useState<number | null>(null);
   const [bridgeFocusTick, setBridgeFocusTick] = useState(0);
   const [favoriteList, setFavoriteList] = useState<string[]>(loadInitialFavorites);
@@ -488,6 +498,8 @@ export default function App() {
       result = await runAgentLoop(scenes as never, {
         command, model: agentModelRef.current, cache: agentCacheRef.current,
         currentScene: safeSceneIndex, onProgress,
+        aspect: aspectRatioValue(activeProject.aspectRatio),
+        showCaptions: activeProject.showCaptions,
       });
     } catch (error) {
       // Model absent/slow is not a dead end: deterministic parse
@@ -560,10 +572,11 @@ export default function App() {
       backgroundMusic: applyAgentBgm(
         proj.backgroundMusic ?? createDefaultBackgroundMusicConfig(proj.audioTrackId),
         result.bgm, true),
+      showCaptions: applyAgentCaptions(proj.showCaptions, result.captions),
     }));
     const summary = agentResultSummary(result as never, art, rebuilt);
     return rebuildNote ? `${summary} — ${rebuildNote}` : summary;
-  }, [activeProject.scenes, activeProject.id, activeProject.aspectRatio, activeProject.voiceover, safeSceneIndex, mutateActiveProject, reportGenProgress]);
+  }, [activeProject.scenes, activeProject.id, activeProject.aspectRatio, activeProject.voiceover, activeProject.showCaptions, safeSceneIndex, mutateActiveProject, reportGenProgress]);
 
   // Repo-tools apply step: camera + transition plan applied to the
   // editor's own scenes through the normal undoable project update.
@@ -776,21 +789,23 @@ export default function App() {
       const nextId = `el-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
       const maxZ = activeScene.elements.reduce((m, e) => Math.max(m, e.zIndex), 0);
       const offset = (activeScene.elements.length % 4) * 3;
-      const defaultX = Math.max(4, Math.min(92 - asset.elementTemplate.width, (100 - asset.elementTemplate.width) / 2 + offset));
-      const defaultY = Math.max(8, Math.min(88 - asset.elementTemplate.height, (100 - asset.elementTemplate.height) / 2 + offset));
+      const placed = addedElementPosition(
+        asset.elementTemplate.width, asset.elementTemplate.height, offset,
+        asset.elementTemplate.rotation ?? 0, aspectRatioValue(activeProject.aspectRatio)
+      );
 
-      const newElement: CanvasElement = {
-        ...asset.elementTemplate,
-        manualEdit: true,
-        manualAdded: true,
+      // placeLibraryLayer: a vault copy belongs where she placed
+      // it — a rescued layer's stamp in an old template must not
+      // send the copy home to its lost line on the next build.
+      const newElement: CanvasElement = placeLibraryLayer(asset.elementTemplate, {
         id: nextId,
-        x: customX ?? Math.round(defaultX),
-        y: customY ?? Math.round(defaultY),
+        x: customX ?? placed.x,
+        y: customY ?? placed.y,
         zIndex: maxZ + 1,
         chartValues: asset.elementTemplate.chartValues ? [...asset.elementTemplate.chartValues] : undefined,
         chartLabels: asset.elementTemplate.chartLabels ? [...asset.elementTemplate.chartLabels] : undefined,
         listItems: asset.elementTemplate.listItems ? [...asset.elementTemplate.listItems] : undefined,
-      };
+      });
 
       mutateActiveProject((proj) => ({
         ...proj,
@@ -805,7 +820,7 @@ export default function App() {
       setMobileSheet('none');
       showToast(`Added "${asset.name}" to ${activeScene.title}`);
     },
-    [activeScene.elements, activeScene.title, mutateActiveProject, safeSceneIndex, showToast]
+    [activeScene.elements, activeScene.title, activeProject.aspectRatio, mutateActiveProject, safeSceneIndex, showToast]
   );
 
   const handleImportAssets = useCallback(
@@ -820,9 +835,12 @@ export default function App() {
           setCustomAssets((prev) => [...assets, ...prev]);
           if (dropCoords) {
             const first = assets[0];
-            const clampedX = Math.max(0, Math.min(100 - first.elementTemplate.width, dropCoords.x - first.elementTemplate.width / 2));
-            const clampedY = Math.max(0, Math.min(100 - first.elementTemplate.height, dropCoords.y - first.elementTemplate.height / 2));
-            addLibraryAssetToScene(first, Math.round(clampedX), Math.round(clampedY));
+            const dropped = droppedElementPosition(
+              first.elementTemplate.width, first.elementTemplate.height,
+              dropCoords.x, dropCoords.y,
+              first.elementTemplate.rotation ?? 0, aspectRatioValue(activeProject.aspectRatio)
+            );
+            addLibraryAssetToScene(first, dropped.x, dropped.y);
           } else {
             showToast(
               `Imported ${assets.length} asset${assets.length === 1 ? '' : 's'} into your library`
@@ -838,7 +856,7 @@ export default function App() {
         setIsImportingAssets(false);
       }
     },
-    [addLibraryAssetToScene, showToast]
+    [addLibraryAssetToScene, activeProject.aspectRatio, showToast]
   );
 
   const handleUpdateElement = useCallback(
@@ -900,16 +918,15 @@ export default function App() {
       if (!target || target.locked) return;
       const newId = `el-${Date.now().toString(36)}`;
       const maxZ = activeScene.elements.reduce((m, e) => Math.max(m, e.zIndex), 0);
-      const clone: CanvasElement = {
-        ...target,
-        manualEdit: true,
-        manualAdded: true,
-        agentEdited: undefined,
+      // duplicateHandLayer: a copy of a rescued layer parked
+      // here belongs to this scene — copying its rescue stamp
+      // sent the copy home with the original when the lost
+      // line returned, leaving this scene without her copy.
+      const clone: CanvasElement = duplicateHandLayer(target, {
         id: newId,
-        x: Math.min(92 - target.width, target.x + 4),
-        y: Math.min(90 - target.height, target.y + 4),
+        ...duplicateElementPosition(target, aspectRatioValue(activeProject.aspectRatio)),
         zIndex: maxZ + 1,
-      };
+      });
       mutateActiveProject((proj) => ({
         ...proj,
         scenes: proj.scenes.map((scene, idx) =>
@@ -918,7 +935,7 @@ export default function App() {
       }));
       setSelectedElementId(newId);
     },
-    [activeScene.elements, mutateActiveProject, safeSceneIndex]
+    [activeScene.elements, activeProject.aspectRatio, mutateActiveProject, safeSceneIndex]
   );
 
   const handleChangeLayerOrder = useCallback(
@@ -929,14 +946,14 @@ export default function App() {
           if (idx !== safeSceneIndex) return scene;
           return {
             ...scene,
-            elements: scene.elements.map((el) =>
-              el.id === elementId && !el.locked
-                // Bring-forward/send-back is a zIndex choice only:
-                // field-level, so Build Scenes still lands the
-                // regenerated layer underneath her order.
-                ? markManualFields(el, { zIndex: Math.max(1, el.zIndex + (direction === 'up' ? 1 : -1)) })
-                : el
-            ),
+            // Bring-forward/send-back steps exactly one place in
+            // paint order (zIndex, ties by array order) — the old
+            // zIndex ±1 floored at 1 raised negative-z backdrop/
+            // setting layers instead of lowering them and jumped
+            // equal-z type layers two steps. Field-level zIndex
+            // choice, so Build Scenes still lands the regenerated
+            // layers underneath her order.
+            elements: moveLayerOrder(scene.elements, elementId, direction),
           };
         }),
       }));
@@ -1149,13 +1166,16 @@ export default function App() {
       // inheriting orphan records (a lost line's deletions/choices
       // riding this carrier) strands a second copy on a hand scene
       // where it never applies if the original is then deleted.
+      // A rescued layer's stamp is the same class: the duplicate
+      // is her scene whole, so its copy stays in it instead of
+      // travelling home with the original (duplicateSceneLayers).
       manualDeletedScenes: undefined,
       manualOrphanDeleted: undefined,
       manualOrphanChoices: undefined,
       manualOrder: undefined,
       id: `scene-${suffix}`,
       title: `${source.title} Copy`,
-      elements: cloneLinkedLayers(source.elements, eIdx => `el-${suffix}-${eIdx}`),
+      elements: duplicateSceneLayers(cloneLinkedLayers(source.elements, eIdx => `el-${suffix}-${eIdx}`)),
     };
     mutateActiveProject((proj) => {
       const next = [...proj.scenes];
@@ -1446,6 +1466,47 @@ export default function App() {
         return;
       }
 
+      // Copy/paste a layer across scenes: Ctrl+C copies the
+      // selected layer (native text copy wins when she has text
+      // selected; inputs/dialogs are already guarded above),
+      // Ctrl+V pastes it into the current scene — hers there,
+      // unlocked/visible, timing pulled inside this scene, dead
+      // parent links dropped (pasteHandLayer). Repeated pastes
+      // cascade by the duplicate step instead of stacking.
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'c' && selectedElement
+        && !window.getSelection()?.toString()) {
+        e.preventDefault();
+        layerClipboardRef.current = {
+          element: JSON.parse(JSON.stringify(selectedElement)) as CanvasElement,
+          pastes: 0,
+        };
+        showToast(`Copied layer “${selectedElement.label}” — Ctrl+V pastes it in any scene`, 3000);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v' && layerClipboardRef.current && !e.repeat) {
+        e.preventDefault();
+        const clipboard = layerClipboardRef.current;
+        clipboard.pastes += 1;
+        const aspect = aspectRatioValue(activeProject.aspectRatio);
+        let spot = { x: clipboard.element.x, y: clipboard.element.y };
+        for (let i = 0; i < clipboard.pastes; i++) {
+          spot = duplicateElementPosition({ ...clipboard.element, ...spot }, aspect);
+        }
+        const newId = `el-${Date.now().toString(36)}-${clipboard.pastes}`;
+        const maxZ = activeScene.elements.reduce((m, el) => Math.max(m, el.zIndex), 0);
+        const pasted = pasteHandLayer(clipboard.element, activeScene.elements, activeScene.duration, {
+          id: newId, ...spot, zIndex: maxZ + 1,
+        });
+        mutateActiveProject((proj) => ({
+          ...proj,
+          scenes: proj.scenes.map((scene, idx) =>
+            idx === safeSceneIndex ? { ...scene, elements: [...scene.elements, pasted] } : scene
+          ),
+        }));
+        setSelectedElementId(newId);
+        return;
+      }
+
       if (e.code === 'Space') {
         e.preventDefault();
         setPreviewingAudioId(null);
@@ -1453,28 +1514,28 @@ export default function App() {
         return;
       }
 
-      if (selectedElement && !selectedElement.locked) {
-        const step = e.shiftKey ? 3 : 1;
-        if (e.key === 'ArrowLeft') {
+      // Selected-layer keys: Delete/Backspace removes (tombstone
+      // path, locked layers guarded inside), ]/[ step one place
+      // in paint order, Escape deselects, arrows nudge — Alt for
+      // a fine 0.1% step, Shift for 3%.
+      if (selectedElement) {
+        const action = layerShortcutAction(e);
+        if (action) {
           e.preventDefault();
-          handleUpdateElement(selectedElement.id, { x: Math.max(0, selectedElement.x - step) }, true);
-        } else if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          handleUpdateElement(
-            selectedElement.id,
-            { x: Math.min(100 - selectedElement.width, selectedElement.x + step) },
-            true
-          );
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          handleUpdateElement(selectedElement.id, { y: Math.max(0, selectedElement.y - step) }, true);
-        } else if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          handleUpdateElement(
-            selectedElement.id,
-            { y: Math.min(100 - selectedElement.height, selectedElement.y + step) },
-            true
-          );
+          if (action.kind === 'deselect') setSelectedElementId(null);
+          else if (!selectedElement.locked) {
+            if (action.kind === 'delete') handleDeleteElement(selectedElement.id);
+            else if (action.kind === 'bring-forward') handleChangeLayerOrder(selectedElement.id, 'up');
+            else if (action.kind === 'send-back') handleChangeLayerOrder(selectedElement.id, 'down');
+            else {
+              const next = nudgeElementPosition(selectedElement, action.dx, action.dy, aspectRatioValue(activeProject.aspectRatio));
+              handleUpdateElement(
+                selectedElement.id,
+                action.dx !== 0 ? { x: next.x } : { y: next.y },
+                true
+              );
+            }
+          }
         }
       }
     };
@@ -1667,7 +1728,8 @@ export default function App() {
                 ...(Object.prototype.hasOwnProperty.call(upd, 'captionWindow') ? { captionWindow: upd.captionWindow ?? undefined } : {}),
                 // Her caption edits are manual: Build Scenes must keep
                 // them and still match this scene by its old caption.
-                ...(changedFields.length?{manualFields:[...new Set([...(s.manualFields??[]),...changedFields])]}:{}),
+                // Fields she sets here are no longer agent-revisable.
+                ...(changedFields.length?{manualFields:[...new Set([...(s.manualFields??[]),...changedFields])],agentFields:(s.agentFields??[]).filter(f=>!changedFields.includes(f))}:{}),
                 ...(upd.caption!==s.caption&&!s.manualCaptionOrigin?{manualCaptionOrigin:s.caption.trim().toLowerCase().replace(/\s+/g,' ')}:{}),
               };
             }),
@@ -1791,6 +1853,7 @@ export default function App() {
             {/* Right Inspector (Desktop) */}
             <div className="hidden lg:block w-[284px] shrink-0 h-full">
               <InspectorPanel
+                aspectRatio={activeProject.aspectRatio}
                 sceneLocalTime={inspectorSceneTime}
                 onSeekSceneTime={seekSceneTime}
                 scenes={activeProject.scenes}
@@ -1956,6 +2019,7 @@ export default function App() {
                 />
               ) : (
                 <InspectorPanel
+                  aspectRatio={activeProject.aspectRatio}
                   sceneLocalTime={inspectorSceneTime}
                 onSeekSceneTime={seekSceneTime}
                 scenes={activeProject.scenes}
@@ -2026,9 +2090,9 @@ export default function App() {
         </div>
       )}
 
-      {isChromaOpen && <DeferredStudio open={isChromaOpen} onClose={()=>setIsChromaOpen(false)}><ChromaCraftModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsChromaOpen(false);showToast("Visual system applied");}} project={activeProject} sceneId={activeScene.id} onClose={()=>setIsChromaOpen(false)} onApply={draft=>{mutateActiveProject(p=>({...p,colorGrade:draft.colorGrade,chromaPalette:draft.chromaPalette,scenes:p.scenes.map(s=>{const grade=draft.scenes.find(d=>d.id===s.id)?.colorGrade;return{...s,colorGrade:grade,...(JSON.stringify(grade)!==JSON.stringify(s.colorGrade)?{manualFields:[...new Set([...(s.manualFields??[]),'colorGrade'])]}:{})};})}));setIsChromaOpen(false);showToast("ChromaCraft settings applied");}}/></DeferredStudio>}
+      {isChromaOpen && <DeferredStudio open={isChromaOpen} onClose={()=>setIsChromaOpen(false)}><ChromaCraftModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsChromaOpen(false);showToast("Visual system applied");}} project={activeProject} sceneId={activeScene.id} onClose={()=>setIsChromaOpen(false)} onApply={draft=>{mutateActiveProject(p=>({...p,colorGrade:draft.colorGrade,chromaPalette:draft.chromaPalette,scenes:p.scenes.map(s=>{const grade=draft.scenes.find(d=>d.id===s.id)?.colorGrade;return{...s,colorGrade:grade,...(JSON.stringify(grade)!==JSON.stringify(s.colorGrade)?{manualFields:[...new Set([...(s.manualFields??[]),'colorGrade'])],agentFields:(s.agentFields??[]).filter(f=>f!=='colorGrade')}:{})};})}));setIsChromaOpen(false);showToast("ChromaCraft settings applied");}}/></DeferredStudio>}
       {isEditorialOpen && <DeferredStudio open={isEditorialOpen} onClose={()=>setIsEditorialOpen(false)}><EditorialStudioModal onClose={()=>setIsEditorialOpen(false)} onAdd={a=>{addLibraryAssetToScene(a);setIsEditorialOpen(false);}}/></DeferredStudio>}
-      {isAssetVaultOpen && <DeferredStudio open={isAssetVaultOpen} onClose={()=>setIsAssetVaultOpen(false)}><AssetVaultModal assets={customAssets} selected={selectedElement} favorites={favoriteAssetIds} onFavorite={handleToggleFavoriteAsset} onSave={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])} onRemove={id=>{setCustomAssets(old=>old.filter(x=>x.id!==id));setFavoriteList(old=>old.filter(x=>x!==id));}} onAdd={a=>{addLibraryAssetToScene(a);setIsAssetVaultOpen(false);}} onBackground={url=>{mutateActiveProject(p=>({...p,scenes:p.scenes.map((s,i)=>i===safeSceneIndex?{...s,backgroundType:'image',backgroundImage:url,manualFields:[...new Set([...(s.manualFields??[]),'backgroundType','backgroundImage'])]}:s)}));setIsAssetVaultOpen(false);showToast('Background applied');}} onMusic={a=>{const url=createManagedMediaUrl(a.blob);mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,manualChoice:true,trackId:null,customName:a.name,customAudioUrl:url,customWaveform:undefined}}));setIsAssetVaultOpen(false);showToast('Custom soundtrack applied');}} onClose={()=>setIsAssetVaultOpen(false)}/></DeferredStudio>}
+      {isAssetVaultOpen && <DeferredStudio open={isAssetVaultOpen} onClose={()=>setIsAssetVaultOpen(false)}><AssetVaultModal assets={customAssets} selected={selectedElement} favorites={favoriteAssetIds} onFavorite={handleToggleFavoriteAsset} onSave={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])} onRemove={id=>{setCustomAssets(old=>old.filter(x=>x.id!==id));setFavoriteList(old=>old.filter(x=>x!==id));}} onAdd={a=>{addLibraryAssetToScene(a);setIsAssetVaultOpen(false);}} onBackground={url=>{mutateActiveProject(p=>({...p,scenes:p.scenes.map((s,i)=>i===safeSceneIndex?{...s,backgroundType:'image',backgroundImage:url,manualFields:[...new Set([...(s.manualFields??[]),'backgroundType','backgroundImage'])],agentFields:(s.agentFields??[]).filter(f=>f!=='backgroundType'&&f!=='backgroundImage')}:s)}));setIsAssetVaultOpen(false);showToast('Background applied');}} onMusic={a=>{const url=createManagedMediaUrl(a.blob);mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,manualChoice:true,trackId:null,customName:a.name,customAudioUrl:url,customWaveform:undefined}}));setIsAssetVaultOpen(false);showToast('Custom soundtrack applied');}} onClose={()=>setIsAssetVaultOpen(false)}/></DeferredStudio>}
       {vectorForgeMode && <DeferredStudio open={Boolean(vectorForgeMode)} onClose={()=>setVectorForgeMode(null)}><VectorForgeModal initial={vectorForgeMode==='edit'?selectedElement?.vectorForge:undefined} onClose={()=>setVectorForgeMode(null)} onApply={doc=>{if(vectorForgeMode==='edit'){if(selectedElement?.vectorForge&&!selectedElement.locked)handleUpdateElement(selectedElement.id,{vectorForge:doc},true);}else addLibraryAssetToScene({id:'vectorforge-'+Date.now(),name:'Custom vector',category:'Graphics',industry:'General',tags:['vector'],description:'Editable vector illustration',elementTemplate:{type:'image',label:'Custom vector',width:40,height:50,color:'#72B8AE',fontSize:24,opacity:1,animation:'none',delay:0,vectorForge:doc}});setVectorForgeMode(null);}}/></DeferredStudio>}
       {vectorForgeOpen && <DeferredStudio open={vectorForgeOpen} onClose={() => setVectorForgeOpen(false)}><VectorForgeDialog
         initial={selectedElement?.locked ? undefined : selectedElement?.vectorGraphic}

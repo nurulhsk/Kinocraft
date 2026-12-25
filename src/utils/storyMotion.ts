@@ -746,6 +746,60 @@ export interface ApplyStoryMotionOptions {
 const TEXT_TYPES = new Set(['heading', 'body', 'callout', 'metric', 'stat-pair', 'step-badge']);
 
 /**
+ * A split setting subpart is still setting, not an object
+ * (owner architecture verdict 2026-12-24: background never
+ * moves; object and background are different things). The
+ * background plane splits into named pieces — library shelf,
+ * bank columns, market bunting, rooftop skyline — and each
+ * piece used to drift on its own sign, so the room tore
+ * itself apart shelf one way, table the other: background
+ * motion in pieces. Setting-background pieces stay still;
+ * sun/cloud/birds are atmosphere effect over the background
+ * and keep living. Setting-midground fixtures and furniture
+ * (counter, bench, cabinet, sofa, desk) stay still too,
+ * while the people, vehicles and water living in that
+ * midground (teller, pupil, train, ripple) keep their
+ * motion. A near-frame-spanning foreground ground band
+ * (field foreground, riverbank reed, garden foreground)
+ * is ground, not an object: sliding it moves the earth
+ * the scene stands on.
+ */
+export function isStillSettingLabel(label: string, width = 0): boolean {
+  const setting = label.match(/(?:^|\/ )Setting (background|midground)(?: \/ (.+))?$/);
+  if (setting) {
+    const part = setting[2] ?? '';
+    if (!part) return true;
+    if (setting[1] === 'background') {
+      return !/\b(sun|cloud|birds|moon|stars?)\b/i.test(part);
+    }
+    return !/\b(teller|pupil|teacher|people|person|children|visitor|witness|farmer|train|boat|ferry|bus|bicycle|ripple|clothes|birds|fish|dog|cat|horse|goat)\b/i.test(part);
+  }
+  // Numbered foreground planes ("Foreground and people 1 / Field
+  // stone", 82 wide) are the same ground band — the ordinal and a
+  // slightly narrower span let it slide and own object clicks.
+  // Floor/ground material is setting at ANY width: the kitchen/
+  // home/library rug (38 wide), riverbank stone and clay, field
+  // dirt and workshop sawdust are the floor the scene stands on,
+  // yet under the old width gate each one slid up, drifted on its
+  // own sign against the still counter/cabinet, owned the click
+  // over its box and staggered like an object — the room floor
+  // moving in pieces. A lamp or fence is a grabbable object when
+  // narrow, so those stay setting only as a wide band; the near/
+  // far bank strips are ground bands by name.
+  const foreground = label.match(/(?:^|\/ )Foreground and people(?: \d+)? \/ (.+)$/);
+  if (foreground) {
+    if (/\b(foreground|reed|grass|stone|dirt|clay|sawdust|floor|ground|pavement|road|platform|mat|rug|carpet|seam|stepping)\b/i.test(foreground[1])) return true;
+    if (width >= 80 && /\b(lamp|fence|near|far)\b/i.test(foreground[1])) return true;
+    return false;
+  }
+  // A ground band under any plane name (solar field / field
+  // grass) is still ground when it nearly spans the frame.
+  const part = label.split('/').pop() ?? '';
+  if (width >= 85 && /\b(grass|foreground)\b/i.test(part)) return true;
+  return false;
+}
+
+/**
  * Pure: returns NEW elements with meaning-driven motionTracks,
  * generic 'pulse' loops removed, heartbeat/sway only on the subject,
  * and the directed entrance on subject/text. Delays, layout, colours
@@ -818,7 +872,8 @@ export function applyStoryMotion(
     // (intention/relation/paper grain/foreground frame) are exempt —
     // object and effect motion is exactly what may move.
     const environmentBand = role !== 'subject' && role !== 'text' && role !== 'particles'
-      && el.type === 'image' && (el.width >= 99 || el.height >= 99)
+      && el.type === 'image'
+      && ((el.width >= 99 || el.height >= 99) || isStillSettingLabel(el.label, el.width))
       && !/(^|\/ )Hero\b/.test(el.label)
       && !/\b(Intention|Relation|Paper grain|Foreground frame)\b/.test(el.label);
     if ((role === 'background' && planeDepth.get(el.id) === 0) || environmentBand) {

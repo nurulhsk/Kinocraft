@@ -7742,3 +7742,3380 @@ test('owner verdict: people mover, named giver, compound verb and two-word conte
   assert.equal(mainNounOf('The river flooded the village.'), 'River');
   assert.equal(mainNounOf('No doubt the bell rang at dawn.'), 'Bell');
 });
+
+test('owner verdict: dummy-It weather, abstract subject, force subject and pronoun mover hero the thing', () => {
+  // Visible probe 2026-12-24: 'It rained all night over the
+  // fields' heroed Fields, 'It snowed over the village'
+  // Village, 'It poured for three days' Three, 'It rained all
+  // night' null — dummy 'it' names nothing, so the place or
+  // count headlined instead of the weather. 'Hunger drove the
+  // families' heroed Families, 'Hope carried the village'
+  // Village, 'Silence filled the old house' House, 'Time
+  // healed the wound' Wound — the thing acted on, not the
+  // abstract subject acting. 'The wind broke the old tree'
+  // heroed Old, the adjective. 'She crossed the river alone'
+  // heroed Alone, the adverb tail. Absent weather heroed
+  // itself too: 'It did not rain' Rain, 'It never rained'
+  // Never.
+  assert.equal(mainNounOf('It rained all night over the fields.'), 'Rain');
+  assert.equal(mainNounOf('It rained all night.'), 'Rain');
+  assert.equal(mainNounOf('It snowed over the village.'), 'Snow');
+  assert.equal(mainNounOf('It poured for three days.'), 'Rain');
+  assert.equal(mainNounOf('It thundered over the hills.'), 'Thunder');
+  assert.equal(mainNounOf('It was raining when the boat left.'), 'Rain');
+  assert.equal(mainNounOf('Hunger drove the families to the city.'), 'Hunger');
+  assert.equal(mainNounOf('Hope carried the village through the winter.'), 'Hope');
+  assert.equal(mainNounOf('Silence filled the old house.'), 'Silence');
+  assert.equal(mainNounOf('Poverty pushed the farmers off their land.'), 'Poverty');
+  assert.equal(mainNounOf('Time healed the wound slowly.'), 'Time');
+  assert.equal(mainNounOf('Her grief silenced the house.'), 'Grief');
+  assert.equal(mainNounOf('The wind broke the old tree.'), 'Wind');
+  assert.equal(mainNounOf('The fire burned the old house.'), 'Fire');
+  assert.equal(mainNounOf('She crossed the river alone.'), 'River');
+  assert.equal(mainNounOf('She crossed the flooded river alone.'), 'River');
+  assert.equal(mainNounOf('He crossed the swollen stream at dawn.'), 'Stream');
+  assert.equal(mainNounOf('It did not rain that summer.'), null);
+  assert.equal(mainNounOf('It never rained that summer.'), null);
+  assert.equal(mainNounOf('Rain never fell on the fields.'), 'Fields');
+  // Controls: dummy 'it' naming no weather, a compound thing
+  // that starts with an abstract word, a pronoun worked
+  // object, people mover and place-as-subject untouched.
+  assert.equal(mainNounOf('It took three days to cross the desert.'), 'Desert');
+  assert.equal(mainNounOf('It is a small village by the river.'), 'Village');
+  assert.equal(mainNounOf('Love letters filled the wooden box.'), 'Box');
+  assert.equal(mainNounOf('She opened the heavy door.'), 'Door');
+  assert.equal(mainNounOf('The children crossed the river.'), 'Children');
+  assert.equal(mainNounOf('The river flooded the village.'), 'River');
+  assert.equal(mainNounOf('The river gave the village water.'), 'River');
+  assert.equal(mainNounOf('No doubt the bell rang at dawn.'), 'Bell');
+});
+
+test('owner verdict: cleft, gerund, imperative, exclamative, neither, time and possessive-chain subjects hero the thing', () => {
+  // Visible probe 2026-12-24: 'It was hunger that drove them
+  // from the village' heroed Village, 'Fishing kept the
+  // family alive' Alive, 'Reading opened a new world' World,
+  // 'Look at the moon rising' Look, 'What a beautiful
+  // morning it was' Beautiful, 'Neither road led to the
+  // market' Market, 'Winter came early' null, 'Night fell
+  // over the quiet village' Village, "the farmer's son's
+  // bicycle broke" Son, "her mother's sewing machine still
+  // works" Sewing, 'the water pump broke' Water — the tail
+  // after the subject, an adjective, a verb, or half a
+  // compound name headlining instead of the thing the line
+  // is about.
+  assert.equal(mainNounOf('It was hunger that drove them from the village.'), 'Hunger');
+  assert.equal(mainNounOf('It was the ferry that saved them that night.'), 'Ferry');
+  assert.equal(mainNounOf('It was the old bridge that carried them home.'), 'Bridge');
+  assert.equal(mainNounOf('Fishing kept the family alive that year.'), 'Fishing');
+  assert.equal(mainNounOf('Reading opened a new world for her.'), 'Reading');
+  assert.equal(mainNounOf('Look at the moon rising over the fields.'), 'Moon');
+  assert.equal(mainNounOf('Listen to the rain on the tin roof.'), 'Rain');
+  assert.equal(mainNounOf('What a beautiful morning it was.'), 'Morning');
+  assert.equal(mainNounOf('What a morning it was.'), 'Morning');
+  assert.equal(mainNounOf('Neither road led to the market.'), 'Road');
+  assert.equal(mainNounOf('Either boat can cross the river.'), 'Boat');
+  assert.equal(mainNounOf('Winter came early that year.'), 'Winter');
+  assert.equal(mainNounOf('Night fell over the quiet village.'), 'Night');
+  assert.equal(mainNounOf("The farmer's son's bicycle broke on the road."), 'Bicycle');
+  assert.equal(mainNounOf("Her mother's sewing machine still works."), 'Sewing Machine');
+  assert.equal(mainNounOf('The water pump broke in the middle of summer.'), 'Water Pump');
+  // Controls: no cleft focus, compound thing starting with a
+  // gerund, pronoun gaze, transitive time subject, attribute
+  // possessive and ordinary subjects untouched.
+  assert.equal(mainNounOf('It was the second time the river rose.'), 'River');
+  assert.equal(mainNounOf('It took three days to cross the desert.'), 'Desert');
+  assert.equal(mainNounOf('The children crossed the river.'), 'Children');
+  assert.equal(mainNounOf('No doubt the bell rang at dawn.'), 'Bell');
+});
+
+test('owner verdict: inversion opener heroes the presented subject, not particle or place', () => {
+  // Visible probe 2026-12-24: 'Out of the fog stepped a tall
+  // stranger' heroed Out, 'Never had the river risen' Never,
+  // 'Seldom had she seen such rain' Seldom, 'No sooner had
+  // the rain stopped than the market filled' Had, 'Not until
+  // dawn did the ferry leave' Not, 'Down the lane came the
+  // old postman' Lane, 'Into the courtyard ran the children'
+  // Courtyard, 'Such was the heat' Such, 'What the village
+  // needed was a bridge' Village — the fronted particle,
+  // place or dummy headlining instead of the subject the
+  // inversion presents.
+  assert.equal(mainNounOf('Down the lane came the old postman.'), 'Postman');
+  assert.equal(mainNounOf('Out of the fog stepped a tall stranger.'), 'Stranger');
+  assert.equal(mainNounOf('Into the courtyard ran the children.'), 'Children');
+  assert.equal(mainNounOf('Up the hill climbed the goats.'), 'Goats');
+  assert.equal(mainNounOf('On the table stood a lamp.'), 'Lamp');
+  assert.equal(mainNounOf('Never had the river risen so high.'), 'River');
+  assert.equal(mainNounOf('Rarely did the train stop at the village.'), 'Train');
+  assert.equal(mainNounOf('Seldom had she seen such rain.'), 'Rain');
+  assert.equal(mainNounOf('Hardly had the bell rung when the gate opened.'), 'Gate');
+  assert.equal(mainNounOf('No sooner had the rain stopped than the market filled.'), 'Market');
+  assert.equal(mainNounOf('Not until dawn did the ferry leave.'), 'Ferry');
+  assert.equal(mainNounOf('Only after the harvest did the family rest.'), 'Family');
+  assert.equal(mainNounOf('Such was the heat that the road melted.'), 'Heat');
+  assert.equal(mainNounOf('What the village needed was a bridge.'), 'Bridge');
+  // Controls: fronted place with subject before its verb,
+  // exclamative, only-focus, landscape-of and ordinary
+  // subjects untouched.
+  assert.equal(mainNounOf('Down the road, the children walked home.'), 'Children');
+  assert.equal(mainNounOf('In the morning the ferry came home.'), 'Ferry');
+  assert.equal(mainNounOf('What a beautiful morning it was.'), 'Morning');
+  assert.equal(mainNounOf('Only the children crossed the river.'), 'Children');
+  assert.equal(mainNounOf('After the rain, the road turned to mud.'), 'Road');
+  assert.equal(mainNounOf('No boat came that day.'), null);
+});
+
+test('owner verdict: relative subject, background and purpose opener hero the main clause', () => {
+  // Visible probe 2026-12-24: 'The boat that crossed the
+  // river carried forty sacks' heroed Sacks, 'The tree that
+  // fell across the road blocked the bus' Bus, 'The farmer
+  // who planted the trees watched the sky' Trees — the main
+  // object, not the subject both clauses are about. 'While
+  // the children slept, the storm shook the house' heroed
+  // Children, 'Although the rain stopped, the river kept
+  // rising' Rain, 'To save the harvest, farmers dug a
+  // channel' Harvest — the background, concession or purpose
+  // object, not the main clause's event.
+  assert.equal(mainNounOf('The boat that crossed the river carried forty sacks.'), 'Boat');
+  assert.equal(mainNounOf('The boat that crosses the river carries forty sacks.'), 'Boat');
+  assert.equal(mainNounOf('The tree that fell across the road blocked the bus.'), 'Tree');
+  assert.equal(mainNounOf('The farmer who planted the trees watched the sky.'), 'Farmer');
+  assert.equal(mainNounOf('The woman who sold the mangoes smiled at the children.'), 'Woman');
+  assert.equal(mainNounOf('The lamp which hung by the door lit the courtyard.'), 'Lamp');
+  assert.equal(mainNounOf('The solar panel that powered the village lit the school.'), 'Solar Panel');
+  assert.equal(mainNounOf('While the children slept, the storm shook the house.'), 'Storm');
+  assert.equal(mainNounOf('While the ferry waited, the river rose over the bank.'), 'River');
+  assert.equal(mainNounOf('Although the rain stopped, the river kept rising.'), 'River');
+  assert.equal(mainNounOf('Even though the road was flooded, the bus reached the village.'), 'Bus');
+  assert.equal(mainNounOf('To save the harvest, farmers dug a channel.'), 'Farmers');
+  assert.equal(mainNounOf('To feed the village, women stored the grain.'), 'Women');
+  assert.equal(mainNounOf('To reach the market, she crossed the river.'), 'River');
+  // Controls: cause and arrival openers are the news and
+  // keep their subject; a trailing purpose clause and a
+  // demonstrative 'that' do not strip anything.
+  assert.equal(mainNounOf('Because the well ran dry, the village walked to the river.'), 'Well');
+  assert.equal(mainNounOf('When the monsoon arrives, the whole village smells of wet earth.'), 'Monsoon');
+  assert.equal(mainNounOf('She dug a channel to save the harvest.'), 'Channel');
+  assert.equal(mainNounOf('The river rose that morning and flooded the fields.'), 'River');
+  assert.equal(mainNounOf('The boat crossed the river and carried forty sacks.'), 'Boat');
+});
+
+test('owner verdict: dummy frame, time-brought thing and adverb opener never hero the frame', () => {
+  // Visible probe 2026-12-24: 'The fact that the river rose
+  // surprised the village' heroed Fact, 'The truth is that
+  // the well had dried' Truth, 'The reason the village
+  // emptied was the drought' Reason, 'The problem was that
+  // the pump had broken' Problem — the announcing frame word.
+  // 'Morning brought fog over the river' heroed River, 'Night
+  // brought silence to the market' Market — the place reached,
+  // not the thing brought. 'Alone, the lighthouse stood…'
+  // heroed Alone, 'Quietly, the children crossed the bridge'
+  // Bridge, 'Every morning, the ferry crossed the river'
+  // River — the manner/clock frame.
+  assert.equal(mainNounOf('The fact that the river rose surprised the village.'), 'River');
+  assert.equal(mainNounOf('The truth is that the well had dried by March.'), 'Well');
+  assert.equal(mainNounOf('The reason the village emptied was the drought.'), 'Drought');
+  assert.equal(mainNounOf('The problem was that the pump had broken.'), 'Pump');
+  assert.equal(mainNounOf('Morning brought fog over the river.'), 'Fog');
+  assert.equal(mainNounOf('Night brought silence to the market.'), 'Silence');
+  assert.equal(mainNounOf('Dawn brought light to the fields.'), 'Light');
+  assert.equal(mainNounOf('Winter brought snow to the hills.'), 'Snow');
+  assert.equal(mainNounOf('Alone, the lighthouse stood over the sea.'), 'Lighthouse');
+  assert.equal(mainNounOf('Quietly, the children crossed the bridge.'), 'Children');
+  assert.equal(mainNounOf('Every morning, the ferry crossed the river.'), 'Ferry');
+  assert.equal(mainNounOf('Suddenly, the bell rang across the village.'), 'Bell');
+  // Controls: intransitive time subject headlines itself, a
+  // copula metaphor keeps its abstract subject, and a
+  // substitute line without the comma keeps its own frame.
+  assert.equal(mainNounOf('Winter came early that year.'), 'Winter');
+  assert.equal(mainNounOf('Time is a thief.'), 'Time');
+  assert.equal(mainNounOf('Now satellite screens guide the boats.'), 'Screen');
+});
+
+test('owner verdict: counted plural subject heroes the counted things, not verb or place', () => {
+  // Visible probe 2026-12-24: 'Forty boats waited at the
+  // ghat' heroed Ghat, 'Three wells serve the whole village'
+  // Serve, 'Two ferries cross the river' Cross, 'Seven
+  // bridges span the river' Span, 'Nine goats wander through
+  // the market' Wander, 'Forty boats will cross' Will, 'Five
+  // solar panels powered the school' Solar, 'Two dozen boats
+  // waited' Dozen, 'Dozens of boats waited' Dozens — a spelled
+  // count was never read as a subject, so the verb, the place
+  // or half a compound headlined ('40 boats waited' already
+  // heroed Boats).
+  assert.equal(mainNounOf('Forty boats waited at the ghat.'), 'Boats');
+  assert.equal(mainNounOf('Three wells serve the whole village.'), 'Wells');
+  assert.equal(mainNounOf('Two ferries cross the river every day.'), 'Ferries');
+  assert.equal(mainNounOf('Seven bridges span the narrow river.'), 'Bridges');
+  assert.equal(mainNounOf('Nine goats wander through the market.'), 'Goats');
+  assert.equal(mainNounOf('Forty boats will cross the river tomorrow.'), 'Boats');
+  assert.equal(mainNounOf('Five solar panels powered the school.'), 'Solar Panels');
+  assert.equal(mainNounOf('Two dozen boats waited at the ghat.'), 'Boats');
+  assert.equal(mainNounOf('Dozens of boats waited at the ghat.'), 'Boats');
+  assert.equal(mainNounOf('Several boats waited at the ghat.'), 'Boats');
+  assert.equal(mainNounOf('Few lamps burned along the lane.'), 'Lamps');
+  assert.equal(mainNounOf('Two villages share one well.'), 'Villages');
+  assert.equal(mainNounOf('Forty old boats waited at the ghat.'), 'Boats');
+  // Controls: a figure with its unit headlines whole, a
+  // counted time is setting, and a counted object does not
+  // steal its subject's line.
+  assert.equal(mainNounOf('Forty taka bought a basket of rice.'), 'Forty Taka');
+  assert.equal(mainNounOf('Three days passed before the ferry returned.'), 'Ferry');
+  assert.equal(mainNounOf('The ferry carried forty passengers across the river.'), 'Passengers');
+  assert.equal(mainNounOf('40 boats waited at the ghat.'), 'Boats');
+});
+
+test('owner verdict: singular determiner subject and ago opener hero the thing, not Any, Ago or the place', () => {
+  // Visible probe 2026-12-24: the counted-plural frame reads
+  // 'Forty boats…', but its singular twin was never read as a
+  // subject — 'Each boat carries forty passengers' heroed
+  // Passengers, 'Any child can cross the bridge' Any, 'One
+  // boat crossed the river' River, 'A single boat crossed'
+  // River, 'A lone lamp burned' Lone, 'Another boat followed
+  // the ferry' Ferry, 'Each of the boats carries…' Passengers.
+  // An ago opener with a count heroed the clock itself:
+  // 'Forty years ago, boats carried the rice' Ago, 'A century
+  // ago, the bridge was made of timber' Century, 'Back then,
+  // boats carried the harvest' Harvest.
+  assert.equal(mainNounOf('Each boat carries forty passengers.'), 'Boat');
+  assert.equal(mainNounOf('Each lamp lit a corner of the lane.'), 'Lamp');
+  assert.equal(mainNounOf('Any child can cross the bridge safely.'), 'Child');
+  assert.equal(mainNounOf('Any village can dig a well.'), 'Village');
+  assert.equal(mainNounOf('One boat crossed the river at dawn.'), 'Boat');
+  assert.equal(mainNounOf('One old boat crossed the river.'), 'Boat');
+  assert.equal(mainNounOf('A single boat crossed the river.'), 'Boat');
+  assert.equal(mainNounOf('A lone lamp burned in the window.'), 'Lamp');
+  assert.equal(mainNounOf('The only boat crossed at dawn.'), 'Boat');
+  assert.equal(mainNounOf('Another boat followed the ferry.'), 'Boat');
+  assert.equal(mainNounOf('Each of the boats carries forty passengers.'), 'Boats');
+  assert.equal(mainNounOf('Any of the children can read the sign.'), 'Children');
+  assert.equal(mainNounOf('Forty years ago, boats carried the rice.'), 'Boats');
+  assert.equal(mainNounOf('A century ago, the bridge was made of timber.'), 'Bridge');
+  assert.equal(mainNounOf('Ten years ago the market had no electric light.'), 'Market');
+  assert.equal(mainNounOf('Years ago, the river ran beside the school.'), 'River');
+  assert.equal(mainNounOf('Back then, boats carried the harvest.'), 'Boats');
+  // Controls: a counted time is setting, the one-thing risk
+  // line keeps the thing at risk, a compound subject keeps
+  // its whole name, and an absent thing stays absent.
+  assert.equal(mainNounOf('One morning, the bell rang before dawn.'), 'Bell');
+  assert.equal(mainNounOf('Each morning, the ferry crossed the river.'), 'Ferry');
+  assert.equal(mainNounOf('One wrong strike could crack the blade.'), 'Blade');
+  assert.equal(mainNounOf('Each solar panel powers a house.'), 'Solar Panel');
+  assert.equal(mainNounOf('No boat came that day.'), null);
+});
+
+test('owner verdict: part-of and collective-of subjects hero the whole, adjective keeps compound name', () => {
+  // Visible probe 2026-12-24: 'The top of the hill was
+  // covered in mist' heroed Top, 'The edge of the forest
+  // burned first' Edge, 'The middle of the river hid a
+  // sandbar' Middle, 'A group of children gathered' Group,
+  // 'A flock of birds crossed the sky' Sky, 'A crowd of
+  // farmers waited' Crowd, 'A herd of goats wandered' Herd,
+  // 'A bunch of bananas hung' Bunch — the part/collective
+  // word, not a drawable thing. And an adjective before a
+  // compound broke the compound name: 'Each old solar panel
+  // powers a house' Solar, 'One old fishing boat crossed'
+  // River.
+  assert.equal(mainNounOf('The top of the hill was covered in mist.'), 'Hill');
+  assert.equal(mainNounOf('The edge of the forest burned first.'), 'Forest');
+  assert.equal(mainNounOf('The middle of the river hid a sandbar.'), 'River');
+  assert.equal(mainNounOf('The bottom of the lake was dark.'), 'Lake');
+  assert.equal(mainNounOf('The heart of the village beat around the market.'), 'Village');
+  assert.equal(mainNounOf('The rest of the village slept.'), 'Village');
+  assert.equal(mainNounOf('Half of the rice was gone.'), 'Rice');
+  assert.equal(mainNounOf('A group of children gathered at the gate.'), 'Children');
+  assert.equal(mainNounOf('A flock of birds crossed the sky.'), 'Birds');
+  assert.equal(mainNounOf('A crowd of farmers waited at the market.'), 'Farmers');
+  assert.equal(mainNounOf('A herd of goats wandered through the market.'), 'Goats');
+  assert.equal(mainNounOf('A bunch of bananas hung by the stall.'), 'Bananas');
+  assert.equal(mainNounOf('A row of lamps burned along the lane.'), 'Lamps');
+  assert.equal(mainNounOf('A pair of shoes stood by the door.'), 'Shoes');
+  assert.equal(mainNounOf('Two groups of children gathered at the gate.'), 'Children');
+  assert.equal(mainNounOf('The top of the old hill was covered in mist.'), 'Hill');
+  assert.equal(mainNounOf('The top of the solar panel was dusty.'), 'Solar Panel');
+  assert.equal(mainNounOf('Each old solar panel powers a house.'), 'Solar Panel');
+  assert.equal(mainNounOf('One old fishing boat crossed the river.'), 'Fishing Boat');
+  assert.equal(mainNounOf('Forty old solar panels powered the school.'), 'Solar Panels');
+  assert.equal(mainNounOf('Five small fishing boats waited at the ghat.'), 'Fishing Boats');
+  assert.equal(mainNounOf('A single old boat crossed the river.'), 'Boat');
+  // Controls: measure-of and container-of keep their frames,
+  // an abstract whole names no drawable thing, the risk line
+  // and counted time keep theirs, an absent thing stays absent.
+  assert.equal(mainNounOf('The price of rice doubled.'), 'Rice');
+  assert.equal(mainNounOf('A basket of rice fed the family.'), 'Basket');
+  assert.equal(mainNounOf('One wrong strike could crack the blade.'), 'Blade');
+  assert.equal(mainNounOf('One old boat crossed the river.'), 'Boat');
+  assert.equal(mainNounOf('Forty old boats waited at the ghat.'), 'Boats');
+  assert.equal(mainNounOf('Each morning, the ferry crossed the river.'), 'Ferry');
+  assert.equal(mainNounOf('No boat came that day.'), null);
+});
+
+test('owner verdict: explicit feeling is felt, denied feeling is not', () => {
+  // Plain grief/fear/alarm lines read calm, so BGM, grade and
+  // motion pace stayed calm through them; negated feeling kept
+  // the feeling. Explicit evidence wins, denial rests.
+  assert.equal(brainEmotionOf('She grieved for her father all winter.', 'calm'), 'sad');
+  assert.equal(brainEmotionOf('The children cried when the boat left.', 'calm'), 'sad');
+  assert.equal(brainEmotionOf('The widow mourned her husband.', 'calm'), 'sad');
+  assert.equal(brainEmotionOf('They buried him under the mango tree.', 'calm'), 'sad');
+  assert.equal(brainEmotionOf('The funeral procession crossed the village.', 'calm'), 'sad');
+  assert.equal(brainEmotionOf('She missed her daughter every evening.', 'calm'), 'sad');
+  assert.equal(brainEmotionOf('The children trembled as thunder rolled.', 'calm'), 'fear');
+  assert.equal(brainEmotionOf('The alarm rang and everyone rushed out.', 'calm'), 'urgent');
+  assert.equal(brainEmotionOf('She was delighted by the gift.', 'joy'), 'joy');
+  assert.equal(brainEmotionOf('She did not cry at the farewell.', 'sad'), 'calm');
+  assert.equal(brainEmotionOf('He never feared the sea.', 'fear'), 'calm');
+  assert.equal(brainEmotionOf('He was not afraid of the river.', 'fear'), 'calm');
+  assert.notEqual(brainEmotionOf('No one died in the flood that year.', 'fear'), 'sad');
+  // Controls: joy tears, crying out, missed transport and
+  // buried treasure are not grief; neutral stays calm.
+  assert.equal(brainEmotionOf('Tears of joy ran down her face.', 'joy'), 'joy');
+  assert.equal(brainEmotionOf('She cried out for help.', 'calm'), 'urgent');
+  assert.equal(brainEmotionOf('He missed the train by a minute.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('They buried the treasure under the tree.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The ferry crosses the river twice a day.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('No sooner had she cried than he returned.', 'calm'), 'sad');
+});
+
+test('owner verdict: condition opener heroes the consequence, conditional harm is fear in either order', () => {
+  // Visible probe 2026-12-24: 'If the monsoon fails, the
+  // wells will dry' heroed Monsoon, 'Unless the ferry comes,
+  // the children cannot reach school' Ferry, 'Until the
+  // bridge is built, the ferry is the only road' Bridge —
+  // the hypothetical or not-yet thing, not the consequence
+  // at stake. And the same stake read calm when the
+  // condition came second ('The wells will dry if the rain
+  // fails') or opened with unless, while the if-first twin
+  // read fear.
+  assert.equal(mainNounOf('If the monsoon fails, the wells will dry.'), 'Wells');
+  assert.equal(mainNounOf('If the rain fails, the farmers will lose the crop.'), 'Farmers');
+  assert.equal(mainNounOf('Unless the ferry comes, the children cannot reach school.'), 'Children');
+  assert.equal(mainNounOf('Until the bridge is built, the ferry is the only road.'), 'Ferry');
+  assert.equal(mainNounOf('If you look closely, the pattern appears in the cloth.'), 'Pattern');
+  // Controls: a real cause and a real arrival are the news
+  // and keep their opener hero; a main clause naming no
+  // thing falls through instead of heroing nothing.
+  assert.equal(mainNounOf('Because the well ran dry, the village walked to the river.'), 'Well');
+  assert.equal(mainNounOf('When the monsoon arrives, the whole village smells of wet earth.'), 'Monsoon');
+  assert.ok(mainNounOf('If your savings grow slower than prices, you lose.'));
+  assert.equal(brainEmotionOf('If the rain fails, the wells will dry.', 'calm'), 'fear');
+  assert.equal(brainEmotionOf('The wells will dry if the rain fails.', 'calm'), 'fear');
+  assert.equal(brainEmotionOf('Unless the ferry comes, the children cannot reach school.', 'calm'), 'fear');
+  assert.equal(brainEmotionOf('The farmers will lose the crop if the rain fails.', 'calm'), 'fear');
+  // Controls: a condition with no harm in it stays calm.
+  assert.equal(brainEmotionOf('If the ferry comes, the children reach school.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('Unless it rains, we play outside.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('If you save a little each week, you can buy a boat.', 'calm'), 'calm');
+});
+
+test('owner verdict: literal electrical power is not Power the theme, power to choose is', () => {
+  // Visible probe 2026-12-24: a clean-energy script heroed
+  // Power with chessboard concept art over 'Solar panels now
+  // power the school' and 'The battery stores power for the
+  // night' — electrical power read as dominance the theme, the
+  // illogical-object class. Only power lines/cut/station/plant/
+  // grid/failure were excluded; the rest of the electrical
+  // family (source modifier, compound, verb use, stored or
+  // supplied power, power for a device or the night) hijacked
+  // the named thing the same way.
+  for (const line of [
+    'Solar panels now power the school.',
+    'The battery stores power for the night.',
+    'Solar power reached the village last year.',
+    'The village needs more power for the pumps.',
+    'Wind power turns the old mill.',
+    'The power supply failed during the storm.',
+    'They paid the power bill at the shop.',
+    'The generator gives power to the clinic.',
+    'There was a power outage all evening.',
+    'The dam produces power for three towns.',
+    'Electric power lit the streets.',
+    'The battery has enough power to run the fan.',
+    'Hydro power changed the valley.',
+    'The engine lost power on the hill.',
+  ]) assert.equal(honestConcept(line), null, line);
+  // Controls: power as agency or dominance is the theme and
+  // keeps its concept; a saying keeps Truth.
+  assert.equal(honestConcept('She has the power to choose her own road.')?.name, 'Power');
+  assert.equal(honestConcept('Power corrupted the old king.')?.name, 'Power');
+  assert.equal(honestConcept('The landlord held power over the village.')?.name, 'Power');
+  assert.equal(honestConcept('He wanted power more than land.')?.name, 'Power');
+  assert.equal(honestConcept('She gave power to the people.')?.name, 'Power');
+  assert.equal(honestConcept('Knowledge is power.')?.name, 'Truth');
+  // The script heroes the named things again, not Power.
+  const clean = understandWholeAudio([
+    'Clean energy is changing the village.',
+    'Solar panels now power the school.',
+    'The battery stores power for the night.',
+  ]);
+  assert.equal(brainHero(clean.lines[1], ''), 'Solar Panel');
+  assert.equal(brainHero(clean.lines[2], ''), 'Battery');
+});
+
+test('owner verdict: household economy direction is felt, rising prices are not joy', () => {
+  // Visible probe 2026-12-24: 'Prices rose again this year',
+  // 'Rent rose again' and 'Interest rates rose again' read joy
+  // from the bare 'rose again' return — bright BGM/grade over a
+  // cost-of-living line — while fares/fees/bills climbing,
+  // income/savings falling and jobs disappearing read calm,
+  // and the relief twins read calm too. Direction plus who it
+  // burdens is the feeling.
+  for (const line of [
+    'Prices rose again this year.',
+    'Rent rose again.',
+    'Interest rates rose again.',
+    'Bus fares went up again.',
+    'School fees doubled.',
+    'The electricity bill climbed every month.',
+    'The cost of medicine doubled.',
+    'Medicine became more expensive.',
+    'Unemployment rose in the town.',
+    'Incomes fell for the farmers.',
+    'Wages were cut at the factory.',
+    'Her savings drained away.',
+    'Jobs disappeared from the mill.',
+    'The harvest failed and prices rose.',
+  ]) assert.equal(brainEmotionOf(line, 'calm'), 'sad', line);
+  for (const line of [
+    'Food became cheaper this year.',
+    'The price of rice fell this year.',
+    'Rent fell after the new houses opened.',
+    'Wages rose for the workers.',
+    'Her income doubled.',
+    'Savings grew every month.',
+    'The family paid off its debt.',
+    'The loan was finally repaid.',
+    'New jobs came to the village.',
+    'Sales rose for the small shops.',
+  ]) assert.equal(brainEmotionOf(line, 'calm'), 'joy', line);
+  // Controls: a non-economy rising again keeps its joy, a
+  // denied rise rests, and a conditional price rise with a
+  // skipped-meals stake is fear, not the asserted sad.
+  assert.equal(brainEmotionOf('The sun rose again over the fields.', 'calm'), 'joy');
+  assert.equal(brainEmotionOf('The bread rose again in the warm kitchen.', 'calm'), 'joy');
+  assert.equal(brainEmotionOf('Prices did not rise this year.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('If prices rise, families will skip meals.', 'calm'), 'fear');
+  assert.equal(brainEmotionOf('The ferry crosses the river twice a day.', 'calm'), 'calm');
+});
+
+test('owner verdict: literal hungry people hero themselves, Hunger the theme stays', () => {
+  // Visible probe 2026-12-24: 'The hungry children waited for
+  // rice' heroed Hunger with empty-bowl concept art over the
+  // children; a hungry dog, a hungry season and families
+  // starving in a drought hijacked the named thing the same
+  // way, and the hardship lines read calm. Hungry describing
+  // or predicated of concrete people is their state, not the
+  // theme — the people hero, and scarcity is felt sad.
+  for (const line of [
+    'The hungry children waited for rice.',
+    'The hungry dog followed the baker home.',
+    'She was hungry after the long walk.',
+    'The children went hungry that winter.',
+    'Families starved during the drought.',
+    'The hungry season emptied the granary.',
+    'Neighbours began leaving coins in a jar for anyone hungry.',
+    'Starving children queued at the kitchen.',
+  ]) assert.equal(honestConcept(line), null, line);
+  // Hungry for success is ambition, never the empty bowl
+  // (the Success theme may still carry that line).
+  assert.notEqual(honestConcept('He was hungry for success.')?.name, 'Hunger');
+  // Controls: Hunger the noun acting or stated, and the
+  // normative slogan, keep the theme.
+  assert.equal(honestConcept('Hunger drove the families from the village.')?.name, 'Hunger');
+  assert.equal(honestConcept('Hunger is the oldest enemy.')?.name, 'Hunger');
+  assert.equal(honestConcept('No child should go hungry.')?.name, 'Hunger');
+  assert.equal(honestConcept('Starvation spread through the district.')?.name, 'Hunger');
+  // The script heroes the children again, not Hunger.
+  const kitchen = understandWholeAudio([
+    'The hungry children waited for rice.',
+    'The mother cooked rice in the pot.',
+  ]);
+  assert.equal(brainHero(kitchen.lines[0], ''), 'Children');
+  // Hardship hunger is sad; mild appetite and a denied or
+  // conditional hunger are not asserted hardship.
+  for (const line of [
+    'The hungry children waited for rice.',
+    'The children went hungry that winter.',
+    'Families starved during the drought.',
+    'The hungry season emptied the granary.',
+    'No child should go hungry.',
+  ]) assert.equal(brainEmotionOf(line, 'calm'), 'sad', line);
+  assert.equal(brainEmotionOf('She was hungry after the long walk.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The hungry dog followed the baker home.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The children did not go hungry that winter.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('If the children go hungry, the kitchen opens.', 'calm'), 'fear');
+});
+
+test('owner verdict: actor-first economy direction is felt, affording a necessity is relief', () => {
+  // Visible probe 2026-12-24: the household-economy rules
+  // only read burden-first lines, so 'the landlord raised
+  // the rent', 'the shop charged more for rice', 'she could
+  // no longer afford the medicine' and 'the factory cut
+  // wages' read calm — and so did the relief twins (rent
+  // lowered, charged less, wages raised, can afford the
+  // medicine now). The verb coming before the burden does
+  // not change who it burdens.
+  for (const line of [
+    'The landlord raised the rent.',
+    'The owner increased the bus fare.',
+    'He raised the price of milk.',
+    'The shop put up its prices.',
+    'She could no longer afford the medicine.',
+    'Families could not afford school fees.',
+    'He cannot afford the rent this month.',
+    'The shop charged more for rice.',
+    'Families paid more for rice this year.',
+    'The factory cut wages.',
+    "The owner lowered the workers' wages.",
+  ]) assert.equal(brainEmotionOf(line, 'calm'), 'sad', line);
+  for (const line of [
+    'The landlord lowered the rent.',
+    'The clinic charged less for medicine.',
+    'Families paid less for rice this year.',
+    'The shop reduced its prices.',
+    'The owner raised wages for the workers.',
+    'The company increased salaries.',
+    'She can afford the medicine now.',
+    'At last they could afford school fees.',
+  ]) assert.equal(brainEmotionOf(line, 'calm'), 'joy', line);
+  // Controls: no burden named, a denied raise, and the
+  // afford-to idiom rest; a conditional rent rise with a
+  // skipped-meals stake is fear in either clause order, not
+  // the asserted sad.
+  assert.equal(brainEmotionOf('The shop charged the usual price for rice.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('She charged her phone by the window.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The soldiers charged at the gate.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('He raised her hand to ask a question.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The landlord did not raise the rent.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('We cannot afford to wait any longer.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('She can afford to wait until morning.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('She paid more attention to the road.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('If the landlord raises the rent, families will skip meals.', 'calm'), 'fear');
+  assert.equal(brainEmotionOf('Families will skip meals if the landlord raises the rent.', 'calm'), 'fear');
+  assert.equal(brainEmotionOf('The ferry crosses the river twice a day.', 'calm'), 'calm');
+});
+
+test('owner verdict: war representation heroes the thing, asserted war is Conflict and fear', () => {
+  // Visible probe 2026-12-24: 'The war museum opened on
+  // Sunday' heroed Conflict with crack art over the museum
+  // and read fear; a war memorial, battle painting and
+  // fighting game hijacked the named thing the same way,
+  // while 'the battle began' and 'fighting spread' read
+  // calm. War naming a representation or place of memory
+  // is that concrete thing; war asserted as an event is
+  // Conflict and fear.
+  for (const line of [
+    'The war museum opened on Sunday.',
+    'Children visited the war memorial.',
+    'The battle painting hung in the hall.',
+    'A fighting game filled the screen.',
+    'The museum of war opened its doors.',
+    'The war photographs filled the gallery wall.',
+  ]) {
+    assert.equal(honestConcept(line), null, line);
+    assert.equal(metaphorIn(line), null, line);
+    assert.equal(brainEmotionOf(line, 'calm'), 'calm', line);
+  }
+  // The head noun headlines, not the modifier.
+  const museum = understandWholeAudio(['The war museum opened on Sunday.']);
+  assert.equal(brainHero(museum.lines[0], ''), 'Museum');
+  const memorial = understandWholeAudio(['Children visited the war memorial.']);
+  assert.equal(brainHero(memorial.lines[0], ''), 'Memorial');
+  const painting = understandWholeAudio(['The battle painting hung in the hall.']);
+  assert.equal(brainHero(painting.lines[0], ''), 'Painting');
+  // Controls: war asserted as an event keeps Conflict and
+  // fear, even beside a representation in the same line.
+  for (const line of [
+    'War broke out across the border.',
+    'The battle began at dawn.',
+    'Fighting spread through the city.',
+  ]) {
+    assert.equal(honestConcept(line)?.name, 'Conflict', line);
+    assert.equal(brainEmotionOf(line, 'calm'), 'fear', line);
+  }
+  assert.equal(
+    brainEmotionOf('The war museum closed when fighting reached the town.', 'calm'),
+    'fear',
+  );
+});
+
+test('owner verdict: literal compound heroes the thing, abstract theme stays', () => {
+  // Visible probe 2026-12-24: 'the memory card filled up'
+  // heroed Memory with fading-photograph art over the card,
+  // and a freedom fighter, death certificate, dream house,
+  // hope chest, truth table, wisdom tooth, childhood home,
+  // pride parade, shame plant, plant growth and children
+  // growing stronger hijacked the named thing the same way
+  // a war museum and a love letter did. An abstract word
+  // naming a concrete compound is that thing; the abstract
+  // noun acting or stated keeps the theme.
+  const literal: [string, string][] = [
+    ['The memory card filled up.', 'Card'],
+    ['She bought a memory stick for the camera.', 'Stick'],
+    ['The freedom fighters marched.', 'Fighters'],
+    ['The death certificate arrived.', 'Certificate'],
+    ['Workers dug the grave.', 'Grave'],
+    ['The dream house stood empty.', 'House'],
+    ['The hope chest sat in the corner.', 'Chest'],
+    ['The truth table filled the screen.', 'Table'],
+    ['The wisdom tooth hurt.', 'Tooth'],
+    ['The childhood home stood empty.', 'Home'],
+    ['The pride parade filled the street.', 'Parade'],
+    ['The shame plant folded its leaves.', 'Plant'],
+    ['The patience game lasted an hour.', 'Game'],
+    ['The courage award went to the nurse.', 'Award'],
+    ['The success story inspired students.', 'Story'],
+    ['The failure rate doubled.', 'Rate'],
+    ['The peace talks resumed.', 'Talks'],
+    ['The fear factor rose.', 'Factor'],
+    ['The plant growth slowed in winter.', 'Plant'],
+    ['Hair growth slowed after the illness.', 'Hair'],
+    ['Children grow stronger every year.', 'Children'],
+  ];
+  for (const [line, hero] of literal) {
+    assert.equal(honestConcept(line), null, line);
+    assert.equal(metaphorIn(line), null, line);
+    const brain = understandWholeAudio([line]);
+    assert.equal(brainHero(brain.lines[0], ''), hero, line);
+  }
+  assert.equal(brainEmotionOf('The fear factor rose.', 'calm'), 'calm');
+  // Controls: the abstract noun acting or stated, and
+  // economic/population growth, keep concept and hero.
+  const theme: [string, string][] = [
+    ['Memory faded with age.', 'Memory'],
+    ['Freedom came at a price.', 'Freedom'],
+    ['Death came quietly.', 'Death'],
+    ['Dreams carried her home.', 'Dream'],
+    ['Hope carried them home.', 'Hope'],
+    ['Wisdom came slowly.', 'Wisdom'],
+    ['Childhood ended that summer.', 'Childhood'],
+    ['Pride kept him silent.', 'Pride'],
+    ['Patience carried her through.', 'Patience'],
+    ['Courage carried her through.', 'Courage'],
+    ['Success came slowly.', 'Success'],
+    ['Peace returned to the valley.', 'Peace'],
+    ['Fear gripped the village.', 'Fear'],
+    ['Growth lifted the whole valley.', 'Growth'],
+    ['Economic growth slowed this year.', 'Growth'],
+    ['Population growth strained the wells.', 'Growth'],
+  ];
+  for (const [line, name] of theme) {
+    assert.equal(honestConcept(line)?.name, name, line);
+  }
+  assert.equal(brainEmotionOf('Fear gripped the village.', 'calm'), 'fear');
+});
+
+test('owner verdict: question determiner, quality subject and grew-around hero the thing', () => {
+  // Visible probe 2026-12-24: 'Which road leads home?'
+  // heroed Which, 'What road leads home?' Leads, 'Whose
+  // boat crossed the river?' River, 'Clean water reached
+  // the village' Village, 'Clean energy powers the school'
+  // School, 'Safe water matters' Safe, 'Pure water flowed
+  // from the spring' Pure, 'Clean where?' Where and 'The
+  // village grew around the market' Around — the question
+  // word, quality adjective, object reached or preposition
+  // as typography, never the thing the line is about.
+  const cases: [string, string][] = [
+    ['Which road leads home?', 'Road'],
+    ['Which boat crossed first?', 'Boat'],
+    ['What road leads home?', 'Road'],
+    ['Whose boat crossed the river?', 'Boat'],
+    ['Clean water reached the village.', 'Water'],
+    ['Clean energy powers the school.', 'Energy'],
+    ['Safe water matters.', 'Water'],
+    ['Pure water flowed from the spring.', 'Water'],
+    ['Clean air helps children breathe.', 'Air'],
+    ['Safe roads save lives.', 'Roads'],
+    ['Fresh fish reached the market.', 'Fish'],
+    ['Clean where?', 'Clean'],
+    ['The village grew around the market.', 'Village'],
+    ['The market grew around the well.', 'Market'],
+    ['Houses grew around the pond.', 'Houses'],
+  ];
+  for (const [line, hero] of cases) {
+    const brain = understandWholeAudio([line]);
+    assert.equal(brainHero(brain.lines[0], ''), hero, line);
+  }
+  // Controls: an instrument compound keeps its line, a
+  // pronoun walking around a place heroes the place, and
+  // people gathered around a thing hero themselves.
+  assert.equal(
+    mainNounOf('Clean energy reached the village through a small solar panel.'),
+    'Solar Panel',
+  );
+  assert.equal(mainNounOf('She walked around the market.'), 'Market');
+  assert.equal(mainNounOf('Children gathered around the fire.'), 'Children');
+  assert.equal(mainNounOf('Where did the ferry go?'), 'Ferry');
+});
+
+test('owner verdict: element subject heroes the element, not adjective, preposition or touched place', () => {
+  // Visible probe 2026-12-24: 'Hot tea steamed on the
+  // table' heroed On, 'Strong wind bent the bamboo'
+  // Strong, 'Swift river carried the log' Swift, 'Cold
+  // wind shook the trees' Trees, 'Warm bread cooled on
+  // the rack' Rack, 'Dry leaves covered the path' Path,
+  // 'Dark clouds gathered over the hills' Hills, 'Bright
+  // stars filled the sky' Sky, 'Soft rain tapped the
+  // roof' Roof, 'Heavy rain flooded the road' Road,
+  // 'Thick smoke rose from the oven' Oven, 'Deep water
+  // covered the path' Path, 'Frost covered the fields'
+  // Fields, 'Drought cracked the earth' Earth and
+  // 'Winter froze the pond' Pond — never the element the
+  // scene shows acting.
+  const cases: [string, string][] = [
+    ['Hot tea steamed on the table.', 'Tea'],
+    ['Warm bread cooled on the rack.', 'Bread'],
+    ['Strong wind bent the bamboo.', 'Wind'],
+    ['Cold wind shook the trees.', 'Wind'],
+    ['Swift river carried the log.', 'River'],
+    ['Dry leaves covered the path.', 'Leaves'],
+    ['Dark clouds gathered over the hills.', 'Clouds'],
+    ['Bright stars filled the sky.', 'Stars'],
+    ['Soft rain tapped the roof.', 'Rain'],
+    ['Heavy rain flooded the road.', 'Rain'],
+    ['Thick smoke rose from the oven.', 'Smoke'],
+    ['Deep water covered the path.', 'Water'],
+    ['Frost covered the fields.', 'Frost'],
+    ['Drought cracked the earth.', 'Drought'],
+    ['Winter froze the pond.', 'Winter'],
+    ['Gentle breeze moved the curtain.', 'Breeze'],
+    ['Pale moon lit the courtyard.', 'Moon'],
+    ['Hot sun dried the mud.', 'Sun'],
+  ];
+  for (const [line, hero] of cases) {
+    const brain = understandWholeAudio([line]);
+    assert.equal(brainHero(brain.lines[0], ''), hero, line);
+  }
+  // Controls: a compound thing keeps its line, and a
+  // person subject keeps the established object hero.
+  assert.equal(mainNounOf('The water tank stood behind the school.'), 'Water Tank');
+  assert.equal(mainNounOf('The tea kettle whistled.'), 'Tea Kettle');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Young girl carried the jar.'), 'Jar');
+  assert.equal(mainNounOf('Clean energy reached the village through a small solar panel.'), 'Solar Panel');
+});
+
+test('owner verdict: asserted loss is sad, spreading danger is fear, denied loss rests', () => {
+  // Visible probe 2026-12-24: crops withered, harvest failed,
+  // boat sank, hunger/disease/fire spread, ferry capsized,
+  // store burned down, village lost its only well — all calm,
+  // so BGM, grade and motion pace stayed calm through loss.
+  const sad = [
+    'The crops withered in the dry field.',
+    'The harvest failed that year.',
+    'The boat sank near the shore.',
+    'Hunger spread through the village.',
+    'The ferry capsized in the current.',
+    'The store burned down overnight.',
+    'The village lost its only well.',
+    'The pond dried up in summer.',
+    'The old tree fell across the road.',
+  ];
+  for (const line of sad) assert.equal(brainEmotionOf(line, 'calm'), 'sad', line);
+  const fear = [
+    'Disease spread through the town.',
+    'Fire spread through the dry grass.',
+    'The roof caved in during the storm.',
+  ];
+  for (const line of fear) assert.equal(brainEmotionOf(line, 'calm'), 'fear', line);
+  // Controls: denied or conditional loss is not asserted loss,
+  // the sun sinking / night falling / a candle burning down /
+  // news spreading are not loss, and recovery stays calm.
+  assert.equal(brainEmotionOf('No crops withered that year.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The boat did not sink in the storm.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('If the boat sinks, the grain is lost.', 'calm'), 'fear');
+  assert.equal(brainEmotionOf('The sun sank below the hills.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('Night fell over the village.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The candle burned down to a stub.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('News of the fair spread through the village.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The crops recovered after the rain.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The harvest filled the storehouse.', 'calm'), 'calm');
+  assert.equal(brainEmotionOf('The boat reached the shore safely.', 'calm'), 'calm');
+});
+
+test('owner verdict: bare descriptive subject heroes the thing, not place or verb', () => {
+  // Visible probe 2026-12-24: with a determiner the thing
+  // already headlined ('The red kite flew…' Kite), but bare
+  // it never read as the subject — 'Red kite flew over the
+  // field' heroed Field, 'Empty bowl sat on the mat' Mat,
+  // 'Paper boat floated on the pond' Pond, 'Quiet village
+  // slept under the moon' Moon, 'Wooden cart rolled down
+  // the lane' Lane, 'Small lamp glowed in the window'
+  // Window, 'Hungry children waited by the well' Well,
+  // 'Local farmers sold rice' Sold, 'Silent bells hung in
+  // the tower' Hung, 'Big waves hit the shore' Hit — the
+  // place touched, or the verb itself, never the thing or
+  // people the scene shows. 'The growth of the seedlings
+  // slowed' likewise heroed Growth, the abstract measure.
+  const cases: [string, string][] = [
+    ['Red kite flew over the field.', 'Kite'],
+    ['Empty bowl sat on the mat.', 'Bowl'],
+    ['Paper boat floated on the pond.', 'Paper Boat'],
+    ['Quiet village slept under the moon.', 'Village'],
+    ['Wooden cart rolled down the lane.', 'Wooden Cart'],
+    ['Small lamp glowed in the window.', 'Lamp'],
+    ['Broken bridge hung over the river.', 'Bridge'],
+    ['Tall tree shaded the courtyard.', 'Tree'],
+    ['Narrow path led to the well.', 'Path'],
+    ['Old boat rested on the bank.', 'Boat'],
+    ['New school opened near the market.', 'School'],
+    ['Big drum sounded across the field.', 'Drum'],
+    ['Little bird sang in the tree.', 'Bird'],
+    ['Blue umbrella stood by the door.', 'Umbrella'],
+    ['Round stone blocked the path.', 'Stone'],
+    ['Long train crossed the bridge.', 'Train'],
+    ['Hungry children waited by the well.', 'Children'],
+    ['Tired farmers rested under the tree.', 'Farmers'],
+    ['Local farmers sold rice at the market.', 'Farmers'],
+    ['Modern factory replaced the old mill.', 'Factory'],
+    ['Old songs filled the hall.', 'Songs'],
+    ['Young trees lined the road.', 'Trees'],
+    ['Wild flowers covered the field.', 'Flowers'],
+    ['Silent bells hung in the tower.', 'Bells'],
+    ['Big waves hit the shore.', 'Waves'],
+    ['Narrow lanes wound through the village.', 'Lanes'],
+    ['Broken nets dried on the fence.', 'Nets'],
+    ['Wooden boats rested on the bank.', 'Wooden Boat'],
+    ['New jobs came to the village.', 'Jobs'],
+    ['The growth of the seedlings slowed.', 'Seedlings'],
+    ['The growth of the town surprised everyone.', 'Town'],
+  ];
+  for (const [line, hero] of cases) {
+    const brain = understandWholeAudio([line]);
+    assert.equal(brainHero(brain.lines[0], ''), hero, line);
+  }
+  // Controls: a singular person keeps the established
+  // worked-object hero, a time or weather head stays
+  // setting, a compound thing keeps its line, and Growth
+  // acting on its own stays the theme.
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Young girl carried the jar.'), 'Jar');
+  assert.equal(mainNounOf('Dark night covered the village.'), 'Village');
+  assert.equal(mainNounOf('Bad weather stopped the ferry.'), 'Ferry');
+  assert.equal(mainNounOf('The water tank stood behind the school.'), 'Water Tank');
+  assert.equal(mainNounOf('Clean energy reached the village through a small solar panel.'), 'Solar Panel');
+  assert.equal(mainNounOf('She walked around the market.'), 'Market');
+  assert.equal(brainHero(understandWholeAudio(['Growth lifted the valley.']).lines[0], ''), 'Growth');
+});
+
+test('owner verdict: people-compound subject heroes the people, not modifier, object or place', () => {
+  // Visible probe 2026-12-24: compound things headline whole
+  // ('the water tank' Water Tank, 'fishing boats' Fishing
+  // Boat), but a domain modifier on a people head was never
+  // read as the subject — 'School children planted mango
+  // trees' heroed Mango Tree, 'Ferry passengers waited on
+  // the bank' Bank, 'Village women carried water' Village,
+  // 'Market traders opened their stalls' Stalls, 'Rice
+  // farmers harvested the field' Field, 'Street vendors
+  // sold tea' Sold, 'Factory workers left at dusk' Dusk,
+  // 'Ferry captain steered the boat' Ferry, 'School teacher
+  // opened the door' School — the modifier, the worked
+  // object, the place or the verb, never the people the
+  // scene follows.
+  const cases: [string, string][] = [
+    ['School children planted mango trees.', 'School Children'],
+    ['The school children planted mango trees.', 'School Children'],
+    ['Ferry passengers waited on the bank.', 'Ferry Passengers'],
+    ['Village women carried water at dawn.', 'Village Women'],
+    ['Market traders opened their stalls early.', 'Market Traders'],
+    ['Boat builders repaired the hull.', 'Boat Builders'],
+    ['Rice farmers harvested the field.', 'Rice Farmers'],
+    ['Tea workers picked leaves at dawn.', 'Tea Workers'],
+    ['Bus drivers waited at the depot.', 'Bus Drivers'],
+    ['Fishing families mended their nets.', 'Fishing Families'],
+    ['Working mothers carried children to the clinic.', 'Working Mothers'],
+    ['Street vendors sold tea near the station.', 'Street Vendors'],
+    ['Night guards watched the warehouse.', 'Night Guards'],
+    ['Health workers visited every home.', 'Health Workers'],
+    ['Factory workers left at dusk.', 'Factory Workers'],
+    ['Ferry captain steered the boat to shore.', 'Ferry Captain'],
+    ['School teacher opened the classroom door.', 'School Teacher'],
+    ['Village doctor visited the sick child.', 'Village Doctor'],
+    ['Market trader opened his stall early.', 'Market Trader'],
+    ['Rice farmer harvested the field.', 'Rice Farmer'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a compound thing keeps its whole name, an
+  // abstract modifier keeps its head noun, a plain adjective
+  // keeps the descriptive frame, people merely walked past
+  // do not steal the line, and a singular person keeps the
+  // established worked-object hero.
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('The water tank stood behind the school.'), 'Water Tank');
+  assert.equal(mainNounOf('School bells rang across the field.'), 'School Bell');
+  assert.equal(mainNounOf('Freedom fighters returned to the village.'), 'Fighters');
+  assert.equal(mainNounOf('Local farmers sold rice at the market.'), 'Farmers');
+  assert.equal(mainNounOf('Old women gathered at the well.'), 'Women');
+  assert.equal(mainNounOf('The children walked past the ferry passengers.'), 'Children');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Clean energy reached the village through a small solar panel.'), 'Solar Panel');
+});
+
+test('owner verdict: quantified, possessive-only and nature-compound subjects hero the thing', () => {
+  // Visible probe 2026-12-24: the remaining subject frames
+  // still lost the thing acting — 'Both bridges crossed the
+  // same river' heroed River, 'Many/Some/Most boats crossed
+  // the river' River, 'Half the boats crossed' River (the
+  // quantifier strip left the object outscoring the subject),
+  // 'Any boat could cross at dawn' Boat Could and 'Each boat
+  // carried ten passengers' Passengers ('boat' read as a
+  // compound modifier, the modal/verb as its head), 'The
+  // village's only well ran dry' Only, 'The school's only
+  // teacher left' Only, 'Her mother's only sewing machine
+  // still worked' Mother's, 'Coconut palms leaned over the
+  // road' Road, 'Mango leaves shaded the courtyard'
+  // Courtyard, 'Palm trees lined the shore' Shore, 'River
+  // water filled the clay pots' River, 'Sea water flooded
+  // the fields' Sea, 'River fish filled the nets' River,
+  // 'Well water cooled the travellers' Well.
+  const cases: [string, string][] = [
+    ['Both bridges crossed the same river.', 'Bridges'],
+    ['Both boats crossed the river.', 'Boats'],
+    ['Many boats crossed the river.', 'Boats'],
+    ['Some boats crossed the river.', 'Boats'],
+    ['Most boats crossed the river.', 'Boats'],
+    ['Half the boats crossed the river.', 'Boats'],
+    ['All the children crossed the river.', 'Children'],
+    ['Both children carried water.', 'Children'],
+    ['Any boat could cross at dawn.', 'Boat'],
+    ['Each boat carried ten passengers.', 'Boat'],
+    ['Every boat carried passengers.', 'Boat'],
+    ['The village\'s only well ran dry.', 'Well'],
+    ['The school\'s only teacher left the village.', 'Teacher'],
+    ['The farmers\' only well ran dry.', 'Well'],
+    ['Her mother\'s only sewing machine still worked.', 'Sewing Machine'],
+    ['Coconut palms leaned over the road.', 'Coconut Palm'],
+    ['Mango leaves shaded the courtyard.', 'Mango Leaf'],
+    ['Banana leaves covered the rice.', 'Banana Leaf'],
+    ['Palm trees lined the shore.', 'Palm Tree'],
+    ['River water filled the clay pots.', 'River Water'],
+    ['Sea water flooded the fields.', 'Sea Water'],
+    ['River fish filled the nets.', 'River Fish'],
+    ['Well water cooled the travellers.', 'Well Water'],
+    ['Garden flowers bloomed after the rain.', 'Garden Flower'],
+    ['River bank eroded after the flood.', 'River Bank'],
+    ['Sea waves hit the shore.', 'Sea Wave'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a compound quantified subject keeps its whole
+  // name, a singular or abstract quantified thing keeps the
+  // strip, a real singular compound keeps its whole name, an
+  // attribute possessive pictures its owner, and the
+  // established compound heroes are untouched.
+  assert.equal(mainNounOf('Both boat captains waited at the ghat.'), 'Boat Captains');
+  assert.equal(mainNounOf('All hope faded by winter.'), 'Hope');
+  assert.equal(mainNounOf('Some water remained in the jar.'), 'Water');
+  assert.equal(mainNounOf('Each solar panel powered a home.'), 'Solar Panel');
+  assert.equal(mainNounOf('Each fishing boat carried ten passengers.'), 'Fishing Boat');
+  assert.equal(mainNounOf('Each village road flooded in the monsoon.'), 'Village Road');
+  assert.equal(mainNounOf('Any child could cross the bridge.'), 'Child');
+  assert.equal(mainNounOf('The teacher\'s voice echoed in the hall.'), 'Teacher');
+  assert.equal(mainNounOf('Rain water filled the tank.'), 'Rain Water');
+  assert.equal(mainNounOf('Coconut oil froze in the jar.'), 'Coconut Oil');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+});
+
+test('owner verdict: hyphenated descriptive subject heroes the head, not half the modifier', () => {
+  // Visible probe 2026-12-25: the descriptive frame reads
+  // 'Red kite flew…' and 'Hungry children waited…', but a
+  // hyphenated modifier was never read as describing its
+  // head — 'Rain-soaked fields flooded the lanes' heroed
+  // Rain, 'Sun-dried fish filled the baskets' Sun,
+  // 'Hand-woven cloth covered the stall' Hand, 'Clay-walled
+  // houses stood beside the pond' Clay, 'Tin-roofed houses
+  // lined the lane' Tin, 'River-fed canals watered the
+  // fields' River, 'Drought-hit farmers waited for rain'
+  // Drought, 'Flood-hit villages rebuilt their homes' Flood,
+  // 'Age-old trees shaded the temple' Age, 'Well-known
+  // songs filled the hall' Well, 'Hard-working farmers
+  // harvested the field' Field, 'Two-storey houses lined
+  // the street' Street, 'Old-fashioned lamps burned in the
+  // window' Window, 'Well-water cooled the travellers'
+  // Well, 'She carried a hand-woven basket to the well'
+  // Hand — half the modifier, the place, or the object,
+  // never the thing or people the scene shows.
+  const cases: [string, string][] = [
+    ['Rain-soaked fields flooded the lanes.', 'Fields'],
+    ['The rain-soaked fields flooded the lanes.', 'Fields'],
+    ['Sun-dried fish filled the baskets.', 'Fish'],
+    ['The sun-dried fish filled the baskets.', 'Fish'],
+    ['Hand-woven cloth covered the stall.', 'Cloth'],
+    ['Clay-walled houses stood beside the pond.', 'Houses'],
+    ['Tin-roofed houses lined the lane.', 'Houses'],
+    ['Mud-walled huts stood by the river.', 'Huts'],
+    ['River-fed canals watered the fields.', 'Canals'],
+    ['Drought-hit farmers waited for rain.', 'Farmers'],
+    ['Flood-hit villages rebuilt their homes.', 'Villages'],
+    ['Home-grown vegetables filled the basket.', 'Vegetables'],
+    ['Fresh-caught fish filled the nets.', 'Fish'],
+    ['Wind-blown leaves covered the courtyard.', 'Leaves'],
+    ['Storm-broken branches blocked the road.', 'Branches'],
+    ['Age-old trees shaded the temple.', 'Trees'],
+    ['Well-known songs filled the hall.', 'Songs'],
+    ['Long-awaited rain filled the pond.', 'Rain'],
+    ['Hard-working farmers harvested the field.', 'Farmers'],
+    ['Deep-water fish filled the nets.', 'Fish'],
+    ['Two-storey houses lined the street.', 'Houses'],
+    ['Three-wheeled carts carried vegetables.', 'Carts'],
+    ['Old-fashioned lamps burned in the window.', 'Lamps'],
+    ['Rain-fed ponds watered the fields.', 'Ponds'],
+    ['Fresh-water ponds held carp.', 'Ponds'],
+    ['Drinking-water tanks stood beside the school.', 'Tanks'],
+    ['School-going children crossed the bridge.', 'Children'],
+    ['Rice-growing villages flooded in the monsoon.', 'Villages'],
+    ['Well-known story spread through the village.', 'Story'],
+    ['Her hand-woven sari shone in the sun.', 'Sari'],
+    ['Their flood-hit homes stood empty.', 'Homes'],
+    ['Well-water cooled the travellers.', 'Well Water'],
+    ['The well-water cooled the travellers.', 'Well Water'],
+    ['She carried a hand-woven basket to the well.', 'Basket'],
+    ['Follow-up visits helped the patients.', 'Visits'],
+    ['Check-up camps served the village.', 'Camps'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a time or weather head stays setting and
+  // heroes what the clause reaches, a bare singular person
+  // keeps the established worked-object hero while a
+  // determined one headlines, a named subject keeps its
+  // line over a hyphenated object, and a hyphenated noun
+  // with no head after it keeps its established reading.
+  assert.equal(mainNounOf('Rain-soaked night covered the village.'), 'Village');
+  assert.equal(mainNounOf('Storm-hit weather stopped the ferry.'), 'Ferry');
+  assert.equal(mainNounOf('Hard-working farmer harvested the field.'), 'Field');
+  assert.equal(mainNounOf('The hard-working farmer harvested the field.'), 'Farmer');
+  assert.equal(mainNounOf('Well-known singer sang at the fair.'), 'Singer');
+  assert.equal(mainNounOf('The farmers sold sun-dried fish at the market.'), 'Farmers');
+  assert.equal(mainNounOf('The village rebuilt flood-hit homes.'), 'Village');
+  assert.equal(mainNounOf('Passers-by stopped at the gate.'), 'Passers-by');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Dark night covered the village.'), 'Village');
+});
+
+test('owner verdict: fronted phrase, appositive and inversion hero the main subject', () => {
+  // Visible probe 2026-12-25: a fronted participial
+  // phrase, a participial appositive, a clock adverb or
+  // a directional inversion stole the hero from the main
+  // clause — 'Made of bamboo, the fence…' heroed Made,
+  // 'Woven from jute, the sacks…' Woven, 'Standing by
+  // the river, the children…' River, 'Waiting at the
+  // gate, the farmers…' Gate, 'Sitting under the tree,
+  // the elders…' Tree, 'Overnight, the river rose…'
+  // Overnight, 'The old bridge, built a century ago,
+  // still carried carts' Ago, 'The ferry, repaired
+  // during the winter, crossed the river' River, 'The
+  // mango tree, planted by her grandfather, shaded the
+  // courtyard' Mango, 'Into the harbour sailed the
+  // fishing boats' Harbour, 'Across the river sailed
+  // the ferry' River, 'Beside the pond stood a small
+  // temple' Pond, 'Behind the school grew a mango tree'
+  // Mango, 'Into the harbour, the boats sailed' Harbour
+  // — the describing phrase, its place or its time word,
+  // never the subject the scene shows.
+  const cases: [string, string][] = [
+    ['Made of bamboo, the fence surrounded the garden.', 'Fence'],
+    ['Woven from jute, the sacks held rice.', 'Sacks'],
+    ['Carved from teak, the door opened onto the courtyard.', 'Door'],
+    ['Built from mud, the houses stood beside the pond.', 'Houses'],
+    ['Painted blue, the boats waited at the jetty.', 'Boats'],
+    ['Covered in dust, the carts rolled through the village.', 'Carts'],
+    ['Filled with grain, the baskets lined the veranda.', 'Baskets'],
+    ['Loaded with bricks, the truck climbed the hill.', 'Truck'],
+    ['Standing by the river, the children watched the ferry.', 'Children'],
+    ['Waiting at the gate, the farmers carried their baskets.', 'Farmers'],
+    ['Walking home, the women sang an old song.', 'Women'],
+    ['Sitting under the tree, the elders shared tea.', 'Elders'],
+    ['Overnight, the river rose past the bank.', 'River'],
+    ['Yesterday, the ferry crossed the river.', 'Ferry'],
+    ['The old bridge, built a century ago, still carried carts.', 'Bridge'],
+    ['The village school, opened after the flood, welcomed children.', 'Village School'],
+    ['The ferry, repaired during the winter, crossed the river.', 'Ferry'],
+    ['The mango tree, planted by her grandfather, shaded the courtyard.', 'Mango Tree'],
+    ['Into the harbour sailed the fishing boats.', 'Fishing Boat'],
+    ['Across the river sailed the ferry.', 'Ferry'],
+    ['Down the lane rolled the wooden cart.', 'Cart'],
+    ['Through the gate walked the children.', 'Children'],
+    ['Beside the pond stood a small temple.', 'Temple'],
+    ['Behind the school grew a mango tree.', 'Mango Tree'],
+    ['Into the harbour, the boats sailed at dawn.', 'Boats'],
+    ['From the village, the carts rolled to market.', 'Carts'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a gerund subject and a compound subject
+  // with no comma keep their established reading, a
+  // pronoun main clause heroes its worked object or
+  // place as before, and a named subject keeps its line.
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('Reading opened a new world.'), 'Reading');
+  assert.equal(mainNounOf('Made of bamboo, she built a fence around the garden.'), 'Fence');
+  assert.equal(mainNounOf('Walking home, she sang an old song.'), 'Song');
+  assert.equal(mainNounOf('Overnight, she slept beside the river.'), 'River');
+  assert.equal(mainNounOf('The bridge, built a century ago, was beautiful.'), 'Bridge');
+  assert.equal(mainNounOf('The farmers sold sun-dried fish at the market.'), 'Farmers');
+  assert.equal(mainNounOf('Down the road, the children walked home.'), 'Children');
+});
+
+test('owner verdict: compound-head subject heroes whole with any verb, stacked noun does not', () => {
+  // Visible probe 2026-12-25: the compound frames required
+  // the subject's verb to be on a closed list, so the same
+  // compound headlined whole with one verb and lost its
+  // head with another — 'the water tank stood' Water Tank
+  // but 'the water tank supplied the village' Water, 'the
+  // village library opened/welcomed…' Village, 'the grain
+  // store held/opened…' Grain, 'the ferry landing filled…'
+  // Ferry, 'the school kitchen served…' School, 'the clinic
+  // ward held twelve beds' Beds, 'the market shed
+  // sheltered…' Market, 'the bus stop sheltered…' Bus, 'the
+  // tea stall served…' Tea, 'the rice mill ground…' Rice,
+  // 'the boat yard repaired fishing boats' Fishing Boat,
+  // 'the seed bank preserved…' Seed, 'the milk depot
+  // collected…' Milk, 'the health centre treated…' Health,
+  // 'the community hall hosted…' Community — half the
+  // subject's name, its object, or a worked compound later
+  // in the line, never the institution/thing the scene
+  // shows. The subject verb is now read by shape, as the
+  // people-compound frame reads theirs, and institution
+  // heads/modifiers join the generic compound frame. The
+  // appositive village school above now also headlines
+  // whole (Village School), as village library/market do.
+  const cases: [string, string][] = [
+    ['The village library opened its doors to children.', 'Village Library'],
+    ['The village library welcomed children every evening.', 'Village Library'],
+    ['The village library welcomes children every evening.', 'Village Library'],
+    ['The water tank supplied the whole village.', 'Water Tank'],
+    ['The water tank supplies the whole village.', 'Water Tank'],
+    ['The water tank stood beside the school.', 'Water Tank'],
+    ['The water tank beside the school supplied the village.', 'Water Tank'],
+    ['The grain store held the harvest through winter.', 'Grain Store'],
+    ['The grain store opened at dawn.', 'Grain Store'],
+    ['The ferry landing filled with waiting families.', 'Ferry Landing'],
+    ['The school kitchen served rice at noon.', 'School Kitchen'],
+    ['The clinic ward held twelve beds.', 'Clinic Ward'],
+    ['The market shed sheltered traders from rain.', 'Market Shed'],
+    ['The bus stop sheltered travellers from the sun.', 'Bus Stop'],
+    ['The tea stall served workers at dawn.', 'Tea Stall'],
+    ['The rice mill ground grain for the village.', 'Rice Mill'],
+    ['The boat yard repaired fishing boats.', 'Boat Yard'],
+    ['The seed bank preserved old varieties.', 'Seed Bank'],
+    ['The milk depot collected cans every morning.', 'Milk Depot'],
+    ['The health centre treated fever patients.', 'Health Centre'],
+    ['The community hall hosted weddings and meetings.', 'Community Hall'],
+    ['Water tanks supplied the whole village.', 'Water Tank'],
+    ['Water tanks supply the whole village.', 'Water Tank'],
+    ['Village libraries welcomed children every evening.', 'Village Library'],
+    ['Village libraries welcome children every evening.', 'Village Library'],
+    ['The health centres treated fever patients.', 'Health Centre'],
+    ['Her grain store held the harvest.', 'Grain Store'],
+    ['The old village library opened its doors.', 'Village Library'],
+    ['The village library and the school shared a courtyard.', 'Village Library'],
+    ['The village library, opened after the flood, welcomed children.', 'Village Library'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a noun stacked after the compound is the
+  // subject head, not the compound's verb, so the compound
+  // does not headline those lines (their own whole reading
+  // is a later gap); established readings keep theirs.
+  for (const [line, compound] of [
+    ['The rice mill workers gathered at dawn.', 'Rice Mill'],
+    ['The village library books filled two shelves.', 'Village Library'],
+    ['The tea stall owner opened at dawn.', 'Tea Stall'],
+    ['The grain store keeper weighed the harvest.', 'Grain Store'],
+    ['The clinic ward nurses checked every patient.', 'Clinic Ward'],
+    ['The market shed roofs leaked in the rain.', 'Market Shed'],
+    ['The seed bank vault stayed locked.', 'Seed Bank'],
+    ['The school kitchen garden grew tomatoes.', 'School Kitchen'],
+  ] as [string, string][])
+    assert.notEqual(mainNounOf(line), compound, line);
+  assert.equal(mainNounOf('The bus stop shelter filled with travellers.'), 'Bus Stop Shelter');
+  assert.equal(mainNounOf('Only the village library stayed open.'), 'Library');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('School children planted mango trees.'), 'School Children');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('The village welcomed the returning farmers.'), 'Village');
+  assert.equal(mainNounOf('Water filled the tank beside the school.'), 'Water');
+  assert.equal(mainNounOf('Clean water reached every home.'), 'Water');
+  assert.equal(mainNounOf('The children walked past the ferry passengers.'), 'Children');
+  assert.equal(mainNounOf('The mango tree shaded the courtyard.'), 'Mango Tree');
+  assert.equal(mainNounOf('The library opened its doors to children.'), 'Library');
+});
+
+test('owner verdict: stacked head, walked-past place and hyphenated noun hero whole', () => {
+  // Visible probe 2026-12-25: a noun stacked after a compound
+  // was rightly refused as the compound's verb, but nothing
+  // then read it as the subject head — 'The rice mill workers
+  // gathered…' heroed Rice, 'The village library books filled
+  // two shelves' Shelves, 'The tea stall owner opened…' Tea,
+  // 'The grain store keeper weighed…' Grain, 'The clinic ward
+  // nurses checked…' Clinic, 'The market shed roofs leaked…'
+  // Market, 'The seed bank vault stayed locked' Seed, 'The
+  // school kitchen garden grew tomatoes' Tomatoes, 'The ferry
+  // landing steps slipped…' Ferry, 'The water tank lid
+  // rusted…' Water. A pronoun walking past a place read half
+  // its compound — 'She walked past the tea stall to school'
+  // Tea, 'He walked past the village library' Village, 'She
+  // passed the grain store…' Store, 'She walked past the
+  // market to the river' Market. A hyphenated noun subject
+  // was split at the hyphen — 'Mother-in-law visited…'
+  // Mother, 'Well-being matters…' Well, 'A check-up caught…'
+  // Check, 'The runner-up smiled…' Crowd, 'Self-respect
+  // guided…' Self. The stacked head, the destination or whole
+  // place passed, and the whole hyphenated noun headline.
+  const cases: [string, string][] = [
+    ['The rice mill workers gathered at dawn.', 'Workers'],
+    ['The rice mill workers gather at dawn.', 'Workers'],
+    ['Rice mill workers gathered at dawn.', 'Workers'],
+    ['The village library books filled two shelves.', 'Books'],
+    ['The tea stall owner opened at dawn.', 'Owner'],
+    ['The tea stall owner opens at dawn.', 'Owner'],
+    ['Tea stall owners opened at dawn.', 'Owners'],
+    ['The grain store keeper weighed the harvest.', 'Keeper'],
+    ['The clinic ward nurses checked every patient.', 'Nurses'],
+    ['The market shed roofs leaked in the rain.', 'Roofs'],
+    ['The seed bank vault stayed locked.', 'Vault'],
+    ['The school kitchen garden grew tomatoes.', 'Garden'],
+    ['The ferry landing steps slipped under water.', 'Steps'],
+    ['The water tank lid rusted in the rain.', 'Lid'],
+    ['She walked past the tea stall to school.', 'School'],
+    ['He walked past the village library.', 'Village Library'],
+    ['She passed the grain store on her way home.', 'Grain Store'],
+    ['She walked past the market to the river.', 'River'],
+    ['She ran past the school to the river.', 'River'],
+    ['They cycled past the grain store.', 'Grain Store'],
+    ['Mother-in-law visited the family on Sunday.', 'Mother-in-law'],
+    ['Her sister-in-law arrived at noon.', 'Sister-in-law'],
+    ['Well-being matters more than wealth.', 'Well-being'],
+    ['A check-up caught the illness early.', 'Check-up'],
+    ['The runner-up smiled at the crowd.', 'Runner-up'],
+    ['Self-respect guided her choices.', 'Self-respect'],
+    ['The follow-up helped the patients.', 'Follow-up'],
+    ['Passers-by stopped at the gate.', 'Passers-by'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: the compound with its own verb headlines whole,
+  // a named subject walking past keeps its line, a hyphenated
+  // modifier with its head keeps the descriptive reading, and
+  // established readings keep theirs.
+  assert.equal(mainNounOf('The grain store held the harvest through winter.'), 'Grain Store');
+  assert.equal(mainNounOf('The boat yard repaired fishing boats.'), 'Boat Yard');
+  assert.equal(mainNounOf('The bus stop shelter filled with travellers.'), 'Bus Stop Shelter');
+  assert.equal(mainNounOf('Water tanks supplied the whole village.'), 'Water Tank');
+  assert.equal(mainNounOf('The children walked past the ferry passengers.'), 'Children');
+  assert.equal(mainNounOf('Children walked past the tea stall to school.'), 'Children');
+  assert.equal(mainNounOf('She walked around the market.'), 'Market');
+  assert.equal(mainNounOf('Hard-working farmers harvested the field.'), 'Farmers');
+  assert.equal(mainNounOf('The hard-working farmer harvested the field.'), 'Farmer');
+  assert.equal(mainNounOf('Rain-soaked night covered the village.'), 'Village');
+  assert.equal(mainNounOf('Well-known songs filled the hall.'), 'Songs');
+  assert.equal(mainNounOf('The follow-up visits helped the patients.'), 'Visits');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('School children planted mango trees.'), 'School Children');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Clean water reached every home.'), 'Water');
+});
+
+test('owner verdict: existential subject heroes the presented thing whole', () => {
+  // Visible probe 2026-12-25: the presented noun phrase has
+  // no verb of its own, so half its compound headlined —
+  // 'There were fishing boats along the shore' Fishing,
+  // 'There were village women at the well' Village, 'There
+  // were school children in the courtyard' School, 'There
+  // was a fishing boat beside the jetty' Fishing, 'There
+  // were mango trees behind the school' Mango, 'There was
+  // a grain store near the market' Grain, 'There was once
+  // a village beside the river' Once. The presented phrase
+  // headlines whole; an absent thing still does not —
+  // 'there was no water in the well' heroed In and 'there
+  // were no boats on the river' On, so the present place
+  // headlines as 'no bridge across the river' heroes River.
+  const cases: [string, string][] = [
+    ['There were fishing boats along the shore.', 'Fishing Boat'],
+    ['There were village women at the well.', 'Village Women'],
+    ['There were school children in the courtyard.', 'School Children'],
+    ['There was a fishing boat beside the jetty.', 'Fishing Boat'],
+    ["There's a fishing boat beside the jetty.", 'Fishing Boat'],
+    ['There were mango trees behind the school.', 'Mango Tree'],
+    ['There are mango trees behind the school.', 'Mango Tree'],
+    ['There was a grain store near the market.', 'Grain Store'],
+    ['There was once a village beside the river.', 'Village'],
+    ['There was a small lamp beside the door.', 'Lamp'],
+    ['There were two boats beside the jetty.', 'Boats'],
+    ['There were three ferries at the landing.', 'Ferries'],
+    ['There is a school behind the market.', 'School'],
+    ['There was silence in the courtyard.', 'Silence'],
+    ['There was a knock at the door.', 'Knock'],
+    ['There was no water in the well.', 'Well'],
+    ['There were no boats on the river.', 'River'],
+    ['There was no bridge across the river.', 'River'],
+    ['There was no bridge over the water.', 'Water'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: inverted presentation, an adjective-led
+  // presented thing, and established readings keep theirs.
+  assert.equal(mainNounOf('There came a boat across the river.'), 'Boat');
+  assert.equal(mainNounOf('There stood a tall tree beside the well.'), 'Tree');
+  assert.equal(mainNounOf('There was a beautiful garden behind the house.'), 'Garden');
+  assert.equal(mainNounOf('There was a strange sound below the stairs.'), 'Sound');
+  assert.equal(mainNounOf('There was one boat beside the jetty.'), 'Boat');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('School children planted mango trees.'), 'School Children');
+  assert.equal(mainNounOf('The grain store held the harvest through winter.'), 'Grain Store');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Clean water reached every home.'), 'Water');
+  assert.equal(mainNounOf('The children walked past the ferry passengers.'), 'Children');
+});
+
+test('owner verdict: activity subject heroes its worked object, indefinite pronoun its place', () => {
+  // Visible probe 2026-12-25: a gerund/infinitive clause as
+  // subject was never read as one — 'Carrying water from
+  // the river took an hour' heroed River, 'Fishing at dawn
+  // fed the family' null, 'Planting rice in the wet field
+  // took all morning' Field, 'To cross the river took
+  // courage' River, 'Teaching children changed the village'
+  // Village, 'Selling fish at the market paid the rent'
+  // Market, 'Walking to school took an hour' Hour — the
+  // place touched, the time spent or the later clause's
+  // object, never the thing the activity works on. And an
+  // indefinite pronoun presented names nothing to draw:
+  // 'There was something in the water' Something, 'There
+  // was nothing in the basket' Nothing.
+  const cases: [string, string][] = [
+    ['Carrying water from the river took an hour.', 'Water'],
+    ['Fishing at dawn fed the family.', 'Fishing'],
+    ['Planting rice in the wet field took all morning.', 'Rice'],
+    ['To cross the river took courage.', 'River'],
+    ['Reading the old letters brought tears.', 'Letters'],
+    ['Waiting for the ferry wasted the morning.', 'Ferry'],
+    ['Building the bridge took two years.', 'Bridge'],
+    ['Teaching children changed the village.', 'Children'],
+    ['Selling fish at the market paid the rent.', 'Fish'],
+    ['Walking to school took an hour.', 'School'],
+    ['To read the letter took courage.', 'Letter'],
+    ['To build a school took years.', 'School'],
+    ['Crossing the river was dangerous.', 'River'],
+    ['Swimming in the pond cooled the children.', 'Pond'],
+    ['There was something in the water.', 'Water'],
+    ['There was nothing in the basket.', 'Basket'],
+    ['There was everything in the basket.', 'Basket'],
+    ['There was somebody at the gate.', 'Gate'],
+    ['There was nobody at the gate.', 'Gate'],
+    ['There was someone in the boat.', 'Boat'],
+    ['There was no one in the boat.', 'Boat'],
+    ['Nothing remained in the basket.', 'Basket'],
+    ['Everything changed after the flood.', 'Flood'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a bare activity headlines itself, a compound
+  // modifier keeps its compound, a fronted adjunct keeps
+  // its main clause, and established readings keep theirs.
+  assert.equal(mainNounOf('Reading opened a new world.'), 'Reading');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('Waiting at the gate, the farmers carried their baskets.'), 'Farmers');
+  assert.equal(mainNounOf('To save the harvest, farmers dug a channel.'), 'Farmers');
+  assert.equal(mainNounOf('She carried water from the river.'), 'Water');
+  assert.equal(mainNounOf('Something moved in the water.'), 'Water');
+  assert.equal(mainNounOf('There were fishing boats along the shore.'), 'Fishing Boat');
+  assert.equal(mainNounOf('The children walked past the ferry passengers.'), 'Children');
+});
+
+test('owner verdict: coordinated subject heroes the first subject whole, not object or place', () => {
+  // Visible probe 2026-12-25: two subjects joined by 'and'
+  // were never read as the subject — 'The boat and the
+  // ferry crossed the river' heroed River, 'Fishing boats
+  // and grain stores lined the shore' Shore, 'Village
+  // women and school children gathered at the well'
+  // Village, 'Mango trees and coconut palms shaded the
+  // courtyard' Courtyard, 'The bridge and the road joined
+  // the two villages' Villages, 'The old man and the young
+  // girl crossed the bridge' Bridge, 'Tara and Mina
+  // crossed the bridge' Bridge — the object, the place or
+  // half the first compound, never the subjects the scene
+  // follows. The first subject headlines whole, people
+  // plural kept.
+  const cases: [string, string][] = [
+    ['The boat and the ferry crossed the river.', 'Boat'],
+    ['The ferry and the boat crossed the river.', 'Ferry'],
+    ['Boats and ferries crossed the river.', 'Boats'],
+    ['Boats and ferries cross the river every morning.', 'Boats'],
+    ['The river and the sea met at the harbour.', 'River'],
+    ['The market and the school stood beside the road.', 'Market'],
+    ['Fishing boats and grain stores lined the shore.', 'Fishing Boat'],
+    ['Village women and school children gathered at the well.', 'Village Women'],
+    ['School children and village women planted mango trees.', 'School Children'],
+    ['Mango trees and coconut palms shaded the courtyard.', 'Mango Tree'],
+    ['The bridge and the road joined the two villages.', 'Bridge'],
+    ['The teacher and the nurse opened the clinic.', 'Teacher'],
+    ['Farmers and fishermen shared the market.', 'Farmers'],
+    ['Rice and fish filled the baskets.', 'Rice'],
+    ['Wind and rain battered the coast.', 'Wind'],
+    ['The old man and the young girl crossed the bridge.', 'Man'],
+    ['Tara and Mina crossed the bridge.', 'Tara'],
+    ['The boat and the ferry still crossed the river.', 'Boat'],
+    ['A boat and a ferry waited at the landing.', 'Boat'],
+    ['Her boat and her nets fed the family.', 'Boat'],
+    ['The rice mill workers and the tea stall owners gathered at the market.', 'Workers'],
+    ['The rice store and the grain depot opened at dawn.', 'Rice Store'],
+    ['Solar panels and wind turbines powered the school.', 'Solar Panel'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: object coordination keeps its worked object,
+  // adjective coordination names no first thing, a time
+  // subject keeps the thing it brings, and established
+  // readings keep theirs.
+  assert.equal(mainNounOf('She carried rice and fish to the market.'), 'Market');
+  assert.equal(mainNounOf('The children planted mango trees and coconut palms.'), 'Mango Tree');
+  assert.equal(mainNounOf('He opened the gate and the door.'), 'Gate');
+  assert.equal(mainNounOf('The boat crossed the river and reached the harbour.'), 'Boat');
+  assert.equal(mainNounOf('Farmers planted rice and waited for rain.'), 'Rice');
+  assert.equal(mainNounOf('The village built a school and a clinic.'), 'School');
+  assert.equal(mainNounOf('Clean and safe water reached every home.'), 'Home');
+  assert.equal(mainNounOf('The old and the young gathered at the hall.'), 'Hall');
+  assert.equal(mainNounOf('Morning and evening brought the boats home.'), 'Boats');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('School children planted mango trees.'), 'School Children');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('There were fishing boats along the shore.'), 'Fishing Boat');
+});
+
+test('owner verdict: day-time agent heroes the thing acted on whole, season force heroes itself', () => {
+  // Visible probe 2026-12-25: a day-time subject acting on a
+  // compound thing heroed only its modifier — 'Morning
+  // brought the fishing boats home' Fishing, 'Dusk brought
+  // the village women home' Village, 'Dawn woke the school
+  // children' School, 'Evening lit the village lamps'
+  // Village, 'Night hid the river bank' River, 'Morning
+  // opened the market stalls' Market, 'Winter brought cold
+  // to the village' To — half the thing, or a preposition,
+  // never the whole thing the scene shows. A season or
+  // weather force acting on a compound thing did the same:
+  // 'Winter closed the mountain road' Mountain, 'Drought
+  // emptied the village wells' Village, 'Cold froze the
+  // water pipes' Water, 'Fog hid the train station' Train.
+  const cases: [string, string][] = [
+    ['Morning brought the fishing boats home.', 'Fishing Boat'],
+    ['Evening brought the fishing boats home.', 'Fishing Boat'],
+    ['Dusk brought the village women home.', 'Village Women'],
+    ['Morning brought the school children home.', 'School Children'],
+    ['Morning carried the ferry passengers.', 'Ferry Passengers'],
+    ['Dawn woke the school children.', 'School Children'],
+    ['Morning woke the ferry captain.', 'Ferry Captain'],
+    ['Evening lit the village lamps.', 'Village Lamp'],
+    ['Morning lit the kitchen lamps.', 'Kitchen Lamp'],
+    ['Night hid the river bank.', 'River Bank'],
+    ['Dawn lit the river bank.', 'River Bank'],
+    ['Morning opened the market stalls.', 'Market Stall'],
+    ['Evening closed the tea stalls.', 'Tea Stall'],
+    ['Night silenced the village streets.', 'Village Street'],
+    ['Dusk silenced the school yard.', 'School Yard'],
+    ['Noon emptied the market stalls.', 'Market Stall'],
+    ['Night covered the fishing boats.', 'Fishing Boat'],
+    ['Midnight woke the night watchman.', 'Night Watchman'],
+    ['Winter closed the mountain road.', 'Winter'],
+    ['The winter closed the mountain road.', 'Winter'],
+    ['Winter emptied the tourist hotels.', 'Winter'],
+    ['Drought emptied the village wells.', 'Drought'],
+    ['Cold froze the water pipes.', 'Cold'],
+    ['Fog hid the train station.', 'Fog'],
+    ['Heat wilted the vegetable gardens.', 'Heat'],
+    ['Darkness swallowed the forest path.', 'Darkness'],
+    ['Lightning struck the coconut palm.', 'Lightning'],
+    ['Summer dried the fishing nets.', 'Summer'],
+    ['Monsoon flooded the ferry landing.', 'Monsoon'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a season bringing a thing keeps the brought
+  // thing, an intransitive time subject headlines itself, a
+  // compound subject is not a time agent, and established
+  // element and brought-thing readings keep theirs.
+  assert.equal(mainNounOf('Winter brought snow to the hills.'), 'Snow');
+  assert.equal(mainNounOf('Winter brought cold to the village.'), 'Cold');
+  assert.equal(mainNounOf('Morning brought fog over the river.'), 'Fog');
+  assert.equal(mainNounOf('Night brought silence to the market.'), 'Silence');
+  assert.equal(mainNounOf('Evening brought the farmers home.'), 'Farmers');
+  assert.equal(mainNounOf('Morning and evening brought the boats home.'), 'Boats');
+  assert.equal(mainNounOf('Morning came to the village.'), 'Morning');
+  assert.equal(mainNounOf('Night fell over the river.'), 'Night');
+  assert.equal(mainNounOf('Winter arrived in the hills.'), 'Winter');
+  assert.equal(mainNounOf('Winter froze the pond.'), 'Winter');
+  assert.equal(mainNounOf('Drought cracked the earth.'), 'Drought');
+  assert.equal(mainNounOf('Night guards watched the warehouse.'), 'Night Guards');
+  assert.equal(mainNounOf('Rain filled the water tanks.'), 'Water Tank');
+  assert.equal(mainNounOf('Wind shook the mango trees.'), 'Wind');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+});
+
+test('owner verdict: bare plural subject heroes itself over the place, worked object stays', () => {
+  // Visible probe 2026-12-25: a bare plural subject acting
+  // on or beside a place heroed the place — 'Boats crossed
+  // the river' River, 'Birds crossed the sky' Sky, 'Trains
+  // crossed the bridge' Bridge, 'Boats waited beside the
+  // jetty' Jetty, 'Children played beside the pond' Pond,
+  // 'Trees shaded the courtyard' Courtyard, 'Bridges
+  // joined the villages' Villages, 'Houses lined the
+  // street' Street, 'Rivers flooded the fields' Fields,
+  // 'Flowers covered the field' Field — although 'The
+  // boats waited beside the jetty' heroed Boats and a
+  // quantified plural subject already headlines itself.
+  const cases: [string, string][] = [
+    ['Boats crossed the river.', 'Boats'],
+    ['Boats cross the river.', 'Boats'],
+    ['Birds crossed the sky.', 'Birds'],
+    ['Trains crossed the bridge.', 'Trains'],
+    ['Buses crossed the bridge.', 'Buses'],
+    ['Roads crossed the hills.', 'Roads'],
+    ['Goats climbed the hill.', 'Goats'],
+    ['Trains passed the village.', 'Trains'],
+    ['Boats waited beside the jetty.', 'Boats'],
+    ['Boats rested beside the jetty.', 'Boats'],
+    ['Boats floated beside the jetty.', 'Boats'],
+    ['Birds gathered beside the pond.', 'Birds'],
+    ['Children played beside the pond.', 'Children'],
+    ['Children play beside the pond.', 'Children'],
+    ['Trees shaded the courtyard.', 'Trees'],
+    ['Trees shaded the village.', 'Trees'],
+    ['Bridges joined the villages.', 'Bridges'],
+    ['Roads joined the villages.', 'Roads'],
+    ['Bridges spanned the river.', 'Bridges'],
+    ['Houses lined the street.', 'Houses'],
+    ['Houses lined the river bank.', 'Houses'],
+    ['Rivers flooded the fields.', 'Rivers'],
+    ['Rivers flooded the valley.', 'Rivers'],
+    ['Flowers covered the field.', 'Flowers'],
+    ['Clouds covered the hills.', 'Clouds'],
+    ['Leaves covered the path.', 'Leaves'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: worked-object verbs keep the object reading,
+  // a compound subject keeps its whole name, and
+  // established subject readings keep theirs.
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Farmers planted rice in the wet field.'), 'Rice');
+  assert.equal(mainNounOf('Workers built the bridge.'), 'Bridge');
+  assert.equal(mainNounOf('Teachers opened the clinic.'), 'Clinic');
+  assert.equal(mainNounOf('Women carried baskets to the market.'), 'Baskets');
+  assert.equal(mainNounOf('Nurses treated patients in the clinic.'), 'Patients');
+  assert.equal(mainNounOf('Men repaired the ferry.'), 'Ferry');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('The boats waited beside the jetty.'), 'Boats');
+  assert.equal(mainNounOf('The children crossed the river.'), 'Children');
+  assert.equal(mainNounOf('Village women carried baskets.'), 'Village Women');
+  assert.equal(mainNounOf('Rain filled the water tanks.'), 'Water Tank');
+  assert.equal(mainNounOf('Wind shook the mango trees.'), 'Wind');
+});
+
+test('owner verdict: determined and comparative-quantified subject heroes itself, not determiner or place', () => {
+  // Visible probe 2026-12-25: a demonstrative or
+  // comparative quantifier was never read as determining
+  // its subject — 'These/Those boats crossed the river'
+  // heroed River, 'These children played beside the pond'
+  // These, 'Those children walked to school' Those, 'These
+  // boats waited beside the jetty' Jetty, 'Those trees
+  // shaded the courtyard' Courtyard, 'These bridges joined
+  // the villages' Villages, 'More/Fewer boats crossed the
+  // river' River, 'Fewer children walked to school' Fewer,
+  // 'How many boats crossed the river?' River, 'Plenty of
+  // boats crossed the river' River, 'Lots of children
+  // walked to school' Lots, 'A lot of children walked to
+  // school' Lot, 'Plenty/Lots of rain fell on the fields'
+  // Plenty/Lots, 'More rain fell on the fields' Fields,
+  // 'This/That boat crossed the river' River, 'That
+  // fishing boat filled the harbour' Fishing — the
+  // determiner itself, half a compound or the place
+  // crossed, never the determined subject, although 'Many
+  // boats crossed…' already headlines Boats.
+  const cases: [string, string][] = [
+    ['These boats crossed the river.', 'Boats'],
+    ['Those boats crossed the river.', 'Boats'],
+    ['These children played beside the pond.', 'Children'],
+    ['Those children walked to school.', 'Children'],
+    ['These old boats crossed the river.', 'Boats'],
+    ['Those fishing boats filled the harbour.', 'Fishing Boat'],
+    ['These village women carried baskets.', 'Village Women'],
+    ['These boats waited beside the jetty.', 'Boats'],
+    ['Those trees shaded the courtyard.', 'Trees'],
+    ['These bridges joined the villages.', 'Bridges'],
+    ['Those farmers planted rice.', 'Farmers'],
+    ['These women carried baskets to the market.', 'Women'],
+    ['These ferries carried children to school.', 'Ferries'],
+    ['These nets caught fish.', 'Nets'],
+    ['These schools welcomed children.', 'Schools'],
+    ['These markets filled with farmers.', 'Markets'],
+    ['This boat crossed the river.', 'Boat'],
+    ['That boat crossed the river.', 'Boat'],
+    ['This old boat crossed the river.', 'Boat'],
+    ['That fishing boat filled the harbour.', 'Fishing Boat'],
+    ['More boats crossed the river this year.', 'Boats'],
+    ['More boats than buses crossed the river.', 'Boats'],
+    ['More than forty boats crossed the river.', 'Boats'],
+    ['More children walked to school this year.', 'Children'],
+    ['Fewer boats crossed the river this year.', 'Boats'],
+    ['Fewer children walked to school this year.', 'Children'],
+    ['Fewer farmers planted rice this year.', 'Farmers'],
+    ['More rain fell on the fields this year.', 'Rain'],
+    ['More water filled the tank.', 'Water'],
+    ['Less water filled the tank.', 'Water'],
+    ['How many boats crossed the river?', 'Boats'],
+    ['How many children walked to school?', 'Children'],
+    ['How much rain fell on the fields?', 'Rain'],
+    ['How much water filled the tank?', 'Water'],
+    ['Plenty of boats crossed the river.', 'Boats'],
+    ['Lots of boats crossed the river.', 'Boats'],
+    ['A lot of children walked to school.', 'Children'],
+    ['Plenty of rain fell on the fields.', 'Rain'],
+    ['Lots of rain fell on the fields.', 'Rain'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: 'how many' with people keeps the established
+  // worked-object reading, a counted time is setting, the
+  // singular demonstrative outside the place-verb class
+  // keeps its reading, and established quantified and
+  // bare-subject heroes are untouched.
+  assert.equal(mainNounOf('How many families share one tube well?'), 'Tube Well');
+  assert.equal(mainNounOf('How many farmers planted rice?'), 'Rice');
+  assert.equal(mainNounOf('How many years ago did the ferry stop?'), 'Ferry');
+  assert.equal(mainNounOf('More time passed in the village.'), 'Village');
+  assert.equal(mainNounOf('Fewer days remained before the harvest.'), 'Harvest');
+  assert.equal(mainNounOf('That single pearl would feed her children for a year.'), 'Pearl');
+  assert.equal(mainNounOf('That blue would outlast the wedding, the house, and the dyer herself.'), 'Blue');
+  assert.equal(mainNounOf('This robot has never seen a face, yet it can paint one.'), 'Robot');
+  assert.equal(mainNounOf('This ferry carried children to school.'), 'Ferry');
+  assert.equal(mainNounOf('Farmers planted more rice this year.'), 'Rice');
+  assert.equal(mainNounOf('Many boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('Several boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('Boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('Women carried baskets to the market.'), 'Baskets');
+});
+
+test('owner verdict: copula presentation heroes the presented thing, not demonstrative, object or place', () => {
+  // Visible probe 2026-12-25: 'These are the boats that
+  // crossed the river' heroed River, 'These are the
+  // fishing boats…' These, 'These are the village women
+  // who carried the baskets' These, 'These are the
+  // children who played beside the pond' These, 'These
+  // are the nets that caught the fish' These, 'These are
+  // the women who planted the rice' Rice, 'These are the
+  // mango trees that shaded the courtyard' These, 'This
+  // is the mango tree…' Mango, 'This is the farmer who
+  // planted rice' Rice, 'These are the hands that built
+  // the bridge' Bridge, 'Here are the boats…' River — the
+  // demonstrative itself, half a compound, the worked
+  // object or the place crossed, never the thing or
+  // people presented, although the existential twin
+  // headlines the presented phrase.
+  const cases: [string, string][] = [
+    ['These are the boats that crossed the river.', 'Boats'],
+    ['Those were the boats that crossed the river.', 'Boats'],
+    ['This is the boat that crossed the river.', 'Boat'],
+    ['That was the bridge that joined the villages.', 'Bridge'],
+    ['These are the fishing boats that filled the harbour.', 'Fishing Boat'],
+    ['These are the village women who carried the baskets.', 'Village Women'],
+    ['These are the children who played beside the pond.', 'Children'],
+    ['This is the ferry that carried children to school.', 'Ferry'],
+    ['It was the ferry that carried children to school.', 'Ferry'],
+    ['It is the river that flooded the fields.', 'River'],
+    ['Here are the boats that crossed the river.', 'Boats'],
+    ['Here is the bridge that joined the villages.', 'Bridge'],
+    ['These are the old boats that waited beside the jetty.', 'Boats'],
+    ['These are the boats.', 'Boats'],
+    ['This is a boat.', 'Boat'],
+    ['That is the village where boats crossed the river.', 'Village'],
+    ['These are the nets that caught the fish.', 'Nets'],
+    ['This is the net that caught the fish.', 'Net'],
+    ['These are the women who planted the rice.', 'Women'],
+    ['It was the women who planted the rice.', 'Women'],
+    ['It was rice that the women planted.', 'Rice'],
+    ['This is the rice that the women planted.', 'Rice'],
+    ['These are the schools that welcomed the children.', 'Schools'],
+    ['This is the school that welcomed the children.', 'School'],
+    ['These are the mango trees that shaded the courtyard.', 'Mango Tree'],
+    ['This is the mango tree that shaded the courtyard.', 'Mango Tree'],
+    ['These are the farmers who planted rice.', 'Farmers'],
+    ['This is the farmer who planted rice.', 'Farmer'],
+    ['These are the hands that built the bridge.', 'Hands'],
+    ['This is the hand that built the bridge.', 'Hand'],
+    ['These are the forty boats that crossed the river.', 'Boats'],
+    ['These are the oldest boats on the river.', 'Boats'],
+    ['These are the old fishing boats that filled the harbour.', 'Fishing Boat'],
+    ["This is my mother's sewing machine.", 'Sewing Machine'],
+    ['These are the school children who welcomed the guests.', 'School Children'],
+    ['These are the boats beside the jetty.', 'Boats'],
+    ['This is the bridge over the river.', 'Bridge'],
+    ['Here are the children in the courtyard.', 'Children'],
+    ['It is the children who crossed the bridge.', 'Children'],
+    ['These are the ancient bridges that joined the villages.', 'Bridges'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: an abstract or time head, a how/why/where
+  // cleft and a bare weather cleft fall through to their
+  // own readings; a negated presentation does not hero
+  // the absent thing; established determined, bare,
+  // worked-object and existential heroes are untouched.
+  assert.equal(mainNounOf('Those were the days when boats crossed the river.'), 'River');
+  assert.equal(mainNounOf('This is the story of the boats that crossed the river.'), 'River');
+  assert.equal(mainNounOf('This is where the boats crossed the river.'), 'River');
+  assert.equal(mainNounOf('This is how boats cross the river.'), 'River');
+  assert.equal(mainNounOf('It is raining today.'), 'Rain');
+  assert.equal(mainNounOf('It is time to go.'), null);
+  assert.equal(mainNounOf('This is the end of the road.'), 'Road');
+  assert.notEqual(mainNounOf('These are not the boats that crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('These boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('These ancient boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('There were fishing boats along the shore.'), 'Fishing Boat');
+  assert.equal(mainNounOf('That single pearl would feed her children for a year.'), 'Pearl');
+});
+
+test('owner verdict: bare singular and named subject heroes itself over the place, worked object stays', () => {
+  // Visible probe 2026-12-25: 'Boats crossed the river'
+  // headlines Boats and 'Children played beside the pond'
+  // Children, but the singular twin lost to the place —
+  // 'Tara crossed the river' River, 'Tara waited beside
+  // the jetty' Jetty, 'Tara played beside the pond' Pond,
+  // 'Tara entered the village' Village, 'Tara reached
+  // the market' Market, 'Child played beside the pond'
+  // Pond, 'Girl waited beside the jetty' Jetty, 'Man
+  // climbed the hill' Hill, 'Bridge joined the villages'
+  // Villages, 'Tree shaded the courtyard' Courtyard, and
+  // entered/reached lost for the plural too ('Boats
+  // entered the harbour' Harbour, 'Children reached the
+  // school' School). The name vanished entirely with an
+  // appositive or a fronted time phrase, although 'Tara
+  // and Mina crossed…' already headlines Tara.
+  const cases: [string, string][] = [
+    ['Tara crossed the river.', 'Tara'],
+    ['Tara crosses the river.', 'Tara'],
+    ['Tara crossed a bridge.', 'Tara'],
+    ['Tara passed the school.', 'Tara'],
+    ['Tara traversed the field.', 'Tara'],
+    ['Tara climbed the hill.', 'Tara'],
+    ['Tara entered the village.', 'Tara'],
+    ['Tara reached the market.', 'Tara'],
+    ['Tara joined the women.', 'Tara'],
+    ['Tara waited beside the jetty.', 'Tara'],
+    ['Tara waits beside the jetty.', 'Tara'],
+    ['Tara played beside the pond.', 'Tara'],
+    ['Tara gathered beside the well.', 'Tara'],
+    ['Tara rested under the mango tree.', 'Tara'],
+    ['Child played beside the pond.', 'Child'],
+    ['Child plays beside the pond.', 'Child'],
+    ['Girl waited beside the jetty.', 'Girl'],
+    ['Man climbed the hill.', 'Man'],
+    ['Woman entered the village.', 'Woman'],
+    ['Child reached the school.', 'Child'],
+    ['Bridge joined the villages.', 'Bridge'],
+    ['Tree shaded the courtyard.', 'Tree'],
+    ['Road crossed the river.', 'Road'],
+    ['Boat entered the harbour.', 'Boat'],
+    ['Water entered the house.', 'Water'],
+    ['Flood entered the village.', 'Flood'],
+    ['Boats entered the harbour.', 'Boats'],
+    ['Children reached the school.', 'Children'],
+    ['Women entered the village.', 'Women'],
+    ['Trains reached the station.', 'Trains'],
+    ['Birds entered the forest.', 'Birds'],
+    ['Mango Tree shaded the courtyard.', 'Mango Tree'],
+    ['School Children played beside the pond.', 'School Children'],
+    ['Tara Devi crossed the river.', 'Tara Devi'],
+    ['Old Man crossed the river.', 'Man'],
+    ['Tara, the ferry captain, crossed the river.', 'Tara'],
+    ['The ferry captain, Tara, crossed the river.', 'Tara'],
+    ['Tara, who captained the ferry, crossed the river.', 'Tara'],
+    ['Mina, the school teacher, waited beside the gate.', 'Mina'],
+    ['The school teacher, Mina, waited beside the gate.', 'Mina'],
+    ['Every morning, Tara crossed the river.', 'Tara'],
+    ['Yesterday, Tara crossed the river.', 'Tara'],
+    ['Quietly, Tara crossed the bridge.', 'Tara'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: worked-object verbs keep the established
+  // object reading, a pronoun subject keeps the place
+  // crossed, time and abstract subjects fall through,
+  // and established bare-plural, determined and
+  // qualified-thing heroes are untouched.
+  assert.equal(mainNounOf('Tara planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Tara opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Tara carried the basket.'), 'Basket');
+  assert.equal(mainNounOf('Tara struck the bell.'), 'Bell');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Workers built the bridge.'), 'Bridge');
+  assert.equal(mainNounOf('She crossed the river alone.'), 'River');
+  assert.equal(mainNounOf('To cross the river took courage.'), 'River');
+  assert.equal(mainNounOf('Morning crossed the village.'), 'Village');
+  assert.equal(mainNounOf('Love crossed the river.'), 'River');
+  assert.equal(mainNounOf('Time passed the village.'), 'Village');
+  assert.equal(mainNounOf('News reached the village.'), 'News');
+  assert.equal(mainNounOf('Boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('Children played beside the pond.'), 'Children');
+  assert.equal(mainNounOf('The boat crossed the river at dawn.'), 'Boat');
+  assert.equal(mainNounOf('Clean water reached the village.'), 'Water');
+  assert.equal(
+    mainNounOf('Clean energy reached the village through a small solar panel.'),
+    'Solar Panel');
+});
+
+test('owner verdict: possessive subject heroes the owned thing over the place crossed, attribute and worked object stay', () => {
+  // Visible probe 2026-12-25: 'Boats crossed the river'
+  // headlines Boats, 'The boat crossed the river' Boat and
+  // 'Tara crossed the river' Tara, but the possessive twin
+  // lost to the place — 'Tara's boat crossed the river',
+  // 'The village's boats crossed the river', 'The
+  // village's women crossed the river', 'Her boat crossed
+  // the river', 'Their boats crossed the river' and
+  // 'Tara's old boat crossed the river' all heroed River,
+  // although the same subject entered/reached/waited
+  // beside already headlines itself and a compound
+  // ('Tara's fishing boat crossed…') already keeps whole.
+  const cases: [string, string][] = [
+    ["Tara's boat crossed the river.", 'Boat'],
+    ["Tara's boat crossed a bridge.", 'Boat'],
+    ["The village's boats crossed the river.", 'Boats'],
+    ["The village's women crossed the river.", 'Women'],
+    ["Tara's sister crossed the river.", 'Sister'],
+    ["Tara's goats crossed the river.", 'Goats'],
+    ["The farmer's boat crossed the river.", 'Boat'],
+    ["The ferry's captain crossed the river.", 'Captain'],
+    ['Her boat crossed the river.', 'Boat'],
+    ['His boat crossed the river.', 'Boat'],
+    ['Their boats crossed the river.', 'Boats'],
+    ['My boat crossed the river.', 'Boat'],
+    ['Our boats crossed the river.', 'Boats'],
+    ["Tara's fishing boat crossed the river.", 'Fishing Boat'],
+    ["The village's fishing boats crossed the river.", 'Fishing Boat'],
+    ["Tara's old boat crossed the river.", 'Boat'],
+    ["Tara's two boats crossed the river.", 'Boats'],
+    ["Tara's tree shaded the courtyard.", 'Tree'],
+    ["Tara's bridge joined the villages.", 'Bridge'],
+    ["Tara's houses lined the street.", 'Houses'],
+    ["Tara's bridge spanned the river.", 'Bridge'],
+    ["Tara's nets covered the field.", 'Nets'],
+    ["Tara's boat entered the harbour.", 'Boat'],
+    ["Tara's boat waited beside the jetty.", 'Boat'],
+    ["Tara's mother waited beside the jetty.", 'Mother'],
+    ["The school's children played beside the pond.", 'Children'],
+    ["Every morning, Tara's boat crossed the river.", 'Boat'],
+    ["Tara's boat, repaired in winter, crossed the river.", 'Boat'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: an attribute head is not the thing shown,
+  // worked-object verbs keep the established object
+  // reading, and established bare/determined/pronoun
+  // heroes are untouched.
+  assert.equal(mainNounOf("Tara's voice crossed the river."), 'River');
+  assert.equal(mainNounOf("Tara's hands crossed the river."), 'River');
+  assert.equal(mainNounOf("Tara's story crossed the village."), 'Village');
+  assert.equal(mainNounOf("Tara's voice reached the village."), 'Tara');
+  assert.equal(mainNounOf("The teacher's voice filled the classroom."), 'Teacher');
+  assert.equal(mainNounOf("Tara's mother planted rice."), 'Rice');
+  assert.equal(mainNounOf('Her mother planted rice.'), 'Rice');
+  assert.equal(mainNounOf("Tara's boat opened the gate."), 'Boat');
+  assert.equal(mainNounOf('Tara planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('The boat crossed the river.'), 'Boat');
+  assert.equal(mainNounOf('She crossed the river alone.'), 'River');
+  assert.equal(mainNounOf("The village's only well dried up."), 'Well');
+  assert.equal(mainNounOf("The mother's sewing machine hummed."), 'Sewing Machine');
+});
+
+test('owner verdict: pseudo-cleft heroes its focal complement whole, negated and clause complements fall through', () => {
+  // Visible probe 2026-12-25: the article form already
+  // headlined its complement ('What the village needed
+  // was a bridge' Bridge), but a bare complement lost to
+  // the relative clause — 'What the women planted was
+  // rice' Women, 'What they found in the river was gold'
+  // River, 'What the farmers grew was jute' Farmers,
+  // 'What he gave the children was books' Children, 'What
+  // the village needed most was clean water' Village,
+  // 'What the boat carried was grain' Boat — and a
+  // compound complement heroed only its modifier ('was a
+  // fishing boat' Fishing, 'was a mango tree' Mango, 'was
+  // a clay jar' Clay). Who / where / all / the-thing
+  // clefts lost the same way ('Who led the women was
+  // Tara' Women, 'Where the ferry stopped was the jetty'
+  // Ferry, 'All the women planted was rice' Women, 'All
+  // that mattered was water' Mattered).
+  const cases: [string, string][] = [
+    ['What the women planted was rice.', 'Rice'],
+    ['What she needed was water.', 'Water'],
+    ['What they found in the river was gold.', 'Gold'],
+    ['What the farmers grew was jute.', 'Jute'],
+    ['What he gave the children was books.', 'Books'],
+    ['What the women sold was woven cloth.', 'Cloth'],
+    ['What the village needed most was clean water.', 'Water'],
+    ['What they planted in the field was rice.', 'Rice'],
+    ['What the boat carried was grain.', 'Grain'],
+    ['What the women made was baskets.', 'Baskets'],
+    ['What he built was a fishing boat.', 'Fishing Boat'],
+    ['What the children saw was a mango tree.', 'Mango Tree'],
+    ['What Tara carried was a clay jar.', 'Clay Jar'],
+    ['What she folded was a paper boat.', 'Paper Boat'],
+    ['What he carried was a wooden cart.', 'Wooden Cart'],
+    ['What the women made was old fishing boats.', 'Fishing Boat'],
+    ['What they built were fishing boats.', 'Fishing Boat'],
+    ['What the village needed was more water.', 'Water'],
+    ['What Tara carried was her basket.', 'Basket'],
+    ['What he gave them was two boats.', 'Boats'],
+    ['What was in the basket was rice.', 'Rice'],
+    ['Who led the women was Tara.', 'Tara'],
+    ['Where the ferry stopped was the jetty.', 'Jetty'],
+    ['All the women planted was rice.', 'Rice'],
+    ['All that mattered was water.', 'Water'],
+    ['All she needed was water.', 'Water'],
+    ['The thing the women planted was rice.', 'Rice'],
+    ['The only thing she needed was water.', 'Water'],
+    ['The reason she left was hunger.', 'Hunger'],
+    ['The problem the village faced was drought.', 'Drought'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a negated complement names what is absent, a
+  // clause / infinitive / gerund complement names no focal
+  // thing, a plain quantified subject is no cleft, and
+  // established article-complement and worked-object
+  // readings are untouched.
+  assert.equal(mainNounOf('What the women planted was not rice.'), 'Women');
+  assert.equal(mainNounOf('What the village needed was no bridge.'), 'Village');
+  assert.equal(mainNounOf('What she said was that the river had risen.'), 'River');
+  assert.equal(mainNounOf('What she needed was to cross the river.'), 'River');
+  assert.equal(mainNounOf('What the children were doing was planting rice.'), 'Children');
+  assert.equal(mainNounOf('All the women were planting rice.'), 'Women');
+  assert.equal(mainNounOf('All the boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('All was quiet in the village.'), 'Village');
+  assert.equal(mainNounOf('What the village needed was a bridge.'), 'Bridge');
+  assert.equal(mainNounOf('What she wanted was freedom.'), 'Freedom');
+  assert.equal(mainNounOf('What happened next was a flood.'), 'Flood');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Who was at the gate?'), 'Gate');
+});
+
+test('owner verdict: question-form presentation heroes the presented thing, not worked object or half a compound', () => {
+  // Visible probe 2026-12-25: the declarative copula
+  // presentation headlines the presented phrase ('These
+  // are the women who planted the rice' Women, 'These are
+  // the fishing boats…' Fishing Boat), but its question
+  // twin was never read — 'Were those the women who
+  // planted the rice?' heroed Rice, 'Were those the
+  // fishing boats that filled the harbour?' Boats, 'Are
+  // these the village women who carried the baskets?'
+  // Village, 'Is this the farmer who planted rice?' Rice,
+  // 'Is this the mango tree that shaded the courtyard?'
+  // Mango, 'Are these boats?' These — the worked object,
+  // half a compound or the demonstrative itself, never
+  // the thing or people the question presents.
+  const cases: [string, string][] = [
+    ['Were those the women who planted the rice?', 'Women'],
+    ['Are these the women who planted the rice?', 'Women'],
+    ['Is this the farmer who planted rice?', 'Farmer'],
+    ['Were those the fishing boats that filled the harbour?', 'Fishing Boat'],
+    ['Are these the village women who carried the baskets?', 'Village Women'],
+    ['Is this the mango tree that shaded the courtyard?', 'Mango Tree'],
+    ['Were those the mango trees that shaded the courtyard?', 'Mango Tree'],
+    ['Are these the children who played beside the pond?', 'Children'],
+    ['Are these the nets that caught the fish?', 'Nets'],
+    ['Is this the net that caught the fish?', 'Net'],
+    ['Are these the schools that welcomed the children?', 'Schools'],
+    ['Are these the hands that built the bridge?', 'Hands'],
+    ['Are these the old boats that waited beside the jetty?', 'Boats'],
+    ['Are these the old fishing boats that filled the harbour?', 'Fishing Boat'],
+    ['Are these the forty boats that crossed the river?', 'Boats'],
+    ["Is this my mother's sewing machine?", 'Sewing Machine'],
+    ['Are these the school children who welcomed the guests?', 'School Children'],
+    ['Are these boats?', 'Boats'],
+    ['Is this a boat?', 'Boat'],
+    ['Are these the boats that crossed the river?', 'Boats'],
+    ['Is this the boat that crossed the river?', 'Boat'],
+    ['Was that the bridge that joined the villages?', 'Bridge'],
+    ['Was that the village where boats crossed the river?', 'Village'],
+    ['Is it the women who planted the rice?', 'Women'],
+    ['Was it the ferry that carried children to school?', 'Ferry'],
+    ['Was it rice that the women planted?', 'Rice'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: an abstract or time head, a negated
+  // presentation and a bare weather cleft keep the
+  // declarative frame's own readings; a plain inverted
+  // question with no demonstrative presentation, and
+  // established declarative heroes, are untouched.
+  assert.equal(mainNounOf('Were those the days when boats crossed the river?'), 'River');
+  assert.equal(mainNounOf('Is this the story of the boats that crossed the river?'), 'River');
+  assert.notEqual(mainNounOf('Are these not the boats that crossed the river?'), 'Boats');
+  assert.equal(mainNounOf('Is it raining today?'), 'Rain');
+  assert.equal(mainNounOf('Is it time to go?'), null);
+  assert.equal(mainNounOf('Are the boats beside the jetty?'), 'Boats');
+  assert.equal(mainNounOf('Is the bridge over the river?'), 'Bridge');
+  assert.equal(mainNounOf('Were the children in the courtyard?'), 'Children');
+  assert.equal(mainNounOf('Were the women planting rice?'), 'Women');
+  assert.equal(mainNounOf('These are the women who planted the rice.'), 'Women');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+});
+
+test('owner verdict: sequence and time-modified subject heroes itself over the place, worked object stays', () => {
+  // Visible probe 2026-12-25: a demonstrative subject
+  // headlines itself over the place ('This boat crossed
+  // the river' Boat), but a sequence determiner was never
+  // read the same way — 'The first/last/second/fourth
+  // boat crossed the river' heroed River, 'The next
+  // train entered the station' Next, 'The next mango
+  // tree shaded the courtyard' Next, 'The last village
+  // women crossed the river' River, 'The first school
+  // children crossed the bridge' Bridge, 'The next
+  // children played beside the pond' Next, 'The next
+  // village lay beyond the river' Next, 'First light
+  // touched the hills' Hills, 'Last rain filled the
+  // pond' Pond — and a morning/evening modifier lost the
+  // same way ('Morning light filled the courtyard'
+  // Courtyard, 'Evening mist rose over the fields'
+  // Fields, 'The morning ferry crossed the river'
+  // River), although 'The only/other boat crossed…' and
+  // 'The first light…' already headline the subject.
+  const cases: [string, string][] = [
+    ['The first boat crossed the river.', 'Boat'],
+    ['The last ferry crossed the river.', 'Ferry'],
+    ['The second boat passed the jetty.', 'Boat'],
+    ['The third bridge joined the villages.', 'Bridge'],
+    ['The fourth boat crossed the river.', 'Boat'],
+    ['The fifth ferry reached the jetty.', 'Ferry'],
+    ['The final ferry crossed the river.', 'Ferry'],
+    ['The earlier boat crossed the river.', 'Boat'],
+    ['The later ferry crossed the river.', 'Ferry'],
+    ['The previous boat crossed the river.', 'Boat'],
+    ['The following boat crossed the river.', 'Boat'],
+    ['The next train entered the station.', 'Train'],
+    ['The same ferry reached the jetty.', 'Ferry'],
+    ['The first fishing boat filled the harbour.', 'Fishing Boat'],
+    ['The first old fishing boat crossed the river.', 'Fishing Boat'],
+    ['The last village women crossed the river.', 'Village Women'],
+    ['The first school children crossed the bridge.', 'School Children'],
+    ['The last village school children crossed the bridge.', 'School Children'],
+    ['The next mango tree shaded the courtyard.', 'Mango Tree'],
+    ['The first old boat crossed the river.', 'Boat'],
+    ['The last tall tree shaded the courtyard.', 'Tree'],
+    ['The last remaining boat crossed the river.', 'Boat'],
+    ['The first available ferry crossed the river.', 'Ferry'],
+    ['The first boats crossed the river.', 'Boats'],
+    ['The last women waited beside the jetty.', 'Women'],
+    ['The next children played beside the pond.', 'Children'],
+    ['The first farmers gathered in the courtyard.', 'Farmers'],
+    ['The same boats rested beside the jetty.', 'Boats'],
+    ['The next village lay beyond the river.', 'Village'],
+    ['The next boat waited beside the jetty.', 'Boat'],
+    ['First boat crossed the river.', 'Boat'],
+    ['First light touched the hills.', 'Light'],
+    ['Last light faded over the hills.', 'Light'],
+    ['First rain touched the dry fields.', 'Rain'],
+    ['Last rain filled the pond.', 'Rain'],
+    ['First frost touched the fields.', 'Frost'],
+    ['Morning light filled the courtyard.', 'Morning Light'],
+    ['Evening light fell across the fields.', 'Evening Light'],
+    ['Morning mist covered the river.', 'Mist'],
+    ['Evening mist rose over the fields.', 'Mist'],
+    ['Morning rain flooded the road.', 'Rain'],
+    ['Evening wind shook the trees.', 'Wind'],
+    ['Morning ferry crossed the river.', 'Morning Ferry'],
+    ['The morning ferry crossed the river.', 'Morning Ferry'],
+    ['Evening train entered the station.', 'Evening Train'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a worked object keeps its established
+  // reading, a time head is setting not the subject, and
+  // established demonstrative / bare / day-time-agent
+  // heroes are untouched.
+  assert.equal(mainNounOf('The first women planted rice.'), 'Rice');
+  assert.equal(mainNounOf('The first farmer planted rice.'), 'Rice');
+  assert.equal(mainNounOf('The first boat carried grain.'), 'Boat');
+  assert.equal(mainNounOf('The last day ended with rain.'), 'Rain');
+  assert.equal(mainNounOf('The following morning brought rain.'), 'Rain');
+  assert.equal(mainNounOf('Morning brought rain to the village.'), 'Rain');
+  assert.equal(mainNounOf('The first thing she saw was a boat.'), 'Boat');
+  assert.equal(mainNounOf('The first boat was red.'), 'Boat');
+  assert.equal(mainNounOf('She took the first boat across the river.'), 'Boat');
+  assert.equal(mainNounOf('Only the children crossed the river.'), 'Children');
+  assert.equal(mainNounOf('The third boat never returned to the harbour.'), 'Boat');
+  assert.equal(mainNounOf('This boat crossed the river.'), 'Boat');
+  assert.equal(mainNounOf('These boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+});
+
+test('owner verdict: fronted time-noun opener heroes the main clause, not place or sequence word', () => {
+  // Visible probe 2026-12-25: a preposition opener already
+  // strips to the main clause ('In the morning, the ferry
+  // crossed…' Ferry), but a bare time-noun phrase before
+  // the comma was never read as the same frame — 'The same
+  // day, boats crossed the river' heroed River, 'The next
+  // morning, the ferry crossed…' River, 'Later that day,
+  // Tara crossed…' River, 'The next year, the village
+  // women carried baskets' Next, 'That winter, boats
+  // crossed…' River, 'The previous evening, children
+  // played beside the pond' Pond, 'This morning, school
+  // children crossed the bridge' Bridge, 'One evening,
+  // Tara crossed…' River, 'All morning, boats crossed…'
+  // River — although 'That evening, the women gathered…',
+  // 'Every morning, the ferry crossed…' and 'Yesterday,
+  // boats crossed…' already headline the main clause.
+  const cases: [string, string][] = [
+    ['The same day, boats crossed the river.', 'Boats'],
+    ['The next morning, the ferry crossed the river.', 'Ferry'],
+    ['Later that day, Tara crossed the river.', 'Tara'],
+    ['The next year, the village women carried baskets.', 'Village Women'],
+    ['The first day, boats crossed the river.', 'Boats'],
+    ['One morning, Tara crossed the river.', 'Tara'],
+    ['That winter, boats crossed the river.', 'Boats'],
+    ['Next morning, the ferry crossed the river.', 'Ferry'],
+    ['Early that morning, boats crossed the river.', 'Boats'],
+    ['Early next morning, the ferry crossed the river.', 'Ferry'],
+    ['The previous evening, children played beside the pond.', 'Children'],
+    ['The same evening, the mango tree shaded the courtyard.', 'Mango Tree'],
+    ['This morning, school children crossed the bridge.', 'School Children'],
+    ['One evening, Tara crossed the river.', 'Tara'],
+    ['One winter, the river flooded the lanes.', 'River'],
+    ['The next morning, rain fell on the fields.', 'Rain'],
+    ['The first evening, women gathered beside the pond.', 'Women'],
+    ['The last morning, boats crossed the river.', 'Boats'],
+    ['All morning, boats crossed the river.', 'Boats'],
+    ['Half the day, boats crossed the river.', 'Boats'],
+    ['That evening, the women gathered beside the pond.', 'Women'],
+    ['Every morning, the ferry crossed the river.', 'Ferry'],
+    ['Each morning, the ferry crossed the river.', 'Ferry'],
+    ['Last night, the lamp burned beside the door.', 'Lamp'],
+    ['One day, the old man opened the gate.', 'Man'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a worked object keeps its established
+  // reading, an absent thing stays absent, a comma-less
+  // time subject is untouched, and an adjectival
+  // appositive before the time subject's own predicate is
+  // not a main clause. (A relative appositive before a
+  // main clause now strips to that clause — see the
+  // weekday/appositive/comma-less round below.)
+  assert.equal(mainNounOf('The following day, farmers planted rice.'), 'Rice');
+  assert.equal(mainNounOf('That afternoon, farmers planted rice.'), 'Rice');
+  assert.equal(mainNounOf('The next week, workers built the bridge.'), 'Bridge');
+  assert.notEqual(mainNounOf('The same day, no boat came to the jetty.'), 'Boat');
+  assert.equal(mainNounOf('Morning brought rain to the village.'), 'Rain');
+  assert.equal(mainNounOf('The last day ended with rain.'), 'Rain');
+  assert.equal(mainNounOf('The next day, which was sunny, boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('The morning, cold and bright, filled the courtyard.'), 'Courtyard');
+  assert.equal(mainNounOf('In the morning, the ferry crossed the river.'), 'Ferry');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+});
+
+test('owner verdict: identified subject heroes itself, not the relative clause object or place', () => {
+  // Visible probe 2026-12-25: copula presentation reads
+  // 'These are the women who planted the rice' Women, but
+  // identifying the same subject first was never read —
+  // 'The women were the ones who planted the rice' heroed
+  // Rice, 'The farmers were the ones…' Rice, 'The workers
+  // were the ones who built the bridge' Bridge, 'The
+  // boats were the ones that crossed the river' River,
+  // 'The ferry was the one that crossed the river'
+  // River, 'The young farmers were the ones…' Rice, 'Her
+  // mother was the one…' Rice — although a compound or
+  // descriptive subject and the present-tense twin already
+  // headline the subject.
+  const cases: [string, string][] = [
+    ['The women were the ones who planted the rice.', 'Women'],
+    ['The farmers were the ones who planted the rice.', 'Farmers'],
+    ['The workers were the ones who built the bridge.', 'Workers'],
+    ['The boats were the ones that crossed the river.', 'Boats'],
+    ['The ferries were the ones that crossed the river.', 'Ferries'],
+    ['The ferry was the one that crossed the river.', 'Ferry'],
+    ['The boat was the one that crossed the river.', 'Boat'],
+    ['The young farmers were the ones who planted the rice.', 'Farmers'],
+    ['Her mother was the one who planted the rice.', 'Mother'],
+    ['The village women were the ones who planted the rice.', 'Village Women'],
+    ['The school children were the ones who carried the baskets.', 'School Children'],
+    ['The fishing boats were the ones that crossed the river.', 'Fishing Boat'],
+    ['The mango trees were the ones that shaded the courtyard.', 'Mango Tree'],
+    ['The old women were the ones who carried the baskets.', 'Women'],
+    ['The ferry captain was the one who crossed the river.', 'Ferry Captain'],
+    ['The boat captain was the one who carried the grain.', 'Boat Captain'],
+    ['Their teacher was the one who opened the school.', 'Teacher'],
+    ['These women were the ones who planted the rice.', 'Women'],
+    ['Those boats were the ones that crossed the river.', 'Boats'],
+    ['The women were ones who planted the rice.', 'Women'],
+    ['The boat was one that crossed the river.', 'Boat'],
+    ['The women were the people who planted the rice.', 'Women'],
+    ['The boat was the vessel that crossed the river.', 'Boat'],
+    ['The women are the ones who carry the baskets.', 'Women'],
+    ['The boat is the one that crosses the river.', 'Boat'],
+    ['The next boat was the one that crossed the river.', 'Boat'],
+    ['The women were the ones who did not plant the rice.', 'Women'],
+    ['The boat was the one that did not cross the river.', 'Boat'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a negated identification names nobody, an
+  // abstract or time subject keeps its own reading, a
+  // pronoun subject names nobody to draw, and the plain
+  // worked-object and presentation readings are untouched.
+  assert.equal(mainNounOf('The women were not the ones who planted the rice.'), 'Rice');
+  assert.equal(mainNounOf('The boat was not the one that crossed the river.'), 'River');
+  assert.equal(mainNounOf('The story was the one that she told.'), 'Story');
+  assert.equal(mainNounOf('The day was the one when rain fell.'), 'Rain');
+  assert.equal(mainNounOf('The reason was the one she gave.'), 'Reason');
+  assert.equal(mainNounOf('He was the one who planted the rice.'), 'Rice');
+  assert.equal(mainNounOf('They were the ones who planted the rice.'), 'Rice');
+  assert.equal(mainNounOf('It was the one that crossed the river.'), 'River');
+  assert.equal(mainNounOf('The women planted the rice.'), 'Rice');
+  assert.equal(mainNounOf('The boat crossed the river.'), 'Boat');
+  assert.equal(mainNounOf('These are the women who planted the rice.'), 'Women');
+  assert.equal(mainNounOf('What the women planted was rice.'), 'Rice');
+  assert.equal(mainNounOf('Tara Devi was the one who opened the gate.'), 'Tara');
+});
+
+test('owner verdict: sequence determiner strips beyond place verbs, clause keeps its own hero', () => {
+  // Visible probe 2026-12-25: the place-verb frame reads
+  // 'The next train entered the station' Train, but the
+  // same subject in a copula, intransitive, worked-object
+  // or time-agent clause heroed the sequence word itself —
+  // 'The next stop was the market' Next, 'The next train
+  // was late' Next, 'The earlier train was late' Earlier,
+  // 'The next ferry waited' Next, 'The next farmer planted
+  // rice' Next, 'The next boat carried grain' Next, 'The
+  // next morning brought rain' Next, 'The previous night
+  // brought rain' Previous, 'The first morning brought
+  // rain to the village' Village, 'The first winter
+  // brought snow' Winter, 'The next winter froze the
+  // pond' Pond — although every clause headlines correctly
+  // with the sequence word removed. Strip it and read the
+  // clause on its own terms.
+  const cases: [string, string][] = [
+    ['The next stop was the market.', 'Stop'],
+    ['The next train was late.', 'Train'],
+    ['The earlier train was late.', 'Train'],
+    ['The next ferry was waiting.', 'Ferry'],
+    ['The next fishing boat was beside the jetty.', 'Fishing Boat'],
+    ['The next village women were beside the pond.', 'Village Women'],
+    ['The next old boat was beside the jetty.', 'Boat'],
+    ['The next house was beside the river.', 'House'],
+    ['The next ferry waited.', 'Ferry'],
+    ['The next children gathered.', 'Children'],
+    ['The next train came late.', 'Train'],
+    ['Next train was late.', 'Train'],
+    ['Earlier train was late.', 'Train'],
+    ['The next farmer planted rice.', 'Rice'],
+    ['The next women planted rice.', 'Rice'],
+    ['The next boat carried grain.', 'Boat'],
+    ['The next morning brought rain.', 'Rain'],
+    ['The next day ended with rain.', 'Rain'],
+    ['The first morning brought rain to the village.', 'Rain'],
+    ['The previous night brought rain.', 'Rain'],
+    ['The last evening brought rain to the village.', 'Rain'],
+    ['The next week brought rain.', 'Rain'],
+    ['The next year brought a flood.', 'Flood'],
+    ['The first winter brought snow.', 'Snow'],
+    ['Previous morning brought rain.', 'Rain'],
+    ['The next morning woke the school children.', 'School Children'],
+    ['The next evening lit the village lamps.', 'Village Lamp'],
+    ['The following winter closed the mountain road.', 'Winter'],
+    ['The next winter froze the pond.', 'Winter'],
+    ['The next thing was a boat.', 'Boat'],
+    ['The next one was a boat.', 'Boat'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a sequence time subject with only a
+  // predicate adjective names nothing, a counted subject
+  // and the pronoun form keep their own readings, and the
+  // established worked-object, time-agent, identified and
+  // presentation heroes are untouched.
+  assert.equal(mainNounOf('The next day was hot.'), null);
+  assert.equal(mainNounOf('The next morning was bright.'), null);
+  assert.equal(mainNounOf('The next time was different.'), null);
+  assert.equal(mainNounOf('The next year was hard.'), null);
+  assert.equal(mainNounOf('The next two boats crossed the river.'), 'Two Boat');
+  assert.equal(mainNounOf('The first women planted rice.'), 'Rice');
+  assert.equal(mainNounOf('The last day ended with rain.'), 'Rain');
+  assert.equal(mainNounOf('Morning brought rain to the village.'), 'Rain');
+  assert.equal(mainNounOf('Winter froze the pond.'), 'Winter');
+  assert.equal(mainNounOf('Only the children crossed the river.'), 'Children');
+  assert.equal(mainNounOf('The women were the ones who planted the rice.'), 'Women');
+  assert.equal(mainNounOf('These are the women who planted the rice.'), 'Women');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+});
+
+test('owner verdict: sequence pronoun, counted sequence and sequence opener hero the presented thing, not Next or Few', () => {
+  // Visible probe 2026-12-25: the sequence frames read
+  // 'The next train was late' Train, but the sequence
+  // word standing alone as a pronoun, carrying a count,
+  // or opening the line heroed itself — 'The next was a
+  // boat' Next, 'The first was a fishing boat' Boat,
+  // 'The next were the village women' Next, 'The first
+  // were school children' Children, 'The next was Tara'
+  // Next, 'The earlier was a train' Earlier, 'The next
+  // few days brought rain' Next, 'The next few boats
+  // crossed the river' Few Boat, 'The next several
+  // trains entered the station' Several Train, 'The next
+  // few boats were beside the jetty' Next, 'The next
+  // several village women carried baskets' Next, 'Next
+  // time, watch the moon' Next, 'Next, boats crossed
+  // the river' River, 'First, boats crossed the river'
+  // River — although every twin headlines correctly.
+  const cases: [string, string][] = [
+    ['The next was a boat.', 'Boat'],
+    ['The first was a fishing boat.', 'Fishing Boat'],
+    ['The last was the ferry.', 'Ferry'],
+    ['The next were the village women.', 'Village Women'],
+    ['The first were school children.', 'School Children'],
+    ['The next was Tara.', 'Tara'],
+    ['The earlier was a train.', 'Train'],
+    ['The second was a fishing boat.', 'Fishing Boat'],
+    ['The final was the market.', 'Market'],
+    ['The next is a boat.', 'Boat'],
+    ['The first are the village women.', 'Village Women'],
+    ['The next were old boats.', 'Boats'],
+    ['The next was an old boat.', 'Boat'],
+    ['The next was her basket.', 'Basket'],
+    ['The next was a market day.', 'Market'],
+    ['The next was not a boat but a ferry.', 'Ferry'],
+    ['The next few days brought rain.', 'Rain'],
+    ['The last few mornings brought fog.', 'Fog'],
+    ['The last many mornings brought fog.', 'Fog'],
+    ['The next few boats crossed the river.', 'Boats'],
+    ['The next several trains entered the station.', 'Trains'],
+    ['The next many boats crossed the river.', 'Boats'],
+    ['The next few boats were beside the jetty.', 'Boats'],
+    ['The next few women were beside the pond.', 'Women'],
+    ['The first few fishing boats filled the harbour.', 'Fishing Boat'],
+    ['The next several village women carried baskets.', 'Village Women'],
+    ['The last few old boats crossed the river.', 'Boats'],
+    ['The first few women planted rice.', 'Women'],
+    ['Next time, watch the moon.', 'Moon'],
+    ['The next time, watch the moon.', 'Moon'],
+    ['Next, watch the moon.', 'Moon'],
+    ['First, watch the moon.', 'Moon'],
+    ['Next, boats crossed the river.', 'Boats'],
+    ['First, boats crossed the river.', 'Boats'],
+    ['Lastly, boats crossed the river.', 'Boats'],
+    ['Second, women planted rice.', 'Rice'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: an adjective, weather or abstract
+  // complement names nothing to draw, a negated
+  // presentation without a contrast stays absent, a
+  // counted time with only a predicate adjective names
+  // nothing, a bare imperative with no named thing
+  // names nothing, and the established sequence,
+  // counted-number, presentation and worked-object
+  // heroes are untouched.
+  assert.equal(mainNounOf('The next was sunny.'), null);
+  assert.equal(mainNounOf('The next was late.'), null);
+  assert.equal(mainNounOf('The next was different.'), null);
+  assert.equal(mainNounOf('The next was raining.'), null);
+  assert.equal(mainNounOf('The next was the story of the boats.'), null);
+  assert.equal(mainNounOf('The next was not a boat.'), null);
+  assert.equal(mainNounOf('The next were not the women.'), null);
+  assert.equal(mainNounOf('The next few days were hot.'), null);
+  assert.equal(mainNounOf('Next time, watch it.'), null);
+  assert.equal(mainNounOf('Next time, smile.'), null);
+  assert.equal(mainNounOf('The next train was late.'), 'Train');
+  assert.equal(mainNounOf('The next farmer planted rice.'), 'Rice');
+  assert.equal(mainNounOf('The next morning brought rain.'), 'Rain');
+  assert.equal(mainNounOf('The next two boats crossed the river.'), 'Two Boat');
+  assert.equal(mainNounOf('These are the women who planted the rice.'), 'Women');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+});
+
+test('owner verdict: weekday, appositive and comma-less time frames hero the main clause, time subjects keep their verb', () => {
+  // Visible probe 2026-12-25: the fronted time-noun frame
+  // strips 'The same day, boats crossed…' to Boats, but the
+  // same frame in its other spellings was never read — a
+  // weekday opener ('Monday, boats crossed the river'
+  // River, 'Friday, the ferry left the jetty' Friday,
+  // 'Sunday morning, children played beside the pond'
+  // Sunday, 'Next Monday, boats will cross…' Next, although
+  // 'On Monday, boats crossed…' already headlines Boats), a
+  // relative or adjectival appositive between frame and main
+  // clause ('The next day, which was sunny, boats crossed…'
+  // River, 'That morning, cold and bright, boats crossed…'
+  // River), and the comma-less frame before a new subject
+  // ('The same day boats crossed…' Day Boat, 'That morning
+  // boats crossed…' Morning Boat, 'Last night the ferry
+  // crossed…' The Ferry, 'Yesterday the ferry crossed…'
+  // River, 'Tomorrow boats will cross…' Will, 'One morning
+  // Tara crossed…' River) — the weekday, the place crossed
+  // or a half-compound, never the main clause.
+  const cases: [string, string][] = [
+    ['Monday, boats crossed the river.', 'Boats'],
+    ['Friday, the ferry left the jetty.', 'Ferry'],
+    ['Sunday morning, children played beside the pond.', 'Children'],
+    ['Monday morning, boats crossed the river.', 'Boats'],
+    ['Last Monday, boats crossed the river.', 'Boats'],
+    ['Next Monday, boats will cross the river.', 'Boats'],
+    ['Every Monday, boats crossed the river.', 'Boats'],
+    ['This Monday, boats crossed the river.', 'Boats'],
+    ['Monday evening, women planted rice.', 'Rice'],
+    ['Next Sunday, children will play beside the pond.', 'Children'],
+    ['The next day, which was sunny, boats crossed the river.', 'Boats'],
+    ['The next day, a sunny day, boats crossed the river.', 'Boats'],
+    ['Monday, which was sunny, boats crossed the river.', 'Boats'],
+    ['Monday, which was a market day, boats crossed the river.', 'Boats'],
+    ['That morning, cold and bright, boats crossed the river.', 'Boats'],
+    ['The morning, cold and bright, boats crossed the river.', 'Boats'],
+    ['The same day boats crossed the river.', 'Boats'],
+    ['That day boats crossed the river.', 'Boats'],
+    ['That morning boats crossed the river.', 'Boats'],
+    ['The next day boats crossed the river.', 'Boats'],
+    ['One day boats crossed the river.', 'Boats'],
+    ['Last night boats crossed the river.', 'Boats'],
+    ['Yesterday boats crossed the river.', 'Boats'],
+    ['Today boats crossed the river.', 'Boats'],
+    ['Tomorrow boats will cross the river.', 'Boats'],
+    ['This morning boats crossed the river.', 'Boats'],
+    ['One morning Tara crossed the river.', 'Tara'],
+    ['That day the ferry crossed the river.', 'Ferry'],
+    ['The next day the ferry crossed the river.', 'Ferry'],
+    ['Last night the ferry crossed the river.', 'Ferry'],
+    ['Yesterday the ferry crossed the river.', 'Ferry'],
+    ['One day a boat appeared on the river.', 'Boat'],
+    ['Monday morning boats crossed the river.', 'Boats'],
+    ['Sunday evening women planted rice.', 'Rice'],
+    ['Next Monday boats will cross the river.', 'Boats'],
+    ['Later that day boats crossed the river.', 'Boats'],
+    ['All morning boats crossed the river.', 'Boats'],
+    ['The following morning the ferry crossed the river.', 'Ferry'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a time subject keeps its own verb, a weekday
+  // compound keeps its head, an appositive before the time
+  // subject's own predicate falls through, an absent thing
+  // stays absent, and the established comma frame and
+  // worked-object heroes are untouched.
+  assert.equal(mainNounOf('The next day brought rain.'), 'Rain');
+  assert.equal(mainNounOf('The same day ended with rain.'), 'Rain');
+  assert.equal(mainNounOf('Morning light filled the courtyard.'), 'Morning Light');
+  assert.equal(mainNounOf('That morning light filled the courtyard.'), 'Morning Light');
+  assert.equal(mainNounOf('The same day rain fell on the fields.'), 'Rain');
+  assert.equal(mainNounOf('One day changed the village.'), 'Village');
+  assert.equal(mainNounOf('Monday market opened early.'), 'Monday');
+  assert.equal(mainNounOf('Night guards watched the warehouse.'), 'Night Guards');
+  assert.equal(mainNounOf('The morning, cold and bright, filled the courtyard.'), 'Courtyard');
+  assert.equal(mainNounOf('Monday, no boat came to the jetty.'), 'Jetty');
+  assert.equal(mainNounOf('On Monday, boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('The same day, boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('The following day, farmers planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+});
+
+test('owner verdict: definite subject crossing or passing a place heroes itself, not the place', () => {
+  // Visible probe 2026-12-25: bare, quantified,
+  // demonstrative, possessive and sequence subjects
+  // headline themselves over the place, but the plain
+  // definite subject in the past tense was never read —
+  // 'The boats crossed the river' River, 'The old boat
+  // crossed the bridge' Bridge, 'The birds crossed the
+  // sky' Sky, 'The road crossed the river' River, 'The
+  // children passed the market' Market, 'The young
+  // teacher passed the market' Market, 'An old boat
+  // crossed the river' River, 'The boats have crossed
+  // the river' River, 'Every morning, the boats crossed
+  // the river' River, 'The boats, loaded with grain,
+  // crossed the river' River — although 'Boats
+  // crossed…', 'The boats cross…' and 'The children
+  // crossed…' already headline the subject.
+  const cases: [string, string][] = [
+    ['The boats crossed the river.', 'Boats'],
+    ['The old boats crossed the river.', 'Boats'],
+    ['The old boat crossed the bridge.', 'Boat'],
+    ['An old boat crossed the river.', 'Boat'],
+    ['The birds crossed the sky.', 'Birds'],
+    ['The bird crossed the sky.', 'Bird'],
+    ['The trains crossed the bridge.', 'Trains'],
+    ['The carts crossed the road.', 'Carts'],
+    ['The cart crossed the road.', 'Cart'],
+    ['The child crossed the bridge.', 'Child'],
+    ['The trees crossed the road.', 'Trees'],
+    ['The lamps crossed the courtyard.', 'Lamps'],
+    ['The houses crossed the street.', 'Houses'],
+    ['The road crossed the river.', 'Road'],
+    ['The path crossed the fields.', 'Path'],
+    ['The canal crossed the fields.', 'Canal'],
+    ['The fence crossed the field.', 'Fence'],
+    ['The border crossed the river.', 'Border'],
+    ['The children passed the market.', 'Children'],
+    ['The women passed the market.', 'Women'],
+    ['The farmers passed the market.', 'Farmers'],
+    ['The child passed the market.', 'Child'],
+    ['The woman passed the market.', 'Woman'],
+    ['The young teacher passed the market.', 'Teacher'],
+    ['The young village women passed the market.', 'Village Women'],
+    ['The three village women passed the market.', 'Village Women'],
+    ['The village school children passed the market.', 'School Children'],
+    ['The old ferry captain crossed the river.', 'Ferry Captain'],
+    ['The young school teacher passed the market.', 'School Teacher'],
+    ['The two boats crossed the river.', 'Boats'],
+    ['The two fishing boats crossed the river.', 'Fishing Boat'],
+    ['The remaining boats crossed the river.', 'Boats'],
+    ['The boats have crossed the river.', 'Boats'],
+    ['The boats had crossed the river.', 'Boats'],
+    ['The boats slowly crossed the wide river at dawn.', 'Boats'],
+    ['The children passed the crowded market.', 'Children'],
+    ['Every morning, the boats crossed the river.', 'Boats'],
+    ['Monday, the boats crossed the river.', 'Boats'],
+    ['In the morning, the boats crossed the river.', 'Boats'],
+    ['The boats, loaded with grain, crossed the river.', 'Boats'],
+    ['The old boats, loaded with grain, crossed the wide river.', 'Boats'],
+    ['The children, carrying baskets, passed the market.', 'Children'],
+    ['The young women, carrying baskets, passed the crowded market.', 'Women'],
+    ['Loaded with grain, the boats crossed the river.', 'Boats'],
+    ['Carrying baskets, the children passed the market.', 'Children'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Controls: a worked or handed object keeps its
+  // reading, an abstract, attribute or time head falls
+  // through, a negated crossing heroes no subject, and
+  // the established bare, compound and people heroes
+  // are untouched.
+  assert.equal(mainNounOf('The children passed the exam.'), 'Exam');
+  assert.equal(mainNounOf('The women passed the baskets.'), 'Baskets');
+  assert.equal(mainNounOf('The farmers passed the tools.'), 'Tools');
+  assert.equal(mainNounOf('The children, carrying baskets, passed the exam.'), 'Exam');
+  assert.equal(mainNounOf('The women planted rice.'), 'Rice');
+  assert.equal(mainNounOf('The old man opened the gate.'), 'Man');
+  assert.equal(mainNounOf('The boats struck the jetty.'), 'Jetty');
+  assert.equal(mainNounOf('The story crossed the village.'), 'Village');
+  assert.equal(mainNounOf('The voice crossed the river.'), 'River');
+  assert.equal(mainNounOf('The song crossed the village.'), 'Village');
+  assert.equal(mainNounOf('The news crossed the village.'), 'Village');
+  assert.equal(mainNounOf('The silence crossed the village.'), 'Village');
+  assert.equal(mainNounOf('The night crossed the village.'), 'Village');
+  assert.equal(mainNounOf('The morning crossed the village.'), 'Village');
+  assert.equal(mainNounOf('The winter crossed the village.'), 'Winter');
+  assert.equal(mainNounOf('No boats crossed the river.'), 'River');
+  assert.equal(mainNounOf('The boats never crossed the river.'), 'River');
+  assert.equal(mainNounOf('The children never passed the market.'), 'Children');
+  assert.equal(mainNounOf('Boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('The fishing boats crossed the river.'), 'Fishing Boat');
+  assert.equal(mainNounOf('The village women crossed the bridge.'), 'Village Women');
+  assert.equal(mainNounOf('The children crossed the river.'), 'Children');
+  assert.equal(mainNounOf('Farmers planted rice.'), 'Rice');
+});
+
+test('owner verdict: imperative heroes its object, not the verb, politeness word or pronoun', () => {
+  // Visible probe 2026-12-25: only a short verb list with
+  // 'the' was read as an imperative, so the verb itself
+  // headlined the rest — 'Save water' Save, 'Drink clean
+  // water' Drink, 'Cross the river' Cross, 'Help the
+  // farmers' Help, 'Teach the children' Teach, 'Use clean
+  // water' Use, 'Avoid plastic bags' Avoid, 'Forget the
+  // fear' Forget, 'Think about the river' Think, 'Stop the
+  // fire' Stop, 'Let the children play' Let, 'Please close
+  // the door' Please, 'Never waste water' Never, 'Just
+  // listen' Listen, 'Watch it' Watch, 'Smile' Smile —
+  // typography naming the instruction instead of the thing
+  // shown, although 'Plant the seedlings' and 'Wash your
+  // hands' already headline their object.
+  const cases: [string, string][] = [
+    ['Save water.', 'Water'],
+    ['Save the seeds.', 'Seeds'],
+    ['Save seeds.', 'Seeds'],
+    ['Save every drop.', 'Drop'],
+    ['Drink water.', 'Water'],
+    ['Drink clean water.', 'Water'],
+    ['Cross the river.', 'River'],
+    ['Cross the bridge.', 'Bridge'],
+    ['Help the farmers.', 'Farmers'],
+    ['Help farmers.', 'Farmers'],
+    ['Teach the children.', 'Children'],
+    ['Use clean water.', 'Water'],
+    ['Avoid plastic bags.', 'Bags'],
+    ['Forget the fear.', 'Fear'],
+    ['Think about the river.', 'River'],
+    ['Start with the seeds.', 'Seeds'],
+    ['Stop the fire.', 'Fire'],
+    ['Let the children play.', 'Children'],
+    ['Please close the door.', 'Door'],
+    ['Please save water.', 'Water'],
+    ['Never waste water.', 'Water'],
+    ['Wait for the ferry.', 'Ferry'],
+    ['Look after the children.', 'Children'],
+    ['Give them water.', 'Water'],
+    ['Give water to the children.', 'Water'],
+    ['Keep the river clean.', 'River'],
+    ['Make the village green.', 'Village'],
+    ['Pick up the basket.', 'Basket'],
+    ['Switch off the light.', 'Light'],
+    ['Take off the lid.', 'Lid'],
+    ['Put down the basket.', 'Basket'],
+    ['Can you cross the river?', 'River'],
+    ['Will you help the farmers?', 'Farmers'],
+    ["Don't waste water.", 'Water'],
+    ['Do not waste water.', 'Water'],
+    ['Plant the seedlings.', 'Seedlings'],
+    ['Protect the mangroves.', 'Mangroves'],
+    ['Wash your hands.', 'Hands'],
+    ['Turn the crank.', 'Crank'],
+    ['Ring the bell.', 'Bell'],
+    ['Water the plants.', 'Plants'],
+    ['Thank the farmers.', 'Farmers'],
+    ['Enter the village.', 'Village'],
+    ['Climb the hill.', 'Hill'],
+    ['Save water every day.', 'Water'],
+    ['Drink clean water every morning.', 'Water'],
+    ['Help farmers plant rice.', 'Farmers'],
+    ['Watch the moon.', 'Moon'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // A pronoun object or no object names nothing present.
+  for (const line of ['Cross it.', 'Watch it.', 'Smile.', 'Stay here.',
+    'Sit down.', 'Wake up.', 'Look up.', 'Turn back.', 'Wait here.',
+    'Just listen.', 'Never give up.'])
+    assert.equal(mainNounOf(line), null, line);
+  // Controls: a declarative noun subject spelled like a verb
+  // keeps its reading, and established heroes are untouched.
+  assert.equal(mainNounOf('Help arrived from the village.'), 'Help');
+  assert.equal(mainNounOf('Plant growth slowed in winter.'), 'Plant');
+  assert.equal(mainNounOf('Cross currents pushed the boat.'), 'Boat');
+  assert.equal(mainNounOf('Watch towers guarded the coast.'), 'Coast');
+  assert.equal(mainNounOf('Drink sellers opened their stalls.'), 'Stalls');
+  assert.equal(mainNounOf('Water filled the tank.'), 'Water');
+  assert.equal(mainNounOf('Hope returned to the village.'), 'Hope');
+  assert.equal(mainNounOf('Fear spread through the village.'), 'Fear');
+  assert.equal(mainNounOf('Love filled the house.'), 'Love');
+  assert.equal(mainNounOf('Rain fell on the fields.'), 'Rain');
+  assert.equal(mainNounOf('The save was celebrated.'), 'Save');
+  assert.equal(mainNounOf('A cross stood beside the road.'), 'Cross');
+  assert.equal(mainNounOf('Boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('The women planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Go home.'), 'Home');
+  assert.equal(mainNounOf('Come home.'), 'Home');
+  assert.equal(mainNounOf('Why save water?'), 'Water');
+  assert.equal(mainNounOf('How do we save water?'), 'Water');
+  assert.equal(mainNounOf('Never had the village seen such rain.'), 'Village');
+});
+
+test('owner verdict: calendar word is the frame, not the hero — agent, month opener and copula', () => {
+  // Visible probe 2026-12-25: a weekday/month/yesterday
+  // subject heroed itself or the place reached ('Monday
+  // brought rain' Monday, 'Yesterday brought rain'
+  // Yesterday, 'January brought rain' Village, 'Yesterday
+  // lit the village lamps' Village, 'Tuesday opened the
+  // market stalls' Market), a month opener heroed the
+  // place crossed ('January, boats crossed the river'
+  // River, 'Next January, boats will cross' Next), the
+  // weather adjectives sunny/cloudy/foggy/calm were
+  // missing from the adjective set while rainy/stormy
+  // were present ('The next day was sunny' Sunny, 'That
+  // morning was calm' Calm, 'The sunny courtyard welcomed
+  // children' Sunny), and a calendar copula heroed the
+  // calendar word ('Monday was sunny' Monday, 'Monday
+  // was market day' Monday) — although every twin already
+  // headlined correctly ('Morning brought rain' Rain, 'In
+  // January, boats crossed' Boats, 'The next day was hot'
+  // null, 'The next day was market day' Market).
+  const cases: [string, string][] = [
+    ['Monday brought rain to the village.', 'Rain'],
+    ['Yesterday brought rain.', 'Rain'],
+    ['Tuesday brought fog to the harbour.', 'Fog'],
+    ['Last Monday brought rain to the village.', 'Rain'],
+    ['Next Monday brings rain.', 'Rain'],
+    ['January brought rain to the village.', 'Rain'],
+    ['Last January brought fog.', 'Fog'],
+    ['Today brought fog to the harbour.', 'Fog'],
+    ['Tomorrow brings rain to the fields.', 'Rain'],
+    ['Monday brought the fishing boats home.', 'Fishing Boat'],
+    ['Monday carried the fishing boats home.', 'Fishing Boat'],
+    ['Yesterday lit the village lamps.', 'Village Lamp'],
+    ['Monday woke the school children.', 'School Children'],
+    ['Tuesday opened the market stalls.', 'Market Stall'],
+    ['January, boats crossed the river.', 'Boats'],
+    ['Last January, boats crossed the river.', 'Boats'],
+    ['Next January, boats will cross the river.', 'Boats'],
+    ['Every January, boats crossed the river.', 'Boats'],
+    ['Last January boats crossed the river.', 'Boats'],
+    ['January, the women planted rice.', 'Rice'],
+    ['Monday was market day.', 'Market'],
+    ['January was harvest month.', 'Harvest'],
+    ['The sunny courtyard welcomed children.', 'Courtyard'],
+    ['Morning brought rain to the village.', 'Rain'],
+    ['In January, boats crossed the river.', 'Boats'],
+    ['The next day was market day.', 'Market'],
+    ['Winter froze the pond.', 'Winter'],
+    ['The winter brought snow.', 'Snow'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // An adjective complement names nothing to draw; an
+  // absent thing stays absent; a compound subject keeps
+  // its own reading.
+  for (const line of [
+    'The next day was sunny.',
+    'The next day was cloudy.',
+    'The next day was foggy.',
+    'The last evening was calm.',
+    'That morning was calm.',
+    'The morning was sunny.',
+    'Monday was sunny.',
+    'January was dry.',
+  ]) assert.equal(mainNounOf(line), null, line);
+  assert.equal(mainNounOf('January, no boat came to the jetty.'), 'Jetty');
+  assert.equal(mainNounOf('Monday market opened early.'), 'Monday');
+  assert.equal(mainNounOf('Calm filled the village.'), 'Village');
+});
+
+test('owner verdict: comma-less calendar and preposition time frames hero the main clause, calendar predicate and compound stay', () => {
+  // Visible probe 2026-12-25: a bare weekday/month before
+  // a new subject heroed the place crossed or the calendar
+  // word ('January boats crossed the river' River, 'Monday
+  // children played beside the pond' Monday, 'January the
+  // ferry crossed…' River, 'Monday Tara crossed…' Monday
+  // Tara, 'December school children crossed the bridge'
+  // Bridge, 'January rain fell on the fields' Fields,
+  // 'Monday no boat came to the jetty' Monday), and so did
+  // a preposition time frame without its comma ('In
+  // January boats crossed…' River, 'On Monday Tara
+  // crossed…' River, 'In the morning the ferry crossed…'
+  // River, 'At dawn boats crossed…' River, 'After the
+  // flood boats crossed…' River, 'Before the festival
+  // children played…' Festival, 'During the monsoon
+  // children played…' Monsoon, 'In January rain fell…' On,
+  // 'In January sales rose…' Sharply, 'In January no boat
+  // came…' To) — although every comma twin already strips
+  // to the main clause ('January, boats crossed…' Boats,
+  // 'In January, boats crossed…' Boats).
+  const cases: [string, string][] = [
+    ['January boats crossed the river.', 'Boats'],
+    ['Monday boats crossed the river.', 'Boats'],
+    ['Monday children played beside the pond.', 'Children'],
+    ['January the ferry crossed the river.', 'Ferry'],
+    ['Monday Tara crossed the river.', 'Tara'],
+    ['Friday the women planted rice.', 'Rice'],
+    ['December school children crossed the bridge.', 'School Children'],
+    ['Sunday village women carried baskets.', 'Village Women'],
+    ['January ferry crossed the river.', 'Ferry'],
+    ['Last January ferry crossed the river.', 'Ferry'],
+    ['Monday morning ferry crossed the river.', 'Ferry'],
+    ['January rain fell on the fields.', 'Rain'],
+    ['Monday rain fell on the fields.', 'Rain'],
+    ['January sales rose sharply.', 'Sales'],
+    ['May flowers bloomed in the garden.', 'Flowers'],
+    ['In January boats crossed the river.', 'Boats'],
+    ['On Monday boats crossed the river.', 'Boats'],
+    ['In the morning boats crossed the river.', 'Boats'],
+    ['In January the ferry crossed the river.', 'Ferry'],
+    ['On Monday Tara crossed the river.', 'Tara'],
+    ['In the morning the ferry crossed the river.', 'Ferry'],
+    ['At dawn boats crossed the river.', 'Boats'],
+    ['At dawn the ferry left the jetty.', 'Ferry'],
+    ['After the harvest women planted rice.', 'Rice'],
+    ['After the flood boats crossed the river.', 'Boats'],
+    ['Before the festival children played beside the pond.', 'Children'],
+    ['During the monsoon children played beside the pond.', 'Children'],
+    ['In winter boats crossed the river.', 'Boats'],
+    ['After rain boats crossed the river.', 'Boats'],
+    ['Before dawn Tara crossed the river.', 'Tara'],
+    ['On Friday school children crossed the bridge.', 'School Children'],
+    ['In January rain fell on the fields.', 'Rain'],
+    ['In January sales rose sharply.', 'Sales'],
+    ['After the harvest sales rose sharply.', 'Sales'],
+    ['In the morning light filled the courtyard.', 'Light'],
+    ['January, boats crossed the river.', 'Boats'],
+    ['In January, boats crossed the river.', 'Boats'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // An absent thing stays absent, whichever spelling
+  // carries the frame.
+  assert.equal(mainNounOf('Monday no boat came to the jetty.'), 'Jetty');
+  assert.equal(mainNounOf('In January no boat came to the jetty.'), 'Jetty');
+  assert.equal(mainNounOf('After the flood no boat came to the jetty.'), 'Jetty');
+  // A verb-first remainder is the calendar word's own
+  // predicate, a compound head keeps its reading, and a
+  // time-noun compound is not a frame.
+  assert.equal(mainNounOf('January brought rain to the village.'), 'Rain');
+  assert.equal(mainNounOf('Monday woke the school children.'), 'School Children');
+  assert.equal(mainNounOf('Tuesday opened the market stalls.'), 'Market Stall');
+  assert.equal(mainNounOf('Monday market opened early.'), 'Monday');
+  assert.equal(mainNounOf('Monday was sunny.'), null);
+  assert.equal(mainNounOf('Monday was market day.'), 'Market');
+  assert.equal(mainNounOf('That morning light filled the courtyard.'), 'Morning Light');
+  assert.equal(mainNounOf('Night guards watched the warehouse.'), 'Night Guards');
+  assert.equal(mainNounOf('After the harvest came the rains.'), 'Harvest');
+  assert.equal(mainNounOf('May crossed the river.'), 'May');
+  assert.equal(mainNounOf('Winter froze the pond.'), 'Winter');
+});
+
+test('owner verdict: comma-less place frame heroes the main clause, inversion and compound stay', () => {
+  // Visible probe 2026-12-25: a fronted place/setting
+  // frame without its comma heroed the place itself
+  // ('In the village boats crossed the river' River,
+  // 'Beside the pond children played' Pond, 'Near the
+  // jetty boats waited' Jetty, 'Under the tree elders
+  // shared tea' Tree, 'At the market women sold
+  // vegetables' Market, 'In the harbour fishing boats
+  // filled the water' Harbour, 'By the river boats
+  // crossed' River, 'Past the market children walked'
+  // Past, 'Around the pond children played' Around,
+  // 'Between the houses children played' Houses, 'In
+  // the village school children played' Village,
+  // 'Beside the mango tree children played' Mango, 'At
+  // the bus stop women waited' Bus, 'Near the market
+  // no boat came to the jetty' To) — although every
+  // comma twin already strips to the main clause ('In
+  // the village, boats crossed…' Boats, 'Beside the
+  // pond, children played' Children).
+  const cases: [string, string][] = [
+    ['In the village boats crossed the river.', 'Boats'],
+    ['Beside the pond children played.', 'Children'],
+    ['Near the jetty boats waited.', 'Boats'],
+    ['Under the tree elders shared tea.', 'Elders'],
+    ['At the market women sold vegetables.', 'Women'],
+    ['In the harbour fishing boats filled the water.', 'Fishing Boat'],
+    ['Across the river boats crossed to the village.', 'Boats'],
+    ['Behind the school children played.', 'Children'],
+    ['Beside the river Tara crossed the bridge.', 'Tara'],
+    ['In the orchard children played.', 'Children'],
+    ['Beside the waterfall children played.', 'Children'],
+    ['At school children played.', 'Children'],
+    ['At home women worked.', 'Women'],
+    ['By the river boats crossed.', 'Boats'],
+    ['Along the river boats sailed.', 'Boats'],
+    ['Across the bridge children walked.', 'Children'],
+    ['Over the hills birds flew.', 'Birds'],
+    ['Down the lane children ran.', 'Children'],
+    ['Into the harbour boats sailed.', 'Boats'],
+    ['From the village boats left.', 'Boats'],
+    ['Past the market children walked.', 'Children'],
+    ['Around the pond children played.', 'Children'],
+    ['Between the houses children played.', 'Children'],
+    ['Among the trees children played.', 'Children'],
+    ['In the village school children played.', 'Children'],
+    ['Beside the mango tree children played.', 'Children'],
+    ['At the bus stop women waited.', 'Women'],
+    ['Near the water tank women waited.', 'Women'],
+    ['Under the banyan tree elders shared tea.', 'Elders'],
+    ['In the old village boats crossed.', 'Boats'],
+    ['In the fishing village boats crossed.', 'Boats'],
+    ['In the old village school children played.', 'Children'],
+    ['Beside her house children played.', 'Children'],
+    ['In the boat race children cheered.', 'Children'],
+    ['In the story boats crossed the river.', 'Boats'],
+    ['In the dream children flew.', 'Children'],
+    ['At the market prices rose.', 'Prices'],
+    ['In the river fish swam.', 'Fish'],
+    ['In the village rain fell.', 'Rain'],
+    ['In the village many boats crossed.', 'Boats'],
+    ['Beside the pond old boats waited.', 'Boats'],
+    ['Beside the pond it rained.', 'Rain'],
+    ['In the fishing boats women sat.', 'Women'],
+    ['In the village, boats crossed the river.', 'Boats'],
+    ['Beside the pond, children played.', 'Children'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // A worked object keeps its established reading.
+  assert.equal(mainNounOf('In the village women planted rice.'), 'Rice');
+  assert.equal(mainNounOf('In the rice field women planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Near the market no boat came to the jetty.'), 'Jetty');
+  // A verb-first remainder is inversion, not a new
+  // clause, and a time-noun compound is not a frame.
+  assert.equal(mainNounOf('Beside the pond stood a mango tree.'), 'Mango Tree');
+  assert.equal(mainNounOf('Under the tree sat the elders.'), 'Elders');
+  assert.equal(mainNounOf('On the table lay a book.'), 'Book');
+  assert.equal(mainNounOf('Down the lane came the old postman.'), 'Postman');
+  assert.equal(mainNounOf('Into the courtyard ran the children.'), 'Children');
+  assert.equal(mainNounOf('On the table stood a lamp.'), 'Lamp');
+  assert.equal(mainNounOf('After the harvest came the rains.'), 'Harvest');
+  assert.equal(mainNounOf('Morning light filled the courtyard.'), 'Morning Light');
+  assert.equal(mainNounOf('Night guards watched the warehouse.'), 'Night Guards');
+  assert.equal(mainNounOf('The village school opened early.'), 'Village School');
+});
+
+test('owner verdict: bare day-part frame heroes the main clause, compound and time predicate stay', () => {
+  // Visible probe 2026-12-25: a bare day-part before a
+  // new subject heroed the time noun, half a compound,
+  // or the place ('Morning boats crossed the river'
+  // Morning Boat, 'Evening the ferry crossed…' The
+  // Ferry, 'Morning no boat came to the jetty' Morning,
+  // 'Night/Dawn boats crossed…' River, 'Dusk children
+  // returned home' Dusk, 'Noon women rested under the
+  // tree' Tree, 'Midnight bells rang in the village'
+  // Village, 'Morning children played…' Morning
+  // Children, 'Morning women/farmers gathered…' Morning
+  // Women/Farmers, 'Night children slept' Night
+  // Children, 'Night Tara crossed…' River, 'Morning
+  // village women gathered…' Village, 'Morning school
+  // children played…' Children, 'Morning several boats
+  // crossed…' Several, 'Evening it rained' null) —
+  // although 'Morning, boats crossed…', 'In the morning
+  // boats crossed…' and 'Morning bells rang' already
+  // headline the main clause.
+  const cases: [string, string][] = [
+    ['Morning boats crossed the river.', 'Boats'],
+    ['Evening the ferry crossed the river.', 'Ferry'],
+    ['Night boats crossed the river.', 'Boats'],
+    ['Dawn boats crossed the river.', 'Boats'],
+    ['Dusk children returned home.', 'Children'],
+    ['Noon women rested under the tree.', 'Women'],
+    ['Midnight bells rang in the village.', 'Bells'],
+    ['Morning children played beside the pond.', 'Children'],
+    ['Morning women gathered at the well.', 'Women'],
+    ['Morning farmers gathered at the well.', 'Farmers'],
+    ['Night children slept.', 'Children'],
+    ['Night women returned home.', 'Women'],
+    ['Dusk bats flew over the village.', 'Bats'],
+    ['Night Tara crossed the river.', 'Tara'],
+    ['Dawn Tara crossed the river.', 'Tara'],
+    ['Morning village women gathered at the well.', 'Village Women'],
+    ['Morning school children played.', 'School Children'],
+    ['Morning fishing boats crossed the river.', 'Fishing Boat'],
+    ['Morning several boats crossed the river.', 'Boats'],
+    ['Morning these boats crossed the river.', 'Boats'],
+    ['Evening it rained.', 'Rain'],
+    ['Night it rained over the village.', 'Rain'],
+    ['Night stars shone.', 'Stars'],
+    ['Afternoon boats crossed the river.', 'Boats'],
+    ['Afternoon the ferry crossed the river.', 'Ferry'],
+    ['Morning, boats crossed the river.', 'Boats'],
+    ['In the morning boats crossed the river.', 'Boats'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // A worked object keeps its established reading.
+  assert.equal(mainNounOf('Morning women planted rice.'), 'Rice');
+  assert.equal(mainNounOf('Morning children carried baskets.'), 'Baskets');
+  assert.equal(mainNounOf('Morning teachers opened the school.'), 'School');
+  // A singular remainder is a compound, a shift-role
+  // plural is a compound, and a verb-first remainder
+  // is the day-part's own predicate.
+  assert.equal(mainNounOf('Morning light filled the courtyard.'), 'Morning Light');
+  assert.equal(mainNounOf('Morning ferry crossed the river.'), 'Morning Ferry');
+  assert.equal(mainNounOf('Evening market opened early.'), 'Market');
+  assert.equal(mainNounOf('Morning boat crossed.'), 'Boat');
+  assert.equal(mainNounOf('Night guards watched the warehouse.'), 'Night Guards');
+  assert.equal(mainNounOf('Night guards gathered at the gate.'), 'Night Guards');
+  assert.equal(mainNounOf('Morning workers gathered at the gate.'), 'Morning Workers');
+  assert.equal(mainNounOf('Morning brought rain.'), 'Rain');
+  assert.equal(mainNounOf('Night fell over the village.'), 'Night');
+  assert.equal(mainNounOf('Morning came to the village.'), 'Morning');
+  assert.equal(mainNounOf('Morning was market day.'), 'Market');
+  assert.equal(mainNounOf('Morning was quiet.'), null);
+});
+
+test('owner verdict: descriptive adjective before a compound subject heroes the compound whole, plain adjective and worked object stay', () => {
+  // Visible probe 2026-12-25: a plain adjective before a
+  // compound subject broke the compound — 'The young
+  // village women gathered…' heroed Village, 'The hungry
+  // school children waited' School, 'The young health
+  // workers visited…' Health, 'The young ferry captains
+  // waited…' Ferry, 'Poor rice farmers harvested…' Rice,
+  // 'The busy market traders opened…' Market, 'Tall mango
+  // trees shaded…' Mango, 'The new solar panels powered…'
+  // Solar, 'The quiet night market opened' Market, 'The
+  // bright street lights lit…' Street, 'The young primary
+  // schools opened' Primary, 'The young rice mill workers
+  // gathered' Rice — half the compound's name, never the
+  // people or thing the scene shows, although the same
+  // compound alone ('Village women gathered…'), with a
+  // size adjective ('The small fishing boats were beside
+  // the jetty', 'The old water tanks supplied…') and in
+  // the determined/coordinated frames ('young village
+  // women' Village Women) already headlines whole.
+  const cases: [string, string][] = [
+    ['The young village women gathered at the well.', 'Village Women'],
+    ['Young village women gathered at the well.', 'Village Women'],
+    ['The old village women gathered at the well.', 'Village Women'],
+    ['The young village women were beside the pond.', 'Village Women'],
+    ['The hungry school children waited.', 'School Children'],
+    ['The young school children played beside the pond.', 'School Children'],
+    ['The young health workers visited the clinic.', 'Health Workers'],
+    ['The young ferry captains waited beside the jetty.', 'Ferry Captains'],
+    ['Poor rice farmers harvested the field.', 'Rice Farmers'],
+    ['The busy market traders opened their stalls.', 'Market Traders'],
+    ['The tall mango trees shaded the yard.', 'Mango Tree'],
+    ['Tall mango trees shaded the yard.', 'Mango Tree'],
+    ['The young fishing boats crossed the river.', 'Fishing Boat'],
+    ['The new solar panels powered the school.', 'Solar Panel'],
+    ['The small tea stalls opened early.', 'Tea Stall'],
+    ['The quiet night market opened.', 'Night Market'],
+    ['The bright street lights lit the lane.', 'Street Light'],
+    ['The young primary schools opened.', 'Primary School'],
+    ['The old water tanks supplied the village.', 'Water Tank'],
+    ['The young rice mill workers gathered.', 'Workers'],
+    ['The village women gathered at the well.', 'Village Women'],
+    ['The small fishing boats were beside the jetty.', 'Fishing Boat'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // A plain adjective with no compound after it, a
+  // singular person, an element and a material compound
+  // keep their established readings, and a compound
+  // merely walked past does not steal the line.
+  assert.equal(mainNounOf('Local farmers sold rice.'), 'Farmers');
+  assert.equal(mainNounOf('Old women gathered at the well.'), 'Women');
+  assert.equal(mainNounOf('Young girl carried the jar.'), 'Jar');
+  assert.equal(mainNounOf('Old man opened the gate.'), 'Gate');
+  assert.equal(mainNounOf('Red kite flew over the field.'), 'Kite');
+  assert.equal(mainNounOf('Quiet village slept under the moon.'), 'Village');
+  assert.equal(mainNounOf('Dark clouds gathered over the hills.'), 'Clouds');
+  assert.equal(mainNounOf('Heavy rain flooded the road.'), 'Rain');
+  assert.equal(mainNounOf('Clean water filled the tank.'), 'Water');
+  assert.equal(mainNounOf('Wooden cart rolled down the lane.'), 'Wooden Cart');
+  assert.equal(mainNounOf('She walked past the young village women.'), 'Village');
+  assert.equal(mainNounOf('The farmers sold sun-dried fish.'), 'Farmers');
+});
+
+test('owner verdict: inversion presents its subject whole, place and half a compound stay out', () => {
+  // Visible probe 2026-12-25: a directional inversion
+  // with a presentation verb off the list heroed the
+  // place ('In the village lived an old ferryman'
+  // Village, 'Beside the pond is/was a mango tree' Pond,
+  // 'Under the tree slept the children' Tree, 'In the
+  // village was a festival' Village, 'In the courtyard
+  // gathered the children' Courtyard), and an adjective
+  // or count before the presented compound broke it
+  // ('Near the jetty stood a small tea stall' Tea,
+  // 'Behind the house grew tall coconut trees' Coconut,
+  // 'In the village stood an old mango tree' Mango,
+  // 'Beside the pond sat young village women' Village,
+  // 'In the harbour waited three fishing boats' Three)
+  // — although every subject-position twin headlines
+  // whole ('A small tea stall stood near the jetty' Tea
+  // Stall, 'Young village women sat beside the pond'
+  // Village Women, 'An old ferryman lived in the
+  // village' Ferryman).
+  const cases: [string, string][] = [
+    ['In the village lived an old ferryman.', 'Ferryman'],
+    ['In the village lives an old ferryman.', 'Ferryman'],
+    ['Beside the pond is a mango tree.', 'Mango Tree'],
+    ['Beside the pond was a mango tree.', 'Mango Tree'],
+    ['In the village was a festival.', 'Festival'],
+    ['On the table was a book.', 'Book'],
+    ['At the market was a crowd.', 'Crowd'],
+    ['By the river stood a mango tree.', 'Mango Tree'],
+    ['In the village remained an old temple.', 'Temple'],
+    ['In the courtyard gathered the children.', 'Children'],
+    ['Under the tree slept the children.', 'Children'],
+    ['Under the tree slept an old dog.', 'Dog'],
+    ['Near the jetty stood a small tea stall.', 'Tea Stall'],
+    ['Behind the house grew tall coconut trees.', 'Coconut Tree'],
+    ['Beside the river grew tall mango trees.', 'Mango Tree'],
+    ['In the village stood an old mango tree.', 'Mango Tree'],
+    ['Beside the pond sat young village women.', 'Village Women'],
+    ['In the harbour waited three fishing boats.', 'Fishing Boats'],
+    ['In the harbour waited many fishing boats.', 'Fishing Boat'],
+    ['Near the jetty stood two tea stalls.', 'Tea Stalls'],
+    ['In the harbour waited three boats.', 'Boats'],
+    ['Into the harbour sailed the fishing boats.', 'Fishing Boat'],
+    ['Beside the pond stood a small temple.', 'Temple'],
+    ['Down the lane came the old postman.', 'Postman'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // A comma fronted place, a place subject and an
+  // adjective complement keep their established
+  // readings; the presented thing is not invented.
+  assert.equal(mainNounOf('Down the road, the children walked home.'), 'Children');
+  assert.equal(mainNounOf('Into the harbour, the boats sailed at dawn.'), 'Boats');
+  assert.equal(mainNounOf('In the village, an old ferryman lived.'), 'Ferryman');
+  assert.equal(mainNounOf('In the village school opened early.'), 'School');
+  assert.equal(mainNounOf('After the harvest came the rains.'), 'Harvest');
+  assert.notEqual(mainNounOf('In the village was quiet.'), 'Quiet');
+});
+
+test('owner verdict: sequence clause opener heroes the main clause, cause and arrival stay', () => {
+  // Visible probe 2026-12-25: a noun-phrase opener strips
+  // ('After the rain, the road turned to mud' Road) and a
+  // while/until/if opener strips, but a longer sequence
+  // clause heroed its own subject or the place it crossed
+  // ('After the boats crossed the river, children played
+  // on the bank' River, 'After the ferry reached the
+  // jetty, women carried baskets home' Ferry, 'Once the
+  // bridge opened to traffic, farmers crossed to the
+  // market' Bridge, 'As the sun rose over the hills,
+  // farmers walked to the fields' Sun, 'Before the boats
+  // crossed the river, children waited on the bank'
+  // River) — the moment before the scene, never the main
+  // clause the scene follows. The main clause headlines
+  // exactly as it stands alone, worked object included.
+  const cases: [string, string][] = [
+    ['After the boats crossed the river, children played on the bank.', 'Children'],
+    ['After the ferry reached the jetty, women carried baskets home.', 'Baskets'],
+    ['Once the bridge opened to traffic, farmers crossed to the market.', 'Farmers'],
+    ['Once the market opened in the morning, traders sold vegetables.', 'Vegetables'],
+    ['As soon as the bridge opened, farmers crossed to the market.', 'Farmers'],
+    ['As the sun rose over the hills, farmers walked to the fields.', 'Farmers'],
+    ['As the ferry crossed the river, children waved from the bank.', 'Children'],
+    ['Before the boats crossed the river, children waited on the bank.', 'Children'],
+    ['Before the market opened for the day, traders arranged their stalls.', 'Stalls'],
+    ['After the harvest ended, women planted rice.', 'Rice'],
+    ['Once the rain stopped, the ferry crossed the river.', 'Ferry'],
+    ['As the sun rose, Tara crossed the river.', 'Tara'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // An absent thing in the main clause stays absent, and
+  // cause/arrival openers keep their established reading:
+  // there the opener is the news.
+  assert.equal(mainNounOf('After the boats crossed the river, no child waited on the bank.'), 'Bank');
+  assert.equal(mainNounOf('When the monsoon arrives, the whole village smells of wet earth.'), 'Monsoon');
+  assert.equal(mainNounOf('Because the well ran dry, the village walked to the river.'), 'Well');
+  assert.equal(mainNounOf('Since the well ran dry, the village walked to the river.'), 'Well');
+  assert.equal(mainNounOf('After the rain, the road turned to mud.'), 'Road');
+  assert.equal(mainNounOf('After the harvest came the rains.'), 'Harvest');
+});
+
+test('owner verdict: irregular and present verbs hero their subject in a frame, inversion and absent stay', () => {
+  // Visible probe 2026-12-25: the verb lists the hero
+  // frames gate on were missing the irregular pasts and
+  // the present base/-s forms, so a comma-less place,
+  // calendar or day-part frame heroed the setting instead
+  // of the main clause ('In the village bells rang'
+  // Village, 'In the harbour lights shone' Harbour, 'In
+  // the silence bells rang' Silence, 'In the village boats
+  // cross the river' Village, 'In the village children
+  // play…' Village, 'In the village a bell rings' Village,
+  // 'January bells rang…' Village, 'These bells rang…'
+  // Village, 'Several bells rang…' Village) — although
+  // every twin headlines its subject ('Bells rang in the
+  // village' Bells, 'In the village dogs barked' Dogs).
+  const cases: [string, string][] = [
+    ['In the village bells rang at dawn.', 'Bells'],
+    ['In the harbour lights shone on the water.', 'Lights'],
+    ['In the silence bells rang across the fields.', 'Bells'],
+    ['In the darkness stars shone.', 'Stars'],
+    ['On the jetty lamps shone.', 'Lamps'],
+    ['In the village a bell rang.', 'Bell'],
+    ['In the village the bells rang.', 'Bells'],
+    ['In the village bells loudly rang.', 'Bells'],
+    ['In the village boats cross the river.', 'Boats'],
+    ['In the village children play beside the pond.', 'Children'],
+    ['In the village bells ring at dawn.', 'Bells'],
+    ['In the village a bell rings.', 'Bell'],
+    ['In the village women carry baskets.', 'Women'],
+    ['In the courtyard hens peck at grain.', 'Hens'],
+    ['In the harbour waves strike the jetty.', 'Waves'],
+    ['In the village light fills the courtyard.', 'Light'],
+    ['In the village rain falls.', 'Rain'],
+    ['January bells rang in the village.', 'Bells'],
+    ['In January bells rang in the village.', 'Bells'],
+    ['That morning boats cross the river.', 'Boats'],
+    ['Morning bells rang in the village.', 'Bells'],
+    ['These bells rang in the village.', 'Bells'],
+    ['Those lights shone in the harbour.', 'Lights'],
+    ['Several bells rang in the village.', 'Bells'],
+    ['Many bells rang in the village.', 'Bells'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Inversion, compound place, worked object and a noun
+  // subject that is also a verb word keep their reading;
+  // an absent thing with no destination keeps the
+  // established place reading, never the absent thing.
+  assert.equal(mainNounOf('Beside the pond stood a mango tree.'), 'Mango Tree');
+  assert.equal(mainNounOf('Under the tree sat the elders.'), 'Elders');
+  assert.equal(mainNounOf('In the village lived an old ferryman.'), 'Ferryman');
+  assert.equal(mainNounOf('After the harvest came the rains.'), 'Harvest');
+  assert.equal(mainNounOf('In the village school opened early.'), 'School');
+  assert.equal(mainNounOf('In the village school children played.'), 'Children');
+  assert.equal(mainNounOf('In the village women planted rice.'), 'Rice');
+  assert.equal(mainNounOf('In the village light filled the courtyard.'), 'Light');
+  assert.equal(mainNounOf('In the village no bells rang.'), 'Village');
+  assert.equal(mainNounOf('Near the market no boat came to the jetty.'), 'Jetty');
+});
+
+test('owner verdict: comma-less sequence clause heroes the main clause, fragment and cause stay', () => {
+  // Visible probe 2026-12-25: the sequence clause with
+  // its comma strips to the main clause, but without the
+  // comma the subordinate clause heroed itself ('After
+  // the boats crossed the river children played on the
+  // bank' Played, 'Once the bridge opened farmers
+  // crossed…' Bridge, 'As the sun rose farmers walked…'
+  // Sun, 'After the ferry reached the jetty women
+  // carried baskets home' Ferry, 'After the boats
+  // crossed the river no child waited…' Waited) — the
+  // moment before the scene, never the main clause the
+  // scene follows. The boundary is where the subordinate
+  // clause is complete and a subject-led main clause
+  // begins; the main clause headlines exactly as it
+  // stands alone, worked object and absent thing
+  // included.
+  const cases: [string, string][] = [
+    ['After the boats crossed the river children played on the bank.', 'Children'],
+    ['After boats crossed the river children played on the bank.', 'Children'],
+    ['After Tara crossed the river children played on the bank.', 'Children'],
+    ['After the ferry reached the jetty women carried baskets home.', 'Baskets'],
+    ['Once the bridge opened farmers crossed to the market.', 'Farmers'],
+    ['Once the market opens traders sell vegetables.', 'Traders'],
+    ['As the sun rose farmers walked to the fields.', 'Farmers'],
+    ['As soon as the bridge opened farmers crossed to the market.', 'Farmers'],
+    ['Before the market opened traders arranged their stalls.', 'Stalls'],
+    ['Before the market opened for the day traders arranged their stalls.', 'Stalls'],
+    ['After the harvest ended women planted rice.', 'Rice'],
+    ['After the women planted rice children played beside the pond.', 'Children'],
+    ['After the rain stopped the ferry crossed the river.', 'Ferry'],
+    ['After the rain stopped Tara crossed the river.', 'Tara'],
+    ['Once Tara arrived women sang together.', 'Women'],
+    ['After the bridge was opened farmers crossed to the market.', 'Farmers'],
+    ['After the boats crossed the river the children played on the bank.', 'Children'],
+    ['After the boats crossed the river no child waited on the bank.', 'Bank'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // A fragment with no main clause, an inversion, a
+  // noun-phrase opener and cause/arrival openers keep
+  // their established reading; 'as if' is no sequence.
+  assert.equal(mainNounOf('After the boats crossed the river.'), 'River');
+  assert.equal(mainNounOf('Once the bridge opened to traffic.'), 'Bridge');
+  assert.equal(mainNounOf('Before the market opened.'), 'Market');
+  assert.equal(mainNounOf('As the sun rose.'), 'Sun');
+  assert.equal(mainNounOf('After the harvest came the rains.'), 'Harvest');
+  assert.equal(mainNounOf('After the rain the road turned to mud.'), 'Road');
+  assert.equal(mainNounOf('Because the well ran dry the village walked to the river.'), 'Well');
+  assert.equal(mainNounOf('When the monsoon arrives the whole village smells of wet earth.'), 'Monsoon');
+  assert.equal(mainNounOf('As if the boats crossed the river children played.'), 'Played');
+});
+
+test('owner verdict: gerund adjunct heroes the main clause, gerund subject and compound stay', () => {
+  // Visible probe 2026-12-25: the fronted-phrase list
+  // strips 'Standing by the river, the children…' to
+  // Children, but any other -ing verb heroed the
+  // adjunct's object or place ('Crossing the river, the
+  // children waved at the ferry' River, 'Entering the
+  // village, Tara saw the temple' Village, 'Leaving the
+  // harbour, boats crossed the bay' Bay, 'Listening to
+  // the bell, women gathered…' Bell, 'Wearing red
+  // saris, women danced at the fair' Fair, 'Running
+  // home, children crossed the field' Field, 'Arriving
+  // at the station, passengers boarded the train'
+  // Station), and so did the comma-less and
+  // after/before/by/without spellings ('Crossing the
+  // river children waved…' River, 'After crossing the
+  // river children played…' River, 'After opening the
+  // gate Tara entered…' Gate, 'By crossing the bridge
+  // farmers reached the market' Bridge, 'Without
+  // crossing the river children reached the school'
+  // River Children) — the describing phrase, never the
+  // main clause's subject the scene shows.
+  const cases: [string, string][] = [
+    ['Crossing the river, the children waved at the ferry.', 'Children'],
+    ['Crossing the bridge, farmers reached the market.', 'Farmers'],
+    ['Entering the village, Tara saw the temple.', 'Tara'],
+    ['Leaving the harbour, boats crossed the bay.', 'Boats'],
+    ['Passing the jetty, the ferry slowed down.', 'Ferry'],
+    ['Listening to the bell, women gathered in the courtyard.', 'Women'],
+    ['Wearing red saris, women danced at the fair.', 'Women'],
+    ['Singing songs, women harvested the paddy.', 'Women'],
+    ['Planting rice, farmers sang in the fields.', 'Farmers'],
+    ['Running home, children crossed the field.', 'Children'],
+    ['Arriving at the station, passengers boarded the train.', 'Passengers'],
+    ['On reaching the jetty, women boarded the ferry.', 'Women'],
+    ['Upon reaching the market, traders opened their stalls.', 'Traders'],
+    ['Crossing the river children waved at the ferry.', 'Children'],
+    ['After crossing the river children played on the bank.', 'Children'],
+    ['After opening the gate Tara entered the courtyard.', 'Tara'],
+    ['After hearing the bell children ran to school.', 'Children'],
+    ['Before leaving the village women packed baskets.', 'Women'],
+    ['By crossing the bridge farmers reached the market.', 'Farmers'],
+    ['Without crossing the river, children reached the school.', 'Children'],
+    ['Without crossing the river children reached the school.', 'Children'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // A gerund subject with no main clause after it, a
+  // compound subject and a time-noun opener keep their
+  // established reading.
+  assert.equal(mainNounOf('Crossing the river was dangerous.'), 'River');
+  assert.equal(mainNounOf('Crossing the river took an hour.'), 'River');
+  assert.equal(mainNounOf('Hearing the bell made children run.'), 'Bell');
+  assert.equal(mainNounOf('Opening the gate let Tara in.'), 'Gate');
+  assert.equal(mainNounOf('Watching boats filled the evening.'), 'Boats');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('Fishing boats, nets and baskets filled the jetty.'), 'Jetty');
+  assert.equal(mainNounOf('Children crossing the river waved at the ferry.'), 'Children');
+  assert.equal(mainNounOf('Morning, boats crossed the river.'), 'Boats');
+  assert.equal(mainNounOf('Reading opened a new world.'), 'Reading');
+});
+
+test('owner verdict: particle before the verb and everyday present verbs hero their subject in a frame, inversion and absent stay', () => {
+  // Visible probe 2026-12-25: a negation/frequency
+  // particle between subject and verb broke every frame
+  // ('In the village bells never rang' Village, 'January /
+  // Morning bells never rang' Never, 'In the village women
+  // never carried baskets' Village, 'Several / These boats
+  // never crossed' Never, 'Boats never crossed the river'
+  // River, 'After the rain stopped women never returned'
+  // Never, 'Crossing the river children never waved'
+  // River), although 'Bells never rang in the village'
+  // already headlines Bells and the -ly adverbs already
+  // stripped. The frame verb lists were also missing the
+  // craft, farm and kitchen present verbs, so 'In the
+  // village women weave / knit / stitch / sew / spin /
+  // sweep…', 'potters shape clay' and 'farmers sow /
+  // plough…' all heroed Village.
+  const cases: [string, string][] = [
+    ['In the village bells never rang.', 'Bells'],
+    ['In the village bells seldom rang.', 'Bells'],
+    ['In the harbour lights never shone.', 'Lights'],
+    ['In the village women never carried baskets.', 'Women'],
+    ['In the village women seldom worked.', 'Women'],
+    ['In the village women still worked.', 'Women'],
+    ['In the village women already worked.', 'Women'],
+    ['In the village children seldom played beside the pond.', 'Children'],
+    ['In the village village women never gathered.', 'Women'],
+    ['January bells never rang in the village.', 'Bells'],
+    ['Morning bells never rang.', 'Bells'],
+    ['Morning village women never gathered.', 'Village Women'],
+    ['January village women never gathered.', 'Village Women'],
+    ['Several boats never crossed.', 'Boats'],
+    ['These boats never crossed.', 'Boats'],
+    ['Boats seldom crossed the river.', 'Boats'],
+    ['Old boats seldom crossed the river.', 'Boats'],
+    ['Several boats never crossed the river.', 'Boats'],
+    ['After the rain stopped women never returned.', 'Women'],
+    ['Crossing the river children never waved at the ferry.', 'Children'],
+    ['In the village women weave mats.', 'Women'],
+    ['In the village women knit sweaters.', 'Women'],
+    ['In the village women stitch quilts.', 'Women'],
+    ['In the village women sew.', 'Women'],
+    ['In the village women spin thread.', 'Women'],
+    ['In the village women sweep yards.', 'Women'],
+    ['In the village women fetch water.', 'Women'],
+    ['In the village potters shape clay pots.', 'Potters'],
+    ['In the village farmers sow seeds.', 'Farmers'],
+    ['In the village farmers plough fields.', 'Farmers'],
+    ['Morning women weave mats.', 'Women'],
+    ['January women weave mats.', 'Women'],
+  ];
+  for (const [line, hero] of cases)
+    assert.equal(mainNounOf(line), hero, line);
+  // Inversion, a compound, a shift role, a time predicate
+  // and an absent thing keep their established reading.
+  assert.equal(mainNounOf('Beside the pond stood a mango tree.'), 'Mango Tree');
+  assert.equal(mainNounOf('In the village light filled the courtyard.'), 'Light');
+  assert.equal(mainNounOf('Morning light filled the courtyard.'), 'Morning Light');
+  assert.equal(mainNounOf('Night guards watched the warehouse.'), 'Night Guards');
+  assert.equal(mainNounOf('Morning ferry crossed the river.'), 'Morning Ferry');
+  assert.equal(mainNounOf('January brought rain.'), 'Rain');
+  assert.equal(mainNounOf('Morning brought rain.'), 'Rain');
+  assert.equal(mainNounOf('In the village no boat came to the jetty.'), 'Jetty');
+  assert.equal(mainNounOf('Fishing boats filled the harbour.'), 'Fishing Boat');
+  assert.equal(mainNounOf('Crossing the river was dangerous.'), 'River');
+  assert.equal(mainNounOf('Women never passed the baskets.'), 'Women');
+  // A negated crossing heroes the place present, on the
+  // definite frame's established terms.
+  assert.equal(mainNounOf('Boats never crossed the river.'), 'River');
+  assert.equal(mainNounOf('In the village boats never crossed the river.'), 'River');
+  assert.equal(mainNounOf('Several fishing boats crossed the river.'), 'Fishing Boats');
+  assert.equal(mainNounOf('Many fishing boats crossed the river.'), 'Fishing Boat');
+});

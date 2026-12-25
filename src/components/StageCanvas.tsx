@@ -6,7 +6,7 @@ import { vectorUrl } from '../utils/vectorDocument';
 import { captionAtSceneTime, captionWordTimesForScene, matchingCaptionRows } from '../utils/captionEngine';
 import { TypeMotionCanvas } from './TypeMotionCanvas';
 import { normalizeTypeMotion } from '../utils/typeMotion';
-import { layerFontCss } from '../utils/layerFonts';
+import { layerFontCss, resolvedLayerLineHeight } from '../utils/layerFonts';
 import { motionPose } from '../utils/motionComposer';
 import { clipVisible, clipWindow } from '../utils/layerClips';
 import { clipMotionClock, incomingBridgeMotionTime, outgoingBridgeMotionTime } from '../utils/bridgeMotionClock';
@@ -37,10 +37,15 @@ import type {
   VideoProject,
 } from '../types/studio';
 import {
-  clampElementBounds,
+  anchoredResizePosition,
+  droppedElementPosition,
+  elementVisualSize,
   computeElementAnimationState,
+  resizeDeltaForRotation,
   snapPosition,
+  snapResizeBounds,
   getCanvasDimensions,
+  type ResizeHandle,
 } from '../utils/timeline';
 import {
   computeBridgeTransitionFrames,
@@ -232,7 +237,7 @@ export function StageCanvas({
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [snapGuides, setSnapGuides] = useState<{ x: boolean; y: boolean }>({ x: false, y: false });
+  const [snapGuides, setSnapGuides] = useState<{ x: number[]; y: number[] }>({ x: [], y: [] });
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -250,11 +255,12 @@ export function StageCanvas({
     return () => ro.disconnect();
   }, [aspectRatio, exportSize?.width, exportSize?.height]);
 
-  useEffect(() => { if (readOnly) { setInlineEditingId(null); setSnapGuides({x:false,y:false}); setIsDragOver(false); } }, [readOnly]);
+  useEffect(() => { if (readOnly) { setInlineEditingId(null); setSnapGuides({x:[],y:[]}); setIsDragOver(false); } }, [readOnly]);
 
   const [dragDraft, setDragDraft] = useState<{sceneId:string; elementId:string; patch:Partial<CanvasElement>} | null>(null);
   const dragStateRef = useRef<{
     mode: 'move' | 'resize';
+    handle: ResizeHandle;
     pointerId: number;
     sceneId: string;
     elementId: string;
@@ -265,19 +271,21 @@ export function StageCanvas({
     origY: number;
     origW: number;
     origH: number;
+    origRotation: number;
     moved: boolean;
   } | null>(null);
 
   useEffect(() => {
     dragStateRef.current = null;
     setDragDraft(null);
-    setSnapGuides({x:false,y:false});
+    setSnapGuides({x:[],y:[]});
   }, [scene.id, readOnly]);
 
   const handleElementPointerDown = (
     e: React.PointerEvent,
     el: CanvasElement,
-    mode: 'move' | 'resize'
+    mode: 'move' | 'resize',
+    handle: ResizeHandle = 'bottom-right'
   ) => {
     if (readOnly || inlineEditingId === el.id || !e.isPrimary || e.button !== 0 || dragStateRef.current) return;
     e.stopPropagation();
@@ -290,6 +298,7 @@ export function StageCanvas({
 
     dragStateRef.current = {
       mode,
+      handle,
       pointerId: e.pointerId,
       sceneId: scene.id,
       elementId: el.id,
@@ -300,6 +309,7 @@ export function StageCanvas({
       origY: el.y,
       origW: el.width,
       origH: el.height,
+      origRotation: el.rotation ?? 0,
       moved: false,
     };
   };
@@ -318,23 +328,103 @@ export function StageCanvas({
     if (!drag.moved && Math.abs(dxPct) <= 0.3 && Math.abs(dyPct) <= 0.3) return;
     drag.moved = true;
 
+    // Other layers lend their visual edges/centres as snap
+    // lines, so she can rest this layer flush against or
+    // centred on a neighbour instead of aligning by eye —
+    // while moving it, and now while resizing it too, where
+    // the dragged edge rests on the neighbour's line.
+    // Their visual boxes also lend equal-spacing snap while
+    // moving: dragged between two neighbours in the same
+    // row or column, the layer rests with the same gap on
+    // both sides. Hidden and decorative setting layers lend
+    // nothing, and a frame-covering axis lends no line or
+    // box of its own.
+    const aspect = rect.width / rect.height;
+    const guideLines = {
+      x: [] as number[], y: [] as number[],
+      boxes: {
+        x: [] as Array<{ start: number; end: number; crossStart: number; crossEnd: number }>,
+        y: [] as Array<{ start: number; end: number; crossStart: number; crossEnd: number }>,
+      },
+    };
+    for (const other of scene.elements) {
+      if (other.id === drag.elementId || other.hidden || isDecorativeOverlay(other)) continue;
+      const visual = elementVisualSize(other, aspect);
+      const left = other.x + (other.width - visual.width) / 2;
+      const top = other.y + (other.height - visual.height) / 2;
+      if (other.width < 100 && visual.width < 100) {
+        guideLines.x.push(left, left + visual.width / 2, left + visual.width);
+        guideLines.boxes.x.push({
+          start: left, end: left + visual.width,
+          crossStart: top, crossEnd: top + visual.height,
+        });
+      }
+      if (other.height < 100 && visual.height < 100) {
+        guideLines.y.push(top, top + visual.height / 2, top + visual.height);
+        guideLines.boxes.y.push({
+          start: top, end: top + visual.height,
+          crossStart: left, crossEnd: left + visual.width,
+        });
+      }
+    }
+
     if (drag.mode === 'move') {
       const snapped = snapPosition(
         drag.origX + dxPct,
         drag.origY + dyPct,
         drag.origW,
-        drag.origH
+        drag.origH,
+        2.2,
+        { x: drag.origX, y: drag.origY },
+        drag.origRotation,
+        aspect,
+        guideLines
       );
-      setSnapGuides({ x: snapped.snappedX, y: snapped.snappedY });
+      // An equal-spacing rest marks both gap boundaries on
+      // each side; an ordinary anchor snap marks one line.
+      setSnapGuides({ x: snapped.guidesX, y: snapped.guidesY });
       drag.patch = { x: snapped.x, y: snapped.y };
     } else {
-      const clamped = clampElementBounds(
-        drag.origX,
-        drag.origY,
-        drag.origW + dxPct,
-        drag.origH + dyPct
+      const delta = resizeDeltaForRotation(dxPct, dyPct, drag.origRotation, aspect, drag.handle);
+      // Shift keeps the layer's own shape while resizing, the
+      // way every editor she knows behaves; without it the
+      // drag stays free, exactly as before. Any of the four
+      // corners or four edge midpoints can be dragged; the
+      // opposite corner or edge holds, and an edge drag moves
+      // only its own axis. Alt grows from the centre instead,
+      // both sides at once, so a centred layer stays centred;
+      // Shift+Alt keeps its shape about that centre. The
+      // dragged edge also snaps to the align margin, the
+      // frame edge and a neighbour layer's line, with the
+      // guide drawn where the edge rests, the same magnet a
+      // move drag already had.
+      const origBounds = { x: drag.origX, y: drag.origY, width: drag.origW, height: drag.origH };
+      // With Alt the handle follows the pointer and the
+      // opposite side mirrors it, so the size changes by
+      // twice the travel.
+      const travel = e.altKey ? 2 : 1;
+      const snapped = snapResizeBounds(
+        origBounds,
+        drag.origW + travel * delta.dw,
+        drag.origH + travel * delta.dh,
+        drag.origRotation,
+        aspect,
+        drag.handle,
+        { centre: e.altKey, lockAspect: e.shiftKey, guides: guideLines }
       );
-      drag.patch = { width: clamped.width, height: clamped.height };
+      // Both edges of a symmetric (Alt / Shift-edge) axis can
+      // rest on a guide at once; draw every resting line, the
+      // way an equal-spacing move already does.
+      setSnapGuides({ x: snapped.guidesX, y: snapped.guidesY });
+      if (e.altKey) {
+        drag.patch = { x: snapped.x, y: snapped.y, width: snapped.width, height: snapped.height };
+      } else {
+        const anchor = anchoredResizePosition(
+          origBounds,
+          snapped.width, snapped.height, drag.origRotation, aspect, drag.handle
+        );
+        drag.patch = { x: anchor.x, y: anchor.y, width: snapped.width, height: snapped.height };
+      }
     }
     setDragDraft({sceneId: drag.sceneId, elementId: drag.elementId, patch: drag.patch});
   };
@@ -345,7 +435,7 @@ export function StageCanvas({
     e.stopPropagation();
     dragStateRef.current = null;
     setDragDraft(null);
-    setSnapGuides({ x: false, y: false });
+    setSnapGuides({ x: [], y: [] });
     // Clicking again on an already-selected layer cycles selection
     // to the next layer underneath the same point, so every stacked
     // timeline layer is reachable on the stage itself.
@@ -355,7 +445,7 @@ export function StageCanvas({
       if (rect && rect.width > 0 && rect.height > 0) {
         const px = ((e.clientX - rect.left) / rect.width) * 100;
         const py = ((e.clientY - rect.top) / rect.height) * 100;
-        const nextId = cycleSelectionAt(scene.elements, drag.elementId, px, py);
+        const nextId = cycleSelectionAt(scene.elements, drag.elementId, px, py, rect.width / rect.height);
         if (nextId) onSelectElement(nextId);
       }
       return;
@@ -400,15 +490,15 @@ export function StageCanvas({
       getBuiltInAssetCatalog().find((a) => a.id === assetId);
     if (!asset) return;
 
-    const xPct = ((e.clientX - rect.left) / rect.width) * 100 - asset.elementTemplate.width / 2;
-    const yPct = ((e.clientY - rect.top) / rect.height) * 100 - asset.elementTemplate.height / 2;
-    const bounded = clampElementBounds(
-      xPct,
-      yPct,
+    const dropped = droppedElementPosition(
       asset.elementTemplate.width,
-      asset.elementTemplate.height
+      asset.elementTemplate.height,
+      ((e.clientX - rect.left) / rect.width) * 100,
+      ((e.clientY - rect.top) / rect.height) * 100,
+      asset.elementTemplate.rotation ?? 0,
+      rect.width / rect.height
     );
-    onDropLibraryAsset(asset, bounded.x, bounded.y);
+    onDropLibraryAsset(asset, dropped.x, dropped.y);
   };
 
   const stageAspectStyle =
@@ -683,7 +773,7 @@ export function StageCanvas({
                       height: `${el.height}%`,
                       opacity: anim.opacity,
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
-                      transform: `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ${layerTransformFor(previousScene, previousCamera, contTime, el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${pose.rotation + anim.rotationDelta}deg) scale(${anim.scale * pose.scale})`,
+                      transform: `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ${layerTransformFor(previousScene, previousCamera, contTime, el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${pose.rotation + anim.rotationDelta}deg) scale(${anim.scale * pose.scale * (el.flipX ? -1 : 1)}, ${anim.scale * pose.scale * (el.flipY ? -1 : 1)})`,
                       willChange: layerIsAnimating(el, clock.time) ? 'transform, opacity' : undefined,
                       contain: 'layout paint style',
                     }}
@@ -809,7 +899,7 @@ export function StageCanvas({
                       zIndex: el.zIndex,
                       opacity: anim.opacity,
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
-                      transform: `${evaluated ? `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ` : ''}${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale})`,
+                      transform: `${evaluated ? `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ` : ''}${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale * (el.flipX ? -1 : 1)}, ${anim.scale * pose.scale * (el.flipY ? -1 : 1)})`,
                       backfaceVisibility: 'hidden',
                       // Only genuinely animating layers get a compositor
                       // layer; static layers stay in the shared raster.
@@ -863,23 +953,36 @@ export function StageCanvas({
                                 e.stopPropagation();
                                 onDeleteElement(el.id);
                               }}
-                              className="absolute -top-3.5 -right-2.5 w-6 h-6 rounded-full bg-[#1C202B] border border-[#3A4356] hover:bg-[#DC2626] hover:border-[#DC2626] text-white flex items-center justify-center shadow-md cursor-pointer z-20"
+                              className="absolute -top-3.5 right-3 w-6 h-6 rounded-full bg-[#1C202B] border border-[#3A4356] hover:bg-[#DC2626] hover:border-[#DC2626] text-white flex items-center justify-center shadow-md cursor-pointer z-20"
                             >
                               <Trash2 className="w-3 h-3" />
                             </button>
 
-                            <div
-                              role="slider"
-                              aria-label={`Resize ${el.label}`}
-                              aria-valuenow={Math.round(el.width)}
-                              tabIndex={0}
-                              onPointerDown={(e) => handleElementPointerDown(e, el, 'resize')}
-                              onPointerMove={handleElementPointerMove}
-                              onPointerUp={e => finishElementPointer(e, true)}
-                     onPointerCancel={e => finishElementPointer(e, false)}
-                     onLostPointerCapture={e => finishElementPointer(e, false)}
-                              className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-sm bg-[#FF5722] border-2 border-white cursor-nwse-resize z-20"
-                            />
+                            {([
+                              ['top-left', '-top-1.5 -left-1.5 cursor-nwse-resize'],
+                              ['top', '-top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize'],
+                              ['top-right', '-top-1.5 -right-1.5 cursor-nesw-resize'],
+                              ['right', 'top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize'],
+                              ['bottom-right', '-bottom-1.5 -right-1.5 cursor-nwse-resize'],
+                              ['bottom', '-bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize'],
+                              ['bottom-left', '-bottom-1.5 -left-1.5 cursor-nesw-resize'],
+                              ['left', 'top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize'],
+                            ] as [ResizeHandle, string][]).map(([handle, placement]) => (
+                              <div
+                                key={handle}
+                                role="slider"
+                                title="Drag to resize · hold Shift to keep shape · hold Alt to grow from centre"
+                                aria-label={`Resize ${el.label} from ${handle.replace('-', ' ')}`}
+                                aria-valuenow={Math.round(handle === 'top' || handle === 'bottom' ? el.height : el.width)}
+                                tabIndex={0}
+                                onPointerDown={(e) => handleElementPointerDown(e, el, 'resize', handle)}
+                                onPointerMove={handleElementPointerMove}
+                                onPointerUp={e => finishElementPointer(e, true)}
+                       onPointerCancel={e => finishElementPointer(e, false)}
+                       onLostPointerCapture={e => finishElementPointer(e, false)}
+                                className={`absolute ${placement} w-3.5 h-3.5 rounded-sm bg-[#FF5722] border-2 border-white z-20`}
+                              />
+                            ))}
                           </>
                         )}
                       </>
@@ -945,18 +1048,22 @@ export function StageCanvas({
             />
           )}
 
-          {!readOnly && snapGuides.x && (
+          {!readOnly && snapGuides.x.map((guide) => (
             <div
+              key={`snap-x-${guide}`}
               aria-hidden="true"
-              className="absolute top-0 bottom-0 left-1/2 w-px bg-[#FF5722] pointer-events-none z-40"
+              className="absolute top-0 bottom-0 w-px bg-[#FF5722] pointer-events-none z-40"
+              style={{ left: `${guide}%` }}
             />
-          )}
-          {!readOnly && snapGuides.y && (
+          ))}
+          {!readOnly && snapGuides.y.map((guide) => (
             <div
+              key={`snap-y-${guide}`}
               aria-hidden="true"
-              className="absolute left-0 right-0 top-1/2 h-px bg-[#FF5722] pointer-events-none z-40"
+              className="absolute left-0 right-0 h-px bg-[#FF5722] pointer-events-none z-40"
+              style={{ top: `${guide}%` }}
             />
-          )}
+          ))}
 
           {!readOnly && showSafeZones && (
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-40">
@@ -1051,7 +1158,10 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
             style={{
               color: el.color,
               fontSize: `${Math.max(12, Math.round(el.fontSize * textScale))}px`,
-              lineHeight: 1.15,
+              lineHeight: resolvedLayerLineHeight(el),
+              fontWeight: el.fontWeight,
+              textTransform: el.textCase === 'title' ? 'capitalize' : el.textCase,
+              letterSpacing: el.letterSpacing !== undefined ? `${el.letterSpacing}em` : undefined,
               textShadow: '0 3px 22px rgba(0,0,0,.55), 0 1px 4px rgba(0,0,0,.6)',
             }}
             className="font-display font-bold tracking-tight text-balance"
@@ -1068,7 +1178,10 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
             style={{
               color: el.color,
               fontSize: `${Math.max(11, Math.round(el.fontSize * textScale))}px`,
-              lineHeight: 1.4,
+              lineHeight: resolvedLayerLineHeight(el),
+              fontWeight: el.fontWeight,
+              textTransform: el.textCase === 'title' ? 'capitalize' : el.textCase,
+              letterSpacing: el.letterSpacing !== undefined ? `${el.letterSpacing}em` : undefined,
             }}
             className="font-normal"
           >

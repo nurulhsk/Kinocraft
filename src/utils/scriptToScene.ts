@@ -28,7 +28,14 @@ export function compileScriptScenes(beats:readonly ScriptBeat[],style:VoiceoverV
  const words=b.text.trim(); const size=Math.max(16,Math.min(38,Math.round(42-Math.max(0,words.length-45)*.15))); const value=words.match(numeric)?.[0]; const parts=words.split(versus);
  add('shape','Accent line',7,9,13,1.5,{shapeKind:'rect',color:accent,animation:'none'});
  if(b.layout==='figure'&&value){add('heading','Narrated figure',7,16,86,26,{text:value,color:accent,fontSize:58});add('body','Figure context',7,46,86,34,{text:words,fontSize:size});}
- else if(b.layout==='comparison'&&parts.length===2){parts.forEach((p,j)=>{const x=portrait?7:7+j*45,y=portrait?17+j*33:24,w=portrait?86:41;add('shape','Comparison panel',x,y,w,29,{shapeKind:'rect',color:'#293440'});add('body','Comparison text',x+3,y+3,w-6,23,{text:p,fontSize:Math.min(size,27),color:j?accent:ink});});}
+ else if(b.layout==='comparison'&&parts.length===2){parts.forEach((p,j)=>{const x=portrait?7:7+j*45,y=portrait?17+j*33:24,w=portrait?86:41;
+  // Distinct layer identity: both sides shared 'Comparison
+  // panel' / 'Comparison text', so the Layers panel rows were
+  // identical and an edit could not say which side it meant.
+  // First side keeps its exact label; second is named by side
+  // and its own words.
+  const side=j?` · ${portrait?'bottom':'right'}: ${p.trim().slice(0,32)}`:'';
+  add('shape',`Comparison panel${side}`,x,y,w,29,{shapeKind:'rect',color:'#293440'});add('body',`Comparison text${side}`,x+3,y+3,w-6,23,{text:p,fontSize:Math.min(size,27),color:j?accent:ink});});}
  else if(b.layout==='topic'&&topic(words)){add('vector-icon','Topic icon',portrait?30:70,portrait?16:24,portrait?40:23,portrait?26:40,{lucideIconName:topic(words),color:accent});add('heading','Narration',7,portrait?46:22,portrait?86:59,portrait?34:56,{text:words,fontSize:size});}
  else {add('heading','Narration',7,20,86,60,{text:words,fontSize:size});}
  return {id,title:Array.from(words).slice(0,45).join(''),caption:words,duration:b.duration,backgroundType:'solid',backgroundColor:bg,transition:'cut',elements};});

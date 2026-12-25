@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { CanvasElement } from '../types/studio';
 import { drawTypeMotion, normalizeTypeMotion, typeMotionSettledTime } from '../utils/typeMotion';
-import { layerCanvasFont } from '../utils/layerFonts';
+import { applyLayerTextCase, layerCanvasFont, resolvedLayerLineHeight, setCanvasLetterSpacing } from '../utils/layerFonts';
 
 /** TypeMotion in the live preview. Painted per frame while the
  * reveal runs, then settled type is left alone. The resize
@@ -33,11 +33,12 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     ctx.font = layerCanvasFont(element, element.type === 'heading'
       ? `700 ${size}px "Plus Jakarta Sans", sans-serif`
       : `400 ${size}px "DM Sans", sans-serif`);
+    setCanvasLetterSpacing(ctx, element, size);
     ctx.fillStyle = element.color;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    drawTypeMotion(ctx, element.text ?? '', 0, 0, w, size,
-      size * (element.type === 'heading' ? 1.18 : 1.38), time, s, unit);
+    drawTypeMotion(ctx, applyLayerTextCase(element, element.text ?? ''), 0, 0, w, size,
+      size * resolvedLayerLineHeight(element), time, s, unit);
   };
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     // Settled paint is only reusable for the same text/settings;
     // a manual edit after settling must repaint, not keep the
     // old words frozen on the canvas.
-    const key = JSON.stringify([element.text, element.typeMotion, element.fontSize, element.color]);
+    const key = JSON.stringify([element.text, element.typeMotion, element.fontSize, element.color, element.textCase, element.fontFamily, element.fontWeight, element.letterSpacing, element.lineHeight]);
     if (settled && canvas.dataset.settled === key) return;
     paintRef.current();
     if (settled) canvas.dataset.settled = key;

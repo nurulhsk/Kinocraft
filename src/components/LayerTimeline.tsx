@@ -1,6 +1,7 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
 import type { CanvasElement, Scene } from '../types/studio';
 import {clipWindow,editClip,snapClipDelta,type ClipWindow} from '../utils/layerClips';
+import {panelOrder} from '../utils/layerOrder';
 import {formatTimecode} from '../utils/timeline';
 type Props={open?:boolean;onOpenChange?:(open:boolean)=>void;scene:Scene; time:number; selected:string|null; onSeek:(t:number)=>void; onSelect:(id:string)=>void; onUpdate:(id:string,patch:Partial<CanvasElement>)=>void; onDuplicate:(id:string)=>void; onDelete:(id:string)=>void};
 export function LayerTimeline({open:controlledOpen,onOpenChange,scene,time,selected,onSeek,onSelect,onUpdate,onDuplicate,onDelete}:Props){
@@ -12,7 +13,7 @@ export function LayerTimeline({open:controlledOpen,onOpenChange,scene,time,selec
  const rulerPointer=useRef<number|null>(null);
  useEffect(()=>{drag.current=null;rulerPointer.current=null;setDraft(null)},[scene.id,open]);
  const duration=Math.max(.001,scene.duration), width=Math.max(360,duration*zoom);
- const elements=useMemo(()=>[...scene.elements].sort((a,b)=>b.zIndex-a.zIndex),[scene.elements]);
+ const elements=useMemo(()=>panelOrder(scene.elements),[scene.elements]);
  const snapEdges=useMemo(()=>elements.flatMap(el=>{const w=clipWindow(el,duration);return [{id:el.id,time:w.start},{id:el.id,time:w.end}]}),[elements,duration]);
  const active=elements.find(e=>e.id===selected);
  const button='px-2 py-1 rounded bg-[#252b37] hover:bg-[#394253] disabled:opacity-40';

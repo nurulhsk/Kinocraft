@@ -326,3 +326,16 @@ test('owner verdict: her sound choice is never re-directed after preservation',(
  styled.elements=[el({id:'boat',manualEdit:true,manualFields:['color']})];
  assert.ok(directPulseAudio([styled])[0].elements[0].soundFx,'style-only layer still directed');
 });
+test('owner verdict: absent and non-event scenes gain no movement sound, present scenes still do',()=>{
+ for(const caption of ['The ferry failed to arrive that morning.','The bell almost rang, but the rope snapped.','She dreamed the thunder cracked over the hills.','The dog did not bark at the gate.','The rain nearly fell, then the clouds moved on.'])
+  assert.equal(pulseFoleyBudget(scene(caption)),0,caption);
+ for(const caption of ['The ferry was not late for the crossing.','Prices doubled in five years.','The bell did not ring, then it rang at dawn.'])
+  assert.ok(pulseFoleyBudget(scene(caption))>=1,caption);
+ const s=scene('The ferry failed to arrive that morning.');
+ s.elements=[{id:'h',type:'heading',label:'Director headline',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',animDuration:.2,delay:.3} as CanvasElement,
+  {id:'e',type:'vector-icon',label:'Ferry',x:30,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.2,delay:.6} as CanvasElement];
+ assert.equal(directPulseAudio([s])[0],s,'no cue added, scene untouched');
+ const present=scene('Prices doubled in five years.');
+ present.elements=[{id:'h',type:'heading',label:'Director headline',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',animDuration:.2,delay:.3} as CanvasElement];
+ assert.ok(directPulseAudio([present])[0].elements[0].soundFx,'present scene still sounds');
+});

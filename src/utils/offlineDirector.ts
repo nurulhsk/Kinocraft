@@ -83,8 +83,17 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
     if (plan.beforeText && plan.afterText && !(options.aspectRatio && options.vectorForgeGraphics)) {
       add('heading','Relationship heading',7,15,86,12,{text:plan.calloutTag ? (analyzeNarrationRelation(plan.caption)?.kind === 'cause' ? 'Cause & consequence' : analyzeNarrationRelation(plan.caption)?.kind === 'sequence' ? 'Sequence' : 'Contrast') : 'Comparison',fontSize:38});
       [plan.beforeText,plan.afterText].forEach((text,j)=>{
-        add('shape','Comparison panel',7+j*45,31,41,43,{shapeKind:'rect',color:theme.panel});
-        add('body','Narrated comparison',10+j*45,plan.calloutTag && analyzeNarrationRelation(plan.caption)?.kind === 'sequence' ? 41 : 36,35,plan.calloutTag && analyzeNarrationRelation(plan.caption)?.kind === 'sequence' ? 28 : 33,{text:clip(text,105),fontSize:26,color:j?theme.accent:theme.text,delay:late});
+        // Distinct layer identity (owner architecture verdict:
+        // every layer separately selectable/editable): both sides
+        // arrived labelled 'Comparison panel' / 'Narrated
+        // comparison', so the Layers panel showed identical rows
+        // and a hand edit/delete/agent command could not say
+        // which side it meant. The first side keeps its exact
+        // label (manual-edit matching is exact-label first); the
+        // second side is named by its own side and words.
+        const side = j ? ` · right: ${clip(text,32)}` : '';
+        add('shape',`Comparison panel${side}`,7+j*45,31,41,43,{shapeKind:'rect',color:theme.panel});
+        add('body',`Narrated comparison${side}`,10+j*45,plan.calloutTag && analyzeNarrationRelation(plan.caption)?.kind === 'sequence' ? 41 : 36,35,plan.calloutTag && analyzeNarrationRelation(plan.caption)?.kind === 'sequence' ? 28 : 33,{text:clip(text,105),fontSize:26,color:j?theme.accent:theme.text,delay:late});
       });
       if (plan.calloutTag) {
         const relation = analyzeNarrationRelation(plan.caption);

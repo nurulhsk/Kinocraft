@@ -190,3 +190,13 @@ test('phase9 illustrator: PDF export is valid vector PDF', () => {
   const xref = Number(pdf.match(/startxref\n(\d+)/)?.[1]);
   assert.equal(pdf.slice(xref, xref + 4), 'xref', 'xref offset valid');
 });
+
+test('owner verdict: kinetic letters own distinct layer identities', () => {
+  const kinetic = typographyElementsForCaption('NEVER GIVE UP!', box, 't', 0);
+  const letters = kinetic.elements.filter(e => e.label.includes('kinetic letter'));
+  assert.ok(letters.length >= 10);
+  const labels = letters.map(e => e.label);
+  assert.equal(new Set(labels).size, labels.length, 'no identical Layers panel rows, repeated E included');
+  assert.equal(labels[0], 'Explainer / kinetic letter', 'first letter keeps its exact label');
+  assert.ok(labels.some(l => l.includes('"E"')), 'later letters named by their grapheme');
+});

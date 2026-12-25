@@ -4,7 +4,11 @@ export interface VaultAudio {id:string; name:string; blob:Blob; createdAt:string
 export const AUDIO_LIMIT=50*1024*1024;
 export const vaultMatches=(name:string,tags:string[],query:string)=>query.toLowerCase().trim().split(/\s+/).every(t=>`${name} ${tags.join(' ')}`.toLowerCase().includes(t));
 export function layerToAsset(layer:CanvasElement,name:string):LibraryAsset{
- const {id,x,y,zIndex,locked,hidden,layerLink,...template}=structuredClone(layer);
+ // Provenance is not part of the reusable layer: a rescued layer's
+ // manualRescuedFrom stamp (or agent/manual marks) in the template
+ // made every vault copy go home to the lost line instead of
+ // staying in the scene she placed it in (probe).
+ const {id,x,y,zIndex,locked,hidden,layerLink,manualEdit,manualAdded,manualRescuedFrom,manualOrigin,manualFields,agentEdited,...template}=structuredClone(layer);
  if(template.imageUrl?.startsWith('blob:'))throw Error('Use the original image import to save temporary media.');
  return {id:'vault-'+crypto.randomUUID(),name:name.trim()||layer.label,category:'Visuals',industry:'Imported',tags:['saved layer',layer.type],description:'Reusable editable layer with styling and motion',isCustom:true,importedAt:new Date().toISOString(),thumbnailUrl:template.vectorForge?vectorUrl(template.vectorForge):template.imageUrl,elementTemplate:template};
 }
