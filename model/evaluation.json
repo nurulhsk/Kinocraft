@@ -1,0 +1,1200 @@
+{
+  "version": "pulsecut-owned-linear-v0.1-00e9049394a6",
+  "corpusHash": "00e9049394a630c38817d7f90fe448d839103c2a9f80c8914115e0537466c5bc",
+  "weightSha256": "265532d16906eb060e7d65c2a76f0c8c452ffb878f4856095a209a0fe566aadd",
+  "counts": {
+    "train": 60,
+    "validation": 24,
+    "test": 27,
+    "groups": 39,
+    "features": 708
+  },
+  "metrics": {
+    "route": {
+      "trainInitialNll": 2.0794415416798384,
+      "trainFittedNll": 0.09929601811538684,
+      "temperature": 0.75,
+      "threshold": 0.35,
+      "validation": {
+        "n": 24,
+        "correct": 19,
+        "accuracy": 0.7916666666666666,
+        "macroF1": 0.7696428571428571,
+        "confusion": {
+          "illustration": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "comparison": {
+            "illustration": 0,
+            "comparison": 2,
+            "data": 0,
+            "map": 0,
+            "mechanism": 1,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "data": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 3,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "map": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 3,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "mechanism": {
+            "illustration": 0,
+            "comparison": 2,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 1,
+            "typography": 0,
+            "abstract": 0
+          },
+          "documentary": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 3,
+            "typography": 0,
+            "abstract": 0
+          },
+          "typography": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 3,
+            "abstract": 0
+          },
+          "abstract": {
+            "illustration": 0,
+            "comparison": 1,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 2
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 8,
+            "correct": 6
+          },
+          "bn": {
+            "n": 8,
+            "correct": 6
+          },
+          "hi": {
+            "n": 8,
+            "correct": 7
+          }
+        },
+        "accepted": 20,
+        "acceptedCorrect": 17,
+        "coverage": 0.8333333333333334,
+        "selectiveAccuracy": 0.85,
+        "nll": 0.6070784057210376,
+        "brier": 0.2820046695151495,
+        "ece": 0.08987726530513239,
+        "bins": [
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 4,
+            "correct": 2,
+            "sumConfidence": 1.2363410011707454
+          },
+          {
+            "n": 2,
+            "correct": 0,
+            "sumConfidence": 0.8728450839227446
+          },
+          {
+            "n": 1,
+            "correct": 1,
+            "sumConfidence": 0.6235096577871503
+          },
+          {
+            "n": 17,
+            "correct": 16,
+            "sumConfidence": 16.14405994235833
+          }
+        ]
+      },
+      "test": {
+        "n": 27,
+        "correct": 25,
+        "accuracy": 0.9259259259259259,
+        "macroF1": 0.9279220779220779,
+        "confusion": {
+          "illustration": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "comparison": {
+            "illustration": 0,
+            "comparison": 3,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "data": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 3,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "map": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 3,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "mechanism": {
+            "illustration": 1,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 2,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "documentary": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 3,
+            "typography": 0,
+            "abstract": 0
+          },
+          "typography": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 3,
+            "abstract": 0
+          },
+          "abstract": {
+            "illustration": 0,
+            "comparison": 1,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 5
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 7
+          },
+          "bn": {
+            "n": 9,
+            "correct": 9
+          },
+          "hi": {
+            "n": 9,
+            "correct": 9
+          }
+        },
+        "accepted": 26,
+        "acceptedCorrect": 24,
+        "coverage": 0.9629629629629629,
+        "selectiveAccuracy": 0.9230769230769231,
+        "nll": 0.280460359185142,
+        "brier": 0.1229404174224597,
+        "ece": 0.05484738231031637,
+        "bins": [
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 1,
+            "correct": 1,
+            "sumConfidence": 0.24389413345814476
+          },
+          {
+            "n": 1,
+            "correct": 0,
+            "sumConfidence": 0.5554647232789571
+          },
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 25,
+            "correct": 24,
+            "sumConfidence": 23.83069126744227
+          }
+        ]
+      },
+      "deterministicBaselineTest": {
+        "n": 27,
+        "correct": 24,
+        "accuracy": 0.8888888888888888,
+        "macroF1": 0.8979166666666666,
+        "confusion": {
+          "illustration": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "comparison": {
+            "illustration": 0,
+            "comparison": 2,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 1
+          },
+          "data": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 3,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "map": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 3,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "mechanism": {
+            "illustration": 1,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 2,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "documentary": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 3,
+            "typography": 0,
+            "abstract": 0
+          },
+          "typography": {
+            "illustration": 0,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 3,
+            "abstract": 0
+          },
+          "abstract": {
+            "illustration": 1,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 5
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 8
+          },
+          "bn": {
+            "n": 9,
+            "correct": 8
+          },
+          "hi": {
+            "n": 9,
+            "correct": 8
+          }
+        }
+      },
+      "majorityBaselineTest": {
+        "n": 27,
+        "correct": 3,
+        "accuracy": 0.1111111111111111,
+        "macroF1": 0.025,
+        "confusion": {
+          "illustration": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "comparison": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "data": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "map": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "mechanism": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "documentary": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "typography": {
+            "illustration": 3,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          },
+          "abstract": {
+            "illustration": 6,
+            "comparison": 0,
+            "data": 0,
+            "map": 0,
+            "mechanism": 0,
+            "documentary": 0,
+            "typography": 0,
+            "abstract": 0
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 1
+          },
+          "bn": {
+            "n": 9,
+            "correct": 1
+          },
+          "hi": {
+            "n": 9,
+            "correct": 1
+          }
+        }
+      }
+    },
+    "motion": {
+      "trainInitialNll": 2.0794415416798384,
+      "trainFittedNll": 0.11730171330957993,
+      "temperature": 0.75,
+      "threshold": 0.45,
+      "validation": {
+        "n": 24,
+        "correct": 18,
+        "accuracy": 0.75,
+        "macroF1": 0.635551948051948,
+        "confusion": {
+          "still": {
+            "still": 4,
+            "reveal": 0,
+            "action": 0,
+            "compare": 1,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "reveal": {
+            "still": 1,
+            "reveal": 0,
+            "action": 0,
+            "compare": 1,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "action": {
+            "still": 0,
+            "reveal": 0,
+            "action": 3,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "compare": {
+            "still": 0,
+            "reveal": 1,
+            "action": 0,
+            "compare": 2,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "chart-grow": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 3,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "trace": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 1,
+            "chart-grow": 0,
+            "trace": 3,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "camera-push": {
+            "still": 1,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "type-emphasis": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 3
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 8,
+            "correct": 6
+          },
+          "bn": {
+            "n": 8,
+            "correct": 6
+          },
+          "hi": {
+            "n": 8,
+            "correct": 6
+          }
+        },
+        "accepted": 18,
+        "acceptedCorrect": 16,
+        "coverage": 0.75,
+        "selectiveAccuracy": 0.8888888888888888,
+        "nll": 0.7265542740653202,
+        "brier": 0.31770605462122564,
+        "ece": 0.10102213717621521,
+        "bins": [
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 2,
+            "correct": 1,
+            "sumConfidence": 0.6488720502877094
+          },
+          {
+            "n": 4,
+            "correct": 1,
+            "sumConfidence": 1.674290475873969
+          },
+          {
+            "n": 4,
+            "correct": 2,
+            "sumConfidence": 2.7046097564566374
+          },
+          {
+            "n": 14,
+            "correct": 14,
+            "sumConfidence": 13.305496889813732
+          }
+        ]
+      },
+      "test": {
+        "n": 27,
+        "correct": 23,
+        "accuracy": 0.8518518518518519,
+        "macroF1": 0.7964285714285714,
+        "confusion": {
+          "still": {
+            "still": 6,
+            "reveal": 0,
+            "action": 0,
+            "compare": 1,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 2,
+            "type-emphasis": 0
+          },
+          "reveal": {
+            "still": 0,
+            "reveal": 2,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "action": {
+            "still": 0,
+            "reveal": 0,
+            "action": 3,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "compare": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 3,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "chart-grow": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 3,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "trace": {
+            "still": 0,
+            "reveal": 0,
+            "action": 1,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 3,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "camera-push": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "type-emphasis": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 3
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 6
+          },
+          "bn": {
+            "n": 9,
+            "correct": 9
+          },
+          "hi": {
+            "n": 9,
+            "correct": 8
+          }
+        },
+        "accepted": 26,
+        "acceptedCorrect": 23,
+        "coverage": 0.9629629629629629,
+        "selectiveAccuracy": 0.8846153846153846,
+        "nll": 0.36058136513832323,
+        "brier": 0.20225231498647553,
+        "ece": 0.08695254160366714,
+        "bins": [
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 1,
+            "correct": 0,
+            "sumConfidence": 0.3628848293501932
+          },
+          {
+            "n": 2,
+            "correct": 2,
+            "sumConfidence": 1.1093102196978335
+          },
+          {
+            "n": 4,
+            "correct": 3,
+            "sumConfidence": 2.9199163606297227
+          },
+          {
+            "n": 20,
+            "correct": 18,
+            "sumConfidence": 19.014060374276376
+          }
+        ]
+      },
+      "deterministicBaselineTest": {
+        "n": 27,
+        "correct": 24,
+        "accuracy": 0.8888888888888888,
+        "macroF1": 0.7870039682539682,
+        "confusion": {
+          "still": {
+            "still": 8,
+            "reveal": 0,
+            "action": 1,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "reveal": {
+            "still": 0,
+            "reveal": 2,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "action": {
+            "still": 0,
+            "reveal": 0,
+            "action": 3,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "compare": {
+            "still": 1,
+            "reveal": 0,
+            "action": 0,
+            "compare": 2,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "chart-grow": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 3,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "trace": {
+            "still": 0,
+            "reveal": 0,
+            "action": 1,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 3,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "camera-push": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "type-emphasis": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 3
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 8
+          },
+          "bn": {
+            "n": 9,
+            "correct": 8
+          },
+          "hi": {
+            "n": 9,
+            "correct": 8
+          }
+        }
+      },
+      "majorityBaselineTest": {
+        "n": 27,
+        "correct": 9,
+        "accuracy": 0.3333333333333333,
+        "macroF1": 0.0625,
+        "confusion": {
+          "still": {
+            "still": 9,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "reveal": {
+            "still": 2,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "action": {
+            "still": 3,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "compare": {
+            "still": 3,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "chart-grow": {
+            "still": 3,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "trace": {
+            "still": 4,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "camera-push": {
+            "still": 0,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          },
+          "type-emphasis": {
+            "still": 3,
+            "reveal": 0,
+            "action": 0,
+            "compare": 0,
+            "chart-grow": 0,
+            "trace": 0,
+            "camera-push": 0,
+            "type-emphasis": 0
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 3
+          },
+          "bn": {
+            "n": 9,
+            "correct": 3
+          },
+          "hi": {
+            "n": 9,
+            "correct": 3
+          }
+        }
+      }
+    },
+    "pace": {
+      "trainInitialNll": 1.0986122886681087,
+      "trainFittedNll": 0.08626379790821158,
+      "temperature": 1,
+      "threshold": 0.35,
+      "validation": {
+        "n": 24,
+        "correct": 20,
+        "accuracy": 0.8333333333333334,
+        "macroF1": 0.7361111111111112,
+        "confusion": {
+          "quiet": {
+            "quiet": 5,
+            "steady": 1,
+            "energetic": 0
+          },
+          "steady": {
+            "quiet": 1,
+            "steady": 14,
+            "energetic": 1
+          },
+          "energetic": {
+            "quiet": 0,
+            "steady": 1,
+            "energetic": 1
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 8,
+            "correct": 7
+          },
+          "bn": {
+            "n": 8,
+            "correct": 7
+          },
+          "hi": {
+            "n": 8,
+            "correct": 6
+          }
+        },
+        "accepted": 24,
+        "acceptedCorrect": 20,
+        "coverage": 1,
+        "selectiveAccuracy": 0.8333333333333334,
+        "nll": 0.4204836543654323,
+        "brier": 0.2579614086416856,
+        "ece": 0.039977849744696176,
+        "bins": [
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 6,
+            "correct": 4,
+            "sumConfidence": 3.339451304935389
+          },
+          {
+            "n": 3,
+            "correct": 2,
+            "sumConfidence": 2.2125854510671363
+          },
+          {
+            "n": 15,
+            "correct": 14,
+            "sumConfidence": 14.086334247740961
+          }
+        ]
+      },
+      "test": {
+        "n": 27,
+        "correct": 26,
+        "accuracy": 0.9629629629629629,
+        "macroF1": 0.9702911467617351,
+        "confusion": {
+          "quiet": {
+            "quiet": 8,
+            "steady": 1,
+            "energetic": 0
+          },
+          "steady": {
+            "quiet": 0,
+            "steady": 16,
+            "energetic": 0
+          },
+          "energetic": {
+            "quiet": 0,
+            "steady": 0,
+            "energetic": 2
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 9
+          },
+          "bn": {
+            "n": 9,
+            "correct": 8
+          },
+          "hi": {
+            "n": 9,
+            "correct": 9
+          }
+        },
+        "accepted": 27,
+        "acceptedCorrect": 26,
+        "coverage": 1,
+        "selectiveAccuracy": 0.9629629629629629,
+        "nll": 0.17733698363976494,
+        "brier": 0.07418140248213241,
+        "ece": 0.11106892286452102,
+        "bins": [
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 0,
+            "correct": 0,
+            "sumConfidence": 0
+          },
+          {
+            "n": 2,
+            "correct": 1,
+            "sumConfidence": 0.9726390937256972
+          },
+          {
+            "n": 4,
+            "correct": 4,
+            "sumConfidence": 2.73998640437535
+          },
+          {
+            "n": 21,
+            "correct": 21,
+            "sumConfidence": 19.288513584556885
+          }
+        ]
+      },
+      "deterministicBaselineTest": {
+        "n": 27,
+        "correct": 20,
+        "accuracy": 0.7407407407407407,
+        "macroF1": 0.6911976911976913,
+        "confusion": {
+          "quiet": {
+            "quiet": 5,
+            "steady": 4,
+            "energetic": 0
+          },
+          "steady": {
+            "quiet": 0,
+            "steady": 13,
+            "energetic": 3
+          },
+          "energetic": {
+            "quiet": 0,
+            "steady": 0,
+            "energetic": 2
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 8
+          },
+          "bn": {
+            "n": 9,
+            "correct": 6
+          },
+          "hi": {
+            "n": 9,
+            "correct": 6
+          }
+        }
+      },
+      "majorityBaselineTest": {
+        "n": 27,
+        "correct": 16,
+        "accuracy": 0.5925925925925926,
+        "macroF1": 0.24806201550387597,
+        "confusion": {
+          "quiet": {
+            "quiet": 0,
+            "steady": 9,
+            "energetic": 0
+          },
+          "steady": {
+            "quiet": 0,
+            "steady": 16,
+            "energetic": 0
+          },
+          "energetic": {
+            "quiet": 0,
+            "steady": 2,
+            "energetic": 0
+          }
+        },
+        "byLanguage": {
+          "en": {
+            "n": 9,
+            "correct": 5
+          },
+          "bn": {
+            "n": 9,
+            "correct": 6
+          },
+          "hi": {
+            "n": 9,
+            "correct": 5
+          }
+        }
+      }
+    }
+  }
+}

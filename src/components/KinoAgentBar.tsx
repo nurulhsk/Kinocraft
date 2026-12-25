@@ -13,10 +13,14 @@ export function KinoAgentBar({
   onCommand,
   canUndo,
   onUndo,
+  directionMode = 'offline',
+  onOpenDirectionSettings,
 }: {
   onCommand: (command: string, onProgress: (msg: string) => void) => Promise<string>;
   canUndo: boolean;
   onUndo: () => void;
+  directionMode?: 'offline' | 'legacy-qwen';
+  onOpenDirectionSettings?: () => void;
 }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,11 +46,14 @@ export function KinoAgentBar({
 
   return (
     <div className="shrink-0 border-b border-[#252A36] bg-[#141822] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-1.5">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-[#FF946E] shrink-0"><Bot className="w-4 h-4" aria-hidden="true" />Local editing agent</span>
+        <div className="flex items-center gap-2 text-xs">
+          <span role="status" className={directionMode==='offline'?'text-emerald-300':'text-amber-300'}>{directionMode==='offline'?'Own offline mode':'Optional local Qwen selected'}</span>
+          {onOpenDirectionSettings&&<button type="button" onClick={onOpenDirectionSettings} disabled={busy} className="rounded-md border border-[#303746] px-2 py-1 text-[#CBD5E1] disabled:opacity-40" title="Open the shared editorial direction setting in PulseCut">Direction settings</button>}
+        </div>
+      </div>
       <div className="flex items-center gap-2">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-[#FF946E] shrink-0">
-          <Bot className="w-4 h-4" aria-hidden="true" />
-          Agent
-        </span>
         <input
           ref={inputRef}
           value={text}
@@ -54,7 +61,7 @@ export function KinoAgentBar({
           onKeyDown={e => { if (e.key === 'Enter') void run(); }}
           disabled={busy}
           aria-label="Tell the local agent what to edit"
-          placeholder='Tell it what to edit — e.g. "scene 2: move the boat left", "add a lighthouse", "calm music"'
+          placeholder='Tell it what to edit — e.g. "scene 2: move the boat left", "add a lighthouse"'
           className="flex-1 min-w-0 rounded-lg bg-[#0F1219] border border-[#303746] px-3 py-1.5 text-sm text-white placeholder:text-[#8A93A6] focus:outline-none focus:border-[#FF5722] disabled:opacity-60"
         />
         <button

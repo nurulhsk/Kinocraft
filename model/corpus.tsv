@@ -1,0 +1,112 @@
+# split|project|language|seconds|route|motion|pace|previous|text|rationale
+train|water-cycle|en|7|mechanism|trace|steady||Water evaporates from the pond, condenses in clouds and returns as rain.|Show a continuous process.
+train|water-cycle|en|5|illustration|action|steady||A child puts an empty jar beneath the dripping roof.|Stage the concrete action.
+train|water-cycle|en|8|abstract|still|quiet||Waiting for rain can feel like waiting for a promise that has been forgotten.|Reflective metaphor rather than literal promise.
+train|market|en|6|comparison|compare|steady||The woven basket is lighter than the metal bucket although both carry the same amount.|Side by side objects.
+train|market|en|6|data|chart-grow|steady||The stall sold 12 baskets on Monday, 18 on Tuesday and 9 on Wednesday.|Literal daily counts.
+train|market|en|4|documentary|still|steady||Use the vendor's licensed photograph from our project to establish the weekly market.|Use authorized evidence.
+train|rail|en|8|map|trace|steady||The route runs from Kolkata to Mumbai through Nagpur.|Trace named locations.
+train|rail|en|4|typography|type-emphasis|energetic||Opening title: Across India by Rail.|Short explicit title.
+train|rail|en|4|illustration|action|energetic||The conductor waves a flag and the carriage starts moving.|Concrete sequential action.
+train|plant|en|7|mechanism|reveal|steady||Roots absorb water; the narrow tubes inside the stem carry it toward the leaves.|Reveal internal structure.
+train|plant|en|7|comparison|compare|steady||A shaded leaf is broad while a sun-exposed leaf is narrower.|Show visual comparison.
+train|plant|en|7|abstract|still|quiet||Growth is not always visible from the outside.|Quiet figurative treatment.
+train|library|en|5|typography|type-emphasis|steady||Introduce the section with the heading Reading Without Distraction.|Explicit heading.
+train|library|en|7|documentary|camera-push|quiet||Our licensed archive photograph shows the reading room before renovation.|Hold verified photo.
+train|library|en|5|illustration|action|steady||The librarian returns a book to the upper shelf.|Depict action, not title text.
+train|river|bn|8|map|trace|steady||গঙ্গা হিমালয় থেকে সমতলের দিকে বয়ে যায়; মানচিত্রে পথটা দেখাও।|Named geographic path.
+train|river|bn|6|mechanism|trace|steady||নদীর স্রোত পাড়ের মাটি সরিয়ে নিয়ে অন্য জায়গায় জমা করে।|Process diagram.
+train|river|bn|7|abstract|still|quiet||কখনও অপেক্ষাও নদীর মতো দীর্ঘ মনে হয়।|Metaphorical reflection.
+train|school|bn|6|comparison|compare|steady||একটি পদ্ধতিতে বেশি কাগজ লাগে, অন্য পদ্ধতিতে কম কাগজ লাগে।|Compare observable approaches.
+train|school|bn|5|data|chart-grow|steady||সোমবার ২০ জন, মঙ্গলবার ২৫ জন, বুধবার ১৫ জন ছাত্র এসেছিল।|Literal values establish a chart.
+train|school|bn|4|typography|type-emphasis|steady||এই অধ্যায়ের শিরোনাম হবে শেখার আনন্দ।|Explicit section title.
+train|garden|bn|5|illustration|action|steady||মেয়েটি গাছের গোড়ায় জল ঢালছে।|Illustrate physical action.
+train|garden|bn|7|mechanism|reveal|steady||পাতার ভিতরে আলো আর জলের সাহায্যে খাদ্য তৈরি হয়।|Explain mechanism.
+train|garden|bn|6|documentary|still|quiet||আমাদের দেওয়া আসল বাগানের ছবিটা এখানে দেখাও।|Authorized project photo.
+train|village|bn|5|documentary|camera-push|quiet||নিজেরা তোলা পুরনো গ্রামের ছবিতে বাড়ির অবস্থা দেখা যাচ্ছে।|Use supplied evidence slowly.
+train|village|bn|6|illustration|action|steady||কুমোর হাত দিয়ে মাটির পাত্রের আকার তৈরি করছেন।|Visualize craft action.
+train|village|bn|6|abstract|still|quiet||ফিরে পাওয়ার আশা নেই, তবুও স্মৃতিটা রয়ে যায়।|No literal invented event.
+train|route|hi|8|map|trace|steady||दिल्ली से जयपुर और फिर उदयपुर तक की यात्रा नक्शे पर दिखाओ।|Trace named route.
+train|route|hi|6|comparison|compare|steady||बस धीमी है जबकि रेल तेज है, लेकिन दोनों रास्ते अलग हैं।|Visual comparison.
+train|route|hi|4|typography|type-emphasis|energetic||अध्याय का शीर्षक है सफर की शुरुआत।|Explicit short title.
+train|mill|hi|7|mechanism|trace|steady||पहिया घूमता है और बेल्ट के जरिए दूसरी मशीन को चलाता है।|Show linked mechanism.
+train|mill|hi|5|illustration|action|energetic||कारीगर लीवर खींचते ही लकड़ी का टुकड़ा आगे बढ़ता है।|Show concrete sequence.
+train|mill|hi|6|data|chart-grow|steady||पहली पाली में 40 और दूसरी पाली में 70 डिब्बे बने।|Exact count comparison chart.
+train|memory|hi|6|abstract|still|quiet||खामोशी का मतलब हमेशा अकेलापन नहीं होता।|Reflective negated assertion.
+train|memory|hi|7|documentary|camera-push|quiet||हमारी अपनी पुरानी तस्वीर में घर का आंगन दिखाई देता है।|Use owned photo.
+train|memory|hi|4|typography|type-emphasis|steady||इस खंड का नाम यादों की परतें रखिए।|Section heading.
+train|budget|hi|6|data|chart-grow|steady||जनवरी में खर्च 500 रुपये और फरवरी में 650 रुपये रहा।|Source values.
+train|budget|hi|6|comparison|compare|steady||दोनों थैले बराबर आकार के हैं, लेकिन एक ज्यादा टिकाऊ है।|Compare objects.
+train|budget|hi|6|abstract|still|quiet||हर बचत खुशी नहीं खरीद सकती।|Reflective metaphor.
+train|weather|en|6|data|chart-grow|steady||At noon the temperature was 31 degrees; at dusk it was 24 degrees.|Exact values.
+train|weather|en|6|mechanism|trace|steady||Warm air rises and the cooler air moves in to replace it.|Animate causal flow.
+train|weather|en|5|illustration|action|energetic||The wind bends the tall grass and sends loose leaves rolling.|Specific objects move.
+train|heritage|bn|6|documentary|still|quiet||অনুমতি পাওয়া সরকারি সংগ্রহের আসল ছবিটা দেখাও, কল্পিত দৃশ্য নয়।|Do not fabricate evidence.
+train|heritage|bn|7|map|trace|steady||কলকাতা থেকে মুর্শিদাবাদ যাওয়ার পথ দেখানো হবে মানচিত্রে।|Named geography.
+train|heritage|bn|4|typography|type-emphasis|steady||শহরের ইতিহাস কথাটা ছোট শিরোনাম হিসেবে রাখো।|Explicit heading.
+train|machine|hi|7|mechanism|reveal|steady||ढक्कन के भीतर दो छोटे वाल्व दबाव के हिसाब से खुलते और बंद होते हैं।|Reveal mechanism.
+train|machine|hi|5|illustration|action|energetic||मजदूर रस्सी खींचता है और टोकरी ऊपर जाती है।|Show action.
+train|machine|hi|7|comparison|compare|steady||धातु का जोड़ कठोर है जबकि रबर वाला जोड़ लचीला है।|Compare materials.
+train|finance|bn|6|data|chart-grow|steady||গত বছরে ১০০ টাকা, এই বছরে ১২০ টাকা খরচ হয়েছে।|Chart exact figures.
+train|finance|bn|6|comparison|compare|steady||খালি ঝোলার থেকে ভরা ঝোলার ওজন বেশি।|Compare objects.
+train|finance|bn|7|abstract|still|quiet||সাফল্য মানেই শান্তি নয়; দুটো আলাদা অভিজ্ঞতা।|Thoughtful treatment without false evidence.
+train|atlas|en|8|map|trace|steady||Locate Kenya and Tanzania on the map and mark their shared border.|Map exact named areas.
+train|atlas|en|4|typography|type-emphasis|steady||Chapter heading: Landscapes of East Africa.|Explicit title.
+train|atlas|en|7|documentary|still|quiet||Show our licensed footage of the lake rather than drawing an imagined lake.|Authorized actual image.
+train|craft|hi|5|illustration|action|steady||महिला धागे को सुई में डालकर कपड़े पर टांके लगाती है।|Concrete hand action.
+train|craft|hi|7|documentary|still|quiet||हमारे संग्रह की अनुमति वाली वास्तविक तस्वीर में कढ़ाई साफ दिखती है।|Actual source.
+train|craft|hi|5|typography|type-emphasis|steady||शीर्षक लिखो: हाथ का हुनर।|Title as title.
+train|physics|bn|7|mechanism|reveal|steady||দুটি দাঁতওয়ালা চাকা একে অপরের সঙ্গে আটকে বিপরীত দিকে ঘোরে।|Linked mechanical action.
+train|physics|bn|6|illustration|action|energetic||ছেলেটি বল ছুড়তেই বলটি মাটিতে পড়ে লাফিয়ে ওঠে।|Show concrete motion.
+train|physics|bn|7|comparison|compare|steady||ছোট দোলনার তুলনায় লম্বা দোলনাটি ধীরে দোলে।|Show direct comparison.
+validation|health-literacy|en|8|mechanism|reveal|steady||The tiny valves keep the liquid flowing in one direction instead of backwards.|Expose mechanism.
+validation|health-literacy|en|6|comparison|compare|steady||One container lets light through; the other blocks it.|Compare materials.
+validation|health-literacy|en|6|data|chart-grow|steady||Of 30 cards, 10 were blue and 20 were green.|Exact chart values.
+validation|coast|en|8|map|trace|steady||Follow the coastline from Chennai to Puducherry on the map.|Named geographic route.
+validation|coast|en|5|documentary|still|quiet||Display the field researcher's authorized image of the beach.|Use source photo.
+validation|coast|en|4|typography|type-emphasis|steady||Use the heading Understanding the Coast.|Explicit title.
+validation|reflection|en|7|abstract|still|quiet||Time is not a staircase that everyone climbs at the same speed.|Metaphorical quiet scene.
+validation|reflection|en|5|illustration|action|energetic||A runner leaps over a fallen branch and lands safely.|Concrete action.
+validation|pond|bn|7|mechanism|trace|steady||তলার মাটি থেকে বুদবুদ উঠে জলের উপরিভাগে ফেটে যায়।|Process.
+validation|pond|bn|6|illustration|action|steady||মাছটি পাখনা নেড়ে সামনে এগিয়ে যাচ্ছে।|Action.
+validation|pond|bn|6|documentary|still|quiet||গবেষকের দেওয়া আসল পুকুরের ছবিটা ব্যবহার করো।|Actual authorized image.
+validation|journey|bn|7|map|trace|steady||দার্জিলিং থেকে শিলিগুড়ি পর্যন্ত পথটা মানচিত্রে চিহ্নিত করো।|Named route.
+validation|journey|bn|4|typography|type-emphasis|steady||এই অংশের শিরোনাম পাহাড় থেকে সমতল।|Title.
+validation|journey|bn|6|abstract|still|quiet||পথ শেষ হলেও মনে চলার ইচ্ছা থেকে যায়।|Figurative.
+validation|shop|bn|6|data|chart-grow|steady||প্রথম দোকানে ৪০টি, দ্বিতীয় দোকানে ৬০টি পেন্সিল ছিল।|Exact values.
+validation|shop|bn|6|comparison|compare|steady||একটি কাপ ভারী, অন্যটি হাতে ধরা সহজ।|Compare objects.
+validation|bridge|hi|8|mechanism|reveal|steady||केबल पुल का वजन खंभों तक पहुंचाते हैं।|Reveal structural force.
+validation|bridge|hi|7|map|trace|steady||नक्शे पर पटना से गया तक रास्ते की रेखा बनाओ।|Named route.
+validation|bridge|hi|5|illustration|action|energetic||बच्चा सीढ़ियों पर चढ़कर दरवाजा खोलता है।|Concrete action.
+validation|orchard|hi|6|data|chart-grow|steady||एक पेड़ से 15 और दूसरे से 25 फल गिने गए।|Exact counts.
+validation|orchard|hi|6|comparison|compare|steady||पके फल की त्वचा नरम है, कच्चे की कठोर।|Compare qualities.
+validation|orchard|hi|4|typography|type-emphasis|steady||इस हिस्से का शीर्षक फलों की पहचान है।|Title.
+validation|quiet-room|hi|7|abstract|still|quiet||दिन बीत जाता है लेकिन बेचैनी नहीं जाती।|Reflective.
+validation|quiet-room|hi|6|documentary|camera-push|quiet||हमारी अनुमति वाली कमरे की पुरानी तस्वीर दिखाइए।|Real authorized image.
+test|desert|en|9|mechanism|trace|steady||Morning heat pulls moisture upward, then condensation gathers on the cool cover.|Sequential physical process.
+test|desert|en|6|comparison|compare|steady||Unlike coarse sand, fine dust stays suspended for longer.|Compare physical behavior.
+test|desert|en|6|data|chart-grow|steady||The gauge read 3 millimeters on Thursday and 11 millimeters on Friday.|Exact observations.
+test|migration|en|8|map|trace|steady||Mark the journey from Lisbon to Madrid to Barcelona geographically.|Known geographic path.
+test|migration|en|5|documentary|still|quiet||The photograph supplied by the traveler documents the actual crossing; use that archive.|Real evidence.
+test|migration|en|4|typography|type-emphasis|steady||Place a brief chapter card labeled Leaving Home.|Explicit card.
+test|workshop|en|7|abstract|still|quiet||Doubt weighs more than any tool in the room.|Metaphor, not literal scale.
+test|workshop|en|5|illustration|action|energetic||The apprentice catches the slipping plank before it hits the floor.|Concrete action.
+test|radio|bn|7|mechanism|reveal|steady||অ্যান্টেনায় ধরা সংকেত যন্ত্রের ভিতরে বদলে শব্দে পরিণত হয়।|Reveal signal path.
+test|radio|bn|6|illustration|action|steady||কারিগরটি সুইচ ঘুরিয়ে যন্ত্রটি চালু করলেন।|Concrete action.
+test|radio|bn|7|documentary|still|quiet||মালিকের দেওয়া যন্ত্রটির প্রকৃত ফটোগ্রাফ এখানে রাখো।|Owned evidence.
+test|islands|bn|8|map|trace|steady||মানচিত্রে আন্দামান আর নিকোবর দ্বীপপুঞ্জের অবস্থান দেখাও।|Geographic locations.
+test|islands|bn|4|typography|type-emphasis|steady||অধ্যায়ের নাম দ্বীপের জীবন; শুরুতে ছোট করে লেখো।|Section heading.
+test|islands|bn|7|abstract|still|quiet||দূরত্ব শুধুমাত্র মাইল দিয়ে বোঝা যায় না।|Metaphorical reflection.
+test|harvest|bn|6|data|chart-grow|steady||প্রথম জমিতে ৩০ কেজি, দ্বিতীয় জমিতে ৪৫ কেজি সবজি উঠেছে।|Literal quantities.
+test|harvest|bn|6|comparison|compare|steady||এক ঝুড়ির ছিদ্র ছোট, অপর ঝুড়ির ছিদ্র বড়।|Visual comparison.
+test|clockwork|hi|8|mechanism|reveal|steady||स्प्रिंग ऊर्जा जमा करती है और गियर धीरे धीरे उसे छोड़ते हैं।|Show energy transfer.
+test|clockwork|hi|5|illustration|action|energetic||लड़की गिरती हुई गेंद उठाकर वापस फेंकती है।|Concrete action.
+test|clockwork|hi|6|comparison|compare|steady||पहला मापक ज्यादा सटीक है, दूसरा कम सटीक है।|Compare tools.
+test|city|hi|8|map|trace|steady||मुंबई, पुणे और नाशिक की जगहें मानचित्र में चिन्हित करना।|Geographic locations.
+test|city|hi|6|documentary|still|quiet||शोध दल द्वारा दी गई असली सड़क की फोटो का इस्तेमाल करें।|Authorized evidence.
+test|city|hi|4|typography|type-emphasis|steady||खंड का नाम रखें शहर का विस्तार।|Explicit title.
+test|wellbeing|hi|7|abstract|still|quiet||व्यस्तता का अर्थ संतोष नहीं है, मन को ठहराव चाहिए।|Reflective negated theme.
+test|wellbeing|hi|6|data|chart-grow|steady||पहले सप्ताह 8 घंटे, दूसरे सप्ताह 5 घंटे आराम मिला।|Exact numbers.
+test|conflict|en|6|abstract|still|quiet||Do not draw a falling plane; the sentence is about fear, not an accident.|Explicit negative and metaphor.
+test|conflict|bn|6|abstract|still|quiet||কোনও আগুন লাগেনি; ভয়টাই এখানে মূল কথা।|Do not depict denied incident.
+test|conflict|hi|6|abstract|still|quiet||कोई बाढ़ नहीं आई, यह केवल आशंका का वर्णन है।|Do not depict denied event.

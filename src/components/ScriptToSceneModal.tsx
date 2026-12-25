@@ -7,7 +7,7 @@ import {readPulsePreferences} from '../utils/pulsePreferences';
 import type { AspectRatio, Scene, VoiceoverVisualStyle,LibraryAsset,VoiceoverTrackMeta } from '../types/studio';
 import { splitScript, type ScriptBeat, type ScriptLayout } from '../utils/scriptToScene';
 const field='w-full rounded-md border border-[#394353] bg-[#10151D] px-3 py-2 text-sm';
-export function ScriptToSceneModal({ratio,onClose,onApply,hasVoiceover,assets=[]}:{ratio:AspectRatio;onClose:()=>void;onApply:(scenes:Scene[],replace:boolean)=>Promise<void>;hasVoiceover:boolean;assets?:LibraryAsset[]}){
+export function ScriptToSceneModal({ratio,onClose,onApply,hasVoiceover,assets=[],directorMode='offline'}:{ratio:AspectRatio;onClose:()=>void;onApply:(scenes:Scene[],replace:boolean,options?:{mode:'offline'|'legacy-qwen';signal:AbortSignal})=>Promise<void>;hasVoiceover:boolean;assets?:LibraryAsset[];directorMode?:'offline'|'legacy-qwen'}){
  const [script,setScript]=useState(''),[wpm,setWpm]=useState(145),[lang,setLang]=useState('en'),[style,setStyle]=useState<VoiceoverVisualStyle>('documentary'),[beats,setBeats]=useState<ScriptBeat[]>([]),[error,setError]=useState(''),[replace,setReplace]=useState(false),[animatedExplainer,setAnimatedExplainer]=useState(true);
  const generation=useRef<AbortController|null>(null);const [generating,setGenerating]=useState(false),[status,setStatus]=useState('');
  useEffect(()=>()=>{generation.current?.abort();generation.current=null;},[]);
@@ -21,19 +21,18 @@ export function ScriptToSceneModal({ratio,onClose,onApply,hasVoiceover,assets=[]
   try{
    const original=buildScriptPulseInput(beats,style,ratio,animatedExplainer);const duration=original.reduce((a,s)=>a+s.duration,0);const catalog=[...assets,...getBuiltInAssetCatalog()];
    progress('Building real editable visuals…');
-   // KinetiFoley actually called in script flow too (Alisha 2026-12-24:
-   // engines used in every normal video, not panel only).
-   const execution=executePulsePlan([original,catalog,[],[],ratio,undefined,readPulsePreferences()],true);
+   // Storyboards are visual-only unless audio is added manually.
+   const execution=executePulsePlan([original,catalog,[],[],ratio,undefined,readPulsePreferences()],false,undefined,directorMode==='offline');
    const validate=(scenes:Scene[])=>{assertGeneratedScenes(scenes,duration);};
    const voice:VoiceoverTrackMeta={name:'Script only',audioUrl:'',durationSec:duration,waveform:[],beatTimes:[],pauseTimes:[],cutMode:'hybrid',visualStyle:style};
    validate(execution.scenes); const scenes=execution.scenes;
-   check();await onApply(scenes,replace);
+   check();await onApply(scenes,replace,{mode:directorMode,signal:controller.signal});
   }catch(error){if(!controller.signal.aborted&&generation.current===controller)setError(error instanceof Error?error.message:String(error));}
   finally{if(generation.current===controller){generation.current=null;setGenerating(false);}}
  };
 
  const reset=()=>{setBeats([]);setError('');}; const change=(i:number,p:Partial<ScriptBeat>)=>setBeats(old=>old.map((b,j)=>j===i?{...b,...p}:b));
- return <div role="dialog" aria-modal="true" aria-label="Script to Scene" onKeyDown={e=>{if(e.key==='Escape')close();}} className="kc-pulse-overlay fixed inset-0 z-[100] bg-black/75 flex items-center justify-center md:p-6"><div className="kc-pulse-dialog kc-pulse-scroll w-full max-w-5xl min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain md:rounded-xl border border-[#394353] bg-[#171B23] text-white p-3 md:p-5 space-y-4 studio-scroll"><header className="flex items-center justify-between"><div><h2 className="text-xl font-semibold">PulseCut · Local script storyboard</h2><p className="text-xs text-[#9AA3B2]">Narration → editable visual storyboard</p></div><button type="button" onClick={close} className="px-3 py-2 rounded bg-white/10">Back to PulseCut</button></header>
+ return <div role="dialog" aria-modal="true" aria-label="Script to Scene" onKeyDown={e=>{if(e.key==='Escape')close();}} className="kc-pulse-overlay fixed inset-0 z-[100] bg-black/75 flex items-center justify-center md:p-6"><div className="kc-pulse-dialog kc-pulse-scroll w-full max-w-5xl min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain md:rounded-xl border border-[#394353] bg-[#171B23] text-white p-3 md:p-5 space-y-4 studio-scroll"><header className="flex items-center justify-between"><div><h2 className="text-xl font-semibold">PulseCut · Local script storyboard</h2><p className="text-xs text-[#9AA3B2]">Narration → editable visual storyboard · {directorMode==='offline'?'Local learned direction':'Legacy local Qwen (selected)'}</p></div><button type="button" onClick={close} className="px-3 py-2 rounded bg-white/10">Back to PulseCut</button></header>
  <fieldset disabled={generating} className="space-y-4"><label className="block text-xs">Narration script<textarea autoFocus className={field+' mt-1'} rows={7} maxLength={60000} value={script} onChange={e=>{setScript(e.target.value);reset();}} placeholder="Paste your narration here…"/></label>
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><label className="text-xs">Language<select className={field} value={lang} onChange={e=>{setLang(e.target.value);reset();}}><option value="en">English</option><option value="hi">Hindi</option><option value="bn">Bengali</option></select></label><label className="text-xs">Estimated words/minute<input className={field} type="number" min={60} max={240} value={wpm} onChange={e=>{setWpm(Number(e.target.value));reset();}}/></label><label className="text-xs">Visual style<select className={field} value={style} onChange={e=>setStyle(e.target.value as VoiceoverVisualStyle)}>{['documentary','editorial','kinetic','data'].map(s=><option key={s}>{s}</option>)}</select></label></div>
  <button type="button" disabled={!script.trim()} className="px-4 py-2 rounded bg-[#FF5722] font-semibold disabled:opacity-40" onClick={()=>{try{setBeats(splitScript(script,wpm,lang));setError('');}catch(e){setError(String(e));}}}>Build storyboard</button>

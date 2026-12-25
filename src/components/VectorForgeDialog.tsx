@@ -365,11 +365,15 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   function retryVariant(style:VectorTreatment){
     const batch=comparison.current;
     const slot=batch?.slots.find(item=>item.treatment===style);
-    if(batch&&slot&&retryableVectorVariant(slot.kind))void runComparison(batch,[style]);
+    if(generationEngine==='local-model'&&batch&&slot&&retryableVectorVariant(slot.kind))void runComparison(batch,[style]);
   }
   async function generate(event:FormEvent, revise=false){
     event.preventDefault();
     if(request.current||svgPending||(revise&&(!graphic||!pathEditable||!path||newPath||path.contours||relatedClip)))return;
+    if(revise&&generationEngine!=='local-model'){
+      setError('Selected-path AI revision requires explicitly selecting the optional local model. Manual vector editing remains available offline.');
+      return;
+    }
     if(!revise&&generationEngine==='offline'){
       clearComparison();
       setError('');
@@ -805,7 +809,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <option value="offline">Offline procedural planner (no model)</option>
             <option value="local-model">Optional installed local model</option>
           </select></label>
-          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline procedural planner (the default; no model or network) draws layered, editable illustrated families (105 families, named-part colors, compact/large camera lenses, 3/5/7/9 plant leaves, clock times showing HH:MM:SS) with accent colors, two-object spatial instructions and up to four supported grouped objects within the current path limit. Beyond the 105, the illustration brain decomposes and draws subjects like a dog, cat, penguin, crocodile, spider, bus, helicopter, umbrella or bicycle — pose, mood, colour and accessories included. Truly unknown prompts are still rejected without replacing the drawing.':'Optional local model generation requires an installed Ollama model and is never required. Nothing is sent to a cloud API.'}</p>
+          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline procedural planner (the default; no model or network) draws layered, editable illustrated families (105 families, named-part colors, compact/large camera lenses, 3/5/7/9 plant leaves, clock times showing HH:MM:SS) with accent colors, two-object spatial instructions and up to four supported grouped objects within the current path limit. Beyond the 105, the illustration brain decomposes and draws subjects like a dog, cat, penguin, crocodile, spider, bus, helicopter, umbrella or bicycle — pose, mood, colour and accessories included. For a new kind of object, describe its independently named shapes and relations using ‘composed of’ (e.g. a vessel named core, a ring around core, a leaf above core; separate parts with semicolons). Unresolved prompts are rejected without replacing the drawing.':'Optional local model generation requires an installed Ollama model and is never required. Nothing is sent to a cloud API.'}</p>
           <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A happy dog with a red collar':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
           {generationEngine==='local-model'&&<>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
@@ -1063,7 +1067,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <option value="shape">Shape only (keep appearance)</option>
             <option value="redraw">Shape and appearance</option>
           </select></label>
-          <button type="submit" className={button} disabled={busy||!pathEditable||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
+          <button type="submit" className={button} disabled={busy||generationEngine!=='local-model'||!pathEditable||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
         </form>}
         <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
         <VectorTextToolPanel texts={graphic?.texts??[]} selected={selectedTextId} onSelect={setSelectedTextId}

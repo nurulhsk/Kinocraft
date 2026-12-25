@@ -16,6 +16,7 @@ import {defaultNaturePalettes,designedHouse,designedMountain,designedRiver,desig
 import {D} from './sentenceDraw';
 import {blendPaths,liveCorners,scatterBrush} from './vectorIllustratorTools';
 import {planVectorForgeBrainPrompt,vectorForgeBrainKnows,vectorForgeBrainSubjectMatches,VECTOR_FORGE_BRAIN_SUBJECTS} from './vectorForgeBrain';
+import {planOpenVectorComposition,requestsOpenVectorComposition} from './vectorOpenComposition';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
@@ -2711,6 +2712,15 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
 }
 export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,seed=0):VectorDrawingDirection{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('Enter an illustration prompt of up to 4000 characters.');
+ // New composition path: explicit parts and relative constraints, not an
+ // alias lookup. Ordinary existing subject/accessory prompts are unchanged.
+ const structural=requestsOpenVectorComposition(prompt);
+ if(structural){
+  const open=planOpenVectorComposition(prompt);
+  if(open.ok)return open.direction;
+  // Never silently draw only a familiar subpart of an explicit blueprint.
+  throw Error(open.reason);
+ }
  // Detailed natural-language prompt: the engine itself extracts the
  // recognized subjects (in prompt order, deduped, max 9) with their
  // clause for colour/style words, and composes them. Style/composition

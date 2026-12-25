@@ -24,6 +24,9 @@ import { sentenceIllustrationElements } from './sentenceIllustration';
 import { ruleVisualHint, type RuleSceneDirection } from './scriptUnderstanding';
 type LocalSceneDirection=RuleSceneDirection;
 import { understandScript } from './scriptUnderstanding';
+import { reviewOfflineEngineDraft, type OfflineEngineReviewReport, type OfflineDraftContext } from './offlineEngineReview';
+import { planEnvironmentalScene } from './vectorEnvironmentalScene';
+import { offlineLayerRoute, offlineLayerEvidenceMatches } from './offlineIntelligence';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -52,6 +55,7 @@ export interface PulseSceneApplyResult {
   report: PulseEngineReportEntry[];
   /** Human-readable per-scene changes actually applied. */
   applied: string[];
+  offlineReviews?: OfflineEngineReviewReport[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -274,6 +278,7 @@ function applyVectorForge(
   storyCameraScenes?: Set<number>,
   localDirection?: LocalSceneDirection,
   directionSource: 'rule-director' = 'rule-director',
+  useOfflineReview = false,
 ): void {
   const subjects = stringList(ins.payload.subjects);
   // No detected subject (generic narration, unsupported named subject,
@@ -283,6 +288,42 @@ function applyVectorForge(
   // scene below so every built scene gets a new illustration.
   const prefix = `${scene.id}-pulse-vf-${ins.segmentIndex}`;
   if (scene.elements.some(e => e.id.startsWith(prefix))) return; // already applied
+  // Explicit scene-environment requests use independent editable vector
+  // objects. No full-bleed poster or opaque combined illustration. Keep
+  // all other narrative foreground layers (e.g. a farmer) intact.
+  if (useOfflineReview) {
+    // Do not replace substantive literal chart/map/mechanism content with an
+    // illustrative poster merely because it is an eligible second engine.
+    if(scene.elements.some(e=>!e.hidden&&e.opacity>.01&&offlineLayerEvidenceMatches(e,scene)&&['data','comparison','map','mechanism'].includes(offlineLayerRoute(e)??'')))return;
+    try {
+      const environment = planEnvironmentalScene(caption);
+      if (environment && environment.issues.length === 0) {
+        // Use the real VectorForge producer: its environmental result also
+        // retains any separately generated named narrative foreground (e.g.
+        // the farmer, not just the village terrain).
+        const native=directPulseVectorScene({caption,durationSec:scene.duration,accentColor:accentOf(scene),sceneIndex:ins.segmentIndex,flatStyle:true,template:'scene',presentation:'scene',captionSafeArea:'bottom'});
+        if(!native?.environment)throw Error('Native environment production unavailable');
+        const parts=pulseVectorSceneElements(native,{x:0,y:0,width:100,height:100},prefix,0);
+        const taken = new Set(scene.elements.map(e => e.id));
+        if (parts.some(e => taken.has(e.id))) return;
+        // Scene owns background. Preserve manual backgrounds and don't
+        // introduce an opaque sky plate over an imported photo background.
+        const manualBackground=scene.backgroundType==='image'||!!scene.backgroundImage||scene.manualFields?.some(k=>k.startsWith('background'));
+        const independent=manualBackground?parts.filter(e=>e.label!=='Vector Forge / Background / Sky'):parts;
+        // Position beneath existing actual layers without modifying any of
+        // their transforms/Z order, even locked/manual ones.
+        // Hide only known generic procedural placeholders; retain approved
+        // visual media, narrative foreground and all authored/locked layers.
+        scene.elements.forEach(e=>{if(!e.locked&&!e.manualEdit&&!e.manualAdded&&!e.manualFields?.length&&!e.agentEdited&&e.type==='pattern-visual'&&/^AssetVault · /.test(e.label))e.hidden=true;});
+        const front=scene.elements.length?Math.min(...scene.elements.map(e=>e.zIndex)):100;
+        const highest=Math.max(...independent.map(e=>e.zIndex),0);
+        scene.elements.push(...independent.map(e=>({...e,zIndex:Math.floor(front)-highest-1+e.zIndex})));
+        applied.push(`${tag}: vector-forge created ${independent.length} independent environment object layers`);
+        return;
+      }
+    } catch { /* Existing source remains safe; final quality gate rejects missing roles. */ }
+  }
+
   // Full-frame (owner verdict 2026-12-22): the illustration must MATCH
   // the sentence and fill the whole frame edge-to-edge — 16:9 landscape
   // and vertical alike, never a small centred panel on empty background
@@ -604,6 +645,7 @@ export function applyPulseEngineDecisions(
   captions?: readonly string[],
   aspectRatio?: AspectRatio,
   localDirection?: readonly LocalSceneDirection[] | null,
+  offlineReview?: OfflineDraftContext,
 ): PulseSceneApplyResult {
   const allCaptions = captions ?? scenes.map(s => s.caption);
   // No-model intelligence is the DEFAULT director (owner 2026-12-22):
@@ -614,6 +656,7 @@ export function applyPulseEngineDecisions(
   const plan = planPulseEngineInstructions(allCaptions);
   const report = executePulseEnginePlan(plan, { scenes });
   const applied: string[] = [];
+  const offlineReviews: OfflineEngineReviewReport[] = [];
   const out: Scene[] = structuredClone(scenes);
 
   // ChromaCraft autonomous grade journey, decided from the pre-apply
@@ -638,6 +681,7 @@ export function applyPulseEngineDecisions(
     if (!scene) continue;
     const tag = `scene ${ins.segmentIndex + 1} (${scene.id})`;
     const caption = captions?.[ins.segmentIndex] ?? scene.caption;
+    const prior=offlineReview?structuredClone(scene):undefined;
     switch (ins.engine) {
       case 'camera-motion':
         applyCamera(scene, ins, applied, tag);
@@ -652,7 +696,7 @@ export function applyPulseEngineDecisions(
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
-        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], directionSource);
+        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], directionSource, Boolean(offlineReview));
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
@@ -689,6 +733,15 @@ export function applyPulseEngineDecisions(
         // here; approved-asset selection lives elsewhere.
         break;
     }
+    // Review the real engine output at its use boundary. This same learned
+    // route model is available to each engine; unsupported learned axes
+    // do not override safe engine-specific native decisions.
+    if(prior&&offlineReview){
+      const review=reviewOfflineEngineDraft(ins.engine,prior,scene,{...offlineReview,previous:allCaptions[ins.segmentIndex-1],next:allCaptions[ins.segmentIndex+1]});
+      out[ins.segmentIndex]=review.scene;
+      offlineReviews.push(review.report);
+      applied.push(...review.report.corrections.map(c=>`${tag}: ${ins.engine} review — ${c}`));
+    }
   }
 
   // Guarantee pass: when the plan's primary is asset-vault / evidence /
@@ -702,6 +755,7 @@ export function applyPulseEngineDecisions(
       : scene.elements.some(e =>
         !e.hidden && (e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')));
     if (hasIllustration) return;
+    const prior=offlineReview?structuredClone(scene):undefined;
     applyVectorForge(scene, {
       id: `seg${segmentIndex}:vector-forge-guarantee`,
       engine: 'vector-forge', segmentIndex, role: 'support', priority: 30,
@@ -714,7 +768,8 @@ export function applyPulseEngineDecisions(
     captions?.[segmentIndex] ?? scene.caption,
     plan.decisions[segmentIndex], applied,
     `scene ${segmentIndex + 1} (${scene.id})`, aspectRatio,
-    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, effectiveDirection?.[segmentIndex], directionSource);
+    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, effectiveDirection?.[segmentIndex], directionSource, Boolean(offlineReview));
+    if(prior&&offlineReview){const review=reviewOfflineEngineDraft('vector-forge',prior,scene,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});out[segmentIndex]=review.scene;offlineReviews.push(review.report);}
   });
 
   // Background never moves (owner 2026-12-24 19:21 IST): no
@@ -724,11 +779,11 @@ export function applyPulseEngineDecisions(
   // build) is removed; separate object/effect layers carry all
   // movement. A camera she set by hand (manual marker) stays.
   out.forEach((scene, i) => {
-    if (scene.cameraMotion?.enabled && !manualCameras[i]) {
+    if (scene.cameraMotion?.enabled && !manualCameras[i] && (!offlineReview||(!scene.manualAdded&&!scene.manualFields?.includes('cameraMotion')))) {
       scene.cameraMotion = undefined;
       applied.push(`scene ${i + 1} (${scene.id}): automatic camera removed — background never moves; object/effect layers carry movement`);
     }
   });
 
-  return { scenes: out, plan, report, applied };
+  return { scenes: out, plan, report, applied, ...(offlineReview?{offlineReviews}: {}) };
 }

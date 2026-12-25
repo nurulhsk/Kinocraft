@@ -33,6 +33,8 @@ import {
   type VectorStagingVariant,
 } from './vectorPromptPlanner';
 import { VECTOR_FORGE_BRAIN_SUBJECTS } from './vectorForgeBrain';
+import {planOpenVectorComposition,requestsOpenVectorComposition} from './vectorOpenComposition';
+import {planEnvironmentalScene,environmentalSceneElements,isEnvironmentalSubject,type EnvironmentalScenePlan} from './vectorEnvironmentalScene';
 import {
   assessVectorForgeScene, flattenVectorGraphic, isFlatVectorGraphic, planVectorForgeScene, repairSlotsForCaption,
   type CaptionSafeArea, type VectorForgePlan, type VectorForgeQc,
@@ -671,6 +673,14 @@ function productionFromDirection(
 export function directPulseVectorGraphic(request: PulseVectorForgeRequest): PulseVectorForgeProduction | null {
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
   if (!caption || !(request.durationSec > 0)) return null;
+  if (requestsOpenVectorComposition(caption)) {
+    const open = planOpenVectorComposition(caption);
+    if (!open.ok) return null;
+    const start = clamp(request.startSec ?? 0, 0, Math.max(0, request.durationSec - 0.1));
+    const direction:VectorDrawingDirection = {...open.direction,timing:{startSec:start,durationSec:request.durationSec-start}};
+    const graphic=compileVectorForgeDirection(direction).graphic;
+    return {subject:open.blueprint.title,direction,graphic,manifest:vectorDirectionManifest(direction,graphic)};
+  }
   const match = SUBJECTS.find(entry => entry.rx.test(caption)
     && !(entry.subject === 'fish' && /fish in (its|the) pouch|থলিতে মাছ|थैली में मछली/iu.test(caption))
     // Round 15: carousel horses belong to the carousel.
@@ -901,6 +911,8 @@ export interface PulseVectorSceneProduction {
   /** Vector Forge own intelligence: composition plan + self-QC verdict. */
   intelligence: VectorForgePlan;
   qc: VectorForgeQc;
+  /** Explicit environmental objects, rendered as independent native layers. */
+  environment?: EnvironmentalScenePlan;
 }
 /** Named living subjects the planner cannot draw yet. Fidelity rule: if a
  * caption names one, decline rather than stage a scene missing it. */
@@ -1424,6 +1436,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
   if (!caption || !(request.durationSec > 0)) return null;
   if (UNSUPPORTED_SUBJECTS.test(caption)) return null;
+  if (requestsOpenVectorComposition(caption)) return null;
   const detected = detectSceneSubjects(caption);
   // Concrete subjects outrank setting-implied ones (weather/village words)
   // when the stage is full, so a named crowd is never crowded out by rain.
@@ -1675,7 +1688,9 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     mapHighlight: template === 'map' || choice.splitMapSide
       ? mapScene(choice.mapStyle ?? 'dark-highlight').highlightBounds : undefined,
   });
+  const environment=template==='scene'&&presentation==='scene' ? planEnvironmentalScene(caption):null;
   return {
+    ...(environment&&!environment.issues.length?{environment}:{}),
     variant,
     staging: effectiveStaging,
     presentation,
@@ -1705,8 +1720,14 @@ export function pulseVectorSceneElements(
   idPrefix: string,
   baseZIndex: number,
 ): CanvasElement[] {
-  const elements = pulseVectorForgeElements(scene.background.production, box, `${idPrefix}-bg`, baseZIndex);
-  scene.subjects.forEach((subject, index) => {
+  const environment=scene.environment;
+  const elements = environment
+    ? environmentalSceneElements(environment,box,idPrefix,baseZIndex)
+    : pulseVectorForgeElements(scene.background.production, box, `${idPrefix}-bg`, baseZIndex);
+  const foreground=environment
+    ? scene.subjects.filter(subject=>!isEnvironmentalSubject(subject.subject))
+    : scene.subjects;
+  foreground.forEach((subject, index) => {
     const slotBox = {
       x: box.x + (subject.slot.x / 100) * box.width,
       y: box.y + (subject.slot.y / 100) * box.height,
@@ -1714,7 +1735,7 @@ export function pulseVectorSceneElements(
       height: (subject.slot.height / 100) * box.height,
     };
     elements.push(...pulseVectorForgeElements(
-      subject.production, slotBox, `${idPrefix}-s${index}`, baseZIndex + 10 + index * 10));
+      subject.production, slotBox, `${idPrefix}-s${index}`, baseZIndex + (environment?50:10) + index * 10));
   });
   const overlayZ = baseZIndex + 100;
   const heroToken = scene.subjects.length

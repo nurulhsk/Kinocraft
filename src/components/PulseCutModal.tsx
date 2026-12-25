@@ -64,10 +64,13 @@ const sessionUploadedVoVault: UploadedVoEntry[] = [];
 const sessionUploadedMediaVault: UploadedMediaItem[] = [];
 let voDbHydrated = false;
 
+type PulseDirectorMode='offline'|'legacy-qwen';
 interface PulseCutModalProps {
   isOpen: boolean;
   ratio: AspectRatio;
-  onApplyScriptScenes: (scenes: Scene[], replace: boolean) => Promise<void>;
+  directorMode?: PulseDirectorMode;
+  onDirectorModeChange?: (mode:PulseDirectorMode)=>void;
+  onApplyScriptScenes: (scenes: Scene[], replace: boolean, options?:{mode:PulseDirectorMode;signal:AbortSignal}) => Promise<void>;
   existingVoiceover?: VoiceoverTrackMeta | null;
   customLibraryAssets?: LibraryAsset[];
   manualAudioMaster?: boolean;
@@ -78,6 +81,10 @@ interface PulseCutModalProps {
     voiceover: VoiceoverTrackMeta;
     replaceExisting: boolean;
     autoMusic?: boolean;
+    enableAutoFoley?:boolean;
+    mode?:PulseDirectorMode;
+    signal?:AbortSignal;
+    processScene?:boolean;
   }) => Promise<void>;
 }
 
@@ -145,6 +152,8 @@ export function PulseCutModal({
   isOpen,
   ratio,
   onApplyScriptScenes,
+  directorMode='offline',
+  onDirectorModeChange,
   existingVoiceover,
   customLibraryAssets = [],
   onVaultAssetSaved,
@@ -189,8 +198,9 @@ export function PulseCutModal({
   };
 
   const [adaptive, setAdaptive] = useState(()=>readPulsePreferences().enabled);
-  const [enableAutoFoley, setEnableAutoFoley] = useState(true);
-  const [autoMusic,setAutoMusic]=useState(true); // brain BGM applied by default; never replaces a chosen track
+  const [enableAutoFoley, setEnableAutoFoley] = useState(false);
+  const [autoMusic,setAutoMusic]=useState(false);
+  const legacy=directorMode==='legacy-qwen';
   const [useVaultDiscovery,setUseVaultDiscovery]=useState(false);
   const [vaultStatus,setVaultStatus]=useState('');
   const [generating,setGenerating]=useState(false);
@@ -464,7 +474,7 @@ export function PulseCutModal({
   const analysis = acousticAnalysis;
 
   if (!isOpen) return null;
-  if (scriptMode) return <ScriptToSceneModal ratio={ratio} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
+  if (scriptMode) return <ScriptToSceneModal ratio={ratio} directorMode={directorMode} assets={customLibraryAssets} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
 
   const latestUploadedVo = uploadedVOs[0] ?? null;
   const projectCustomVo =
@@ -655,7 +665,7 @@ export function PulseCutModal({
     // Optional and bounded: no bulk library download, no third-party AI service.
     // The user explicitly opts in. Network errors never prevent offline direction.
     const discovered:LibraryAsset[]=[];
-    if(useVaultDiscovery&&!processScene){
+    if(legacy&&useVaultDiscovery&&!processScene){
       const cueTexts=(subtitleCues.length?subtitleCues.map(c=>c.text):generationAnalysis.segments.map(s=>s.caption??''))
         .map(t=>t.replace(/[^\p{L}\p{M}\p{N}\s-]/gu,' ').trim()).filter(t=>t.length>=4);
       const unique=[...new Set(cueTexts.map(t=>t.split(/\s+/).slice(0,5).join(' ')))].slice(0,3);
@@ -685,7 +695,7 @@ export function PulseCutModal({
       // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
       assertGeneratedScenes(scenes,profile.durationSec,[]);
     } else {
-      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley);
+      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],legacy&&enableAutoFoley,undefined,!legacy);
       scenes=execution.scenes;
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();
@@ -708,7 +718,11 @@ export function PulseCutModal({
       scenes,
       voiceover: voiceoverMeta,
       replaceExisting: true,
-      autoMusic,
+      autoMusic:legacy&&autoMusic,
+      enableAutoFoley:legacy&&enableAutoFoley,
+      mode:directorMode,
+      signal:controller.signal,
+      processScene:Boolean(processScene),
     });
     } catch(err) { if(generationJob.current===controller&&!controller.signal.aborted)setErrorMsg(err instanceof Error ? err.message : String(err)); }
     finally {if(generationJob.current===controller){generationJob.current=null;setGenerating(false);}}
@@ -761,7 +775,17 @@ export function PulseCutModal({
         <div data-testid="pulsecut-scroll-body" className="kc-pulse-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain studio-scroll px-3 py-4 md:p-5">
         <fieldset disabled={generating} className="min-w-0 w-full space-y-5">
           <div className="flex items-center justify-between gap-3 rounded-lg border border-[#343C54] p-3"><div><strong className="text-sm">Local script storyboard</strong><p className="text-xs text-[#9AA3B2]">Local storyboard without recorded audio.</p></div><button type="button" onClick={()=>{voiceoverPlayer.stop();setIsAuditioning(false);setScriptMode(true);}} className="rounded-lg bg-[#FF5722] px-3 py-2 text-xs font-semibold">Open script storyboard</button></div>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online (sends short narration search phrases; optional)</label>
+          <section aria-label="Shared editorial settings" className="rounded-lg border border-[#343C54] bg-[#151923] p-3 space-y-2">
+          <div><strong className="text-sm">Editorial intelligence</strong><p className="text-xs text-[#9AA3B2]">One shared selection for PulseCut and the editing agent.</p></div>
+          <label className="block text-xs">Direction mode
+            <select aria-label="Editorial direction" value={directorMode} onChange={e=>onDirectorModeChange?.(e.target.value as PulseDirectorMode)} className="w-full px-3 py-2 rounded-lg bg-[#141822] border border-[#2A3142] text-[#F4F6F8]">
+              <option value="offline">Own local intelligence (offline · default)</option>
+              <option value="legacy-qwen">Optional local Qwen 3 4B (high-quality · slower)</option>
+            </select>
+          </label>
+          <p className="text-xs text-[#9AA3B2]">Own offline mode uses built-in engines and local learned ranking. It never starts Qwen, online discovery or automatic audio. Optional local Qwen is used only after selection; no cloud model is used.</p>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!legacy} checked={legacy&&useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online (sends short narration search phrases; optional local Qwen mode only)</label>
+          </section>
           {/* Step 1: Voiceover Audio Source Row */}
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1287,14 +1311,14 @@ export function PulseCutModal({
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
               <input
                 type="checkbox"
-                checked={enableAutoFoley}
-               
+                disabled={!legacy}
+                checked={legacy&&enableAutoFoley}
                 onChange={(e) => setEnableAutoFoley(e.target.checked)}
                 className="accent-[#FF5722] rounded cursor-pointer"
               />
               <span>Automatic sound effects</span>
             </label>
-            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Auto music (if no track selected)</label>
+            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" disabled={!legacy} checked={legacy&&autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Optional legacy music (if no track selected)</label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
             <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
           </fieldset>

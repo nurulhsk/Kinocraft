@@ -1,3 +1,4 @@
+import { allocateOwnedOpfsExport } from './opfsExportOwnership';
 import type { AspectRatio, VideoProject } from '../types/studio';
 import { getCanvasDimensions, getTotalDuration } from './timeline';
 import { drawProjectFrame, preloadImages, prewarmExportCaches } from './videoExporter';
@@ -47,6 +48,8 @@ async function openOpfsSink(
   extension: string,
   estimatedBytes: number,
 ): Promise<StreamSink | null> {
+  let owned: Awaited<ReturnType<typeof allocateOwnedOpfsExport>> | undefined;
+  let writable: FileSystemWritableFileStream | undefined;
   try {
     const storage = navigator.storage as StorageManager & {
       getDirectory?: () => Promise<FileSystemDirectoryHandle>;
@@ -57,25 +60,26 @@ async function openOpfsSink(
       && estimate.quota - estimate.usage < estimatedBytes) return null;
     const root = await storage.getDirectory();
     const dir = await root.getDirectoryHandle('kinocraft-exports', { create: true });
-    // Clean previous exports so OPFS never accumulates renders;
-    // the caller already downloaded (or abandoned) those.
-    for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) {
-      await dir.removeEntry(name).catch(() => {});
-    }
-    const handle = await dir.getFileHandle(`render-${Date.now()}.${extension}`, { create: true });
-    const writable = await handle.createWritable();
+    // A previous result may still be a live disk-backed download in
+    // this or another tab. Allocate only our own independent file.
+    const allocation = await allocateOwnedOpfsExport(dir, extension);
+    owned = allocation;
+    const stream = await allocation.handle.createWritable();
+    writable = stream;
     return {
       target: new mb.StreamTarget(
-        writable as unknown as WritableStream<{ type: 'write'; data: Uint8Array<ArrayBuffer>; position: number }>,
+        stream as unknown as WritableStream<{ type: 'write'; data: Uint8Array<ArrayBuffer>; position: number }>,
         { chunked: true, chunkSize: 8 * 1024 * 1024 },
       ),
-      finish: async (mimeType) => {
-        const file = await handle.getFile();
-        return file.type === mimeType ? file : new Blob([file], { type: mimeType });
+      finish: allocation.finish,
+      abort: async () => {
+        await stream.abort().catch(() => {});
+        await allocation.discardFailed();
       },
-      abort: async () => { await writable.abort().catch(() => {}); },
     };
   } catch {
+    await writable?.abort().catch(() => {});
+    await owned?.discardFailed();
     return null;
   }
 }
@@ -191,13 +195,18 @@ export async function renderProjectFrameExact(
     await sink?.abort().catch(() => {});
     throw error;
   }
-  options.onProgress(100);
   const mimeType = plan.format === 'mp4' ? 'video/mp4' : 'video/webm';
-  const blob = sink
-    ? await sink.finish(mimeType)
-    : bufferTarget!.buffer && bufferTarget!.buffer.byteLength > 0
-      ? new Blob([bufferTarget!.buffer], { type: mimeType })
-      : null;
-  if (!blob || blob.size === 0) throw new Error('Frame-exact export produced no data');
-  return { blob, mimeType, extension: plan.format };
+  try {
+    const blob = sink
+      ? await sink.finish(mimeType)
+      : bufferTarget!.buffer && bufferTarget!.buffer.byteLength > 0
+        ? new Blob([bufferTarget!.buffer], { type: mimeType })
+        : null;
+    if (!blob || blob.size === 0) throw new Error('Frame-exact export produced no data');
+    options.onProgress(100);
+    return { blob, mimeType, extension: plan.format };
+  } catch(error) {
+    await sink?.abort().catch(() => {});
+    throw error;
+  }
 }

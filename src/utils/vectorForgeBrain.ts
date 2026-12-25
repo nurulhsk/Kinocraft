@@ -1,4 +1,5 @@
 import type { VectorNode, VectorPath } from './vectorForge';
+import {generatedArtworkFootprint} from './vectorComposition';
 import { smoothNodes, taperedCurveNodes, type Pt } from './vectorShapeLanguage';
 import type { VectorDrawingDirection, VectorDrawingInstruction, VectorPartDirection } from './vectorDirectedDrawing';
 
@@ -13282,8 +13283,19 @@ export interface BrainCritique { ok: boolean; issues: string[]; pathCount: numbe
 /** Self-check the brain runs on its own drawing before handing it over:
  * named parts present, geometry inside the frame, ground contact,
  * palette contrast between body and accent. */
-export function critiqueVectorForgeBrain(direction: VectorDrawingDirection): BrainCritique {
+export function critiqueVectorForgeBrain(direction: VectorDrawingDirection, originalPlan?: VectorForgeBrainPlan): BrainCritique {
   const issues: string[] = [];
+  const visiblePaths=direction.commands.flatMap(cmd=>cmd.kind==='path'&&generatedArtworkFootprint({title:direction.title,paths:[cmd.path]})?[cmd.path]:[]);
+  const footprint=generatedArtworkFootprint({title:direction.title,paths:visiblePaths});
+  if(!footprint||Math.max(footprint.maxX-footprint.minX,footprint.maxY-footprint.minY)<18)
+    issues.push('No meaningful visible illustration geometry.');
+  // Optional original request is independent of the generated part manifest.
+  // Callers supplying it can catch omitted planned parts, rather than reading
+  // requirements back from the same drawing being evaluated.
+  const requested=originalPlan?.parts.filter(part=>part.role!=='shadow')??direction.parts??[];
+  for(const part of requested)
+    if(!visiblePaths.some(path=>path.name===part.name||path.name.startsWith(part.name+' / ')))
+      issues.push(`Required part "${part.name}" has no visible geometry.`);
   const names = direction.commands.map(cmd => cmd.kind === 'path' ? cmd.path.name : cmd.name);
   for (const part of direction.parts ?? [])
     if (!names.some(n => n === part.name || n.startsWith(part.name + ' / ')))

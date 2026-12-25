@@ -1,4 +1,6 @@
 import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
+import {directOfflineEditorialScenes} from './utils/offlineIntelligence';
+import {assertGeneratedScenes} from './utils/pulseGenerationSafety';
 import {directPulseMusic} from './utils/pulseMusicDirection';
 import {directPulseAudio} from './utils/pulseAudioDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
@@ -12,9 +14,10 @@ import { KinoAgentBar } from './components/KinoAgentBar';
 import { AgentDecisionCache, createOllamaAgentModel, runAgentLoop, type AgentModel } from './utils/kinoAgent';
 import { agentResultSummary, applyAgentBgm, applyAgentCaptions, fillAgentArt, spliceRebuiltScenes } from './utils/kinoAgentHost';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
-import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,qwenPlanCoverageMessage,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
+import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,qwenPlanCoverageMessage,resolveQwenPlan,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
 import {subjectForCaption} from './optional/repoLinks/subjectVisual';
 import {generateVectorGraphic} from './utils/vectorForge';
+type PulseDirectorMode='offline'|'legacy-qwen';
 const qwenCoverageLabel=(plan:ModelScenePlan,total:number)=>plan.lines.length>=total?`Qwen3 4B directed all ${total} scenes`:`Qwen3 4B planned ${plan.lines.length}/${total} lines, brain directed the rest — build again to resume missing lines`;
 // Shared Qwen3 4B direction for any generated scenes (PulseCut
 // audio flow AND script flow): plan when the local model runs,
@@ -239,6 +242,7 @@ export default function App() {
   // Modals & Mobile bottom sheets
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPulseCutOpen, setIsPulseCutOpen] = useState(false);
+  const [pulseDirectorMode,setPulseDirectorMode]=useState<PulseDirectorMode>('offline');
   const [isVoxScoreOpen, setIsVoxScoreOpen] = useState(false);
   const [isCaptionStudioOpen, setIsCaptionStudioOpen] = useState(false);
   const [isAssetVaultOpen,setIsAssetVaultOpen]=useState(false);
@@ -323,34 +327,9 @@ export default function App() {
     setSaveStatus('Loading projects…');
     loadProjects(recoverBackup, allowMissingMedia).then(async restored => {
       const recoveredRaw = await recoverLegacyVoiceovers(restored ?? loadInitialProjects());
-      // New Director version re-directs existing generated projects on
-      // reload (owner: old project kept double frame / wrong visuals).
-      // Captions, durations and voiceover sync are untouched by bridge.
-      const recovered = recoveredRaw.map(proj => {
-        const generated = Boolean(proj.voiceover?.audioUrl) ||
-          proj.scenes.some(sc => sc.elements.some(e => /^(Director|Repo) /.test(e.label)));
-        const current = proj.scenes.every(sc => sc.elements.some(e => e.label === 'Director background v11'));
-        if (!generated || !proj.scenes.some(sc => sc.caption.trim())) return proj;
-        if (current) {
-          // Audio upgrade for old projects (Alisha 2026-12-24: no
-          // SFX, no royalty BGM in preview): visuals untouched,
-          // but scenes with no Foley get layer/transition cues
-          // and inbuilt music is replaced by royalty-free BGM.
-          try {
-            const scenes = directPulseAudio(proj.scenes);
-            const music = directPulseMusic(scenes, planPulseEmotion(scenes), true, proj.backgroundMusic, proj.audioTrackId);
-            if (scenes === proj.scenes && !music) return proj;
-            return { ...proj, scenes, ...(music ? { backgroundMusic: music, audioTrackId: music.trackId } : {}) };
-          } catch { return proj; }
-        }
-        try { const cachedPlan=cachedQwenPlan(proj.scenes.map(sc=>sc.caption),proj.scenes.map(sc=>sc.duration),proj.aspectRatio);
-          // Foley direction runs AFTER the bridge rebuilds layers,
-          // on the final elements preview actually plays.
-          // Re-direct on version upgrade must not wipe her manual edits.
-          return { ...proj, scenes: directPulseAudio(preserveManualEdits(proj.scenes, enhanceGeneratedScenes(proj.scenes, proj.aspectRatio,
-          proj.captionStyle?.lyricMotion ? { song: true, lyricBase: proj.captionStyle.lyricMotion, voice: voiceTimingOf(proj.voiceover) } : { voice: voiceTimingOf(proj.voiceover), modelPlan: cachedPlan, modelArt: cachedPlan ? cachedModelArt(cachedPlan) : undefined }).scenes)) }; }
-        catch { return proj; }
-      });
+      // Project loading is not an instruction to rebuild a timeline or
+      // generate audio. Preserve legacy and new offline scenes as recovered.
+      const recovered = recoveredRaw;
       if (!live) return;
       setProjects(recovered); setActiveProjectId(recovered[0].id);
       setStorageReady(true);
@@ -492,11 +471,12 @@ export default function App() {
   const agentCacheRef = useRef(new AgentDecisionCache());
   const runAgent = useCallback(async (command: string, onProgress: (msg: string) => void): Promise<string> => {
     const scenes = activeProject.scenes;
-    if (!agentModelRef.current) agentModelRef.current = createOllamaAgentModel();
+    const legacy=pulseDirectorMode==='legacy-qwen';
+    if (legacy&&!agentModelRef.current) agentModelRef.current = createOllamaAgentModel();
     let result;
     try {
       result = await runAgentLoop(scenes as never, {
-        command, model: agentModelRef.current, cache: agentCacheRef.current,
+        command, model: legacy?agentModelRef.current??undefined:undefined, cache: legacy?agentCacheRef.current:undefined,
         currentScene: safeSceneIndex, onProgress,
         aspect: aspectRatioValue(activeProject.aspectRatio),
         showCaptions: activeProject.showCaptions,
@@ -506,16 +486,16 @@ export default function App() {
       // already ran inside the loop before any model call, so a
       // throw here means the command needed the model. Say the
       // exact missing step, change nothing.
-      return `That command needs local Qwen3 4B — ${error instanceof Error ? error.message : String(error)}. Simple commands (move/resize/add/remove/motion/music) work without it. Nothing was changed.`;
+      return legacy? `That command needs local Qwen3 4B — ${error instanceof Error ? error.message : String(error)}. Nothing was changed.` : 'That command is unavailable in offline editing mode. Try a direct editing command or explicitly select legacy Qwen in PulseCut. Nothing was changed.';
     }
     if (!result.actions.length) return agentResultSummary(result as never);
     const art = await fillAgentArt(result.scenes as Scene[], {
       onProgress,
-      drawVector: async (name) => {
+      ...(legacy?{drawVector: async (name:string) => {
         const ctl = new AbortController();
         const graphic = await generateVectorGraphic(name, 'qwen3:4b', ctl.signal);
         return vectorDataUrl(graphic);
-      },
+      }}:{}),
     });
     // "rebuild scene N" runs PulseCut itself — she is never
     // sent to press Build Scenes. Direction + bridge run over
@@ -530,13 +510,34 @@ export default function App() {
     let rebuildNote = '';
     if (result.rebuildRequests.length) {
       const wanted = [...new Set(result.rebuildRequests.map(r => r.scene))];
-      const projectId = activeProject.id;
       onProgress(`PulseCut rebuilding scene ${wanted.map(i => i + 1).join(', ')}…`);
       reportGenProgress(`PulseCut rebuilding scene ${wanted.map(i => i + 1).join(', ')}…`);
       let directed;
-      try { directed = await runQwenDirection(finalScenes, activeProject.aspectRatio); }
+      try {
+        if (legacy) directed = await runQwenDirection(finalScenes, activeProject.aspectRatio);
+        else {
+          const claim=claimGenBuild(genBuildRef.current);
+          if(!claim.started)throw new GenBuildAlreadyRunning();
+          const token=claim.token;
+          genBuildRef.current=token;
+          try{
+            await yieldToPaint();
+            if(token.cancelled||activeProjectLatest.current!==activeProject)throw new GenBuildCancelled();
+            const local=directOfflineEditorialScenes(finalScenes,activeProject.aspectRatio);
+            if(!local.quality.ok)throw Error(local.quality.issues.join('; '));
+            if(token.cancelled||activeProjectLatest.current!==activeProject)throw new GenBuildCancelled();
+            const spliced=spliceRebuiltScenes(finalScenes,local.scenes,wanted);
+            finalScenes=spliced.scenes;rebuilt=spliced.rebuilt;
+          }finally{
+            if(genBuildRef.current===token){
+              genBuildRef.current=releaseGenBuild(genBuildRef.current,token);
+              setGenProgress(null);
+            }
+          }
+        }
+      }
       catch (error) {
-        genBuildRef.current = null; setGenProgress(null);
+        if(!(error instanceof GenBuildAlreadyRunning)){genBuildRef.current=null;setGenProgress(null);}
         rebuildNote = error instanceof GenBuildAlreadyRunning
           ? 'a build is already running — rebuild after it finishes'
           : error instanceof GenBuildCancelled
@@ -547,7 +548,7 @@ export default function App() {
         const buildToken = genBuildRef.current;
         try {
           await yieldToPaint();
-          if (activeProjectLatest.current.id !== projectId) {
+          if (buildToken?.cancelled||activeProjectLatest.current!==activeProject) {
             rebuildNote = 'project changed during rebuild — timeline preserved';
           } else {
             const bridged = enhanceGeneratedScenes(finalScenes, activeProject.aspectRatio,
@@ -565,8 +566,9 @@ export default function App() {
         }
       }
     }
+    if(activeProjectLatest.current!==activeProject)return 'Project changed during the command — existing timeline was preserved.';
     setIsPlaying(false);
-    mutateActiveProject(proj => ({
+    mutateActiveProject(proj => proj!==activeProject?proj:({
       ...proj,
       scenes: finalScenes,
       backgroundMusic: applyAgentBgm(
@@ -576,7 +578,7 @@ export default function App() {
     }));
     const summary = agentResultSummary(result as never, art, rebuilt);
     return rebuildNote ? `${summary} — ${rebuildNote}` : summary;
-  }, [activeProject.scenes, activeProject.id, activeProject.aspectRatio, activeProject.voiceover, activeProject.showCaptions, safeSceneIndex, mutateActiveProject, reportGenProgress]);
+  }, [activeProject.scenes, activeProject.id, activeProject.aspectRatio, activeProject.voiceover, activeProject.showCaptions, safeSceneIndex, mutateActiveProject, reportGenProgress, pulseDirectorMode]);
 
   // Repo-tools apply step: camera + transition plan applied to the
   // editor's own scenes through the normal undoable project update.
@@ -1364,88 +1366,102 @@ export default function App() {
     focusScene(scenes,index);setGeneratedPreviewEpoch(n=>n+1);
     setIsPulseCutOpen(false);
   };
-  const handleApplyPulseCutScenes = async ({
-    scenes,voiceover,replaceExisting,autoMusic,
-  }: {scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean}) => {
+  // The two automatic flows use one cancellable transaction. Offline uses the
+  // actual already-assembled engine scenes and never consults Qwen/its cache.
+  // Only an explicitly selected legacy mode takes the old bridge path.
+  async function applyPulseDirection(
+    scenes:Scene[],replace:boolean,options:{
+      mode:PulseDirectorMode;signal?:AbortSignal;voiceover?:VoiceoverTrackMeta;
+      autoMusic?:boolean;enableAutoFoley?:boolean;processScene?:boolean;
+    }
+  ) {
     const current=activeProjectLatest.current;
-    if(current.id!==activeProject.id)throw Error('Project changed during generation; existing timeline was preserved.');
-    // Repo-tools bridge (owner 2026-12-23): PulseCut built these scenes
-    // with its previous logic unchanged; the tools only fill gaps
-    // (camera / earned transition / layer timing) on the way in.
-    // Shared Qwen3 4B (local Ollama) directs PulseCut when running;
-    // absent model = existing brain, seamlessly, no toggle.
-    if(genBuildRef.current&&!genBuildRef.current.cancelled){showToast('Already building — wait for the progress bar, or press Stop build on it first.',8000);return;}
-    reportGenProgress(`Building ${scenes.length} scenes…`);
-    // Bar stays up through bridge/audio/commit, not just Qwen:
-    // clearing it when Qwen finished left the old timeline on
-    // screen with no sign work was still landing (or had failed).
-    let directed;try{directed=await runQwenDirection(scenes,current.aspectRatio);}catch(error){if(error instanceof GenBuildAlreadyRunning)return;genBuildRef.current=null;setGenProgress(null);if(error instanceof GenBuildCancelled)return;throw error;}
-    const buildToken=genBuildRef.current;try{
-    const {modelPlan,modelArt,coverage}=directed;
-    reportGenProgress(`Direction done — composing ${scenes.length} scenes…`,scenes.length,scenes.length);
-    // Bridge/audio/commit below are synchronous: yield so
-    // this stage (and the ticking clock) paints before the
-    // main thread is busy, instead of freezing on the old
-    // planning bar at the last step.
-    await yieldToPaint();
-    // Qwen planning can take minutes on CPU: if she switched
-    // project meanwhile, never land these scenes on the wrong
-    // timeline — preserve what she is looking at now.
-    if(activeProjectLatest.current.id!==current.id)throw Error('Project changed during generation; existing timeline was preserved.');
-    const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{voice:voiceTimingOf(voiceover),modelPlan,modelArt});
-    reportGenProgress(`Scenes composed — directing sound and landing them on the timeline…`,scenes.length,scenes.length);
-    await yieldToPaint();
-    // KinetiFoley on the FINAL layers: the bridge rebuilds elements
-    // after executePulsePlan's Foley stage, so cues directed earlier
-    // were dropped or left at bridge volume 0.32 — layer in/out and
-    // transitions silent in preview (Alisha 2026-12-24).
-    const directedScenes=directPulseAudio(bridged.scenes);
-    const next=prepareGeneratedTimelineCommit(current.scenes,directedScenes,replaceExisting);
-    // Optional automatic music cannot throw inside React's reducer and crash
-    // the editor after a valid visual timeline has already been generated.
-    let music:ReturnType<typeof directPulseMusic>|undefined;
-    // VoxScore actually called in every PulseCut video (append too);
-    // directPulseMusic itself preserves any track she already chose.
-    try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),Boolean(autoMusic),current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
-    catch(error){console.warn('Optional automatic music retained previous settings',error);}
-    // Her project-level hand choices (captions off, muted, volume,
-    // caption style) survive regeneration — generation replaces the
-    // timeline/voiceover/music only, never resets her toggles.
-    mutateActiveProject(proj=>applyGeneratedProjectCommit(proj,{scenes:next.scenes,voiceover,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{})}));
-    focusGeneratedTimeline(next.scenes,next.sceneIndex);setGenProgress(null);
-    const reviewCount=scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
-    showToast(`PulseCut built ${scenes.length} scenes · ${bridged.modelUsed?coverage:'brain directed — '+QWEN_SETUP_STEPS} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`,15000);
-    }finally{genBuildRef.current=releaseGenBuild(genBuildRef.current,buildToken);}
-  };
-  const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean)=>{
-    const current=activeProjectLatest.current;
-    if(current.id!==activeProject.id||current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
-    // Script flow gets the same shared-model direction as PulseCut.
-    if(genBuildRef.current&&!genBuildRef.current.cancelled){showToast('Already building — wait for the progress bar, or press Stop build on it first.',8000);return;}
-    reportGenProgress(`Building ${scenes.length} scenes…`);
-    // Bar stays up through bridge/audio/commit, not just Qwen:
-    // clearing it when Qwen finished left the old timeline on
-    // screen with no sign work was still landing (or had failed).
-    let directed;try{directed=await runQwenDirection(scenes,current.aspectRatio);}catch(error){if(error instanceof GenBuildAlreadyRunning)return;genBuildRef.current=null;setGenProgress(null);if(error instanceof GenBuildCancelled)return;throw error;}
-    const buildToken=genBuildRef.current;try{
-    const {modelPlan,modelArt,coverage}=directed;
-    reportGenProgress(`Direction done — composing ${scenes.length} scenes…`,scenes.length,scenes.length);
-    await yieldToPaint();
-    if(activeProjectLatest.current.id!==current.id||activeProjectLatest.current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
-    const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{modelPlan,modelArt});
-    reportGenProgress(`Scenes composed — directing sound and landing them on the timeline…`,scenes.length,scenes.length);
-    await yieldToPaint();
-    const directedScenes=directPulseAudio(bridged.scenes);
-    const next=prepareGeneratedTimelineCommit(current.scenes,directedScenes,replace);
-    // VoxScore direction in script flow too, preserving a chosen track.
-    let music:ReturnType<typeof directPulseMusic>|undefined;
-    try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
-    catch(error){console.warn('Optional automatic music retained previous settings',error);}
-    mutateActiveProject(proj=>applyGeneratedProjectCommit(proj,{scenes:next.scenes,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{})}));
-    focusGeneratedTimeline(next.scenes,next.sceneIndex);setGenProgress(null);
-    showToast(`Built ${scenes.length} script scenes · ${bridged.modelUsed?coverage:'brain directed'} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`,15000);
-    }finally{genBuildRef.current=releaseGenBuild(genBuildRef.current,buildToken);}
-  };
+    if(current!==activeProject||(!options.voiceover&&current.voiceover?.audioUrl))
+      throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
+    options.signal?.throwIfAborted();
+    const claim=claimGenBuild(genBuildRef.current);
+    if(!claim.started)throw new GenBuildAlreadyRunning();
+    const token=claim.token;
+    genBuildRef.current=token;
+    const abort=()=>token.cancel();
+    options.signal?.addEventListener('abort',abort,{once:true});
+    const check=()=>{
+      options.signal?.throwIfAborted();
+      if(token.cancelled||genBuildRef.current!==token)throw new GenBuildCancelled();
+      if(activeProjectLatest.current!==current)throw Error('Project changed during generation; existing timeline was preserved.');
+    };
+    const expectedDuration=options.voiceover?.durationSec??scenes.reduce((sum,s)=>sum+s.duration,0);
+    const cues=options.processScene?[]:options.voiceover?.subtitleCues??[];
+    try{
+      reportGenProgress(options.mode==='legacy-qwen'?'Building with explicitly selected legacy Qwen…':'Ranking actual editable scenes offline…',0,scenes.length);
+      await yieldToPaint();check();
+      let directedScenes:Scene[];let summary:string;
+      let music:ReturnType<typeof directPulseMusic>|undefined;
+      if(options.mode==='legacy-qwen'){
+        const directed=await raceGenBuild(qwenDirect(scenes,(m,ms)=>{if(!token.cancelled&&genBuildRef.current===token)showToast(m,ms);},current.aspectRatio,(m,d,t)=>{if(!token.cancelled&&genBuildRef.current===token)reportGenProgress(m,d,t);},token.signal),token);
+        check();
+        reportGenProgress('Composing legacy scenes…',0,scenes.length);
+        await yieldToPaint();check();
+        const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{voice:voiceTimingOf(options.voiceover),modelPlan:directed.modelPlan,modelArt:directed.modelArt});
+        directedScenes=options.enableAutoFoley?directPulseAudio(bridged.scenes):bridged.scenes;
+        if(options.autoMusic){
+          try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
+          catch(error){console.warn('Optional legacy music retained previous settings',error);}
+        }
+        summary=bridged.modelUsed?directed.coverage:'Legacy brain without model';
+      }else{
+        const local=directOfflineEditorialScenes(scenes,current.aspectRatio);
+        if(!local.quality.ok)throw Error('Offline direction needs review: '+local.quality.issues.slice(0,4).join('; ')+'. Existing timeline was preserved.');
+        directedScenes=local.scenes;summary=local.summary;
+      }
+      if(options.mode==='offline' || !options.enableAutoFoley){
+        // Automatic visual generation must not silently introduce audible
+        // cue metadata. Previously authored/manual material is restored below
+        // by prepareGeneratedTimelineCommit, and project music is untouched.
+        directedScenes=directedScenes.map(({pulseAudioMix,bgmSectionGain,...scene})=>({
+          ...scene,elements:scene.elements.map(({soundFx,...element})=>element)
+        }));
+      }
+      if(options.mode==='offline' && (directedScenes.length!==scenes.length||
+        directedScenes.some((scene,i)=>scene.id!==scenes[i].id||scene.caption!==scenes[i].caption||
+          scene.duration!==scenes[i].duration||
+          JSON.stringify(scene.captionWindow)!==JSON.stringify(scenes[i].captionWindow)))){
+        throw Error('Offline direction changed scene identity or authored timing. Existing timeline was preserved.');
+      }
+      // Exact caption/rational-duration checks remain in the existing actual
+      // generation gate. In voice mode manual preservation must not move or
+      // extend the authored narration; reject incompatible edits safely.
+      assertGeneratedScenes(directedScenes,expectedDuration,cues);
+      const next=prepareGeneratedTimelineCommit(current.scenes,directedScenes,replace);
+      if(options.voiceover){
+        const actual=next.scenes.reduce((sum,s)=>sum+s.duration,0);
+        if(Math.abs(actual-expectedDuration)>.003)throw Error('Existing manual edits would change voiceover timing; existing timeline was preserved.');
+        assertGeneratedScenes(next.scenes,expectedDuration,cues);
+      }
+      await yieldToPaint();check();
+      mutateActiveProject(proj=>proj!==current?proj:applyGeneratedProjectCommit(proj,{scenes:next.scenes,...(options.voiceover?{voiceover:options.voiceover}:{}),...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{})}));
+      focusGeneratedTimeline(next.scenes,next.sceneIndex);
+      showToast(`Built ${directedScenes.length} scenes · ${summary}`,15000);
+    }catch(error){
+      if(token.cancelled||options.signal?.aborted||error instanceof GenBuildCancelled){
+        showToast('Build stopped — existing timeline was preserved.',8500);
+        return;
+      }
+      throw error;
+    }finally{
+      options.signal?.removeEventListener('abort',abort);
+      if(genBuildRef.current===token){
+        genBuildRef.current=releaseGenBuild(genBuildRef.current,token);
+        setGenProgress(null);
+      }
+    }
+  }
+  const handleApplyPulseCutScenes=async({scenes,voiceover,replaceExisting,autoMusic,enableAutoFoley,mode='offline',signal,processScene}:{
+    scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean;
+    enableAutoFoley?:boolean;mode?:PulseDirectorMode;signal?:AbortSignal;processScene?:boolean;
+  })=>applyPulseDirection(scenes,replaceExisting,{mode,signal,voiceover,autoMusic,enableAutoFoley,processScene});
+  const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean,options:{mode?:PulseDirectorMode;signal?:AbortSignal}={})=>
+    applyPulseDirection(scenes,replace,{mode:options.mode??'offline',signal:options.signal});
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
   useEffect(() => {
@@ -1666,13 +1682,14 @@ export default function App() {
         onVaultAssetSaved={a => setCustomAssets(old => [a, ...old.filter(x => x.id !== a.id)])}
         onClose={() => setIsPulseCutOpen(false)}
         ratio={activeProject.aspectRatio}
+        directorMode={pulseDirectorMode}
+        onDirectorModeChange={setPulseDirectorMode}
         onApplyScriptScenes={handleApplyScriptScenes}
         onApplyGeneratedScenes={handleApplyPulseCutScenes}
       />
     </DeferredStudio>
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [isPulseCutOpen, activeProject.id, activeProject.voiceover,
-      activeProject.audioMaster?.enabled, activeProject.aspectRatio, customAssets]);
+  ), [isPulseCutOpen, activeProject, pulseDirectorMode, customAssets]);
   const voxScoreStudio = useMemo(() => (
     <DeferredStudio retain open={isVoxScoreOpen} onClose={() => setIsVoxScoreOpen(false)}>
       <VoxScoreModal
@@ -1795,7 +1812,7 @@ export default function App() {
             onRetrySave={saveStatus.startsWith('NOT SAVED') ? retrySave : undefined}
             onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
           />
-          <KinoAgentBar onCommand={runAgent} canUndo={Boolean(undoTarget(projectState,activeProject.id))} onUndo={handleUndo} />
+          <KinoAgentBar onCommand={runAgent} canUndo={Boolean(undoTarget(projectState,activeProject.id))} onUndo={handleUndo} directionMode={pulseDirectorMode} onOpenDirectionSettings={()=>setIsPulseCutOpen(true)} />
           {/* Desktop 3-Column Studio Body + Responsive Mobile Stack */}
           <div className="flex-1 flex min-h-[220px] min-w-0 lg:min-h-0 overflow-hidden">
             {/* Left Dock (Desktop) */}

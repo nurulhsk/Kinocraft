@@ -1,0 +1,584 @@
+{
+  "frozenModel": true,
+  "provenance": "original independent post-fit challenge, single annotator, not training data",
+  "metrics": {
+    "route": {
+      "n": 24,
+      "raw": 16,
+      "baseline": 15,
+      "accepted": 16,
+      "acceptedCorrect": 13,
+      "byLanguage": {
+        "en": {
+          "n": 8,
+          "raw": 4,
+          "baseline": 4
+        },
+        "bn": {
+          "n": 8,
+          "raw": 5,
+          "baseline": 5
+        },
+        "hi": {
+          "n": 8,
+          "raw": 7,
+          "baseline": 6
+        }
+      }
+    },
+    "pace": {
+      "n": 24,
+      "raw": 17,
+      "baseline": 21,
+      "accepted": 24,
+      "acceptedCorrect": 17,
+      "byLanguage": {
+        "en": {
+          "n": 8,
+          "raw": 5,
+          "baseline": 6
+        },
+        "bn": {
+          "n": 8,
+          "raw": 6,
+          "baseline": 8
+        },
+        "hi": {
+          "n": 8,
+          "raw": 6,
+          "baseline": 7
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "language": "en",
+      "group": "sundial",
+      "text": "A shadow rotates across the stone dial as the Sun appears to move across the sky.",
+      "duration": 7,
+      "expected": {
+        "route": "mechanism",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "illustration",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "en",
+      "group": "cloth",
+      "text": "The cotton cloth drinks up water faster, while the waxed cloth barely absorbs it.",
+      "duration": 6,
+      "expected": {
+        "route": "comparison",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "mechanism",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "comparison",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "en",
+      "group": "archive",
+      "text": "Our licensed archive image of the old library entrance belongs here, unchanged.",
+      "duration": 5,
+      "expected": {
+        "route": "documentary",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "documentary",
+        "pace": "quiet"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "documentary",
+        "pace": "quiet"
+      }
+    },
+    {
+      "language": "en",
+      "group": "survey",
+      "text": "At dawn 14 birds were counted, at noon 21, and in the evening 8.",
+      "duration": 6,
+      "expected": {
+        "route": "data",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "data",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "data",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "en",
+      "group": "journey",
+      "text": "The courier travels from Nairobi to Mombasa before crossing to Lamu.",
+      "duration": 8,
+      "expected": {
+        "route": "map",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "map",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "en",
+      "group": "memory",
+      "text": "What if the empty room is only an echo of a friendship that vanished?",
+      "duration": 8,
+      "expected": {
+        "route": "abstract",
+        "pace": "quiet"
+      },
+      "predicted": {
+        "route": "illustration",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "en",
+      "group": "launch",
+      "text": "Opening headline: The Hidden World of Seeds.",
+      "duration": 3,
+      "expected": {
+        "route": "typography",
+        "pace": "energetic"
+      },
+      "predicted": {
+        "route": "typography",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "energetic"
+      }
+    },
+    {
+      "language": "en",
+      "group": "pottery",
+      "text": "The potter lifts the clay cup from the spinning wheel and sets it beside the others.",
+      "duration": 5,
+      "expected": {
+        "route": "illustration",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "mechanism",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "bn",
+      "group": "loom",
+      "text": "তাঁতের শাটল সুতো নিয়ে এপার থেকে ওপার যায়, তারপর নতুন বোনা সারি তৈরি হয়।",
+      "duration": 7,
+      "expected": {
+        "route": "mechanism",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "illustration",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "bn",
+      "group": "materials",
+      "text": "ভেজা কাগজ সহজে ছিঁড়ে যায় কিন্তু শুকনো কাগজ তুলনায় শক্ত থাকে।",
+      "duration": 6,
+      "expected": {
+        "route": "comparison",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "comparison",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "comparison",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "bn",
+      "group": "family",
+      "text": "আমাদের অনুমোদিত পারিবারিক পুরোনো ছবিটি এখানে দেখাও, ছবির কোনও পরিবর্তন নয়।",
+      "duration": 5,
+      "expected": {
+        "route": "documentary",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "documentary",
+        "pace": "quiet"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "bn",
+      "group": "orchard",
+      "text": "সোমবার ১৯টি আম, মঙ্গলবার ২৭টি এবং বুধবার ১৩টি আম গোনা হল।",
+      "duration": 6,
+      "expected": {
+        "route": "data",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "data",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "data",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "bn",
+      "group": "journey-bn",
+      "text": "নৌকাটি শিলিগুড়ি নয়, কলকাতা থেকে হলদিয়া হয়ে সাগরদ্বীপের দিকে যায়।",
+      "duration": 8,
+      "expected": {
+        "route": "map",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "mechanism",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "bn",
+      "group": "reflection",
+      "text": "হারিয়ে যাওয়া দিনের স্মৃতিগুলো যেন ধীরে ধীরে জানালার বাইরে মিলিয়ে যাচ্ছে।",
+      "duration": 8,
+      "expected": {
+        "route": "abstract",
+        "pace": "quiet"
+      },
+      "predicted": {
+        "route": "abstract",
+        "pace": "quiet"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "abstract",
+        "pace": "quiet"
+      }
+    },
+    {
+      "language": "bn",
+      "group": "headline",
+      "text": "শুরুর শিরোনাম: ছোট্ট বীজের বিশাল পৃথিবী।",
+      "duration": 3,
+      "expected": {
+        "route": "typography",
+        "pace": "energetic"
+      },
+      "predicted": {
+        "route": "typography",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "typography",
+        "pace": "energetic"
+      }
+    },
+    {
+      "language": "bn",
+      "group": "craft",
+      "text": "মেয়েটি ঝুড়িটা তুলে বাঁশের বেড়ার পাশে রেখে দিল।",
+      "duration": 5,
+      "expected": {
+        "route": "illustration",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "comparison",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "hi",
+      "group": "gear",
+      "text": "पहला दाँतेदार पहिया घूमता है, और उसके दाँत दूसरे पहिये को विपरीत दिशा में चलाते हैं।",
+      "duration": 7,
+      "expected": {
+        "route": "mechanism",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "mechanism",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "mechanism",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "hi",
+      "group": "surface",
+      "text": "काँच की सतह चिकनी है लेकिन खुरदरी लकड़ी में अधिक घर्षण होता है।",
+      "duration": 6,
+      "expected": {
+        "route": "comparison",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "comparison",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "hi",
+      "group": "archive-hi",
+      "text": "हमारे प्रोजेक्ट में अनुमति प्राप्त पुराने पुल की तस्वीर यहाँ दिखाएँ, कोई नई तस्वीर नहीं।",
+      "duration": 5,
+      "expected": {
+        "route": "documentary",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "documentary",
+        "pace": "quiet"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "documentary",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "hi",
+      "group": "orchard-hi",
+      "text": "सुबह १३ सेब, दोपहर में २६ और शाम को ९ सेब गिने गए।",
+      "duration": 6,
+      "expected": {
+        "route": "data",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "data",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "data",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "hi",
+      "group": "journey-hi",
+      "text": "यात्रा जयपुर से शुरू होकर अजमेर के रास्ते उदयपुर तक जाती है।",
+      "duration": 8,
+      "expected": {
+        "route": "map",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "map",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "map",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "hi",
+      "group": "reflection-hi",
+      "text": "बीता हुआ समय जैसे एक ऐसी परछाई है जिसे पकड़ने पर भी वह नहीं मिलता।",
+      "duration": 8,
+      "expected": {
+        "route": "abstract",
+        "pace": "quiet"
+      },
+      "predicted": {
+        "route": "abstract",
+        "pace": "quiet"
+      },
+      "accepted": {
+        "route": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    },
+    {
+      "language": "hi",
+      "group": "headline-hi",
+      "text": "प्रारंभ शीर्षक: बीजों की अनदेखी दुनिया।",
+      "duration": 3,
+      "expected": {
+        "route": "typography",
+        "pace": "energetic"
+      },
+      "predicted": {
+        "route": "typography",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "typography",
+        "pace": "energetic"
+      }
+    },
+    {
+      "language": "hi",
+      "group": "craft-hi",
+      "text": "बढ़ई लकड़ी के टुकड़े को उठाकर खिड़की के पास रखता है।",
+      "duration": 5,
+      "expected": {
+        "route": "illustration",
+        "pace": "steady"
+      },
+      "predicted": {
+        "route": "comparison",
+        "pace": "steady"
+      },
+      "accepted": {
+        "route": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "pace": "steady"
+      }
+    }
+  ]
+}

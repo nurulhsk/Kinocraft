@@ -1,3 +1,5 @@
+import { measureCached, wrapLines, clearExportTextCaches } from './exportTextCache';
+import { ExportRasterBudget, BACKGROUND_RASTER_PIXEL_BUDGET, exportPrewarmCount } from './exportRasterBudget';
 import { drawDiagramImage } from './diagramImagePlacement';
 import {drawGraded,effectiveGrade} from './chromaCraft';
 import {drawParticles,normalizeParticles} from './particleForge';
@@ -59,43 +61,6 @@ function drawRoundedRect(
   ctx.arcTo(x, y + h, x, y, radius);
   ctx.arcTo(x, y, x + w, y, radius);
   ctx.closePath();
-}
-
-// Text measurement is one of the priciest canvas calls and the same
-// font+string pairs recur every frame; memoize exact widths and wraps.
-const measureCache = new Map<string, number>();
-function measureCached(ctx: CanvasRenderingContext2D, text: string): number {
-  const key = `${ctx.font}|${text}`;
-  let width = measureCache.get(key);
-  if (width === undefined) {
-    width = ctx.measureText(text).width;
-    if (measureCache.size >= 2048) measureCache.clear();
-    measureCache.set(key, width);
-  }
-  return width;
-}
-
-const wrapCache = new Map<string, string[]>();
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const key = `${ctx.font}|${maxWidth}|${text}`;
-  const hit = wrapCache.get(key);
-  if (hit) return hit;
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (measureCached(ctx, candidate) > maxWidth && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
-  }
-  if (current) lines.push(current);
-  if (wrapCache.size >= 1024) wrapCache.clear();
-  wrapCache.set(key, lines);
-  return lines;
 }
 
 // Scene identity is stable across preview/export frames (immutable project
@@ -183,14 +148,13 @@ export async function preloadImages(project: VideoProject, signal?: AbortSignal)
  * and before the same transition setup as the direct paint, so output is
  * unchanged. Scene identity is the owner (immutable project state).
  */
-const backgroundRasters = new WeakMap<Scene, Map<string, HTMLCanvasElement>>();
+const backgroundRasters = new ExportRasterBudget<Scene, HTMLCanvasElement>(BACKGROUND_RASTER_PIXEL_BUDGET);
 function backgroundRaster(scene: Scene, width: number, height: number, imageCache: Map<string, HTMLImageElement>): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || scene.backgroundType === 'solid') return null;
   const img = scene.backgroundType === 'image' && scene.backgroundImage ? imageCache.get(scene.backgroundImage) : undefined;
   if (scene.backgroundType === 'image' && scene.backgroundImage && !img) return null;
   const key = `${width}x${height}|${scene.backgroundType}|${scene.backgroundColor}|${scene.backgroundGradient ?? ''}|${img ? objectToken(img) : 0}`;
-  let byKey = backgroundRasters.get(scene);
-  const hit = byKey?.get(key);
+  const hit = backgroundRasters.get(scene, key);
   if (hit) return hit;
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -231,9 +195,7 @@ function backgroundRaster(scene: Scene, width: number, height: number, imageCach
     bctx.fillStyle = scrim;
     bctx.fillRect(0, 0, width, height);
   }
-  if (!byKey) { byKey = new Map(); backgroundRasters.set(scene, byKey); }
-  if (byKey.size >= 4) byKey.clear();
-  byKey.set(key, canvas);
+  backgroundRasters.set(scene, key, canvas, canvas.width * canvas.height);
   return canvas;
 }
 
@@ -1483,12 +1445,15 @@ export async function exportCoverPng(
  */
 export function prewarmExportCaches(project: VideoProject, width: number, height: number, imageCache: Map<string, HTMLImageElement>): void {
   if (typeof document === 'undefined') return;
+  // Fonts may have finished loading between separate exports. Never reuse
+  // previous fallback-font widths, even when CSS font strings are equal.
+  clearExportTextCaches();
   const scratch = document.createElement('canvas');
   scratch.width = width;
   scratch.height = height;
   const ctx = scratch.getContext('2d');
   if (!ctx) return;
-  for (const scene of project.scenes) {
+  for (const scene of project.scenes.slice(0, exportPrewarmCount(project.scenes.length,width,height))) {
     const settled = Math.min(Math.max(0, scene.duration - 0.01), Math.max(0.5, scene.duration * 0.6));
     try {
       drawSceneToCanvas(ctx, cutScene(scene), settled, width, height, false, imageCache, false, project.captionStyle);

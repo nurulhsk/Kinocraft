@@ -4799,8 +4799,9 @@ export class AgentHistory {
 }
 
 // ------------------------------------------------------------------
-// Decision cache: same caption+command never pays a second slow
-// CPU inference. Keyed by caption hash (FNV-1a, no deps).
+// Decision cache: reuse expensive inference only for the same editable
+// state, command and context. A caption hash alone is not a project or
+// layer identity. Every cached action must still pass validation.
 // ------------------------------------------------------------------
 
 export const captionHash = (text: string): string => {
@@ -4815,6 +4816,35 @@ export class AgentDecisionCache {
   constructor(private cap = 200) {}
   key(captions: string[], command: string): string {
     return `${captionHash(captions.join('|'))}:${captionHash(command)}`;
+  }
+  /** Snapshot the actual decision context. Hash per scene to avoid keeping
+   * full artwork/media payloads in the bounded cache. If a scene cannot be
+   * serialized safely, bypass caching rather than risk a stale decision. */
+  contextKey(scenes: AgentScene[], command: string, context: {
+    currentScene?: number; aspect?: number; showCaptions?: boolean;
+  }): string | undefined {
+    try {
+      let first = 0x811c9dc5, second = 0x9e3779b9, length = 0;
+      const fold = (value: unknown) => {
+        const text = JSON.stringify(value);
+        if (text === undefined) throw new Error('unserializable cache context');
+        // Include lengths and delimiters so distinct scene sequences do
+        // not concatenate to the same fingerprint. No case normalization.
+        const framed = `${text.length}:${text};`;
+        length += framed.length;
+        for (let i = 0; i < framed.length; i++) {
+          const code = framed.charCodeAt(i);
+          first = Math.imul(first ^ code, 0x01000193);
+          second = Math.imul(second ^ code, 0x85ebca6b);
+        }
+      };
+      fold(command);
+      fold([context.currentScene, context.aspect, context.showCaptions]);
+      for (const scene of scenes) fold(scene);
+      return `v2:${length}:${(first >>> 0).toString(36)}:${(second >>> 0).toString(36)}`;
+    } catch {
+      return undefined;
+    }
   }
   get(k: string): AgentAction[] | undefined { return this.map.get(k); }
   set(k: string, actions: AgentAction[]): void {
@@ -5036,7 +5066,9 @@ export async function runAgentLoop(scenes: AgentScene[], opts: {
 }): Promise<AgentRunResult> {
   const maxRounds = opts.maxRounds ?? 2;
   const command = opts.command ?? 'Improve these scenes following the rules.';
-  const cacheKey = opts.cache?.key(scenes.map(s => s.caption), command);
+  const cacheKey = opts.cache?.contextKey(scenes, command, {
+    currentScene: opts.currentScene, aspect: opts.aspect, showCaptions: opts.showCaptions,
+  });
   let modelCalls = 0;
   let fromCache = false;
 
@@ -5049,7 +5081,17 @@ export async function runAgentLoop(scenes: AgentScene[], opts: {
     : { actions: [], rejected: [] };
   if (!decided.actions.length && opts.model) {
     const cached = cacheKey ? opts.cache!.get(cacheKey) : undefined;
-    if (cached) { decided = { actions: cached, rejected: decided.rejected }; fromCache = true; }
+    if (cached) {
+      // The cache is an optimization, never a validation bypass. Even a
+      // stale or externally seeded result must respect current locks,
+      // manual edits, valid layer IDs, visibility and all other guards.
+      const validated = validateActions(scenes, cached, {
+        aspect: opts.aspect, showCaptions: opts.showCaptions,
+      });
+      decided = { actions: validated.actions,
+        rejected: [...decided.rejected, ...validated.rejected] };
+      fromCache = true;
+    }
     else {
       opts.onProgress?.('Asking local Qwen3 4B…');
       modelCalls++;

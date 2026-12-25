@@ -673,7 +673,10 @@ export function analyzeVoiceoverToBlueprints(
     settings.beatSensitivity
   );
   const timedSpans = settings.subtitleCues?.length ? cueSceneSpans(settings.subtitleCues, profile.durationSec) : undefined;
-  const totalSec = timedSpans ? profile.durationSec : Math.max(1.2, profile.durationSec);
+  // Never silently pad a short voiceover or round each scene independently:
+  // the generated cut boundaries must share the narration's clock.
+  const totalSec = profile.durationSec;
+  if (!Number.isFinite(totalSec) || totalSec <= 0) throw new Error('Invalid voiceover duration.');
   const acousticSeed = computeAcousticFingerprint(
     profile,
     settings.audioName,
@@ -864,13 +867,24 @@ export function analyzeVoiceoverToBlueprints(
       timeSec: c.timeSec, score: 2, reason: 'pause' as const, pauseMs: c.pauseMs,
     })));
   }
+  if (!timedSpans) {
+    // Use one shared millisecond boundary for neighbouring scenes, and
+    // discard duplicate/out-of-range cuts before giving them identities.
+    let previous = 0;
+    const normalized = selected.map(c => ({...c,timeSec:Math.round(c.timeSec*1000)/1000}))
+      .sort((a,b)=>a.timeSec-b.timeSec).filter(c=>{
+        if (!Number.isFinite(c.timeSec) || c.timeSec<=previous || c.timeSec>=totalSec) return false;
+        previous=c.timeSec; return true;
+      });
+    selected.splice(0,selected.length,...normalized);
+  }
   const cutTimesSec = selected.map((s) => s.timeSec);
   const boundaries = [0, ...cutTimesSec, totalSec];
   const clauses = sentenceMode ? sentenceUnits : !timedSpans && settings.transcript ? splitScriptClauses(settings.transcript) : [];
 
   const rawSegments = boundaries.slice(0, -1).map((startSec, idx) => {
     const endSec = boundaries[idx + 1];
-    const durationSec = timedSpans ? timedSpans[idx].durationSec : Math.max(0.5, Number((endSec - startSec).toFixed(2)));
+    const durationSec = timedSpans ? timedSpans[idx].durationSec : endSec - startSec;
     const startF = Math.max(0, Math.floor(startSec / profile.frameDurationSec));
     const endF = Math.min(profile.rms.length, Math.ceil(endSec / profile.frameDurationSec));
 
@@ -914,8 +928,8 @@ export function analyzeVoiceoverToBlueprints(
 
     return {
       index: idx,
-      startSec: timedSpans ? startSec : Number(startSec.toFixed(2)),
-      endSec: timedSpans ? endSec : Number(endSec.toFixed(2)),
+      startSec,
+      endSec,
       durationSec,
       cutReason: (idx === 0 ? 'opener' : cutInfo?.reason ?? 'pause') as SceneSegmentBlueprint['cutReason'],
       precededByPauseMs,
