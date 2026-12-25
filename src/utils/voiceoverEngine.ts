@@ -1,4 +1,7 @@
+import { PULSE_DRAFT_CUT } from './pulseTransitionPolicy';
 import { cueSceneSpans, type SubtitleCue } from './subtitles';
+import {detectVocalPauses,alignNarrationUnitsToPauses} from './pulseNarrationClock';
+import { planVisualCueSpans,continuesNarratedSubject,continuesNonvisualPrefix,type VisualCueSpan } from './semanticVisualBeats';
 import type {
   CanvasElement,
   DetectedBeat,
@@ -10,7 +13,6 @@ import type {
   PatternVisualKind,
   Scene,
   SceneArchetype,
-  TransitionType,
   VoiceoverCutMode,
   VoiceoverVisualStyle,
 } from '../types/studio';
@@ -74,6 +76,7 @@ export interface PulseCutSettings {
   manualCutsSec?: number[];
   removedCutsSec?: number[];
   subtitleCues?: SubtitleCue[];
+  visualCuePlanning?: boolean;
 }
 
 export interface SceneSegmentBlueprint {
@@ -108,6 +111,7 @@ export interface PulseCutAnalysisResult {
   cutTimesSec: number[];
   segments: SceneSegmentBlueprint[];
   acousticSeed: number;
+  visualSceneSpans?:VisualCueSpan[];
 }
 
 function percentile(values: number[], p: number): number {
@@ -282,44 +286,7 @@ export function detectPausesAndBeats(
   const { rms, flux, frameDurationSec, noiseFloor, peakRms, durationSec } = profile;
   const dynamicRange = Math.max(0.008, peakRms - noiseFloor);
 
-  // Adaptive silence threshold scales cleanly with recording loudness
-  const silenceThreshold = noiseFloor + dynamicRange * 0.11;
-  const minPauseFrames = Math.max(3, Math.round(minPauseMs / (frameDurationSec * 1000)));
-
-  const pauses: DetectedPause[] = [];
-  let inSilence = false;
-  let silenceStart = 0;
-  let silenceRmsSum = 0;
-
-  for (let i = 0; i < rms.length; i++) {
-    const quiet = rms[i] <= silenceThreshold;
-    if (quiet && !inSilence) {
-      inSilence = true;
-      silenceStart = i;
-      silenceRmsSum = rms[i];
-    } else if (quiet && inSilence) {
-      silenceRmsSum += rms[i];
-    } else if (!quiet && inSilence) {
-      const len = i - silenceStart;
-      if (len >= minPauseFrames) {
-        const startSec = silenceStart * frameDurationSec;
-        const endSec = i * frameDurationSec;
-        // Ignore outer leading/trailing padding silence
-        if (startSec > 0.35 && endSec < durationSec - 0.35) {
-          const avgSil = silenceRmsSum / len;
-          const depth = Math.max(0, Math.min(1, 1 - avgSil / Math.max(0.001, silenceThreshold)));
-          pauses.push({
-            startSec: Number(startSec.toFixed(2)),
-            endSec: Number(endSec.toFixed(2)),
-            midSec: Number(((startSec + endSec) / 2).toFixed(2)),
-            durationMs: Math.round((endSec - startSec) * 1000),
-            depth: Number(depth.toFixed(2)),
-          });
-        }
-      }
-      inSilence = false;
-    }
-  }
+  const pauses=detectVocalPauses(profile,minPauseMs);
 
   // Beat / Vocal Emphasis Peak Detection using onset flux + vocal loudness
   const peakFlux = Math.max(0.005, percentile(flux, 0.97));
@@ -367,69 +334,26 @@ export function detectPausesAndBeats(
 }
 
 /**
- * Sentence-first scene units (owner verdict 2026-12-22): when a transcript
- * is present, scenes follow the SENTENCES, not acoustic segments — one
- * scene per sentence, with list/long sentences split at their commas so
- * each spoken item ("clean energy", "clean technology", ...) gets its own
- * matching scene, and a transformation ("an industrial corporation
- * becomes a guardian of nature") split into subject scene + result scene.
- * Acoustic pauses only TIME these units; they never invent or merge them.
+ * Authoritative transcript partition. Punctuation is a linguistic signal,
+ * never by itself a visual cut. Keep source words and punctuation intact;
+ * timed SRT and explicit manual cuts still take precedence.
  */
 export function splitTranscriptIntoSceneUnits(transcript: string): string[] {
-  const cleaned = transcript.replace(/\s+/g, ' ').trim();
-  if (!cleaned) return [];
-  const sentences = cleaned
-    .split(/(?<=[.!?\u0964])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const units: string[] = [];
-  const pushUnit = (raw: string) => {
-    const unit = raw.replace(/^[,;:\s]+|[,;:\s]+$/g, '').trim();
-    if (!unit) return;
-    // Transformation: subject scene, then result scene.
-    const m = unit.match(/^(.+?)\s+(?:becomes|became|turns into|turned into)\s+(.+)$/i);
-    if (m && m[1].split(/\s+/).length >= 3 && m[2].split(/\s+/).length >= 3) {
-      units.push(m[1].trim(), m[2].trim());
-      return;
-    }
-    units.push(unit);
-  };
-  for (const sentence of sentences) {
-    const clauses = sentence
-      .split(/(?<=[,;:])\s+/)
-      .map((c) => c.trim())
-      .filter(Boolean);
-    const listLike = clauses.length >= 3
-      || (clauses.length >= 2 && sentence.length > 58)
-      || (clauses.length >= 2 && clauses.every((c) => c.split(/\s+/).length <= 5));
-    if (listLike) clauses.forEach(pushUnit);
-    else pushUnit(sentence);
-  }
-  return units;
-}
-
-function splitScriptClauses(transcript: string): string[] {
-  const cleaned = transcript.replace(/\s+/g, ' ').trim();
-  if (!cleaned) return [];
-
-  const sentences = cleaned
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  const clauses: string[] = [];
-  for (const sent of sentences) {
-    if (sent.length <= 58) {
-      clauses.push(sent);
-    } else {
-      const subParts = sent
-        .split(/(?<=[,;:])\s+/)
-        .map((p) => p.trim())
-        .filter(Boolean);
-      clauses.push(...subParts);
-    }
-  }
-  return clauses;
+ const cleaned=transcript.replace(/\s+/g,' ').trim();
+ if(!cleaned)return [];
+ const sentences=cleaned.split(/(?<=[.!?।॥])\s+/u).map(s=>s.trim()).filter(Boolean);
+ const units:string[]=[];
+ for(const sentence of sentences){
+  // Only unambiguous short enumerations can suggest multiple visual beats.
+  // A dependent lead-in, value label, clause or transformation stays whole.
+  const list=sentence.split(/(?<=,)\s+/u).filter(Boolean);
+  const enumerated=list.length>=3&&!/[:;\p{N}]/u.test(sentence)&&list.every(part=>{
+   const tokens=part.match(/[\p{L}\p{M}]+/gu)??[];
+   return tokens.length>=1&&tokens.length<=6&&!/\b(?:is|are|was|were|be|has|have|had|will|would|can|could|does|do|did|if|when|while|because|although|therefore|then|becomes?|became|turns?)\b|(?:^|\s)(?:হয়|হয়েছিল|হলো|ছিল|আছে|করে|করল|গেল|যদি|যখন|কারণ|তাই|है|हैं|था|थी|करता|गया|अगर|क्योंकि)(?![\p{L}\p{M}])/iu.test(part);
+  });
+  if(enumerated)units.push(...list);else units.push(sentence);
+ }
+ return units;
 }
 
 const KEYWORD_ICON_RULES: Array<[RegExp, string]> = [
@@ -672,7 +596,8 @@ export function analyzeVoiceoverToBlueprints(
     settings.minPauseMs,
     settings.beatSensitivity
   );
-  const timedSpans = settings.subtitleCues?.length ? cueSceneSpans(settings.subtitleCues, profile.durationSec) : undefined;
+  const visualSceneSpans=settings.visualCuePlanning&&settings.subtitleCues?.length?planVisualCueSpans(settings.subtitleCues,profile.durationSec,pauses):undefined;
+  const timedSpans = settings.subtitleCues?.length ? (visualSceneSpans??cueSceneSpans(settings.subtitleCues, profile.durationSec)) : undefined;
   // Never silently pad a short voiceover or round each scene independently:
   // the generated cut boundaries must share the narration's clock.
   const totalSec = profile.durationSec;
@@ -687,11 +612,21 @@ export function analyzeVoiceoverToBlueprints(
   // Sentence-first mode: a transcript decides WHAT the scenes are (one per
   // sentence / list item); acoustic pauses only decide WHEN each starts.
   // Manual cuts and timed subtitle cues keep their existing authority.
-  const sentenceUnits = !timedSpans && settings.transcript && !(settings.manualCutsSec?.length)
+  let sentenceUnits = !timedSpans && settings.transcript && !(settings.manualCutsSec?.length)
     ? splitTranscriptIntoSceneUnits(settings.transcript)
     : [];
-  const sentenceMode = sentenceUnits.length >= 2
-    && totalSec / sentenceUnits.length >= 0.55;
+  // Offline visual planning should never drop to cadence/beat-only cuts
+  // merely because a transcript has exactly one coherent unit, or more
+  // textual units than the audio can comfortably support. Merge adjacent
+  // text when the clock cannot afford its own scene, never delete words.
+  if(settings.visualCuePlanning&&sentenceUnits.length){
+    const capacity=Math.max(1,Math.floor(totalSec/.55));
+    if(sentenceUnits.length>capacity){
+      const groups=Array.from({length:capacity},(_,i)=>sentenceUnits.slice(Math.floor(i*sentenceUnits.length/capacity),Math.floor((i+1)*sentenceUnits.length/capacity)).join(' '));
+      sentenceUnits=groups.filter(Boolean);
+    }
+  }
+  const sentenceMode=settings.visualCuePlanning?sentenceUnits.length>=1:sentenceUnits.length>=2&&totalSec/sentenceUnits.length>=.55;
   const sentenceCuts: { timeSec: number; pauseMs: number }[] = [];
   if (sentenceMode) {
     // Short list-item pauses (~150ms) matter here, below the cut threshold.
@@ -699,57 +634,18 @@ export function analyzeVoiceoverToBlueprints(
       profile, Math.min(110, settings.minPauseMs), settings.beatSensitivity,
     ).pauses;
     const removedCuts = settings.removedCutsSec ?? [];
-    // Spoken weight: characters plus a per-unit breath allowance.
-    const weights = sentenceUnits.map((u) => u.replace(/\s/g, '').length + 7);
-    const totalWeight = weights.reduce((a, b) => a + b, 0);
-    const expected: number[] = [];
-    let cum = 0;
-    for (let i = 0; i < weights.length - 1; i++) {
-      cum += weights[i];
-      expected.push((cum / totalWeight) * totalSec);
-    }
-    // DP: choose one boundary per unit gap, preferring real pause
-    // midpoints near the expected position, monotonic with >=0.5s scenes.
-    interface Choice { timeSec: number; pauseMs: number; cost: number; prev: number }
-    let layer: Choice[] = [{ timeSec: 0, pauseMs: 0, cost: 0, prev: -1 }];
-    const layers: Choice[][] = [layer];
-    for (let i = 0; i < expected.length; i++) {
-      const exp = expected[i];
-      const options = new Map<number, number>();
-      options.set(Number(exp.toFixed(2)), 0);
-      for (const pause of finePauses) {
-        if (Math.abs(pause.midSec - exp) > 1.7) continue;
-        if (removedCuts.some((r) => Math.abs(r - pause.midSec) < 0.3)) continue;
-        options.set(pause.midSec, pause.durationMs);
-      }
-      const next: Choice[] = [];
-      for (const [timeSec, pauseMs] of options) {
-        if (timeSec < 0.5 || timeSec > totalSec - 0.5) continue;
-        let best: Choice | null = null;
-        layer.forEach((prevChoice, prevIndex) => {
-          if (timeSec - prevChoice.timeSec < 0.5) return;
-          const cost = prevChoice.cost + Math.abs(timeSec - exp)
-            + (pauseMs > 0 ? -0.35 : 0.45);
-          if (!best || cost < best.cost) {
-            best = { timeSec, pauseMs, cost, prev: prevIndex };
-          }
-        });
-        if (best) next.push(best);
-      }
-      layer = next.length ? next : [{
-        timeSec: Number(Math.min(totalSec - 0.5, Math.max(0.5, exp)).toFixed(2)),
-        pauseMs: 0, cost: 1e9, prev: 0,
-      }];
-      layers.push(layer);
-    }
-    let cursor = layer.reduce((bi, c, i) => (c.cost < layer[bi].cost ? i : bi), 0);
-    const chosen: { timeSec: number; pauseMs: number }[] = [];
-    for (let i = layers.length - 1; i >= 1; i--) {
-      const choice = layers[i][cursor];
-      chosen.unshift({ timeSec: choice.timeSec, pauseMs: choice.pauseMs });
-      cursor = Math.max(0, choice.prev);
-    }
-    sentenceCuts.push(...chosen);
+    const chosen=alignNarrationUnitsToPauses(sentenceUnits,totalSec,finePauses,settings.visualCuePlanning?[]:removedCuts);
+    // A sentence is only a candidate boundary. In offline visual planning,
+    // a continuing explicit subject without a measured substantial breath
+    // retains its scene; its source text remains intact.
+    if(settings.visualCuePlanning&&chosen.length===sentenceUnits.length-1){
+      const merged:string[]=[sentenceUnits[0]];
+      chosen.forEach((cut,i)=>{
+        if(removedCuts.some(r=>Math.abs(r-cut.timeSec)<.3)||(cut.pauseMs<450&&continuesNarratedSubject(sentenceUnits[i],sentenceUnits[i+1]))||continuesNonvisualPrefix(sentenceUnits[i],sentenceUnits[i+1],cut.timeSec-(chosen[i-1]?.timeSec??0),cut.pauseMs))merged[merged.length-1]+=' '+sentenceUnits[i+1];
+        else{sentenceCuts.push(cut);merged.push(sentenceUnits[i+1]);}
+      });
+      sentenceUnits=merged;
+    }else sentenceCuts.push(...chosen);
   }
 
   const minSegSec =
@@ -880,7 +776,7 @@ export function analyzeVoiceoverToBlueprints(
   }
   const cutTimesSec = selected.map((s) => s.timeSec);
   const boundaries = [0, ...cutTimesSec, totalSec];
-  const clauses = sentenceMode ? sentenceUnits : !timedSpans && settings.transcript ? splitScriptClauses(settings.transcript) : [];
+  const clauses = sentenceMode ? sentenceUnits : !timedSpans && settings.transcript ? splitTranscriptIntoSceneUnits(settings.transcript) : [];
 
   const rawSegments = boundaries.slice(0, -1).map((startSec, idx) => {
     const endSec = boundaries[idx + 1];
@@ -1112,6 +1008,7 @@ export function analyzeVoiceoverToBlueprints(
     cutTimesSec,
     segments,
     acousticSeed,
+    ...(visualSceneSpans?{visualSceneSpans}:{}),
   };
 }
 
@@ -1177,18 +1074,9 @@ const VISUAL_PALETTES: Record<VoiceoverVisualStyle, PaletteScheme> = {
   },
 };
 
-// Owner 2026-12-24: no auto dissolve/blur/wipe/zoom — clean cut
-// default, matched slide/slide-up, dip-black for chapter turns.
-const BRIDGE_TRANSITIONS: TransitionType[] = [
-  'cut',
-  'slide',
-  'slide-up',
-  'dip-black',
-];
-
 /**
  * Stage 4: Compiles acoustic scene blueprints into complete, directly editable KinoCraft Scenes
- * across 12 distinct motion-graphics layouts with beat-synced delays, varied transitions,
+ * across 12 distinct motion-graphics layouts with beat-synced delays, deferred transition decisions,
  * acoustic-driven data visuals, matched icons, and Motion Presets.
  */
 export function buildScenesFromBlueprints(
@@ -1198,7 +1086,6 @@ export function buildScenesFromBlueprints(
 ): Scene[] {
   const palette = VISUAL_PALETTES[visualStyle];
   const uid = Date.now().toString(36);
-  let prevTransition: TransitionType | null = null;
 
   return blueprints.map((bp, idx) => {
     const colorIdx = (bp.sceneSeed + idx + seedOffset) % palette.accents.length;
@@ -1222,24 +1109,6 @@ export function buildScenesFromBlueprints(
       bp.beatOffsetsSec[2] !== undefined
         ? Math.min(bp.durationSec * 0.68, Math.max(beat1 + 0.16, bp.beatOffsetsSec[2]))
         : Math.min(0.62, bp.durationSec * 0.4);
-
-    // Choose a varied scene bridge transition that never repeats back-to-back
-    let transition: TransitionType =
-      bp.layoutId === 'kinetic-spotlight' || bp.layoutId === 'finale-callout-banner'
-        ? 'cut'
-        : bp.layoutId === 'cadence-process-flow' || bp.layoutId === 'editorial-split-left'
-        ? 'slide'
-        : bp.layoutId === 'contrast-comparison'
-        ? 'slide'
-        : bp.layoutId === 'metric-wave-deck' || bp.layoutId === 'device-reel-focus'
-        ? 'slide-up'
-        : BRIDGE_TRANSITIONS[(bp.sceneSeed + idx) % BRIDGE_TRANSITIONS.length];
-
-    if (transition !== 'cut' && transition === prevTransition) {
-      const nextIdx = (BRIDGE_TRANSITIONS.indexOf(transition) + 1) % BRIDGE_TRANSITIONS.length;
-      transition = BRIDGE_TRANSITIONS[nextIdx];
-    }
-    prevTransition = transition;
 
     const elements: CanvasElement[] = [];
     const energyPct = Math.max(42, Math.min(99, Math.round(bp.peakEnergy * 100)));
@@ -2226,7 +2095,7 @@ export function buildScenesFromBlueprints(
       backgroundType: 'gradient',
       backgroundColor: bg.color,
       backgroundGradient: bg.gradient,
-      transition,
+      ...PULSE_DRAFT_CUT,
       caption: bp.caption,
       elements,
     };

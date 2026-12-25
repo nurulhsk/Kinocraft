@@ -37,7 +37,7 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  // grade = override) decisions to the generated scenes. Manual
  // editing / old projects never call this path, so their look and
  // layout cannot change.
- const applied=applyPulseEngineDecisions(scenes,undefined,args[4],undefined,ownOfflineReview?{enableAutoFoley}:undefined);
+ const applied=applyPulseEngineDecisions(scenes,undefined,args[4],undefined,ownOfflineReview?{enableAutoFoley}:undefined,args[2]);
  const enginePlan=applied.plan;
  const engineReport=applied.report;
  // Kept for return-shape compatibility: the ChromaCraft autonomous

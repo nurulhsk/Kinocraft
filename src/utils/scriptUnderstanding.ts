@@ -246,12 +246,8 @@ export function understandScript(captions: readonly string[]): ScriptUnderstandi
 
 /** Visual hint for the hero matcher, same contract as the model path. */
 export function ruleVisualHint(d: RuleSceneDirection): string {
-  const bits = [
-    `${d.subject} in ${d.setting}, ${d.style}`,
-    d.shot ? `${d.shot.shot} shot` : '',
-    d.shot?.motif ? `motif ${d.shot.motif.name}: ${d.shot.motif.variation}` : '',
-    d.fineEmotion ? d.fineEmotion.colourHint : '',
-    d.semantics?.comparison ? `scale contrast ${d.semantics.comparison.smaller ?? ''} vs ${d.semantics.comparison.bigger ?? ''}` : '',
-  ].filter(Boolean);
-  return bits.join(', ');
+  // A referent hint is not a second narration. Setting, style, shot and
+  // colour remain their typed fields; feeding them to hero matching creates
+  // fictitious bank offices, vehicles and motifs.
+  return d.subject;
 }

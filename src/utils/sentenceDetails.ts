@@ -63,7 +63,7 @@ const RULES: Rule[] = [
   { kind: 'advertisement-board', re: /\badvertis\w*\b|\bbillboard\b|\bhoarding\b|\bpaint\w*[^.]{0,20}\bgreen\b/i, score: 88 },
   { kind: 'product-bottle', re: /\bproduct\b|\bbottle\b|\bpackaging\b|\bbrand\b/i, score: 82 },
   { kind: 'mountain-flag', re: /\bmountains?\b|\bhills?\b|\bsummit\b|\bpeak\b/i, score: 84 },
-  { kind: 'river-boat', re: /\briver\b|\bboat\b|\bferry\b|\bpond\b|\bsea rises\b|\bwaves?\b/i, score: 80 },
+  { kind: 'river-boat', re: /\b(?:boats?|sailboats?|ferry|ferries|ships?|canoes?|rowboats?)\b/i, score: 80 },
   { kind: 'school-bag', re: /\bschool\b|\bstudent\w*\b|\bclassroom\b|\bteacher\b/i, score: 84 },
   { kind: 'hospital-cross', re: /\bhospital\b|\bdoctor\b|\bclinic\b|\billness\b|\bsick\b/i, score: 82 },
   { kind: 'rocket-window', re: /\brocket\b|\bspace\b|\bsatellite\b|\bastronaut\b|\borbit\b/i, score: 88 },
@@ -90,7 +90,13 @@ export function detailForSentence(text: string): DetailKind[] {
     const prev = found.get(kind);
     if (!prev || score > prev.score) found.set(kind, { score, at });
   };
+  // An ordinary deposit, loan origination or repayment is not an
+  // imprisonment/financial-distress claim. Keep the literal financial hero;
+  // the shackled-ball metaphor requires actual hardship evidence.
+  const neutralBanking = /\b(?:bank|account|lender)\b/i.test(text) && /\b(?:deposit\w*|receiv\w*|issu\w*|approv\w*|repay\w*|transfer\w*)\b/i.test(text)
+    && !/\b(?:burden\w*|trap\w*|struggl\w*|unpayable|overdue|default\w*|cannot pay|unable to pay|debt crisis|interest piles)\b/i.test(text);
   for (const rule of RULES) {
+    if (neutralBanking && rule.kind === 'debt-chain') continue;
     const m = rule.re.exec(text);
     if (!m) continue;
     // "the surprise was not the rent" — a negated mention is background,

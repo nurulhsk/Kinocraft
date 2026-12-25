@@ -1,4 +1,6 @@
 import type {CanvasElement,Scene,AspectRatio} from '../types/studio';
+import {planPhysicalSource,physicalSourceLayers,type PhysicalSourcePlan} from './pulsePhysicalSource';
+import {editorialIsNegated} from './editorialLanguage';
 import {D,type Pt} from './sentenceDraw';
 import {directPulseVectorGraphic} from './pulseVectorForgeProducer';
 import {naturalLayerGraphic} from './vectorNaturalLandscape';
@@ -21,13 +23,16 @@ const bee=/\bbee\b|মৌমাছি|मधुमक्खी/iu;
 const flower=/\bflower\b|ফুল|फूल/iu;
 const garden=/\b(?:garden|meadow)\b|বাগান|তৃণভূমি|बगीचा|बगीचे|उद्यान/iu;
 const motionRelation=/\b(?:on|over|along|overhead|across|toward|towards|through|into|floats?|floating|swims?|travels?|rolls?|approaches?|flies|flying|near|at|in)\b|উপর|উপরে|দিকে|কাছে|চলছে|ভাসছে|উড়ে|মধ্যে|তে|पर|ऊपर|ओर|पास|चलती|चलता|तैरती|उड़ती|में/iu;
-const negative=/\b(?:no|not|never|without|instead of|unlike|metaphor|as if|like a)\b|নয়|নেই|ছাড়া|যেন|नहीं|बिना|जैसे/iu;
+// Negation comes from the shared language authority, figurative/exclusion
+// semantics are a separate reason to abstain from a literal setting.
+const figurativeOrExclusion=/\b(?:instead of|unlike|metaphor|as if|like a)\b|ছাড়া|যেন|जैसे/iu;
 /** Narrow explicit subject + relationship + setting proof. Every route uses
  * the same source-role, independent geometry and hard support contract.
  * Unknown, negated, complex or ambiguous scenes stay in the existing director;
  * this does not claim universal semantic understanding. */
-export function planSourceBoundContext(caption:string):ContextPlan|null{
- if(!caption||caption.length>350||negative.test(caption)||!motionRelation.test(caption)||[train,bicycle,boat,bee].filter(rx=>rx.test(caption)).length!==1)return null;
+export function planSourceBoundContext(caption:string):ContextPlan|PhysicalSourcePlan|null{
+ const physical=planPhysicalSource(caption);if(physical)return physical;
+ if(!caption||caption.length>350||figurativeOrExclusion.test(caption)||editorialIsNegated(caption)||!motionRelation.test(caption)||[train,bicycle,boat,bee].filter(rx=>rx.test(caption)).length!==1)return null;
  const make=(subject:string,rx:RegExp,support:RolePlan['support'],targetX:number,targetY:number,width:number,maxHeight:number):RolePlan=>({subject,literal:literal(caption,rx),support,targetX,targetY,width,maxHeight});
  const roles:ContextPlan[]=[];
  if(train.test(caption)&&rail.test(caption))roles.push({kind:'rail',setting:literal(caption,rail),extraSetting:literal(caption,/\bstation\b|স্টেশন|स्टेशन/iu),roles:[make('train',train,'rail',.50,.73,.72,.36)]});
@@ -41,7 +46,7 @@ const alpha=(p:VectorPath,v:number):VectorPath=>({...p,appearance:{...p.appearan
 const protectedLayer=(e:CanvasElement)=>!!(e.locked||e.manualEdit||e.manualAdded||e.manualFields?.length||e.agentEdited);
 const oldAutomatic=(e:CanvasElement)=>/^(?:AssetVault · |Sentence illustration \/ |PulseCut |Director |Repo |Vector Forge \/ |Illustration stage|Color accent|Character ·|Subject ·|Topic illustration|Decorative pattern|Accent rule|Narrated |Relationship heading)/i.test(e.label);
 type ContextSurface={id:string;contains:(x:number,y:number)=>boolean};
-const palette={rail:'#9eb9bf',street:'#b6cad2',water:'#abd2d7',garden:'#c7e2d3'};
+const palette={physical:'#d6dfd9',rail:'#9eb9bf',street:'#b6cad2',water:'#abd2d7',garden:'#c7e2d3'};
 export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:number):Scene|null{
  if(s.manualAdded||s.manualFields?.includes('elements')||s.elements.some(e=>!e.hidden&&e.label.startsWith('Vector Forge / Environment /')))return null;
  const plan=planSourceBoundContext(s.caption);if(!plan)return null;
@@ -54,6 +59,33 @@ export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:numbe
   layers.push(bindVisual({id,type:'image',label:'PulseCut context · '+name,...slot,color:'#e4eeee',fontSize:16,opacity:1,animation:'none',delay:0,zIndex:z++,diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:vectorDataUrl(graphic),loopAnimation:'none',fullBleed:false},sourceText,role));return id;
  };
  const kind=plan.kind;
+ if(kind==='physical'){
+  for(const spec of physicalSourceLayers(plan)){
+   let paths=spec.paths;
+   if(spec.reuse){
+    const canonical=spec.reuse==='cart'?'bullock cart':spec.reuse==='earth'?'globe':'sun';
+    const production=directPulseVectorGraphic({caption:canonical,durationSec:s.duration,flatStyle:true});
+    if(!production||production.subject!==canonical)return null;
+    // The existing native artwork owns the geometry. Select only the
+    // independently authored physical object, not stock scenery/accessories.
+    const use=spec.reuse==='cart'?/^(?:Cart \/ (?:wooden bed|side rail|rail top bar|axle|pulling shaft)$|Wheel \/)/i
+      :spec.reuse==='earth'?/^(?:Globe$|Globe \/ (?:continent|ice cap|highlight))/i
+      :/^Sun disc \//i;
+    paths=production.graphic.paths.filter(p=>use.test(p.name));
+   }
+   if(!paths?.length)return null;
+   add(spec.name,paths,spec.role,spec.sourceText);
+   if(spec.placement){
+    const e=layers.at(-1)!;
+    const ratio=e.width/e.height,a=aspect==='9:16'?9/16:aspect==='1:1'?1:16/9;
+    const width=Math.min(spec.placement.width,spec.placement.height*ratio/a),height=width*a/ratio;
+    const bottom=(spec.name==='cart' ? .75 : plan.subject==='rock'&&plan.ground&&!plan.force&&!plan.action ? .75 : spec.placement.y+height/2);
+    e.x=(spec.placement.x-width/2)*100;e.y=(bottom-height)*100;e.width=width*100;e.height=height*100;
+   }
+  }
+  const old=s.elements.map(e=>!protectedLayer(e)&&oldAutomatic(e)&&!['data','comparison','map'].some(x=>e.label.toLowerCase().includes(x))?{...e,hidden:true}:e);
+  return {...s,...(!backgroundProtected?{backgroundType:'solid' as const,backgroundColor:plan.subject==='earth-sun'||plan.subject==='moon'?'#16283c':plan.subject==='dry-river'?'#bca27c':'#d6dfd9'}:{}),elements:[...old,...layers]};
+ }
  if(kind==='rail'||kind==='street'){
   if(plan.extraSetting){
    const buildingPaths:VectorPath[]=[];const buildings=kind==='rail'?[[.06,.27,.38,.34],[.53,.33,.39,.27]]:[[.05,.24,.17,.38],[.24,.19,.20,.43],[.50,.31,.18,.31],[.72,.16,.23,.46]];

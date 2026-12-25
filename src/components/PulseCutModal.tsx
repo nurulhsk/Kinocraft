@@ -456,6 +456,7 @@ export function PulseCutModal({
       manualCutsSec,
       removedCutsSec,
       subtitleCues: subtitleError ? undefined : subtitleCues,
+      visualCuePlanning: !legacy,
     });
   }, [
     profile,
@@ -470,6 +471,7 @@ export function PulseCutModal({
     removedCutsSec,
     subtitleCues,
     subtitleError,
+    legacy,
   ]);
 
   const analysis = acousticAnalysis;
@@ -659,9 +661,9 @@ export function PulseCutModal({
     const generationPlans = buildOfflinePlans(generationAnalysis.segments, visualStyle);
     let scenes = processScene ? [processScene] : compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false,{vectorForgeGraphics:true,aspectRatio:ratio});
     if (!processScene && subtitleCues.length) {
-      const spans = cueSceneSpans(subtitleCues, profile.durationSec);
+      const spans = generationAnalysis.visualSceneSpans??cueSceneSpans(subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
-      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, transition: 'cut'}));
+      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, ...(generationAnalysis.visualSceneSpans?{captionRows:generationAnalysis.visualSceneSpans[i].captionRows}:{}), transition: 'cut'}));
     }
     // Optional and bounded: no bulk library download, no third-party AI service.
     // The user explicitly opts in. Network errors never prevent offline direction.
@@ -696,7 +698,7 @@ export function PulseCutModal({
       // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
       assertGeneratedScenes(scenes,profile.durationSec,[]);
     } else {
-      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],legacy&&enableAutoFoley,undefined,!legacy);
+      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,generationAnalysis.visualSceneSpans?.map(s=>s.cue)??subtitleCues,readPulsePreferences()],legacy&&enableAutoFoley,undefined,!legacy);
       scenes=execution.scenes;
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();
@@ -1289,7 +1291,7 @@ export function PulseCutModal({
                 onBusyChange={setLocalTranscribing} onScriptChange={handleTranscriptChange}
                 onChange={next => { setSubtitleCues(next); clearSmartDirection(); }}
                 onSeek={time => { if (!Number.isFinite(time)) return; const t = Math.max(0, Math.min(profile!.durationSec, time)); setAuditionTime(t); voiceoverPlayer.play(audioUrl, t, 1, false); voiceoverPlayer.seek(t); setIsAuditioning(true); }}/>
-              {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">Subtitle-locked mode: scene timing follows cue starts; manual cuts are ignored. Building replaces existing timeline scenes to keep the voiceover at time zero.</p>}
+              {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">{legacy?'Subtitle-locked legacy mode: scene timing follows cue starts.':'Subtitle-locked captions: vocal pauses and meaning select visual scenes; original caption timestamps stay unchanged.'} Manual cuts are ignored. Building replaces existing timeline scenes to keep the voiceover at time zero.</p>}
               {profile && <div className="space-y-1 text-xs text-[#9AA3B2]">
                 <label>Optional: word-timed process JSON
                   <input type="file" accept=".json,application/json" aria-label="Word-timed process JSON"
@@ -1300,9 +1302,9 @@ export function PulseCutModal({
                 <p>Caption rows must include text, startSec, endSec, and matching wordTimes. No upload or online transcription.</p>
               </div>}
               <details className="rounded-xl border border-[#262D3D] bg-[#0F1117] p-3">
-                <summary className="cursor-pointer text-xs font-medium text-[#CBD5E1]">Timing preview · {analysis.segments.length} provisional windows</summary>
+                <summary className="cursor-pointer text-xs font-medium text-[#CBD5E1]">Timing preview · {analysis.segments.length} visual scenes{analysis.visualSceneSpans?` from ${subtitleCues.length} captions`:''}</summary>
                 <p className="mt-2 text-xs text-[#9AA3B2]">Scene windows follow the local acoustic analysis and subtitle timing.</p>
-                <div className="mt-2 md:max-h-56 md:overflow-y-auto divide-y divide-[#262D3D]">{analysis.segments.map(seg=><div key={seg.index} className="flex items-start gap-3 py-2 text-xs"><span className="font-mono text-[#9AA3B2] shrink-0">{formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span><span className="text-[#CBD5E1]">{seg.caption||'Pause / untranscribed speech'}</span></div>)}</div>
+                <div className="mt-2 md:max-h-56 md:overflow-y-auto divide-y divide-[#262D3D]">{analysis.segments.map(seg=><div key={seg.index} className="flex items-start gap-3 py-2 text-xs"><span className="font-mono text-[#9AA3B2] shrink-0">{formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span><span className="text-[#CBD5E1]">{seg.caption||'Pause / untranscribed speech'}{analysis.visualSceneSpans?.[seg.index]&&<small className="block text-[#9AA3B2]">{analysis.visualSceneSpans[seg.index].captionRows.length} source caption(s) · {analysis.visualSceneSpans[seg.index].boundaryReason.replace('-', ' ')}</small>}</span></div>)}</div>
               </details>
             </>
           )}

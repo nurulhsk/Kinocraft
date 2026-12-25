@@ -4,6 +4,9 @@ import { HEROES_B } from './sentenceHeroesB';
 import { HEROES_C } from './sentenceHeroesC';
 import type { VectorPath } from './vectorForge';
 import { analyzeIntention, type IntentionContext, type SentenceIntention } from './sentenceIntention';
+import { analyzeDiscourse } from './scriptDiscourse';
+import { editorialIsNegated } from './editorialLanguage';
+import type { SemanticVisualAnchor } from './semanticVisualBeats';
 import { detailForSentence, drawDetail, type DetailKind } from './sentenceDetails';
 import { drawSetting, settingsForHero, type SceneSetting } from './sentenceSettings';
 import { styleForScript, styleForScene, type StyleProfile } from './sentenceStyle';
@@ -41,6 +44,7 @@ export interface GeneralMatch {
   setting: CoarseSetting;
   score: number;
   people: boolean;     // sentence is about people acting/speaking
+  sourceAnchor?: string; // exact matched words; never borrowed from style metadata
 }
 
 type Rule = [hero: string, setting: CoarseSetting, rx: RegExp, weight: number];
@@ -59,7 +63,7 @@ const R: Rule[] = [
   ['parliament', 'city', /\b(government|parliament|election|elections|vote|votes|voting|minister|prime minister|president|politic\w+|democracy|policy|policies|lawmakers|assembly|constitution)\b/i, 3],
   ['justice-scales', 'interior', /\b(court|judge|justice|law|laws|legal|trial|verdict|guilty|innocent|rights|freedom|equality|protest|protests)\b/i, 3],
   ['soldier-shield', 'field', /\b(war|wars|army|soldier|soldiers|battle|attack|attacks|weapon|weapons|military|defence|defense|enemy|fight|fighting|conflict|violence|killed|border)\b/i, 3],
-  ['monument-history', 'meadow', /\b(history|historical|ancient|century|centuries|ruins|monument|heritage|civilization|civilisation|independence|freedom fighter|old times|past|years ago)\b/i, 3],
+  ['monument-history', 'meadow', /\b(history|historical|ancient|century|centuries|ruins|monument|heritage|civilization|civilisation|independence|freedom fighter|old times|the past|years ago)\b/i, 3],
   ['clock-time', 'stage', /\b(clock|hour|hours|minute|minutes|wait|waiting|deadline)\b/i, 2],
   ['key-lock', 'stage', /\b(secret|secrets|hidden|lock|locked|unlock|key|keys|password|privacy|private|safe|safety|secure|security|closed|open the door)\b/i, 3],
   ['map-globe', 'stage', /\b(world|globe|global|country|countries|nation|nations|map|maps|international|across|everywhere|earth|planet)\b/i, 2],
@@ -115,8 +119,8 @@ const PEOPLE_RX = /\b(he|she|they|we|i|people|man|woman|men|women|children|child
 /** Meaning match: weighted subject/verb/object patterns; ties broken by
  *  earliest strong pattern. Score 0 = no semantic hero found. */
 const POLYSEMY: [RegExp, string][] = [
-  [/\briver bank\b/gi, 'river shore'], [/\bfilm star\b/gi, 'actor'],
-  [/\bcall it\b/gi, 'name it'], [/\bsun rose\b/gi, 'sunrise'],
+  [/\b(?:river|stream|canal|lake)\s+banks?\b|\bbanks?\s+of\s+(?:the\s+)?(?:river|stream|canal|lake)\b/gi, 'river shore'], [/\bfilm star\b/gi, 'actor'],
+  [/\bpay(?:s|ing|ed)?\s+attention\b/gi, 'notice'], [/\bcall it\b/gi, 'name it'], [/\bsun rose\b/gi, 'sunrise'],
   [/\btrain (your|the|a) mind\b/gi, 'teach mind'],
   [/\bheart of (our|the|her|his) home\b/gi, 'centre of home'],
   [/\bheart sank\b/gi, 'grief sorrow'], [/\bwave of anger\b/gi, 'crowd anger'],
@@ -124,26 +128,38 @@ const POLYSEMY: [RegExp, string][] = [
   [/\bmarket is a jungle\b/gi, 'market danger'],
   [/\bbridge between\b/gi, 'connection between'],
 ];
-export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
-  let text = caption.trim();
+// A generic rise/fall/grow/drop is a motion verb, not evidence for a
+// financial chart. Require an actual measure/economic trend or explicit
+// data/diagram language, rather than translating a falling rock into a graph.
+const CHART_EVIDENCE = /\b(?:charts?|graphs?|statistics|metrics?|trends?|percent(?:age)?s?|revenue|profits?|losses|sales|market prices?|prices?|stock market|share prices?|gdp|inflation|income|wages?|unemployment rates?|economic growth|economy|recession)\b|[০-৯०-९0-9]\s*%/iu;
+const TREND_EVIDENCE = /\b(?:rise|rises|rising|rose|fall|falls|falling|fell|drop(?:s|ped|ping)?|grow(?:s|ing|th)?|grew|increas\w*|decreas\w*|declin\w*|crash\w*|collapse\w*|shrinks?|surge\w*|boom\w*|recession|unemployment|inflation|charts?|graphs?|statistics|trends?|percent(?:age)?s?)\b|[০-৯०-९0-9]\s*%/iu;
+const BANK_EVIDENCE = /\b(?:banking|central bank|bank accounts?|accounts?|loans?|deposits?|withdra\w*|money|cash|interest rates?|credit|debit|finance|financial)\b/i;
+export function matchGeneral(caption: string, _contextText = ''): GeneralMatch {
+  const source = caption.trim();
+  let text = source;
   for (const [rx, rep] of POLYSEMY) text = text.replace(rx, rep);
-  // Whole-script context at low weight: pronouns/references inherit the
-  // previous sentence's subject instead of falling to an abstract motif.
-  const context = contextText.trim();
-  const scores = new Map<string, { score: number; setting: CoarseSetting; first: number }>();
+  const chart = CHART_EVIDENCE.test(text) && TREND_EVIDENCE.test(text);
+  const scores = new Map<string, { score: number; setting: CoarseSetting; first: number; sourceAnchor?: string }>();
   R.forEach(([hero, setting, rx, w], i) => {
-    // Count distinct keyword hits: "signed a deal with a partner" is a
-    // stronger handshake signal than one stray keyword.
-    const hits = new Set((text.match(new RegExp(rx.source, 'gi')) ?? []).map(h => h.toLowerCase())).size;
-    if (!hits) return;
+    if (hero.startsWith('chart-') && !chart) return;
+    if (hero === 'bank' && !BANK_EVIDENCE.test(text)) return;
+    // Whole-script and style metadata cannot add evidence for a scene hero.
+    const hits = [...text.matchAll(new RegExp(rx.source, 'gi'))];
+    if (!hits.length) return;
+    const distinct = new Set(hits.map(h => h[0].toLowerCase())).size;
     const cur = scores.get(hero) ?? { score: 0, setting, first: i };
-    cur.score += w + Math.min(2, hits - 1) * 2;
-    if (context && rx.test(context)) cur.score += 1;
+    cur.score += w + Math.min(2, distinct - 1) * 2;
+    // A literal source anchor is only attached if the same phrase exists in
+    // the original caption. A synthetic word in a disambiguation is not
+    // evidence for its own word timing.
+    const originals = [...source.matchAll(new RegExp(rx.source, 'gi'))];
+    const literal = originals.find(h => hits.some(t => t[0].toLowerCase() === h[0].toLowerCase()));
+    if (literal && !cur.sourceAnchor) cur.sourceAnchor = literal[0];
     scores.set(hero, cur);
   });
   // Verb+object boosts: direction of change beats the noun alone.
   const boost = (hero: string, setting: CoarseSetting, rx: RegExp, w: number) => {
-    if (!rx.test(text)) return;
+    if ((hero.startsWith('chart-') && !chart) || !rx.test(text)) return;
     const cur = scores.get(hero) ?? { score: 0, setting, first: 99 };
     cur.score += w;
     scores.set(hero, cur);
@@ -161,72 +177,54 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   };
   for (const [hero, s] of scores) {
     if (s.score > best.score) {
-      best = { family: hero, hero, setting: s.setting, score: s.score, people: PEOPLE_RX.test(text) };
+      best = { family: hero, hero, setting: s.setting, score: s.score, people: PEOPLE_RX.test(text), ...(s.sourceAnchor ? { sourceAnchor: s.sourceAnchor } : {}) };
     }
   }
   return best;
 }
 
-/** Abstract motifs for unmatched sentences — each a different STRUCTURE
- *  (arch / path / doorway / flag / speech / steps / circle window), so
- *  consecutive unmatched scenes never repeat one image recoloured. */
-const ABSTRACT_MOTIFS = ['arch-sun', 'winding-path', 'doorway-light', 'flag-hill', 'speech-bubbles', 'rising-steps', 'circle-window', 'river-bend'] as const;
+/** Honest, nonrepresentational editorial fallback: names describe the
+ * geometry itself, not an unverified person, place or object. */
+const ABSTRACT_MOTIFS = ['concentric-contours', 'offset-polygons', 'horizontal-bands', 'soft-planes', 'offset-rings', 'vertical-bands', 'triangle-contours', 'diagonal-planes'] as const;
 
+// A neutral shape composition is an explicit abstention, not a claim
+// that an unsupported subject is a flag bearer, house, river or speaker.
+// Keep variety in geometry and palette without inventing scene entities.
 function abstractHero(d: D, motif: string, pal: StyleProfile['palette']): VectorPath[] {
   const p: VectorPath[] = [];
-  if (motif === 'arch-sun') {
-    p.push(d.blob('Great arch', [[0.24, 0.88], [0.24, 0.4], [0.36, 0.16], [0.5, 0.1], [0.64, 0.16], [0.76, 0.4], [0.76, 0.88]], pal.mid));
-    p.push(d.blob('Arch opening', [[0.33, 0.88], [0.33, 0.44], [0.42, 0.24], [0.5, 0.2], [0.58, 0.24], [0.67, 0.44], [0.67, 0.88]], pal.sky));
-    p.push(d.ellipse('Arch sun', 0.5, 0.46, 0.11, 0.11, pal.accent));
-    p.push(...d.person('Figure in arch', 0.5, 0.88, 0.3, '#c68863', '#31435c', '#22304a'));
-  } else if (motif === 'winding-path') {
-    p.push(d.poly('Winding path', [[0.44, 1.02], [0.52, 0.8], [0.4, 0.66], [0.5, 0.54], [0.56, 0.54], [0.48, 0.66], [0.6, 0.8], [0.62, 1.02]], '#e8d9ae'));
-    p.push(...d.roundTree('Path tree', 0.78, 0.82, 0.42, pal.ground, pal.mid));
-    p.push(...d.pine('Path pine', 0.18, 0.8, 0.4, pal.ground, pal.mid));
-    p.push(...d.person('Walker', 0.53, 0.86, 0.3, '#8a5a3b', '#7a3b4f', '#5d2c3c'));
-    p.push(d.ellipse('Distant sun', 0.5, 0.3, 0.08, 0.08, pal.accent));
-  } else if (motif === 'doorway-light') {
-    p.push(d.rect('Door frame', 0.36, 0.18, 0.28, 0.7, 0.02, '#8a5a2b'));
-    p.push(d.rect('Door light', 0.395, 0.215, 0.21, 0.635, 0.015, '#ffe9a8'));
-    p.push(d.poly('Light spill', [[0.395, 0.85], [0.605, 0.85], [0.78, 1.02], [0.22, 1.02]], '#f7d98a'));
-    p.push(...d.person('Figure at door', 0.5, 0.88, 0.34, '#e0aa7e', '#2f5d50', '#21463c'));
-  } else if (motif === 'flag-hill') {
-    p.push(d.ground('Flag hill', 0.62, pal.mid, 0.05, 3));
-    p.push(d.rect('Flag pole', 0.495, 0.16, 0.012, 0.5, 0.004, '#5d4632'));
-    p.push(d.poly('Flag', [[0.507, 0.16], [0.72, 0.22], [0.507, 0.32]], pal.accent));
-    p.push(...d.person('Flag bearer', 0.42, 0.78, 0.28, '#c68863', '#a03d3d', '#7a2c2c'));
-    p.push(...d.person('Companion', 0.6, 0.8, 0.26, '#8a5a3b', '#31435c', '#22304a'));
-  } else if (motif === 'speech-bubbles') {
-    const bubble = (cx: number, cy: number, r: number, c: string, tail: number) => [
-      d.ellipse(`Bubble ${cx}`, cx, cy, r, r * 0.78, c),
-      d.poly(`Bubble tail ${cx}`, [[cx - r * 0.3, cy + r * 0.6], [cx + tail, cy + r * 1.25], [cx + r * 0.25, cy + r * 0.62]], c),
-    ];
-    p.push(...bubble(0.36, 0.34, 0.17, '#ffffff', -0.08));
-    p.push(...bubble(0.66, 0.26, 0.13, pal.accent, 0.07));
-    p.push(...bubble(0.56, 0.52, 0.1, pal.far, 0.05));
-    [0.3, 0.36, 0.42].forEach((x, i) => p.push(d.ellipse(`Bubble dot ${i}`, x, 0.34, 0.018, 0.018, pal.ground)));
-    p.push(...d.person('Speaker left', 0.3, 0.95, 0.36, '#c68863', '#31435c', '#22304a'));
-    p.push(...d.person('Speaker right', 0.7, 0.95, 0.36, '#8a5a3b', '#7a3b4f', '#5d2c3c'));
-  } else if (motif === 'rising-steps') {
-    for (let i = 0; i < 5; i++) {
-      p.push(d.rect(`Step block ${i}`, 0.12 + i * 0.15, 0.88 - i * 0.13, 0.17, 0.13 + i * 0.13, 0.012, i % 2 ? pal.mid : pal.far));
-    }
-    p.push(...d.person('Climber', 0.62, 0.62, 0.3, '#e0aa7e', '#a03d3d', '#7a2c2c'));
-    p.push(d.ellipse('Goal sun', 0.86, 0.18, 0.075, 0.075, pal.accent));
-    p.push(d.sparkle('Goal sparkle', 0.86, 0.18, 0.12, '#ffd968'));
-  } else if (motif === 'circle-window') {
-    p.push(d.ellipse('Great circle', 0.5, 0.44, 0.3, 0.3, pal.far));
-    p.push(d.ellipse('Circle view', 0.5, 0.44, 0.26, 0.26, pal.sky));
-    p.push(d.ellipse('Circle sun', 0.6, 0.34, 0.06, 0.06, pal.accent));
-    p.push(d.ground('Circle hills', 0.56, pal.mid, 0.02, 5));
-    p.push(...d.roundTree('Circle tree', 0.42, 0.66, 0.24, pal.ground, pal.mid));
-    p.push(...d.person('Watcher', 0.5, 0.98, 0.3, '#c68863', '#31435c', '#22304a'));
-  } else { // river-bend
-    p.push(d.poly('River bend', [[0.3, 1.02], [0.42, 0.78], [0.62, 0.66], [0.58, 0.52], [0.72, 0.52], [0.74, 0.68], [0.56, 0.8], [0.52, 1.02]], '#5da8c8'));
-    p.push(...d.roundTree('River tree', 0.2, 0.84, 0.4, pal.ground, pal.mid));
-    p.push(...d.pine('River pine', 0.86, 0.82, 0.42, pal.ground, pal.mid));
-    p.push(d.ellipse('River sun', 0.5, 0.22, 0.07, 0.07, pal.accent));
-    p.push(...d.birds('River birds', 0.66, 0.3, 0.9, '#46648c'));
+  const k = ABSTRACT_MOTIFS.indexOf(motif as (typeof ABSTRACT_MOTIFS)[number]);
+  if (k === 0) {
+    p.push(d.ellipse('Neutral outer contour', 0.5, 0.47, 0.22, 0.22, pal.far));
+    p.push(d.ellipse('Neutral inner contour', 0.5, 0.47, 0.15, 0.15, pal.mid));
+    p.push(d.ellipse('Neutral centre accent', 0.5, 0.47, 0.055, 0.055, pal.accent));
+  } else if (k === 1) {
+    p.push(d.poly('Neutral angular contour', [[0.18,0.32],[0.6,0.2],[0.82,0.68],[0.34,0.8]], pal.far));
+    p.push(d.poly('Neutral overlapping contour', [[0.28,0.55],[0.62,0.29],[0.77,0.59],[0.44,0.74]], pal.mid));
+    p.push(d.ellipse('Neutral accent', 0.62, 0.49, 0.045, 0.045, pal.accent));
+  } else if (k === 2) {
+    p.push(d.rect('Neutral wide band', 0.17, 0.28, 0.66, 0.14, 0.015, pal.far));
+    p.push(d.rect('Neutral middle band', 0.28, 0.45, 0.44, 0.12, 0.015, pal.mid));
+    p.push(d.rect('Neutral narrow accent', 0.39, 0.61, 0.22, 0.07, 0.015, pal.accent));
+  } else if (k === 3) {
+    p.push(d.blob('Neutral broad plane', [[0.25,0.32],[0.68,0.25],[0.77,0.6],[0.46,0.77],[0.2,0.59]], pal.far));
+    p.push(d.blob('Neutral layered plane', [[0.36,0.35],[0.63,0.33],[0.67,0.54],[0.47,0.65],[0.31,0.53]], pal.mid));
+    p.push(d.ellipse('Neutral inset accent', 0.5, 0.5, 0.06, 0.06, pal.accent));
+  } else if (k === 4) {
+    p.push(d.ellipse('Neutral offset ring left', 0.39, 0.44, 0.18, 0.18, 'none', pal.mid, 0.02));
+    p.push(d.ellipse('Neutral offset ring right', 0.61, 0.55, 0.18, 0.18, 'none', pal.far, 0.022));
+    p.push(d.ellipse('Neutral overlap accent', 0.5, 0.5, 0.06, 0.06, pal.accent));
+  } else if (k === 5) {
+    p.push(d.rect('Neutral tall band', 0.26, 0.18, 0.14, 0.64, 0.012, pal.far));
+    p.push(d.rect('Neutral middle vertical band', 0.43, 0.27, 0.14, 0.46, 0.012, pal.mid));
+    p.push(d.rect('Neutral narrow vertical accent', 0.61, 0.38, 0.10, 0.24, 0.012, pal.accent));
+  } else if (k === 6) {
+    p.push(d.poly('Neutral wide triangle', [[0.2,0.72],[0.5,0.19],[0.8,0.72]], pal.far));
+    p.push(d.poly('Neutral inset triangle', [[0.34,0.65],[0.5,0.34],[0.66,0.65]], pal.mid));
+    p.push(d.ellipse('Neutral triangle accent', 0.5, 0.54, 0.05, 0.05, pal.accent));
+  } else {
+    p.push(d.poly('Neutral diagonal plane', [[0.17,0.56],[0.56,0.17],[0.83,0.42],[0.44,0.81]], pal.far));
+    p.push(d.poly('Neutral crossing plane', [[0.23,0.32],[0.76,0.54],[0.7,0.68],[0.17,0.46]], pal.mid));
+    p.push(d.ellipse('Neutral crossing accent', 0.5, 0.49, 0.06, 0.06, pal.accent));
   }
   return p;
 }
@@ -235,7 +233,8 @@ export interface GeneralPlan {
   intention: SentenceIntention;
   family: string;
   hero: string | null;
-  setting: SceneSetting;
+  setting: SceneSetting | 'neutral-stage';
+  sourceAnchor?: SemanticVisualAnchor;
   layout: number;   // 0 centre, 1 hero-left, 2 hero-right, 3 hero-large
   variant: number;  // hero structural variant 0..2
   palette: number;  // legacy index, style palette is authoritative
@@ -251,49 +250,30 @@ function hash(s: string): number {
   return h;
 }
 
-function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, used: Set<string>, usedSettings: Set<string>): GeneralPlan {
+function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, used: Set<string>, usedSettings: Set<string>, referent?: string): GeneralPlan {
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
-  const hint = ctx.visualHint?.trim() ?? '';
-  let m = matchGeneral(intention.focusText, [intention.contextText, hint].filter(Boolean).join(' '));
-  // A director hint names THIS line's subject and may lead. Previous
-  // lines are context only: they fill a missing subject (pronoun /
-  // fragment lines) but must never override a subject this line names
-  // itself — that override repeated one illustration across scenes
-  // (owner verdict live 9638a16: one object repeating every scene;
-  // probe: boat line made the well and bakery lines draw the boat).
-  if (hint) {
-    const hm = matchGeneral(hint);
-    if (hm.hero && (!m.hero || hm.score > m.score + 2)) m = hm;
-  } else if (intention.contextText) {
-    const focus = intention.focusText.trim();
-    const referenceLine = /^(it|this|that|they|he|she|them|those|these|and then|then)\b/i.test(focus)
-      || focus.split(/\s+/).length <= 4;
-    const drawn = (hero: string | null) => !!hero
-      && [...used].some((k) => k.endsWith(`|${hero}`));
-    const cm = matchGeneral(intention.contextText);
-    if (!m.hero) {
-      // Reference lines keep subject continuity. Other lines may
-      // borrow context only if that hero was not already drawn — a
-      // context hero from an earlier scene is the repeating
-      // illustration she rejected.
-      if (cm.hero && (referenceLine || !drawn(cm.hero))) m = cm;
-    } else if (drawn(m.hero) && cm.hero && !drawn(cm.hero)
-      && cm.score > m.score + 2) {
-      // Own hero already drawn earlier (generic coin every money
-      // scene): context may diversify to an undrawn hero. It may
-      // never replace a fresh subject this line names itself.
-      m = cm;
+  // One semantic authority: the current, affirmed caption. Neither style
+  // metadata, a previous scene's topic nor a variety score can nominate a
+  // different hero. Only a resolved subject pronoun may fill missing focus.
+  let m = matchGeneral(intention.focusText);
+  let sourceAnchor: SemanticVisualAnchor | undefined = m.hero && m.sourceAnchor
+    ? { sourceText: m.sourceAnchor, role: 'subject' } : undefined;
+  if (!m.hero && referent) {
+    const resolved = matchGeneral(referent);
+    if (resolved.hero) {
+      m = resolved;
+      sourceAnchor = { sourceText: referent, role: 'continuation' };
     }
   }
   const h = hash(caption.trim().toLowerCase());
   const family = m.hero ?? `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`;
-  const details = detailForSentence(caption);
+  const details = detailForSentence(intention.negatedText || intention.intention === 'negation' ? intention.focusText : caption);
   // Style follows the script/audio, never a house template.
   const baseStyle = styleForScript(ctx.captions?.length ? ctx.captions : [caption]);
   const style = styleForScene(baseStyle, intention.intention);
   // Setting candidates: hero-plausible first, then style-preferred, then all.
-  const candidates: SceneSetting[] = [];
-  const plausible = m.hero ? settingsForHero(m.hero) : (style.settings as SceneSetting[]);
+  const candidates: GeneralPlan['setting'][] = [];
+  const plausible: GeneralPlan['setting'][] = m.hero ? settingsForHero(m.hero) : ['neutral-stage'];
   for (const c of plausible) {
     if (!candidates.includes(c)) candidates.push(c);
   }
@@ -305,7 +285,7 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   for (let attempt = 0; attempt < 80; attempt++) {
     const setting = candidates[(h + sceneIndex + attempt) % candidates.length];
     const layout = (h + sceneIndex + Math.floor(attempt / 3)) % 4;
-    const camera = CAMERAS[(Math.floor(h / 5) + sceneIndex + Math.floor(attempt / 2)) % CAMERAS.length];
+    const camera = m.hero ? CAMERAS[(Math.floor(h / 5) + sceneIndex + Math.floor(attempt / 2)) % CAMERAS.length] : 'wide';
     const variant = (Math.floor(h / 7) + sceneIndex + attempt) % 3;
     const signature = `${family}|${setting}|L${layout}|${camera}|V${variant}|${details.join('+') || 'nodetail'}|${intention.intention}`;
     const compositionKey = `${setting}|L${layout}|${camera}|${family}`;
@@ -316,10 +296,10 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     // framing variety does not depend on which hero family a line got.
     const usedCameras = new Set([...used].flatMap((k) => k.split('|'))
       .filter((t) => (CAMERAS as string[]).includes(t)));
-    if (attempt < CAMERAS.length * 2 && usedCameras.has(camera)
+    if (m.hero && attempt < CAMERAS.length * 2 && usedCameras.has(camera)
       && usedCameras.size < CAMERAS.length) continue;
     chosen = {
-      intention, family, hero: m.hero, setting, layout, variant,
+      intention, family, hero: m.hero, setting, sourceAnchor, layout, variant,
       palette: 0, camera, details, style, signature,
     };
     break outer;
@@ -327,9 +307,9 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   if (!chosen) { // exhaustive fallback, still varied by index
     const setting = candidates[sceneIndex % candidates.length];
     chosen = {
-      intention, family, hero: m.hero, setting,
+      intention, family, hero: m.hero, setting, sourceAnchor,
       layout: sceneIndex % 4, variant: sceneIndex % 3, palette: 0,
-      camera: CAMERAS[sceneIndex % CAMERAS.length], details, style,
+      camera: m.hero ? CAMERAS[sceneIndex % CAMERAS.length] : 'wide', details, style,
       signature: `${family}|${setting}|L${sceneIndex % 4}|${CAMERAS[sceneIndex % CAMERAS.length]}|V${sceneIndex % 3}|${details.join('+') || 'nodetail'}|${intention.intention}|${sceneIndex}`,
     };
   }
@@ -339,6 +319,20 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   return chosen;
 }
 
+/** One conservative cross-caption decision: a confidently resolved
+ * subject pronoun, identified by the existing discourse parser. Expletive
+ * or generic pronouns deliberately abstain. No previous-topic substitution
+ * for ordinary short captions or scenes introducing a new noun. */
+function resolvedSubjectReferences(captions: readonly string[]): (string | undefined)[] {
+  const discourse = analyzeDiscourse(captions);
+  return captions.map((caption, i) => {
+    const current = discourse.sentences.find(s => s.captionIndex === i);
+    const ref = current?.pronounResolutions.find(r => r.start <= 3 && r.entityLabel && r.confidence >= 0.84);
+    if (!ref || !/^\s*(?:it|he|she|they|this|that|these|those)\b/i.test(caption)) return undefined;
+    return ref.entityLabel ?? undefined;
+  });
+}
+
 /** Plan with whole-video memory: when captions are known, earlier
  *  scenes are planned first so this scene cannot repeat them. */
 export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionContext = {}): GeneralPlan {
@@ -346,9 +340,10 @@ export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionC
   const usedSettings = new Set<string>();
   if (ctx.captions?.length) {
     const idx = ctx.index ?? sceneIndex;
+    const references = resolvedSubjectReferences(ctx.captions);
     let plan: GeneralPlan | null = null;
     for (let i = 0; i <= idx && i < ctx.captions.length; i++) {
-      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i }, used, usedSettings);
+      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i }, used, usedSettings, references[i]);
     }
     if (plan && ctx.captions[idx] === caption) return plan;
   }
@@ -358,7 +353,8 @@ export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionC
 export function planVideo(captions: string[]): GeneralPlan[] {
   const used = new Set<string>();
   const usedSettings = new Set<string>();
-  return captions.map((c, i) => planOne(c, i, { captions, index: i }, used, usedSettings));
+  const references = resolvedSubjectReferences(captions);
+  return captions.map((c, i) => planOne(c, i, { captions, index: i }, used, usedSettings, references[i]));
 }
 
 /**
@@ -382,9 +378,8 @@ export function qcConsecutiveStructure(captions: string[]): { index: number; sig
   return qcVideoStructure(captions);
 }
 
-export function generalComposition(caption: string, sceneIndex: number, landscape: boolean, ctx: IntentionContext = {}): { family: string; composition: Composition; signature: string } {
+export function generalComposition(caption: string, sceneIndex: number, landscape: boolean, ctx: IntentionContext = {}): { family: string; composition: Composition; signature: string; sourceAnchor?: SemanticVisualAnchor } {
   const plan = planGeneral(caption, sceneIndex, ctx);
-  const m = matchGeneral(plan.intention.focusText, plan.intention.contextText);
   const d = new D(landscape);
   // Emotion colour grading follows the script (flat steps, no gradient).
   const gradeMap: Record<string, EmotionGrade> = {
@@ -393,7 +388,10 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   const pal = designedPaletteForSetting(plan.setting, plan.style.palette,
     gradeMap[plan.intention.intention] ?? 'neutral', { strength: 0.45 });
   const seed = (hash(caption) % 89) + sceneIndex * 3;
-  const { back, mid, front, bg } = drawSetting(d, plan.setting, pal, seed);
+  const neutral = plan.setting === 'neutral-stage';
+  const { back, mid, front, bg } = plan.setting === 'neutral-stage'
+    ? { back: [d.rect('Neutral backdrop', 0, 0, 1, 1, 0, pal.wall)], mid: [], front: [], bg: pal.wall }
+    : drawSetting(d, plan.setting, pal, seed);
 
   // Layout: hero placement/size + support people genuinely move.
   const layouts = [
@@ -439,17 +437,17 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     const det = heroDetailPaths(d, cx, baseY, h, plan.hero, pal, { variant: plan.variant });
     return [...det.under, ...HEROES[plan.hero](d, cx, baseY, h, plan.variant), ...det.over];
   };
-  const heroPaths: VectorPath[] = details.length >= 2
+  const heroPaths: VectorPath[] = details.length >= 2 || (!plan.hero && details.length > 0)
     ? [] // detail objects carry the sentence; generic hero would repeat
     : plan.hero && HEROES[plan.hero]
       ? heroWithDetail(lay.cx, lay.baseY, lay.h)
       : abstractHero(d, plan.family.replace('abstract-', ''), pal);
-  if (plan.camera === 'top-down') {
+  if (plan.hero && plan.camera === 'top-down') {
     // Tabletop plane under objects — top-down reads instantly.
     detailPaths.unshift(d.ellipse('Tabletop', 0.5, 0.82, 0.42, 0.16, pal.far));
     detailPaths.unshift(d.ellipse('Tabletop shade', 0.5, 0.85, 0.42, 0.16, pal.mid));
   }
-  if (plan.camera === 'over-shoulder') {
+  if (plan.hero && plan.camera === 'over-shoulder') {
     // Big foreground shoulder/head silhouette, hero beyond it.
     const sx = plan.layout % 2 ? 0.1 : 0.9;
     detailPaths.push(d.ellipse('Over-shoulder head', sx, 0.78, 0.07, 0.07, '#2c2118'));
@@ -460,7 +458,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   }
 
   const support: VectorPath[] = [];
-  if (m.people && plan.hero) {
+  if (PEOPLE_RX.test(plan.intention.focusText) && plan.hero) {
     // Proper figures: pose/emotion/clothing read from the sentence.
     const px = plan.layout === 1 ? 0.78 : plan.layout === 2 ? 0.22 : 0.16;
     support.push(...drawPerson(d, px, 0.95, landscape ? 0.52 : 0.4,
@@ -479,7 +477,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     && inten.otherText) {
     // Two-hero relation: other side left/smaller, focus right/larger,
     // divider for contrast, arrow for cause, inquiry dots for question.
-    const other = matchGeneral(inten.otherText, inten.contextText);
+    const other = matchGeneral(editorialIsNegated(inten.otherText) ? '' : inten.otherText);
     if (other.hero && HEROES[other.hero]) {
       relationPaths.push(...HEROES[other.hero](d, 0.24, 0.9, landscape ? 0.42 : 0.3, (plan.variant + 1) % 3));
     }
@@ -551,7 +549,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     inten.intention === 'warning' ? 'warning' : 'neutral', plan.variant);
   // Branch framing read as a brown slab in renders — quiet frame only.
   const framePaths: VectorPath[] = [];
-  const grainPaths = focalGrain(d, 'Paper grain', pal.ground, [lay.cx, 0.5],
+  const grainPaths = neutral ? [] : focalGrain(d, 'Paper grain', pal.ground, [lay.cx, 0.5],
     { density: 20, seed } as never);
 
   const rawLayers = [
@@ -590,5 +588,5 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     } else layers.push(layer);
   }
   const composition: Composition = { background: bg, texts: [], layers };
-  return { family: plan.family, composition, signature: plan.signature };
+  return { family: plan.family, composition, signature: plan.signature, ...(heroPaths.length && plan.sourceAnchor ? { sourceAnchor: plan.sourceAnchor } : {}) };
 }

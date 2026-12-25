@@ -269,6 +269,8 @@ export interface CanvasElement {
   /** Voiceover source phrase and its explicitly classified timing provenance. */
   semanticVisualAnchor?: import('../utils/semanticVisualBeats').SemanticVisualAnchor;
   semanticVisualTiming?: import('../utils/semanticVisualBeats').SemanticVisualTiming;
+  /** PulseCut object-instance provenance (one representative, editable component IDs). */
+  semanticVisualObject?: import('../utils/pulseVisualObjectIdentity').PulseVisualObjectIdentity;
   delay: number; // seconds within clip
   loopAnimation?: LoopAnimation;
   loopSpeed?: number; // multiplier (0.25 - 2.5), defaults to 1

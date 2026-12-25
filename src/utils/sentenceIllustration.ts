@@ -1933,7 +1933,7 @@ export function sentenceIllustrationElements(
   // meaning-matched engine: designed hero per sentence, structural
   // layout/variant rotation, QC signature (palette excluded).
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
-  const general = matchGeneral(intention.focusText, [intention.contextText, ctx.visualHint ?? ''].filter(Boolean).join(' '));
+  const general = matchGeneral(intention.focusText);
   // Intention beats the specific-family veto: contrast/negation/warning/
   // cause/reveal/metaphor/conclusion sentences argue something the
   // hand-authored clean scenes cannot express. Clean asserted plainly
@@ -1951,6 +1951,7 @@ export function sentenceIllustrationElements(
   let family: string = specific;
   let signature = `${specific}|specific`;
   let composition: Composition;
+  let primarySource: CanvasElement['semanticVisualAnchor'];
   // Whole-script world first (owner 2026-12-22): a sea-depth script is
   // ONE continuous underwater world progressing surface->abyss, not a
   // literal picture of each word. When the whole script is a journey
@@ -2001,6 +2002,7 @@ export function sentenceIllustrationElements(
     family = g.family;
     signature = g.signature;
     composition = g.composition;
+    primarySource = g.sourceAnchor;
   } else {
     setLayout(landscape);
     composition = (landscape ? BUILDERS_LANDSCAPE : BUILDERS)[specific](
@@ -2105,6 +2107,7 @@ export function sentenceIllustrationElements(
       zIndex: baseZIndex + order,
       vectorGraphic: graphic,
       imageUrl: vectorDataUrl(graphic),
+      ...(isHeroPlane && primarySource ? { semanticVisualAnchor: primarySource } : {}),
       diagram: true,
       fullBleed: true,
     } satisfies CanvasElement;

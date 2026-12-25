@@ -1,3 +1,4 @@
+import { parseNarratedComparison, type NarratedComparison } from './narratedComparison';
 import type { PulseSegmentBrain } from './pulseAdvancedDirector';
 import type { PulseSegmentDecision } from './pulseSceneDirector';
 import { GEO_BOUNDARIES } from '../data/geoBoundaries';
@@ -40,6 +41,7 @@ export interface EvidenceSegmentPlan {
   segmentIndex: number;
   kind: 'stat-callout' | 'compare' | 'share' | 'trend' | 'geo-highlight' | 'none';
   literalNumbers: string[];
+  comparison?: NarratedComparison;
   literalPlaces: string[];
   axisHonest: boolean;
   highlight: 'max' | 'narrated' | 'none';
@@ -49,20 +51,22 @@ export interface EvidenceSegmentPlan {
 export interface EvidencePlan { version: 1; segments: EvidenceSegmentPlan[]; qc: { checked: number; repairs: string[] } }
 
 export function decideSegmentEvidence(d: PulseSegmentDecision, brain: PulseSegmentBrain | undefined): EvidenceSegmentPlan {
-  const numbers = brain?.numbers ?? [];
+  const comparison = parseNarratedComparison(d.caption);
+  const numbers = comparison ? comparison.items.map(item=>item.literal) : brain?.numbers ?? [];
   const countries = countriesInCaption(d.caption);
   // Geography earns a map only with a geographic cue or 2+ countries;
   // a story merely naming one country keeps its illustration.
   const geoCue = /\b(map|country|countries|border|route|journey|travel|across|trade|between)\b|মানচিত্র|देश|नक्शा/iu.test(d.caption);
   const places = countries.length && (geoCue || countries.length >= 2) ? countries : [];
   const kind: EvidenceSegmentPlan['kind'] =
-    places.length && !numbers.length ? 'geo-highlight'
+    comparison ? 'compare'
+    : places.length && !numbers.length ? 'geo-highlight'
     : numbers.length >= 3 && d.rhetoric === 'comparison' ? 'compare'
     : numbers.length >= 3 ? 'trend'
     : numbers.length >= 1 ? 'stat-callout' : 'none';
   return {
     segmentIndex: d.index, kind,
-    literalNumbers: numbers, literalPlaces: places,
+    literalNumbers: numbers, literalPlaces: places, ...(comparison ? {comparison} : {}),
     axisHonest: true,
     highlight: numbers.length ? 'narrated' : 'none',
     buildOrder: 'narration',

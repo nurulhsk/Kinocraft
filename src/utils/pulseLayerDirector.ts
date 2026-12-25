@@ -1,3 +1,4 @@
+import { pulseDraftTransition } from './pulseTransitionPolicy';
 import {preservePulseIdentity} from './pulseVisualIdentity';
 import {pulseBackground} from './pulseBackground';
 import {stylePulseStatistic} from './pulseTypography';
@@ -52,7 +53,9 @@ function visualIntents(text:string, focusFrom:number) {
   const phrase=Object.keys(phraseConcepts).find(p=>tokens.slice(j,j+words(p).length).join(' ')===p);
   if(phrase){result.push({query:phrase,alternatives:phraseConcepts[phrase],at:j,key:phrase,explicit:true});j+=words(phrase).length-1;continue;}
   const {match:semantic,ambiguous}=contextualConcept(tokens,j,focusFrom);
-  if(ambiguous){result.push({query:w,alternatives:[],at:j,key:w,explicit:true});continue;}
+  // An unresolved polyseme is not an explicit visual instruction.
+  // Abstain from this word, then continue looking for grounded subjects.
+  if(ambiguous)continue;
   if(semantic){const {concept,length}=semantic;result.push({query:tokens.slice(j,j+length).join(' '),alternatives:[...concept.representations],at:j,key:concept.id,explicit:false,semantic:true});j+=length-1;continue;}
   if(stop.has(w)||modifiers.has(w)||w.length<2)continue;
   const root=aliases[w]??w;
@@ -238,7 +241,7 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
   for(const e of elements){if(e.type==='heading'||e.type==='animated-graphic')continue;const old=previousScene.elements.find(p=>p.label===e.label);if(canCarryPulseVisual(old,e,sceneDurationSec(previousScene),sameBackground))e.animation='none';}
  }
  for(const key of used)recent.set(key,sceneIndex); previous=used;start+=d;
- const result:Scene={...styledScene,elements,cameraMotion,transition:'cut',transitionSource:'smart',transitionReason:'Preserve narration timing; contextual native motion and compatible visual match cuts'};
+ const result:Scene={...styledScene,elements,cameraMotion,...pulseDraftTransition(scene)};
  previousAssets=assets;previousScene=result;return result;
  });
 }

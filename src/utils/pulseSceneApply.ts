@@ -1,4 +1,4 @@
-import type { AspectRatio, CanvasElement, EntranceAnimation, MotionEasing, Scene } from '../types/studio';
+import type { AspectRatio, CanvasElement, EntranceAnimation, MotionEasing, Scene, DetectedBeat } from '../types/studio';
 import {
   executePulseEnginePlan, planPulseEngineInstructions,
   type PulseEngineInstruction, type PulseEnginePlan, type PulseEngineReportEntry,
@@ -29,7 +29,7 @@ import { planEnvironmentalScene } from './vectorEnvironmentalScene';
 import {compilePhysicsBeat,createAtmosphereLayer,fitNativeTypeBeat} from './offlineMotionEngine';
 import { editorialContext, offlineLayerHasVisibleGeometry, offlineLayerRoute, offlineLayerEvidenceMatches } from './offlineIntelligence';
 import {analyzeOceanDepthJourney,directOceanDepthScene} from './oceanDepthDirector';
-import {composeSourceBoundContext} from './sourceBoundContextComposition';
+import {composeSourceBoundContext,planSourceBoundContext} from './sourceBoundContextComposition';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -524,6 +524,10 @@ function evidenceElement(
     .find((v): v is string => typeof v === 'string' && v.trim().length > 0);
   const evidence = ins.payload.evidencePlan as EvidenceSegmentPlan | undefined;
   if (scene.elements.some(e => e.dataMotion || e.geoMotion)) return false;
+  // A narrated comparison is routed against approved catalog identity before
+  // this stage. The contract carries the same data as proof, not a second
+  // authority to bypass unavailable or ambiguous chart approval.
+  if (evidence?.comparison || ins.payload.requiresApprovedComparisonRoute) return false;
   const duration = r3(clamp(scene.duration * 0.7, 0.5, Math.max(0.5, scene.duration)));
   const base: CanvasElement = {
     id: uniqueId(scene, `${scene.id}-pulse-evidence-${ins.segmentIndex}`),
@@ -685,15 +689,25 @@ export function applyPulseEngineDecisions(
   aspectRatio?: AspectRatio,
   localDirection?: readonly LocalSceneDirection[] | null,
   offlineReview?: OfflineDraftContext,
+  actualBeats:readonly DetectedBeat[]=[],
 ): PulseSceneApplyResult {
   const allCaptions = captions ?? scenes.map(s => s.caption);
   const oceanJourney=offlineReview?analyzeOceanDepthJourney(allCaptions):undefined;
+  // Context and generic illustration are alternative PulseCut decisions,
+  // not two successive jobs for the same scene. Defer the one instruction
+  // until the final context route is decided, then execute only one.
+  const contextRoutes=offlineReview&&!oceanJourney?allCaptions.map(planSourceBoundContext):[];
+  const deferredVector=new Map<number,PulseEngineInstruction>();
   // No-model intelligence is the DEFAULT director (owner 2026-12-22):
   // thesis + emotion arc + discourse/entity tracking direct every
   // scene; the optional local model, when enabled, overrides it.
   const effectiveDirection = understandScript(allCaptions).directions;
   const directionSource = 'rule-director' as const;
-  const plan = planPulseEngineInstructions(allCaptions);
+  // The real scene timeline is the only timing authority. Do not derive
+  // a second narration duration/beat sequence from text here.
+  let clock=0;
+  const sourceClock=scenes.map(scene=>{const start=clock;clock+=scene.duration;return {durationSec:scene.duration,visualBeatsSec:actualBeats.filter(b=>Number.isFinite(b.timeSec)&&b.timeSec>=start&&b.timeSec<clock).map(b=>Number((b.timeSec-start).toFixed(6))).filter(b=>b>=0&&b<scene.duration)};});
+  const plan = planPulseEngineInstructions(allCaptions,sourceClock);
   const report = executePulseEnginePlan(plan, { scenes });
   const applied: string[] = [];
   const offlineReviews: OfflineEngineReviewReport[] = [];
@@ -721,6 +735,7 @@ export function applyPulseEngineDecisions(
     if (!scene) continue;
     const tag = `scene ${ins.segmentIndex + 1} (${scene.id})`;
     const caption = captions?.[ins.segmentIndex] ?? scene.caption;
+    if(ins.engine==='vector-forge'&&contextRoutes[ins.segmentIndex]){deferredVector.set(ins.segmentIndex,ins);continue;}
     const prior=offlineReview?structuredClone(scene):undefined;
     switch (ins.engine) {
       case 'camera-motion':
@@ -803,7 +818,23 @@ export function applyPulseEngineDecisions(
   // Vector Forge illustration unless it already carries one.
   out.forEach((scene, segmentIndex) => {
     if(oceanJourney){out[segmentIndex]=directOceanDepthScene(scene,oceanJourney[segmentIndex],aspectRatio??'16:9',segmentIndex);applied.push(`scene ${segmentIndex+1}: source-bound ocean depth ${oceanJourney[segmentIndex].kind}; actual caption unchanged`);return;}
-    if(offlineReview){const contextual=composeSourceBoundContext(scene,aspectRatio??'16:9',segmentIndex);if(contextual){out[segmentIndex]=contextual;applied.push(`scene ${segmentIndex+1}: source-bound contextual composition; independent source objects and environmental layers`);return;}}
+    if(offlineReview&&contextRoutes[segmentIndex]){
+      const contextual=composeSourceBoundContext(scene,aspectRatio??'16:9',segmentIndex);
+      if(contextual){
+        const review=reviewOfflineEngineDraft('vector-forge',scene,contextual,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});
+        out[segmentIndex]=review.scene;offlineReviews.push(review.report);
+        applied.push(`scene ${segmentIndex+1}: source-bound contextual composition; independent source objects and environmental layers`);
+        applied.push(...review.report.corrections.map(c=>`scene ${segmentIndex+1}: vector-forge review — ${c}`));
+        return;
+      }
+      const deferred=deferredVector.get(segmentIndex);
+      if(deferred){
+        const prior=structuredClone(scene);
+        applyVectorForge(scene,deferred,captions?.[segmentIndex]??scene.caption,plan.decisions[segmentIndex],applied,`scene ${segmentIndex+1} (${scene.id})`,aspectRatio,allCaptions,manualCameras[segmentIndex],storyCameraScenes,effectiveDirection?.[segmentIndex],directionSource,true);
+        const review=reviewOfflineEngineDraft('vector-forge',prior,scene,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});
+        out[segmentIndex]=review.scene;offlineReviews.push(review.report);return;
+      }
+    }
     const hasIllustration = aspectRatio
       ? scene.elements.some(e => !e.hidden && e.fullBleed)
       : scene.elements.some(e =>

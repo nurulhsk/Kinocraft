@@ -1,5 +1,6 @@
 import type { CanvasElement, Scene, DetectedBeat, DetectedPause } from '../types/studio';
-import { editorialWords, editorialIsNegated } from './editorialLanguage';
+import { editorialWords, editorialIsNegated, editorialClauses } from './editorialLanguage';
+import { protectedPulseTransition, resolvePulseBoundary } from './pulseTransitionPolicy';
 import { normalizeTracks, type MotionTracks } from './motionComposer';
 
 /** Native editable animation over an existing, source-timed scene graph.
@@ -25,9 +26,7 @@ const direction=[
 const grow=/\b(?:grows?|expands?|enlarges?|swells?)\b|বড় হয়|বড় হচ্ছে|বৃদ্ধি পায়|फैलता|फैलती|बढ़ता|बढ़ती/u;
 const shrink=/\b(?:shrinks?|contracts?|gets smaller)\b|ছোট হয়|সংকুচিত|सिकुड़|छोटा होता/u;
 const explicitExit=/\b(?:vanishes?|disappears?|fades away|leaves? the (?:frame|scene|view))\b|অদৃশ্য হয়|চলে যায়|गायब हो|ओझल हो/u;
-const temporalShift=/^\s*(?:years? later|months? later|days? later|the next (?:morning|day|evening)|much later|after several (?:years|days)|পরদিন|অনেক বছর পরে|বছর পরে|कई साल बाद|अगले दिन|कुछ दिन बाद)(?![\p{L}\p{M}])/iu;
-const spatialShift=/^\s*(?:meanwhile|elsewhere|in another (?:place|region|city)|at the other end|অন্যদিকে|অন্য জায়গায়|इस बीच|दूसरी जगह)(?![\p{L}\p{M}])/iu;
-const excluded=(e:CanvasElement)=>!!(e.hidden||e.locked||e.manualAdded||e.manualEdit||e.agentEdited||e.manualFields?.length||e.layerLink||e.depthMotion||e.physicsMotion||e.particleForge||e.typeMotion||e.dataMotion||e.geoMotion||e.documentary||e.sceneParts?.length||e.graphicKind
+const excluded=(e:CanvasElement)=>!!(e.semanticVisualObject||e.hidden||e.locked||e.manualAdded||e.manualEdit||e.agentEdited||e.manualFields?.length||e.layerLink||e.depthMotion||e.physicsMotion||e.particleForge||e.typeMotion||e.dataMotion||e.geoMotion||e.documentary||e.sceneParts?.length||e.graphicKind
  ||Object.values(e.motionTracks??{}).some(keys=>keys?.length)
  ||(e.loopAnimation&&e.loopAnimation!=='none')||(e.exitAnimation&&e.exitAnimation!=='none')
  ||!prefix.test(e.label)||e.type!=='image'&&e.type!=='vector-icon'&&e.type!=='shape');
@@ -84,7 +83,12 @@ function editLayer(raw:CanvasElement,s:Scene,start:number,signals:Signals):Canva
  if(a.role==='subject'&&e.width<90&&e.height<90&&!stationary.test(source)){
   tracks.scale=[{at:0,value:.87,easing:'hold'},{at:pos(cue),value:.87,easing:'smooth'},{at:pos(entranceEnd),value:1,easing:'hold'},{at:1,value:1,easing:'hold'}];
  }
- const uniqueAction=a.role==='action'&&countAnchor(e,s)===1&&!editorialIsNegated(source)&&!stationary.test(source);
+ // The short action anchor may be only a verb (e.g. fall), while
+ // the denial lives elsewhere in its clause (will not fall). Check the
+ // actual clause that owns this anchor, not an unrelated preceding clause.
+ const actionClauses=editorialClauses(s.captionRows?.length?s.captionRows.map(r=>r.text).join(' '):s.caption).filter(c=>phraseMatches(c,a.sourceText)>0);
+ const affirmedAction=actionClauses.length===1&&!editorialIsNegated(actionClauses[0]);
+ const uniqueAction=a.role==='action'&&countAnchor(e,s)===1&&affirmedAction&&!editorialIsNegated(source)&&!stationary.test(source);
  const tail=Math.min(t.span-.10,Math.max(entranceEnd,t.cueEnd));
  // Only actual described motion, and only a single editable referent.
  // Do not move an anatomical subpart or an entire grouped scene.
@@ -117,26 +121,6 @@ function editLayer(raw:CanvasElement,s:Scene,start:number,signals:Signals):Canva
  }
  return {...e,animation:'none',delay:0,loopAnimation:'none',exitAnimation:'none',motionTracks:normalizeTracks(tracks)};
 }
-function bridge(previous:Scene|undefined,current:Scene,globalStart:number,lastAuto:boolean,signals:Signals):Scene {
- if(!previous||current.manualAdded||current.transitionSource==='manual'||current.manualFields?.some(k=>['transition','transitionDuration','transitionSource'].includes(k)))return current;
- if(current.transition!=='cut'&&current.transitionSource!=='smart')return current; // existing legacy/authored selection
- if(lastAuto||current.duration<1.3||previous.duration<1.0)return current;
- // Only a stated place/time discontinuity plus a real gap qualifies;
- // no generic every-N-scene transition or simulated audio pause.
- const first=current.captionRows?.[0],last=previous.captionRows?.at(-1);
- if(!first||!last||!finite(first.startSec)||!finite(last.endSec))return current;
- const cue=first.text.normalize('NFC');
- if(editorialIsNegated(cue))return current;
- const type=temporalShift.test(cue)?'dip-black':spatialShift.test(cue)?'wipe':undefined;
- if(!type)return current;
- const trailing=Math.max(0,previous.duration-last.endSec),leading=Math.max(0,first.startSec);
- const measured=(signals.pauses??[]).filter(p=>finite(p.startSec)&&finite(p.endSec)&&p.startSec<=globalStart+.02&&p.endSec>=globalStart+.25).sort((a,b)=>b.endSec-a.endSec)[0];
- const quietLeading=measured?Math.min(leading,measured.endSec-globalStart):leading;
- if(quietLeading<.25||trailing+quietLeading<.36)return current;
- const duration=Math.min(.5,quietLeading-.02,current.duration*.24);
- if(duration<.2)return current;
- return {...current,transition:type,transitionDuration:Math.floor(duration*1000)/1000,transitionSource:'smart',transitionReason:type==='dip-black'?'Explicit elapsed-time change with source cue gap':'Explicit place change with source cue gap'};
-}
 export function applySemanticMotion(scenes:readonly Scene[],signals:Signals={}):Scene[]{
  let start=0,lastAuto=false;
  const motion:Scene[]=[];
@@ -145,8 +129,8 @@ export function applySemanticMotion(scenes:readonly Scene[],signals:Signals={}):
   if(!finite(s.duration)||s.duration<=0){motion.push(s);continue;}
   const elements=s.manualAdded?s.elements:s.elements.map(e=>editLayer(e,s,start,signals));
   const updated=elements.some((e,i)=>e!==s.elements[i])?{...s,elements}:s;
-  const result=bridge(i?motion[i-1]:undefined,updated,start,lastAuto,signals);
-  lastAuto=result!==updated&&result.transition!=='cut';
+  const result=resolvePulseBoundary(i?motion[i-1]:undefined,updated,start,lastAuto,signals.pauses);
+  lastAuto=!protectedPulseTransition(result)&&result.transitionSource==='smart'&&result.transition==='dip-black';
   motion.push(result);start+=s.duration;
  }
  return motion;

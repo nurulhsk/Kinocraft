@@ -1,3 +1,4 @@
+import { parseNarratedComparison } from './narratedComparison';
 import type {LibraryAsset} from '../types/studio';
 import {defaultData,readData} from './dataMotion';
 import {defaultGeo,readGeo} from './geoMotion';
@@ -13,10 +14,10 @@ export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],dur
   const a=catalog.find(a=>a.elementTemplate.type==='animated-graphic'&&a.elementTemplate.graphicKind===kind&&!a.elementTemplate.hidden&&!a.elementTemplate.layerLink);
   return a?{...a,elementTemplate:{...a.elementTemplate,...patch,graphicSpeed:1}}:undefined;
  };
- const m=text.trim().match(/^([\p{L}][\p{L} ]{0,35}):\s*(\d+(?:\.\d+)?)\s*(%|kg|km|tonnes|million|billion)\s+(?:versus|vs\.?)\s+([\p{L}][\p{L} ]{0,35}):\s*(\d+(?:\.\d+)?)\s*(%|kg|km|tonnes|million|billion)[.]?$/iu);
- if(m&&m[3].toLowerCase()===m[6].toLowerCase()&&m[1].trim().toLowerCase()!==m[4].trim().toLowerCase()&&(m[3]!=='%'||Math.max(+m[2],+m[5])<=100)){
-  const csv=`label,value\n${m[1].trim()},${m[2]}\n${m[4].trim()},${m[5]}`;
-  try{readData('dm-compare',csv);return template('dm-compare',{dataMotion:{...defaultData('dm-compare'),title:'Narrated comparison',unit:m[3],csv,duration:reveal}});}catch{return;}
+ const comparison=parseNarratedComparison(text);
+ if(comparison){
+  const {csv,unit}=comparison;
+  try{readData('dm-compare',csv);return template('dm-compare',{dataMotion:{...defaultData('dm-compare'),title:'Narrated comparison',unit,csv,duration:reveal}});}catch{return;}
  }
  // Explicit, equally spaced annual observations; no inferred dates or units.
  const trend=text.trim().match(/^trend of ([\p{L}][\p{L} ]{0,35}):\s*(.+?)[.]?$/iu);

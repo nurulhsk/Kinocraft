@@ -1,3 +1,5 @@
+import { editorialIsNegated } from './editorialLanguage';
+
 /**
  * Intention layer (owner verdict 2026-12-22): scenes were new/distinct
  * but did not match the script or its intention. A keyword hero is not
@@ -135,7 +137,8 @@ export function analyzeIntention(caption: string, ctx: IntentionContext = {}): S
   // Contrast: sentence lands on the post-but clause; both sides shown.
   const contrast = splitOn(text, /\b(?:but|however|yet|although|though)\b/i)
     ?? splitOn(text, /;\s*(?:it|she|he|they)\s+(?:shows|is|was)\b/i);
-  if (contrast && /\b(but|however|yet|although|though)\b/.test(lower)) {
+  if (contrast && /\b(but|however|yet|although|though)\b/.test(lower)
+    && !/\bnot only\b[^.?!]*\bbut (?:also|even)\b/i.test(lower)) {
     const although = /^although\b/.test(lower);
     return {
       ...base, intention: 'contrast', tone,
@@ -157,14 +160,17 @@ export function analyzeIntention(caption: string, ctx: IntentionContext = {}): S
     };
   }
 
-  // Negation: affirmed subject/clause is the hero; negated span suppressed.
-  if (/\b(not|never|no|no longer|without|does not|did not|is not|are not|was not)\b/.test(lower)) {
+  // Shared lexical authority: inclusive idioms are not denials, while
+  // contractions and multilingual denial tokens must not become assertions.
+  if (editorialIsNegated(text)) {
     const semi = splitOn(text, /;\s*/);
-    const subject = clean(text.split(/\b(?:is not|are not|was not|does not|did not|never|not)\b/i)[0]);
+    const marker = /\b(?:is not|are not|was not|were not|does not|did not|do not|will not|can not|cannot|isn['’]t|aren['’]t|doesn['’]t|don['’]t|didn['’]t|can['’]t|won['’]t|never|not)\b/i.exec(text);
+    const absent = /^(?:no|without)\b/i.test(text);
+    const subject = absent ? '' : marker ? clean(text.slice(0, marker.index)) : text;
     return {
       ...base, intention: 'negation', tone,
-      focusText: semi ? clean(`${subject} ${semi[1]}`) : subject || text,
-      negatedText: (text.match(/\b(?:not|never)\s+([^;:]+)/i)?.[1] ?? ''),
+      focusText: semi ? clean(`${subject} ${semi[1]}`) : subject,
+      negatedText: absent ? text : marker ? clean(text.slice(marker.index + marker[0].length)) : text,
     };
   }
 

@@ -1,4 +1,5 @@
 import type { AcousticProfile } from './voiceoverEngine';
+import {detectVocalPauses,alignNarrationUnitsToPauses} from './pulseNarrationClock';
 import type { Scene } from '../types/studio';
 
 export interface SubtitleWord { startSec: number; endSec: number; text: string }
@@ -51,41 +52,41 @@ export function estimateScriptCues(script: string, profile: AcousticProfile, wor
   if (!text) throw new Error('Paste the spoken script first.');
   const duration = ms(profile.durationSec);
   if (!Number.isFinite(duration) || duration <= 0 || !profile.rms.length || profile.frameDurationSec <= 0) throw new Error('Load a valid voiceover first.');
-  const chunks: string[] = [];
-  const count = Math.max(1, Math.min(30, Math.floor(wordsPerCue) || 8));
-  for (const phrase of text.split(/(?<=[.!?।॥！？。])\s+|\n+/u).filter(p => p.trim())) {
-    const words = phrase.trim().split(/\s+/u);
-    for (let i = 0; i < words.length; i += count) chunks.push(words.slice(i, i + count).join(' '));
+  const count=Math.max(1,Math.min(30,Math.floor(wordsPerCue)||8));
+  const phrases=text.split(/(?<=[.!?।॥！？。])\s+|\n+/u).map(p=>p.trim()).filter(Boolean);
+  const groups=phrases.map(phrase=>{const words=phrase.split(/\s+/u),chunks:string[]=[];for(let i=0;i<words.length;i+=count)chunks.push(words.slice(i,i+count).join(' '));return chunks;});
+  const threshold=Math.max(.0001,profile.noiseFloor+(profile.peakRms-profile.noiseFloor)*.12);
+  const activeFrames:Array<{start:number;end:number}>=[];
+  for(let i=0;i<profile.rms.length;i++){
+   if(profile.rms[i]<threshold)continue;
+   const start=i*profile.frameDurationSec,end=Math.min(duration,(i+1)*profile.frameDurationSec);
+   if(end>start)activeFrames.push({start,end});
   }
-  const threshold = Math.max(0.0001, profile.noiseFloor + (profile.peakRms - profile.noiseFloor) * 0.12);
-  const spans: Array<{start: number; end: number; cumulative: number}> = [];
-  let active = 0;
-  for (let i = 0; i < profile.rms.length; i++) {
-    if (profile.rms[i] < threshold) continue;
-    const start = i * profile.frameDurationSec, end = Math.min(duration, (i + 1) * profile.frameDurationSec);
-    if (end <= start) continue;
-    active += end - start;
-    spans.push({start, end, cumulative: active});
-  }
-  if (!spans.length || active < 0.01) throw new Error('No usable speech energy detected. Check the audio.');
-  if (active * 1000 < chunks.length * 2) throw new Error('Too many captions for this audio duration.');
-  const weights = chunks.map(c => Math.max(1, Array.from(c.replace(/\s/g, '')).length));
-  const total = weights.reduce((a, b) => a + b, 0);
-  // Start boundaries prefer the next active frame; end boundaries prefer the preceding one.
-  function locate(target: number, start: boolean) {
-    if (target <= 0) return spans[0].start;
-    if (target >= active) return spans[spans.length - 1].end;
-    let lo = 0, hi = spans.length - 1;
-    while (lo < hi) { const mid = (lo + hi) >>> 1; if (spans[mid].cumulative < target || (start && spans[mid].cumulative === target)) lo = mid + 1; else hi = mid; }
-    const s = spans[lo]; return Math.max(s.start, s.end - (s.cumulative - target));
-  }
-  let consumed = 0;
-  const cues = chunks.map((text, i) => {
-    const startSec = ms(locate(active * consumed / total, true));
-    consumed += weights[i];
-    const endSec = ms(locate(active * consumed / total, false));
-    return {startSec, endSec, text};
-  });
+  if(!activeFrames.length)throw Error('No usable speech energy detected. Check the audio.');
+  // Both scene timing and script caption estimates share the vocal
+  // alignment. Caption chunks remain display choices within the sentence
+  // window and are never converted into mandatory visual cuts.
+  const pauses=detectVocalPauses(profile,110);
+  const alignment=alignNarrationUnitsToPauses(phrases,duration,pauses);
+  const boundaries=[0,...alignment.map(c=>c.timeSec),duration];
+  const allocate=(chunks:readonly string[],lo:number,hi:number):SubtitleCue[]|undefined=>{
+   let active=0;const spans=activeFrames.flatMap(f=>{const start=Math.max(lo,f.start),end=Math.min(hi,f.end);if(end<=start)return [];active+=end-start;return [{start,end,cumulative:active}];});
+   if(!spans.length||active*1000<chunks.length*2)return;
+   const weights=chunks.map(c=>Math.max(1,Array.from(c.replace(/\s/g,'')).length));
+   const total=weights.reduce((a,b)=>a+b,0);
+   function locate(target:number,start:boolean){
+    if(target<=0)return spans[0].start;
+    if(target>=active)return spans[spans.length-1].end;
+    let low=0,high=spans.length-1;
+    while(low<high){const mid=(low+high)>>>1;if(spans[mid].cumulative<target||(start&&spans[mid].cumulative===target))low=mid+1;else high=mid;}
+    const row=spans[low];return Math.max(row.start,row.end-(row.cumulative-target));
+   }
+   let consumed=0;
+   return chunks.map((_,i)=>{const startSec=ms(locate(active*consumed/total,true));consumed+=weights[i];const endSec=ms(locate(active*consumed/total,false));return {text:chunks[i],startSec,endSec};});
+  };
+  const perSentence=boundaries.length===groups.length+1?groups.map((g,i)=>allocate(g,boundaries[i],boundaries[i+1])):[];
+  const cues=perSentence.length&&perSentence.every(Boolean)?perSentence.flatMap(c=>c??[]):allocate(groups.flat(),0,duration);
+  if(!cues)throw Error('Too many captions for this audio duration.');
   const error = validateCues(cues, duration); if (error) throw new Error(error + ' Try fewer caption chunks.');
   return cues;
 }

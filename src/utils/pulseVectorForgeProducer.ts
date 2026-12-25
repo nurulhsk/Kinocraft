@@ -1,5 +1,6 @@
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { generatedArtworkFootprint } from './vectorComposition';
+import { choosePulseObjectRepresentative, isDuplicatePulseScenicProp, pulseVisualSourceMention, type PulseVisualSourceMention } from './pulseVisualObjectIdentity';
 import {
   compileVectorForgeDirection,
   vectorDirectionManifest,
@@ -97,6 +98,8 @@ export interface PulseVectorForgeRequest {
 
 export interface PulseVectorForgeProduction {
   subject: string;
+  /** Exact matched caption mention; absent for synthetic/template background objects. */
+  sourceMention?: PulseVisualSourceMention;
   /** The exact instruction PulseCut issued to Vector Forge. */
   direction: VectorDrawingDirection;
   graphic: VectorGraphic;
@@ -622,6 +625,7 @@ function productionFromDirection(
   durationSec: number,
   startSec: number,
   accent?: string,
+  sourceMention?: PulseVisualSourceMention,
 ): PulseVectorForgeProduction | null {
   const graphic = compileVectorForgeDirection(planned).graphic;
   const requirementNames = (planned.requirements?.parts ?? []).map(part => part.name);
@@ -664,7 +668,7 @@ function productionFromDirection(
     ...(accent ? { palette: [accent] } : {}),
   };
   const compiled = compileVectorForgeDirection(direction).graphic;
-  return { subject, direction, graphic: compiled, manifest: vectorDirectionManifest(direction, compiled) };
+  return { subject, ...(sourceMention ? {sourceMention} : {}), direction, graphic: compiled, manifest: vectorDirectionManifest(direction, compiled) };
 }
 
 /**
@@ -692,7 +696,8 @@ export function directPulseVectorGraphic(request: PulseVectorForgeRequest): Puls
   if (!match) return null;
   // A colour word right before the subject ("a red scooter",
   // "লাল স্কুটার") colours the drawing itself, not just scenes.
-  const matchAt = match.rx.exec(caption)?.index ?? 0;
+  const literal = match.rx.exec(caption);
+  const matchAt = literal?.index ?? 0;
   const beforeSubject = caption.slice(Math.max(0, matchAt - 42), matchAt);
   const captionColorWord = Object.keys(COLOR_WORDS).find(word =>
     new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(beforeSubject.trimEnd() + ' ') ||
@@ -706,7 +711,8 @@ export function directPulseVectorGraphic(request: PulseVectorForgeRequest): Puls
   } catch {
     return null; // Planner cannot draw this subject yet; never substitute.
   }
-  return productionFromDirection(planned, match.subject, caption, request.durationSec, request.startSec ?? 0, accent);
+  return productionFromDirection(planned, match.subject, caption, request.durationSec, request.startSec ?? 0, accent,
+    literal ? pulseVisualSourceMention(caption,literal[0],matchAt,match.subject) : undefined);
 }
 
 const ENTRANCE: Record<string, EntranceAnimation> = {
@@ -826,9 +832,15 @@ export function pulseVectorForgeElements(
   box: { x: number; y: number; width: number; height: number },
   idPrefix: string,
   baseZIndex: number,
+  suppressSiblingProps: ReadonlySet<string> = new Set(),
 ): CanvasElement[] {
   const timing = production.direction.timing;
-  return production.manifest.filter(entry => production.graphic.paths.some(path => entry.pathIds.includes(path.pathId ?? ''))).map((entry, index) => {
+  // A secondary prop already exists as its own explicitly named sibling
+  // object. Avoid rendering the same stock prop again inside this object.
+  const parts=production.manifest.filter(entry => production.graphic.paths.some(path => entry.pathIds.includes(path.pathId ?? ''))
+    && !(production.sourceMention && isDuplicatePulseScenicProp(production.subject,entry,suppressSiblingProps)));
+  const representative=production.sourceMention ? choosePulseObjectRepresentative(production.subject,parts) : undefined;
+  return parts.map((entry, index) => {
     const owned = production.graphic.paths.filter(path => entry.pathIds.includes(path.pathId ?? ''));
     const groups = (production.graphic.groups ?? []).filter(group => group.members.every(member => entry.pathIds.includes(member)));
     const ownedIndices = production.graphic.paths.flatMap((path, pathIndex) => entry.pathIds.includes(path.pathId ?? '') ? [pathIndex] : []);
@@ -876,6 +888,12 @@ export function pulseVectorForgeElements(
       zIndex: baseZIndex + index,
       vectorGraphic: partGraphic,
       imageUrl: vectorDataUrl(partGraphic),
+      ...(representative && production.sourceMention ? {
+        semanticVisualObject: { ...production.sourceMention, groupId:`${idPrefix}-source-object`, subject:production.subject,
+          partId:entry.id, role:entry.id===representative?'primary' as const:'component' as const,
+          entranceOffsetSec:intent?.delaySec??0 },
+        ...(entry.id===representative ? { semanticVisualAnchor:{sourceText:production.sourceMention.sourceText,role:production.sourceMention.editorialRole} } : {}),
+      } : {}),
       diagram: true,
       ...(tight ? { diagramFit: 'fill' as const } : {}),
     } satisfies CanvasElement;
@@ -1003,7 +1021,7 @@ const COUNT_WORDS: [RegExp, number][] = [
   // Round 14: ten counts too.
   [/(?:\bten\b|দশটি|দশটা|দশ|दस|das)(?:\s+\S+){0,5}?\s*$/iu, 10],
 ];
-interface DetectedSubject { subject: string; index: number; count: number; accent?: string }
+interface DetectedSubject { subject: string; index: number; count: number; accent?: string; sourceMention?: PulseVisualSourceMention }
 /** Round 6: pose + accessory words in the caption reach the brain
  * drawing (English/Bengali/Hindi), including the accessory's own
  * colour: "লাল স্কার্ফ পরা শ্লথ" -> sloth with a #c84b54 scarf, the
@@ -1287,7 +1305,15 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
       // Round 15: carousel horses are part of the carousel, not a
       // separate horse subject ("ক্যারোসেলের ঘোড়া ছুটছে").
       if (entry.subject === 'horse' && /\bcarousel\b|ক্যারোসেল|कैरोसेल/iu.test(caption)) continue;
-      let count = 1;
+      // A visibly gathering plural human subject is a group, not an
+      // isolated portrait. The small representative group is a visual
+      // staging choice, never a claimed headcount; explicit numbers win.
+      const after = caption.slice(index + match[0].length, index + match[0].length + 55);
+      const gatheringPeople = entry.subject === 'person' && (
+        /^(?:people|men|workers|students|children)$/iu.test(match[0]) && /^\s+(?:(?:are|were|have)\s+)?(?:gather\w*|assemble\w*|meet\w*|crowd\w*|congregat\w*)\b/iu.test(after) ||
+        /^(?:মানুষ|লোক)$/u.test(match[0]) && /^\s*(?:জন|েরা|রা)?\s*(?:একত্র|জড়ো|জমায়েত)/u.test(after) ||
+        /^(?:लोग|बच्चे)$/u.test(match[0]) && /^\s*(?:इकट्ठ|जमा|एकत्र)/u.test(after));
+      let count = gatheringPeople ? 3 : 1;
       for (const [countRx, n] of COUNT_WORDS) {
         // Round 11: the LAST count word before the subject owns it
         // ("two gorillas, three koalas and two scooters" — the
@@ -1322,7 +1348,7 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
         break;
       }
       const colorWord = nearestColorWord(before);
-      found.push({ subject: entry.subject, index, count, span, ...(colorWord ? { accent: COLOR_WORDS[colorWord] } : {}),
+      found.push({ subject: entry.subject, index, count, span, sourceMention:pulseVisualSourceMention(caption,match[0],index,entry.subject), ...(colorWord ? { accent: COLOR_WORDS[colorWord] } : {}),
         ...(entry.subject === 'car' && ROAD_WORDS.test(match[0]) ? { roadOnly: true } : {}) } as DetectedSubject & { span: [number, number]; roadOnly?: boolean });
     }
   }
@@ -1333,7 +1359,7 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
 }
 function detectVariant(caption: string): VectorSceneVariant {
   if (/\b(night|midnight|moonlight)\b|রাতে|রাত|রাত্রি|रात में|रात|raat/iu.test(caption)) return 'night';
-  if (/\b(monsoon|rain|raining|storm|thunder|flood|flooding)\b|বর্ষা|বৃষ্টি|ঝড়|বন্যা|बारिश|तूफान|बाढ़|baarish|baadh/iu.test(caption)) return 'monsoon';
+  if (/\b(monsoon|rain|raining|storm|thunder)\b|বর্ষা|বৃষ্টি|ঝড়|बारिश|तूफान|baarish/iu.test(caption)) return 'monsoon';
   if (/\b(sunset|sunrise|dusk|dawn|evening)\b|সূর্যাস্ত|সূর্যোদয়|সন্ধ্যায়|সন্ধ্যা|ভোর|शाम को|शाम|सुबह|shaam/iu.test(caption)) return 'sunset';
   if (/\b(festive|festival|celebration)\b|উৎসব|ঈদ|পূজা|त्योहार/iu.test(caption)) return 'festive';
   if (/\bminimal(ist)?\b/iu.test(caption)) return 'minimal';
@@ -1569,7 +1595,8 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   for (const [index, subjectPlan] of (dropPlanSubjects ? [] : plan.subjects).entries()) {
     const stagger = Math.min(index * 0.35, Math.max(0, request.durationSec * 0.4));
     const production = productionFromDirection(
-      subjectPlan.direction, subjectPlan.subject, caption, request.durationSec, stagger, accent);
+      subjectPlan.direction, subjectPlan.subject, caption, request.durationSec, stagger, accent,
+      effectiveEntries[index]?.subject===subjectPlan.subject ? effectiveEntries[index].sourceMention : undefined);
     if (!production) return null;
     let slot = subjectPlan.slot;
     if (template === 'map') slot = { x: 3, y: 56, width: 27, height: 42 };
@@ -1749,6 +1776,7 @@ export function pulseVectorSceneElements(
   const foreground=environment
     ? scene.subjects.filter(subject=>!isEnvironmentalSubject(subject.subject))
     : scene.subjects;
+  const groundedSiblingSubjects=new Set(foreground.filter(subject=>subject.production.sourceMention).map(subject=>subject.subject.trim().toLowerCase()));
   foreground.forEach((subject, index) => {
     const slotBox = {
       x: box.x + (subject.slot.x / 100) * box.width,
@@ -1756,8 +1784,20 @@ export function pulseVectorSceneElements(
       width: (subject.slot.width / 100) * box.width,
       height: (subject.slot.height / 100) * box.height,
     };
+    // Flood assets often contain a stock rescue boat, a submerged house
+    // and active rainfall. Floodwater alone establishes none of those
+    // events; keep only the source-supported physical parts at this seam.
+    const production=subject.subject==='flood'&&subject.production.sourceMention?{
+      ...subject.production,
+      manifest:subject.production.manifest.filter(entry=>{
+        if(/^rescue boat$/i.test(entry.name))return !groundedSiblingSubjects.has('boat') && /\b(?:boats?|rafts?|canoes?)\b|নৌকা|ভেলা|नाव/iu.test(scene.caption);
+        if(/^house$/i.test(entry.name))return !groundedSiblingSubjects.has('house') && /\b(?:houses?|homes?|buildings?|village)\b|বাড়ি|বাড়ি|গ্রাম|घर|गाँव|गांव/iu.test(scene.caption);
+        if(/^(?:storm cloud|rain)$/i.test(entry.name))return /\b(?:rain\w*|storms?|thunder|monsoon)\b|বৃষ্টি|ঝড়|বর্ষা|बारिश|तूफान/iu.test(scene.caption);
+        return true;
+      }),
+    }:subject.production;
     elements.push(...pulseVectorForgeElements(
-      subject.production, slotBox, `${idPrefix}-s${index}`, baseZIndex + (environment?50:10) + index * 10));
+      production, slotBox, `${idPrefix}-s${index}`, baseZIndex + (environment?50:10) + index * 10, groundedSiblingSubjects));
   });
   const overlayZ = baseZIndex + 100;
   const heroToken = scene.subjects.length

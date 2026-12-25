@@ -1,6 +1,6 @@
 import type { Scene } from '../types/studio';
 import { listEngineCapabilities, resolveEngineId } from './engineCapabilityRegistry';
-import { directPulseScript, type PulseSegmentDecision } from './pulseSceneDirector';
+import { directPulseScript, type PulseSegmentDecision,type PulseSourceClock } from './pulseSceneDirector';
 import { decideAutonomousGrade, statsFromPalette, type ChromaTone } from './chromaAutonomous';
 import { cameraAtTime, defaultCamera } from './cameraMotion';
 import { depthCamera } from './depthMotion';
@@ -21,6 +21,7 @@ import { planAutonomousMotion, type MotionSegmentPlan } from './motionForgeIntel
 import { planAutonomousCamera, type CameraSegmentPlan } from './cameraIntelligence';
 import { planAutonomousCaptions, type CaptionSegmentPlan } from './captionIntelligence';
 import { planAutonomousType, type TypeSegmentPlan } from './typeIntelligence';
+import { parseNarratedComparison } from './narratedComparison';
 import { planAutonomousEvidence, type EvidenceSegmentPlan } from './evidenceIntelligence';
 import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './documentaryIntelligence';
 import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
@@ -155,9 +156,9 @@ function particleFor(decision: PulseSegmentDecision): string | null {
  * documentary/editorial), never by template roulette.
  */
 export function planPulseEngineInstructions(
-  captions: readonly string[],
+  captions: readonly string[],sourceClock?:readonly PulseSourceClock[],
 ): PulseEnginePlan {
-  const decisions = directPulseScript(captions);
+  const decisions = directPulseScript(captions,sourceClock);
   const brain = analyzePulseScript(decisions);
   // Audio Engine decides its own mix autonomously from PulseCut's
   // tone/arc/energy instruction (owner: autonomous professional
@@ -226,9 +227,11 @@ export function planPulseEngineInstructions(
     const text = d.caption;
     const isMap = /\b(map|country|countries|border|region)\b|মানচিত্র|देश|नक्शा/iu.test(text);
     const isChapter = Boolean(d.chapter) && d.index > 0;
-    const evidenceSubModule = isMap ? 'geo-motion' : 'data-motion';
+    const evidence = evidencePlan.segments[d.index];
+    const comparison = evidence?.comparison;
+    const evidenceSubModule = isMap && !comparison ? 'geo-motion' : 'data-motion';
     const primary: PulseEngineId =
-      d.mode === 'data-visual' ? 'evidence'
+      comparison || d.mode === 'data-visual' ? 'evidence'
       : d.mode === 'typography' ? 'type-motion'
       : d.mode === 'scene' ? 'vector-forge'
       : 'asset-vault';
@@ -257,14 +260,14 @@ export function planPulseEngineInstructions(
       const literal = ['only numbers/places literally in the narration', 'no invented data',
         'autonomous evidence decided from literal narration values only',
         'honest axis: zero baseline for bars, truncation labelled'];
-      const evidence = evidencePlan.segments[d.index];
+      const comparisonPayload = comparison ? {csv:comparison.csv, unit:comparison.unit, requiresApprovedComparisonRoute:true} : {};
       add(d, 'evidence', 'primary', 100,
         evidenceSubModule === 'data-motion' ? 'visualise narrated statistic' : 'visualise narrated geography',
-        { caption: text, template: d.template, subModule: evidenceSubModule, evidencePlan: evidence, autonomous: true },
+        { caption: text, template: d.template, subModule: evidenceSubModule, evidencePlan: evidence, autonomous: true, ...comparisonPayload },
         `${d.rhetoric} line: evidence visual, never invented data`, literal, [], [
           { id: evidenceSubModule,
             intent: evidenceSubModule === 'data-motion' ? 'visualise narrated statistic' : 'visualise narrated geography',
-            payload: { caption: text, template: d.template, evidencePlan: evidence }, constraints: literal },
+            payload: { caption: text, template: d.template, evidencePlan: evidence, ...comparisonPayload }, constraints: literal },
         ]);
     } else if (primary === 'type-motion') {
       const type = typePlan.segments[d.index];
@@ -427,6 +430,8 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       }
     }
     if (!(ins.timing.endSec > ins.timing.startSec)) problems.push(`${ins.id}: empty timing window`);
+    const actual=plan.decisions[ins.segmentIndex]?.timing;
+    if(actual?.basis==='scene-clock'&&(ins.timing.startSec!==actual.startSec||ins.timing.endSec!==actual.endSec||JSON.stringify(ins.timing.beatsSec)!==JSON.stringify(actual.visualBeatsSec)))problems.push(`${ins.id}: instruction diverges from source scene clock`);
     if (ins.role === 'primary') primaries.set(ins.segmentIndex, (primaries.get(ins.segmentIndex) ?? 0) + 1);
     if (ins.engine === 'motion-forge') {
       if (!/autonomous motion/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: motion-forge must carry the autonomous-motion constraint`);
@@ -451,6 +456,15 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
     if (ins.engine === 'evidence') {
       const e = ins.payload.evidencePlan as EvidenceSegmentPlan | undefined;
       if (!e) problems.push(`${ins.id}: evidence missing decided evidence plan`);
+      const comparison = parseNarratedComparison(plan.decisions[ins.segmentIndex]?.caption ?? '');
+      if (comparison || e?.comparison || ins.payload.requiresApprovedComparisonRoute) {
+        const dataTask=ins.subTasks.find(sub=>sub.id==='data-motion');
+        if (!comparison || !e?.comparison || ins.payload.csv!==comparison.csv || ins.payload.unit!==comparison.unit ||
+          e.kind!=='compare' || JSON.stringify(e.comparison)!==JSON.stringify(comparison) ||
+          dataTask?.payload.csv!==comparison.csv || dataTask?.payload.unit!==comparison.unit ||
+          ins.payload.requiresApprovedComparisonRoute!==true)
+          problems.push(`${ins.id}: comparison data disagrees with the literal narration`);
+      }
     }
     if (ins.engine === 'documentary-studio') {
       if (!/never invent facts/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: documentary-studio must never invent facts`);
@@ -529,6 +543,12 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     }
     if (!csv) return 'no literal dataset in narration: nothing invented, statistic typography carries the line';
     readData('dm-compare', csv);
+    if (ins.payload.requiresApprovedComparisonRoute) {
+      const approved = _ctx.scenes[ins.segmentIndex]?.elements.filter(e=>!e.hidden&&e.graphicKind==='dm-compare'&&
+        e.dataMotion?.csv===csv&&e.dataMotion.unit===ins.payload.unit) ?? [];
+      return approved.length===1 ? 'literal comparison verified against existing chart'
+        : 'literal comparison verified; no unique matching chart, preserve existing or fallback';
+    }
     return 'narrated dataset parsed and charted';
   },
   'motion-forge': (ins, _ctx, sub) => {

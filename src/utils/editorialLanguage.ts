@@ -6,7 +6,7 @@ export function editorialDigits(text:string):string{
 export function editorialWords(text:string):string[]{
  return text.normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}]+)*/gu)??[];
 }
-const bnNeg=new Set('না নেই নয় নয় নই নন বিনা আসেনি যায়নি যায়নি হয়নি হয়নি করেনি বলেনি ঘটেনি দেখেনি পায়নি পায়নি পারেনি বসেনি চলেনি পড়েনি পড়েনি'.normalize('NFC').split(' '));
+const bnNeg=new Set('না নেই নয় নয় নই নন বিনা আসেনি যায়নি যায়নি হয়নি হয়নি করেনি বলেনি ঘটেনি দেখেনি পায়নি পায়নি পারেনি বসেনি চলেনি পড়েনি পড়েনি ভাসেনি উড়েনি উড়েনি নড়েনি নড়েনি ডোবেনি উঠেনি ওঠেনি নামেনি চলেনি ঘোরেনি'.normalize('NFC').split(' '));
 const hiNeg=new Set('नहीं नही न मत बिना'.split(' '));
 export function editorialIsNegated(text:string):boolean{
  // Inclusive/affirmative English idioms and numbered labels are not

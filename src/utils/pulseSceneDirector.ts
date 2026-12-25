@@ -1,3 +1,4 @@
+import { PULSE_DRAFT_CUT } from './pulseTransitionPolicy';
 import {directPulseVectorScene, detectSceneSubjectsForDirector} from './pulseVectorForgeProducer';
 import {titleMomentElements, type VectorPresentation} from './vectorDesignPrinciples';
 import type {VectorStagingVariant} from './vectorPromptPlanner';
@@ -48,8 +49,8 @@ export interface PulseSegmentDecision {
   contrastDirection: ContrastDirection;
   semanticTokens: Record<string, string>;
   motion: MotionDirection;
-  /** Narration timing estimate + visual beats (new visual every few sec). */
-  timing: { startSec: number; endSec: number; durationSec: number; visualBeatsSec: number[] };
+  /** Source scene clock and measured visual beats, or explicit script-only estimate. */
+  timing: { startSec: number; endSec: number; durationSec: number; visualBeatsSec: number[]; basis?:'scene-clock' };
   chapter?: string;
   callbackSceneIndex?: number;
   reasons: string[];
@@ -82,7 +83,9 @@ const CHAPTER_RX = /^(?:chapter|part|section)\s+\d+|^(?:अध्याय|भ�
 const estimateNarrationSec = (caption: string) =>
   Math.max(2.5, caption.trim().split(/\s+/).filter(Boolean).length / 2.4);
 
-export function directPulseScript(captions: readonly string[]): PulseSegmentDecision[] {
+export interface PulseSourceClock {durationSec:number;visualBeatsSec:readonly number[]}
+export function directPulseScript(captions: readonly string[],sourceClock?:readonly PulseSourceClock[]): PulseSegmentDecision[] {
+  if(sourceClock&&(sourceClock.length!==captions.length||sourceClock.some(t=>!Number.isFinite(t.durationSec)||t.durationSec<=0||t.visualBeatsSec.some(b=>!Number.isFinite(b)||b<0||b>=t.durationSec))))throw Error('PulseCut source clock does not match scenes.');
   const seenSubjects = new Map<string, number>();
   let previousMode: string | null = null;
   let previousSubjects: string[] = [];
@@ -120,15 +123,13 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
     else if (!concrete) { mode = ABSTRACT_RX.test(caption) ? 'typography' : 'none'; reasons.push('no concrete subject detected'); }
     else { mode = 'scene'; reasons.push(subjects.length + ' concrete subject(s): full staged scene'); }
     if (mode === previousMode && index >= 2 && mode === 'scene') {
-      reasons.push('same presentation as previous segment: vary mood/transition instead');
+      reasons.push('same presentation as previous segment: vary grounded composition or mood, not transitions');
     }
     const variant = tone === 'fear' || tone === 'loss' ? 'night'
       : tone === 'hope' || tone === 'relief' ? 'sunset'
       : tone === 'wonder' ? 'festive' : 'day';
-    const transition: PulseTransition = callback ? 'match-cut'
-      : topicShift ? 'dip-black'
-      : arc === 'turn' ? 'match-cut' : 'cut';
-    reasons.push('transition: ' + transition);
+    const transition: PulseTransition = PULSE_DRAFT_CUT.transition;
+    reasons.push('transition: clean cut pending verified source/audio boundary');
     // Phase 8/9 principles. Owner correction: no speech-bubble/caption text
     // in illustrations — dialogue is a staged scene, typography is separate.
     const choice = chooseSceneTemplate(caption);
@@ -148,13 +149,15 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
     semanticTokens = assignSemanticTokens(subjects, semanticTokens);
     const contrast = chooseContrastDirection({
       template, mapStyle: choice.mapStyle, sceneIndex: index, caption, staging});
-    const durationSec = Number(estimateNarrationSec(caption).toFixed(2));
-    const visualBeatsSec: number[] = [];
-    for (let beat = 0; beat < durationSec; beat += 3.5) visualBeatsSec.push(Number(beat.toFixed(2)));
-    const timing = {
-      startSec: Number(clockSec.toFixed(2)),
-      endSec: Number((clockSec + durationSec).toFixed(2)),
-      durationSec, visualBeatsSec,
+    const clock=sourceClock?.[index];
+    const durationSec=clock?.durationSec??Number(estimateNarrationSec(caption).toFixed(2));
+    const visualBeatsSec:number[]=clock?[...new Set(clock.visualBeatsSec.map(b=>Number(b.toFixed(6))))].sort((a,b)=>a-b):[];
+    if(!clock)for(let beat=0;beat<durationSec;beat+=3.5)visualBeatsSec.push(Number(beat.toFixed(2)));
+    const precision=clock?6:2;
+    const timing:PulseSegmentDecision['timing']={
+      startSec:Number(clockSec.toFixed(precision)),
+      endSec:Number((clockSec+durationSec).toFixed(precision)),
+      durationSec,visualBeatsSec,...(clock?{basis:'scene-clock' as const}:{}),
     };
     clockSec += durationSec;
     let chapter: string | undefined;

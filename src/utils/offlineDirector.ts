@@ -1,4 +1,5 @@
 import type { AspectRatio, CanvasElement, Scene, VoiceoverVisualStyle } from '../types/studio';
+import {editorialIsNegated} from './editorialLanguage';
 import { sentenceIllustrationElements } from './sentenceIllustration';
 import type { SceneSegmentBlueprint } from './voiceoverEngine';
 import type { SmartDirectedScenePlan } from './smartDirectorEngine';
@@ -26,7 +27,7 @@ const numeric = /[+−-]?[\p{Nd}]+(?:[.,][\p{Nd}]+)*(?:\s*(?:%|percent\b|percent
 // Conservative discourse analysis: retain the original clauses and connectors.
 // Questions, negations and uncertain causal statements are deliberately not diagrammed as facts.
 export function analyzeNarrationRelation(caption: string): {kind: 'cause'|'contrast'|'sequence'; parts: [string,string]; connector: string} | undefined {
-  if (/[?？]|\b(?:not|never|might|may|could|possibly|whether|if|without)\b|নয়|নেই|হয়তো|যদি|नहीं|शायद|यदि/iu.test(caption)) return;
+  if (editorialIsNegated(caption)||/[?？]|\b(?:might|may|could|possibly|whether|if)\b|হয়তো|যদি|शायद|यदि/iu.test(caption)) return;
   const rules = [
     {kind:'cause', rx:/\s+(because|due to|কারণ|क्योंकि)\s+/iu},
     {kind:'cause', rx:/\s+(therefore|as a result|consequently|leads? to|results? in|causes?|ফলে|इसलिए|जिससे)\s+/iu},
@@ -34,6 +35,7 @@ export function analyzeNarrationRelation(caption: string): {kind: 'cause'|'contr
     {kind:'sequence', rx:/\s+(then|after that|followed by|তারপর|এরপর|फिर|उसके बाद)\s+/iu},
   ] as const;
   for (const rule of rules) {
+    if(rule.kind==='contrast'&&/\bnot only\b[^.!?]*\bbut also\b/iu.test(caption))continue;
     const parts = caption.split(rule.rx);
     if (parts.length !== 3) continue;
     const a = parts[0].replace(/[,;: ]+$/u,'').trim(), b = parts[2].trim();

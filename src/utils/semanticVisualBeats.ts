@@ -1,5 +1,7 @@
 import type {CanvasElement,DetectedBeat,DetectedPause,Scene,SceneCaptionRow} from '../types/studio';
-import type {SubtitleCue} from './subtitles';
+import {validateCues,type SubtitleCue} from './subtitles';
+import {editorialQuantities,editorialIsNegated} from './editorialLanguage';
+import {synchronizePulseVisualObjectTiming} from './pulseVisualObjectIdentity';
 
 export interface SemanticVisualAnchor {
  sourceText:string;
@@ -78,6 +80,7 @@ export function resolveSemanticLayerWindow(cue:SubtitleCue,anchor:SemanticVisual
  return {basis:'cue-estimated',sourceStartSec:round(locate(elapsed(i),false)),sourceEndSec:round(locate(elapsed(i+query.length),true))};
 }
 function inferredAnchor(e:CanvasElement,cue:SubtitleCue):SemanticVisualAnchor|undefined{
+ if(e.semanticVisualObject?.role==='component')return;
  if(e.semanticVisualAnchor&&(e.semanticVisualAnchor.sourceText.trim()||e.semanticVisualAnchor.role==='context'||e.semanticVisualAnchor.role==='continuation'))return e.semanticVisualAnchor;
  if(!generated(e))return;
  const tokens=words(cue.text);
@@ -90,14 +93,18 @@ function inferredAnchor(e:CanvasElement,cue:SubtitleCue):SemanticVisualAnchor|un
  }
  return;
 }
-function timeLayer(e:CanvasElement,s:Scene,cue:SubtitleCue,sceneStart:number,input:SemanticTimingInput):CanvasElement{
- if(e.hidden||hand(e)||s.manualAdded||s.manualFields?.includes('elements'))return e;
- const anchor=inferredAnchor(e,cue);if(!anchor)return e;
- const timing=resolveSemanticLayerWindow(cue,anchor,input);if(!timing)return e;
+function timeLayer(e:CanvasElement,s:Scene,cue:SubtitleCue,sceneStart:number,input:SemanticTimingInput,anchorOverride?:SemanticVisualAnchor):CanvasElement{
+ if(e.hidden||hand(e)||s.manualAdded||s.manualFields?.includes('elements')||e.semanticVisualObject?.groupId&&s.elements.some(part=>part.semanticVisualObject?.groupId===e.semanticVisualObject?.groupId&&hand(part)))return e;
+ const anchor=anchorOverride??inferredAnchor(e,cue);if(!anchor)return e;
+ // Source-bound context has an explicit physical relationship to the
+ // subject. Establish track, water, road or ground before its object enters.
+ // This is a static setting decision, not a claim about recognized words.
+ const establishing=anchor.role==='context'&&/^PulseCut context · /u.test(e.label)&&e.animation==='none'&&!e.motionTracks&&!e.layerLink;
+ const timing=establishing?{basis:'scene-context' as const,sourceStartSec:cue.startSec,sourceEndSec:cue.endSec}:resolveSemanticLayerWindow(cue,anchor,input);if(!timing)return e;
  const old=e.clipWindow??{start:0,end:s.duration};
  // Context and continuing subjects hold from the scene/cue; an explicitly
  // named subject starts with its actual/estimated speech, never earlier.
- const localStart=anchor.role==='context'&&!anchor.sourceText.trim()?old.start:Math.max(0,timing.sourceStartSec-sceneStart);
+ const localStart=establishing?0:anchor.role==='context'&&!anchor.sourceText.trim()?old.start:Math.max(0,timing.sourceStartSec-sceneStart);
  const localEnd=Math.min(s.duration,old.end>localStart?old.end:s.duration);
  if(localEnd-localStart<epsilon)return e;
  // Existing author and native track definitions are preserved; generated
@@ -115,22 +122,107 @@ function localRow(c:SubtitleCue,sceneStart:number):SceneCaptionRow{
  * clause that continues in the next cue and has no significant real breath.
  * A complete sentence always remains eligible for its own visual scene. */
 export function continuesCaptionClause(a:SubtitleCue,b:SubtitleCue,pauses:readonly DetectedPause[]=[]):boolean{
- if(b.startSec-a.endSec>.35||pauses.some(p=>p.durationMs>=450&&p.startSec<a.endSec+.2&&p.endSec>b.startSec-.2))return false;
+ if(b.startSec-a.endSec>.35||hasBoundaryBreath(a,b,pauses))return false;
  const left=a.text.trim(),right=b.text.trim();
  if(!left||!right||/[.!?।॥。！？]$/u.test(left))return false;
- const dangling=/[,;:]$|\b(?:of|to|from|with|on|in|into|onto|at|by|like|as|past|along|through|about|over|under|across|toward|towards|and|or|than|the|a|an|which|whose|because|that|if)$/iu.test(left)||
-  /(?:^|\s)(?:থেকে|দিকে|সঙ্গে|জন্য|মধ্যে|মতো|এবং|কিন্তু|যে|কারণ|से|में|पर|के|की|को|तक|जैसे|और|लेकिन|कि|क्योंकि)$/u.test(left);
- const continuation=/^(?:its|their|his|her|our|your|it|them|the|a|an|you|which|who|that|where|and|or|because)\b/iu.test(right)||
-  /^(?:তার|তাদের|এর|এটি|এটা|ওটা|যে|এবং|তাকে|সে|उसके|उनके|इसके|वह|यह|और|जो|कि|आप|तुम)/u.test(right)||
-  /^[\p{Ll}]/u.test(right)||(!/[\p{Lu}\p{Ll}]/u.test(right[0])&&dangling);
- return dangling&&continuation;
+ // Punctuation alone is not grammatical evidence: a comma may split
+ // two independent visual beats. A dependent lead-in is different.
+ const terminal=left.replace(/[,;:]$/u,'').trim();
+ const dangling=/\b(?:of|to|from|with|on|in|into|onto|at|by|like|as|past|along|through|about|over|under|across|toward|towards|near|and|or|than|the|a|an|which|whose|because|that|if|is|are|was|were|has|have|had|can|cannot|could|would|should|will|must)$/iu.test(terminal)||
+  /(?:^|\s)(?:থেকে|দিকে|সঙ্গে|জন্য|মধ্যে|মতো|এবং|কিন্তু|যে|কারণ|से|में|पर|के|की|को|तक|जैसे|और|लेकिन|कि|क्योंकि)$/u.test(terminal);
+ const dependentLead=/^(?:if|when|while|although|because|unless|after|before|as soon as)\b/iu.test(terminal)||
+  /^(?:যদি|যখন|যদিও|কারণ|যতক্ষণ|আগে|পরে|अगर|यदि|जब|हालाँकि|क्योंकि|जैसे ही)(?![\p{L}\p{M}])/u.test(terminal);
+ const measuredLead=/^(?:at|after|before|within|in)\s+[\p{N},.]+\s+(?:meters?|metres?|kilometers?|kilometres?|km|m|seconds?|minutes?|hours?|years?)$/iu.test(terminal);
+ const completeIdiom=/\b(?:there (?:it|he|she) is|here (?:it|he|she) is|as it is|how it is|as they are)$/iu.test(terminal);
+ const strongDangling=dangling&&!completeIdiom;
+ // A named location/person may start with capitals. The preceding
+ // unfinished grammar supplies the evidence, not lower-case spelling.
+ return strongDangling||(/,$/u.test(left)&&(dependentLead||measuredLead));
+}
+/** A measured breath must actually occupy the boundary, not merely
+ * occur after the following cue has already begun. */
+function hasBoundaryBreath(a:SubtitleCue,b:SubtitleCue,pauses:readonly DetectedPause[]):boolean {
+ const midpoint=(a.endSec+b.startSec)/2;
+ return pauses.some(p=>p.durationMs>=450&&p.startSec<=midpoint+.025&&p.endSec>=midpoint-.025);
+}
+export function continuesNarratedSubject(a:string,b:string):boolean {
+ // Complete sentences can be the same visual beat. Require explicit repeated
+ // subject or a clear leading same-object reference; do not infer from a
+ // shared auxiliary word, punctuation, or a style/setting hint.
+ if(/[?？]$/u.test(a.trim())||/^(?:later|meanwhile|elsewhere|the next|years? later|পরদিন|অন্যদিকে|अगले दिन|इस बीच)/iu.test(b.trim()))return false;
+ const left=words(a),right=words(b);
+ const articles=new Set(['a','an','the','একটি','একটা','একজন','एक','वह']);
+ const first=(row:string[])=>articles.has(row[0])?row[1]:row[0];
+ const prior=first(left),next=first(right);
+ const abstract=new Set(['there','this','that','these','those','one','two','first','second','now','then','today','সে','এটি','ওটা','এই','वह','यह','वे']);
+ if(!prior||prior.length<3||abstract.has(prior))return false;
+ if(prior===next)return true;
+ return articles.has(left[0]??'')&&['it','he','she','এটি','সেটি','সে','वह','यह'].includes(right[0]??'');
+}
+/** A short connective phrase is a cue for narration flow, not a request
+ * to draw a separate thing. A number+unit can be an overlay on an adjacent
+ * named topic, but two substantive independent subjects never merge here. */
+export function continuesNonvisualPrefix(left:string,right:string,leftDuration:number,pauseMs:number,gapSec=0):boolean {
+ if(!Number.isFinite(leftDuration)||leftDuration>3.2||leftDuration<=0||gapSec>.8||pauseMs>=900||!right.trim())return false;
+ const text=normalized(left),next=normalized(right);
+ if(editorialIsNegated(left)||editorialIsNegated(right))return false;
+ const bridge=/^(?:and )?(?:keep going|let(?:'s| us) (?:go|continue|see|look|move on)|now (?:watch|listen|for the (?:important|next|interesting) part)|here(?:'s| is) (?:why|the (?:craziest|important|interesting|surprising|best|next) part)|this is the point|on to the next part|এবার আসল কথায় আসি|এবার আসল কথায় আসি|এবার দেখা যাক|এবার এগিয়ে যাই|अब असली बात|अब आगे बढ़ते हैं|अब देखिए)$/iu.test(text);
+ if(bridge)return words(right).length>0;
+ const figures=editorialQuantities(left);
+ const bare=text.replace(/^(?:approximately|almost|about|প্রায়|প্রায়|लगभग|करीब) /u,'');
+ const exactMeasurement=figures.length===1&&!!figures[0].unit&&bare===normalized(figures[0].literal);
+ if(!exactMeasurement||editorialQuantities(right).length||/[?？]$/u.test(right.trim()))return false;
+ const nextTokens=words(right);
+ // A compact name/label can carry an evidence overlay, not an independent
+ // action, assertion or numerical claim.
+ return nextTokens.length>=1&&nextTokens.length<=5&&!/\b(?:is|are|was|were|has|have|will|would|can|could|does|do|goes|went|moves|arrives|runs|walks|swims|appears|vanishes|falls|rises|opens|closes)\b|(?:^|\s)(?:হয়|হলো|ছিল|আছে|করে|গেল|है|हैं|था|गया)(?![\p{L}\p{M}])/iu.test(next);
+}
+export interface VisualCueSpan {
+ startSec:number;endSec:number;durationSec:number;caption:string;
+ captionWindow:{startSec:number;endSec:number};captionRows:SceneCaptionRow[];
+ cue:SubtitleCue;boundaryReason:'opening'|'vocal-pause'|'semantic-shift';
+}
+/** One visual scene plan, independent of the immutable source SRT rows.
+ * Related adjacent cues become one scene before any engine creates artwork.
+ * Distinct subjects still cut; a real pause in a legal caption gap sets the
+ * visual cut, while caption timestamps remain exactly as supplied. */
+export function planVisualCueSpans(cues:readonly SubtitleCue[],duration:number,pauses:readonly DetectedPause[]):VisualCueSpan[] {
+ const problem=validateCues(cues,duration);if(problem)throw Error(problem);
+ const groups:SubtitleCue[][]=[];
+ for(const [i,cue] of cues.entries()){
+  const previous=cues[i-1];
+  const boundary=(previous?previous.endSec+cue.startSec:0)/2;
+  const pauseMs=Math.max(0,...pauses.filter(p=>p.startSec<=boundary+.025&&p.endSec>=boundary-.025).map(p=>p.durationMs));
+  const continues=previous&&(
+   continuesNonvisualPrefix(previous.text,cue.text,previous.endSec-previous.startSec,pauseMs,cue.startSec-previous.endSec)||
+   continuesCaptionClause(previous,cue,pauses)||
+   cue.startSec-previous.endSec<=.35&&!hasBoundaryBreath(previous,cue,pauses)&&continuesNarratedSubject(previous.text,cue.text));
+  if(continues)groups[groups.length-1].push(cue);else groups.push([cue]);
+ }
+ const boundaries:{time:number;reason:VisualCueSpan['boundaryReason']}[]=[{time:0,reason:'opening'}];
+ const ms=(n:number)=>Math.round(n*1000)/1000;
+ for(let i=1;i<groups.length;i++){
+  const a=groups[i-1].at(-1)!,b=groups[i][0];
+  const lo=a.endSec,hi=b.startSec;
+  const overlap=pauses.map(p=>({start:Math.max(p.startSec,lo),end:Math.min(p.endSec,hi)})).filter(p=>p.end-p.start>=.05).sort((x,y)=>(y.end-y.start)-(x.end-x.start))[0];
+  const time=overlap?Math.min(hi,Math.max(lo,ms((overlap.start+overlap.end)/2))):hi;
+  boundaries.push({time,reason:overlap||hasBoundaryBreath(a,b,pauses)?'vocal-pause':'semantic-shift'});
+ }
+ return groups.map((rows,i)=>{
+  const start=boundaries[i].time,end=boundaries[i+1]?.time??duration;
+  const caption=rows.map(c=>c.text).join(' ');
+  const wordGroups=rows.map(verifiedCueWords);
+  const cue:SubtitleCue={text:caption,startSec:rows[0].startSec,endSec:rows.at(-1)!.endSec,...(wordGroups.every(Boolean)?{wordTimes:wordGroups.flatMap(w=>w??[])}:{})};
+  const captionRows=rows.map(c=>localRow(c,start));
+  return {startSec:start,endSec:end,durationSec:ms(end-start),caption,captionWindow:{startSec:captionRows[0].startSec,endSec:captionRows.at(-1)!.endSec},captionRows,cue,boundaryReason:boundaries[i].reason};
+ });
 }
 const sameWorld=(a:Scene,b:Scene)=>a.backgroundType===b.backgroundType&&a.backgroundColor===b.backgroundColor&&a.backgroundGradient===b.backgroundGradient&&a.backgroundImage===b.backgroundImage;
 const groupedCompatible=(a:Scene,b:Scene)=>!a.manualAdded&&!b.manualAdded&&!a.manualFields?.length&&!b.manualFields?.length&&!a.cameraMotion?.manual&&!b.cameraMotion?.manual&&a.transitionSource!=='manual'&&b.transitionSource!=='manual'&&sameWorld(a,b)&&!a.elements.some(hand)&&!b.elements.some(hand);
 function layerContent(e:CanvasElement){
  // Identical still geometry can carry seamlessly across a split caption.
  // Do not coalesce linked, animated or different layouts.
- if(e.layerLink||e.motionTracks||e.physicsMotion||e.depthMotion||e.dataMotion||e.geoMotion||e.typeMotion||e.particleForge||e.sceneParts?.length||e.exitAnimation&&e.exitAnimation!=='none'||e.loopAnimation&&e.loopAnimation!=='none')return;
+ if(e.semanticVisualObject||e.layerLink||e.motionTracks||e.physicsMotion||e.depthMotion||e.dataMotion||e.geoMotion||e.typeMotion||e.particleForge||e.sceneParts?.length||e.exitAnimation&&e.exitAnimation!=='none'||e.loopAnimation&&e.loopAnimation!=='none')return;
  const {id,label,animation,animDuration,delay,clipWindow,semanticVisualTiming,semanticVisualAnchor,zIndex,...stable}=e;
  return JSON.stringify([label,stable]);
 }
@@ -150,9 +242,23 @@ function mergeScenes(a:Scene,b:Scene):Scene{
    elements[index]={...previous,clipWindow:{start:previous.clipWindow?.start??0,end:e.clipWindow.end}};
   }else elements.push(e);
  }
- // Original first-cue tracks retain their own clip length, not the
- // combined duration. Every subsequent timing is offset, never stretched.
- const first=elements.map(e=>e.clipWindow?e:{...e,clipWindow:{start:0,end:offset}});
+ // When a confirmed incomplete clause spans two subtitles, maintain
+ // the old source-grounded still subject until its complement is spoken.
+ // No continuation duplicates, tracks, linked groups, native motion or
+ // authored exit are changed. Newly named objects keep their own onset.
+ const linkedParents=new Set(a.elements.flatMap(e=>e.layerLink?[e.layerLink.parentId]:[]));
+ const laterAnchors=b.elements.filter(e=>!e.hidden).map(e=>e.semanticVisualAnchor);
+ const hasExplicitCarry=laterAnchors.some(x=>x?.role==='continuation');
+ const first=elements.map(e=>{
+  const window=e.clipWindow??{start:0,end:offset};
+  const current=e.clipWindow?e:{...e,clipWindow:window};
+  const anchor=e.semanticVisualAnchor;
+  const old=a.elements.find(x=>x.id===e.id);
+  if(!old||e.hidden||e.fullBleed||e.type!=='image'||!(e.vectorForge||e.vectorGraphic)||!anchor?.sourceText||
+   anchor.role!=='subject'||!e.semanticVisualTiming||!layerContent(e)||linkedParents.has(e.id)||hasExplicitCarry||
+   !close(window.end,offset)||laterAnchors.some(x=>x&&normalized(x.sourceText)===normalized(anchor.sourceText)))return current;
+  return {...current,clipWindow:{start:window.start,end:round(offset+b.duration)}};
+ });
  const rows=[...(a.captionRows??[]),...(b.captionRows??[]).map(r=>({...r,startSec:round(r.startSec+offset),endSec:round(r.endSec+offset),...(r.wordTimes?{wordTimes:r.wordTimes.map(w=>({...w,startSec:round(w.startSec+offset),endSec:round(w.endSec+offset)}))}:{})}))];
  return {...a,duration:round(offset+b.duration),caption:a.caption+' '+b.caption,captionRows:rows,captionWindow:{startSec:rows[0].startSec,endSec:rows[rows.length-1].endSec},elements:first};
 }
@@ -171,13 +277,33 @@ function pruneObsoleteDrafts(s:Scene):Scene{
  * before native motion compilation/transaction. Original caption/time rows
  * remain exact; no old project or legacy/Qwen edits. */
 export function finalizeSemanticVoiceover(scenes:readonly Scene[],cues:readonly SubtitleCue[],input:SemanticTimingInput={}):Scene[]{
+ // New offline planner already made the boundary decisions before artwork.
+ // Resolve each generated layer against the original row that owns its
+ // words; never stretch a real cue into a guessed combined word clock.
+ if(cues.length&&scenes.length&&scenes.every(s=>s.captionRows?.length)){
+  let start=0;
+  return scenes.map(s=>{
+   const at=start;start+=s.duration;
+   if(s.manualAdded||s.manualFields?.includes('elements'))return s;
+   const rows=s.captionRows!.map(r=>({text:r.text,startSec:round(at+r.startSec),endSec:round(at+r.endSec),...(r.wordTimes?{wordTimes:r.wordTimes.map(w=>({...w,startSec:round(at+w.startSec),endSec:round(at+w.endSec)}))}:{})}));
+   const merged:SubtitleCue={text:s.caption,startSec:rows[0].startSec,endSec:rows.at(-1)!.endSec};
+   const elements=s.elements.map(e=>{
+    const anchor=inferredAnchor(e,merged);if(!anchor)return e;
+    if(anchor.role==='context'&&!anchor.sourceText.trim()||anchor.role==='continuation')return timeLayer(e,s,merged,at,input,anchor);
+    const matches=rows.filter(r=>phraseAt(words(r.text),words(anchor.sourceText))>=0);
+    if(anchor.role==='action'&&matches.length>1)return e;
+    return timeLayer(e,s,matches[0]??merged,at,input,anchor);
+   });
+   return pruneObsoleteDrafts({...s,elements:synchronizePulseVisualObjectTiming(elements,s.duration)});
+  });
+ }
  let elapsed=0;
  const timed=scenes.map((s,i)=>{
   const at=elapsed;elapsed+=s.duration;
   const source=cues.length===scenes.length?cues[i]:undefined;
   const c=source??{text:s.caption,startSec:at+(s.captionWindow?.startSec??0),endSec:at+(s.captionWindow?.endSec??s.duration)};
   if(!s.caption.trim()||s.manualAdded||s.manualFields?.includes('elements'))return s;
-  return {...s,elements:s.elements.map(e=>timeLayer(e,s,c,at,input)),...(source?{captionRows:[localRow(c,at)]}:{})};
+  return {...s,elements:synchronizePulseVisualObjectTiming(s.elements.map(e=>timeLayer(e,s,c,at,input)),s.duration),...(source?{captionRows:[localRow(c,at)]}:{})};
  });
  if(cues.length!==timed.length||!cues.length)return timed.map(pruneObsoleteDrafts);
  const result:Scene[]=[];

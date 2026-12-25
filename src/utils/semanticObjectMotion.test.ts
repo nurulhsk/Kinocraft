@@ -74,11 +74,11 @@ test('explicit disappearance has bounded source-aligned exit; neutral subject re
  const b=layer('b','ball','ball','subject',0,3);const normal=applySemanticMotion([scene('The ball.',[b])])[0].elements[0];
  assert.equal(pose(normal,4.9).opacity,1);
 });
-test('transition on actual source temporal jump+inter-cue gap, no repeated transition and no effect on total scene length',()=>{
+test('transition on actual source temporal jump+measured acoustic gap, no repeated transition and no effect on total scene length',()=>{
  const a=scene('Before this.',[],{id:'a',captionRows:[{text:'Before this.',startSec:0,endSec:4.65}]});
  const b=scene('Years later, the town changed.',[],{id:'b',captionRows:[{text:'Years later, the town changed.',startSec:.5,endSec:4.7}]});
  const c=scene('Elsewhere, people gathered.',[],{id:'c',captionRows:[{text:'Elsewhere, people gathered.',startSec:.5,endSec:4.6}]});
- const out=applySemanticMotion([a,b,c]);assert.equal(out[0].transition,'cut');assert.equal(out[1].transition,'dip-black');assert.equal(out[2].transition,'cut');assert.equal(out.reduce((n,s)=>n+s.duration,0),15);assert.ok(out[1].transitionDuration!<.5);
+ const out=applySemanticMotion([a,b,c],{pauses:[{startSec:4.65,endSec:5.5,midSec:5.075,durationMs:850,depth:.9}]});assert.equal(out[0].transition,'cut');assert.equal(out[1].transition,'dip-black');assert.equal(out[2].transition,'cut');assert.equal(out.reduce((n,s)=>n+s.duration,0),15);assert.ok(out[1].transitionDuration!<.5);
  const mid=computeBridgeTransitionFrames(out[1].transition,.5);assert.equal(mid.incoming.opacity,0);assert.equal(mid.outgoing.opacity,0);
 });
 test('continuous speech and ordinary scene cut by default; manual transition retained',()=>{

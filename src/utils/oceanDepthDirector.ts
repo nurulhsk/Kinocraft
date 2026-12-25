@@ -9,7 +9,7 @@ import {oceanSubjectComposition} from './oceanSubjectComposition';
  * Retain actual caption timing and current/earlier concepts only. */
 export type OceanVisual='everest'|'depth'|'red-light'|'green-appearance'|'diver'|'darkness'|'glowfish'|'titanic'|'abyss'|'submarine'|'snailfish'|'trench'|'pressure'|'mars-comparison';
 export interface OceanBeat {kind:OceanVisual;depthM:number;literalDepth?:string;continued:boolean;analogyCan?:boolean}
-const measurement=/^\s*(?:(?:at|almost|about|approximately|now at|down to|প্রায়|প্রায়|लगभग|करीब)\s+)?([0-9০-৯०-९][0-9০-৯०-९,]*(?:\.[0-9০-৯०-९]+)?)\s*(meters?|metres?|kilometers?|kilometres?|km\b|মিটার|কিলোমিটার|मीटर|किलोमीटर)/iu;
+const measurement=/(?:^|[.!?।]\s+)\s*(?:(?:at|almost|about|approximately|now at|down to|প্রায়|প্রায়|लगभग|करीब)\s+)?([0-9০-৯०-९][0-9০-৯०-९,]*(?:\.[0-9০-৯०-९]+)?)\s*(meters?|metres?|kilometers?|kilometres?|km\b|মিটার|কিলোমিটার|मीटर|किलोमीटर)/iu;
 const digits=(value:string)=>value.replace(/[০-৯०-९]/gu,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x09e6?0x09e6:0x0966)));
 function measured(text:string){const m=text.match(measurement);if(!m)return;const value=Number(digits(m[1]).replace(/,/g,''))*(/^(?:km|kil|কিলো|किलो)/iu.test(m[2])?1000:1);return Number.isFinite(value)&&value>=0&&value<=12000?{value,literal:m[1]+' '+m[2]}:undefined;}
 const sourceDepth=/\b(?:ocean|underwater|sea floor|ocean floor|deep ocean)\b|সমুদ্র|মহাসাগর|জলের নীচে|সমুদ্রতল|समुद्र|महासागर|पानी के नीचे|समुद्र तल/iu;

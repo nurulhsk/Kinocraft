@@ -2,7 +2,7 @@ import type { CanvasElement, Scene } from '../types/studio';
 import { predict,baselinePredict } from '../../model/editorialRanker.mjs';
 import {localFocusTarget,localFocusTreatment} from './offlineFocusMotion';
 import {directionTarget,offlineMotionTreatment} from './offlineMotionExecution';
-import {editorialClauses,editorialIsNegated,editorialQuantities} from './editorialLanguage';
+import {editorialClauses,editorialIsNegated,editorialQuantities,editorialWords} from './editorialLanguage';
 
 /** First-party editorial policy adapter. It is not a general language model.
  * Existing engine-built objects are the only selectable visual candidates.
@@ -45,7 +45,7 @@ export function editorialContext(text:string) {
 const ENVIRONMENT_ROLES: readonly {role:string;words:RegExp}[]=[
  {role:'tree',words:/\btrees?\b|গাছ|पेड़|वृक्ष/u},
  {role:'house',words:/\b(?:houses?|cottages?|huts?)\b|বাড়ি|ঘর|घर|झोपड़ी/u},
- {role:'ground',words:/\b(?:ground|soil|earth)\b|মাটি|জমি|ज़मीन|मिट्टी/u},
+ {role:'ground',words:/\b(?:ground|soil)\b|মাটি|জমি|ज़मीन|मिट्टी/u},
  {role:'river',words:/\brivers?\b|নদী|नदी/u},
  {role:'canal',words:/\bcanals?\b|খাল|नहर/u},
  {role:'plant',words:/\b(?:plants?|bushes?|shrubs?)\b|গুল্ম|চারা|पौधे|झाड़ी/u},
@@ -58,7 +58,9 @@ const ENVIRONMENT_ROLES: readonly {role:string;words:RegExp}[]=[
 ];
 export function offlineEnvironmentRoles(text:string):string[]{
  const c=editorialContext(text),positive=c.positiveClauses.join(' ');
- return ENVIRONMENT_ROLES.filter(r=>r.words.test(positive)).map(r=>r.role);
+ // 'Earth' in a celestial relationship is an object, not a soil layer.
+ const earthTerrain=/\bearth\b/i.test(positive)&&/\b(?:beneath|under|soil|roots?|dirt|ground|dig\w*|earthy|mud)\b/i.test(positive)&&!/\b(?:orbit\w*|planet|solar system|galaxy|telescope|spacecraft)\b/i.test(positive);
+ return ENVIRONMENT_ROLES.filter(r=>r.words.test(positive)||r.role==='ground'&&earthTerrain).map(r=>r.role);
 }
 export function offlineElementRole(e:CanvasElement):string|undefined {
  // New producer contract is label-visible for editability. Do not infer
@@ -128,9 +130,29 @@ export function offlineLayerRoute(e:CanvasElement):OfflineRoute|undefined {
 function meaningfulCandidates(s:Scene) {
  return s.elements.flatMap(e=>{
   const route=offlineLayerRoute(e);
-  if(!route||!within(e,s)||!offlineLayerEvidenceMatches(e,s)||/\b(background|caption|review needed)\b/i.test(e.label))return [];
+  if(e.semanticVisualObject?.role==='component'||!route||!within(e,s)||!offlineLayerEvidenceMatches(e,s)||/\b(background|caption|review needed)\b/i.test(e.label))return [];
   return [{e,route}];
  });
+}
+// Rank source-grounded foreground roles ahead of decorative geometry. An
+// anchor must actually occur in the spoken text; a label or a large rectangle
+// alone cannot make scenery the editorial focus. Existing explicit motion
+// intent is still the strongest signal.
+function sourceTargetRank(e:CanvasElement,s:Scene):[number,number] {
+ const anchor=e.semanticVisualAnchor;
+ if(!anchor)return [1,Number.MAX_SAFE_INTEGER];
+ if(anchor.role==='context')return [0,Number.MAX_SAFE_INTEGER];
+ const words=editorialWords(s.caption),phrase=editorialWords(anchor.sourceText);
+ const at=phrase.length?words.findIndex((_,i)=>phrase.every((w,j)=>words[i+j]===w||(
+  j===phrase.length-1&&/\p{Script=Bengali}/u.test(w)&&['টি','টা','টির','টার','কে','ে','র'].some(suffix=>words[i+j]===w+suffix)))):-1;
+ if(at<0)return [anchor.role==='continuation'?1:0,Number.MAX_SAFE_INTEGER];
+ return [anchor.role==='subject'||anchor.role==='action'||anchor.role==='evidence'?3:2,at];
+}
+function compareTarget(a:CanvasElement,b:CanvasElement,s:Scene):number {
+ const explicit=Number(directionTarget(b,s)||localFocusTarget(b,s))-Number(directionTarget(a,s)||localFocusTarget(a,s));
+ if(explicit)return explicit;
+ const [ar,ai]=sourceTargetRank(a,s),[br,bi]=sourceTargetRank(b,s);
+ return br-ar||ai-bi||b.width*b.height-a.width*a.height;
 }
 function evidenceRoute(r:OfflineRoute){return r==='data'||r==='comparison'||r==='map'||r==='documentary'||r==='mechanism';}
 function fallbackMotion(route:OfflineRoute):Motion {
@@ -147,7 +169,7 @@ function motionEligible(route:OfflineRoute,m:Motion):boolean {
  return false;
 }
 function applyTreatment(e:CanvasElement,s:Scene,m:Motion,p:Pace):CanvasElement {
- if(protectedLayer(e)||!generatedLayer(e)||/^Vector Forge \/ Environment \/ /.test(e.label)||e.motionTracks||e.physicsMotion||e.depthMotion||e.layerLink||e.typeMotion)return e;
+ if(e.semanticVisualObject||e.semanticVisualAnchor?.role==='context'||protectedLayer(e)||!generatedLayer(e)||/^Vector Forge \/ Environment \/ /.test(e.label)||e.motionTracks||e.physicsMotion||e.depthMotion||e.layerLink||e.typeMotion)return e;
  // Native data/map/diagram animation owns its own keyframes. Do not
  // replace it with generic entrance; only adjust outer layer safely.
  if(e.dataMotion||e.geoMotion||e.graphicKind?.startsWith('vm-')||e.sceneParts?.length)return e;
@@ -209,7 +231,7 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
   const trainedRoute=validAxis(p?.route,routes);
   const fallbackRoute:OfflineRoute|'review'=baseline.route.label&&routes.includes(baseline.route.label)?baseline.route.label:routes.length?routes[0]:'review';
   const targetRoute:OfflineRoute|'review'=trainedRoute?p!.route.label as OfflineRoute:fallbackRoute;
-  const target=eligible.filter(c=>c.route===targetRoute).sort((a,b)=>Number(directionTarget(b.e,s)||localFocusTarget(b.e,s))-Number(directionTarget(a.e,s)||localFocusTarget(a.e,s))||b.e.width*b.e.height-a.e.width*a.e.height)[0];
+  const target=eligible.filter(c=>c.route===targetRoute).sort((a,b)=>compareTarget(a.e,b.e,s))[0];
   // The independent gate qualified route and pace, not motion. A model
   // preference cannot manufacture candidate geometry or a native rig.
   // Preserve native motion/scene parts and choose a deterministic safe
@@ -227,9 +249,9 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
   }
   if(motionSuggestion&&motionSuggestion!==motion)review.push('Learned motion remains advisory: independent qualification did not pass.');
   const baseTreated=target&&!s.manualAdded?applyTreatment(target.e,s,motion,pace):undefined;
-  const localCandidate=target&&baseTreated&&targetRoute==='illustration'?localFocusTreatment(target.e,baseTreated,s):undefined;
+  const localCandidate=target&&!target.e.semanticVisualObject&&baseTreated&&targetRoute==='illustration'?localFocusTreatment(target.e,baseTreated,s):undefined;
   const localFocus=ctx.silence&&localCandidate?.motion!=='still'?undefined:localCandidate;
-  const execution=target&&baseTreated&&targetRoute!=='review'?offlineMotionTreatment(target.e,baseTreated,s,targetRoute,context.previous,motion,ctx.silence):undefined;
+  const execution=target&&!target.e.semanticVisualObject&&baseTreated&&targetRoute!=='review'?offlineMotionTreatment(target.e,baseTreated,s,targetRoute,context.previous,motion,ctx.silence):undefined;
   const treated=localFocus?.element??execution?.element??baseTreated;
   const baseMotion=motion;motion=localFocus?.motion??execution?.motion??motion;
   const appliedTreatment=!!treated&&treated!==target?.e;
