@@ -17,10 +17,15 @@ const unitAliases:Readonly<Record<string,string>>={
  * conversions. The original caption remains unchanged. */
 export function parseNarratedComparison(caption:string):NarratedComparison|undefined{
  if(/[?？]|\b(?:if|might|could|hypothetical|fictional|suppose|estimated)\b|(?:যদি|হয়তো|হয়তো|সম্ভবত|अगर|यदि|शायद)/iu.test(caption)||editorialIsNegated(caption))return;
- const parts=caption.trim().replace(/[.।]$/u,'').split(/\s+(?:versus|vs\.?|বনাম|তুলনায়|তুলনায়|बनाम|के मुकाबले)\s+/iu);
+ const clean=caption.trim().replace(/[.।]$/u,'');
+ // Accept complete, parallel spoken quantitative clauses as well as the
+ // previous colon form. Repeated predicates (or explicit contrast) keep
+ // the two values attached to their literal labels, never inferred.
+ const parts=clean.split(/\s*(?:,\s*)?\s+(?:versus|vs\.?|while|whereas|বনাম|তুলনায়|তুলনায়|অন্যদিকে|बनाम|के मुकाबले|जबकि)\s+/iu);
  if(parts.length!==2)return;
  const rows=parts.map(part=>{
-  const m=part.trim().match(/^([\p{L}][\p{L}\p{M} ]{0,35})\s*[:：]\s*(.+)$/u);
+  const m=part.trim().match(/^([\p{L}][\p{L}\p{M} ]{0,35})\s*[:：]\s*(.+)$/u)
+   ??part.trim().match(/^([\p{L}][\p{L}\p{M} ]{0,35}?)\s+(?:accounts? for|makes? up|represents?|has|is|was|reaches?|এর হার|হল|হয়|रहा|है|था)\s+(.+)$/iu);
   if(!m)return;
   const quantity=editorialDigits(m[2].trim()).toLowerCase();
   // These three legacy explicit units are supported by existing routing.

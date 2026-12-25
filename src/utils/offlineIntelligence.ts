@@ -127,6 +127,12 @@ export function offlineLayerRoute(e:CanvasElement):OfflineRoute|undefined {
  if(e.type==='heading'&&e.typeMotion)return 'typography';
  return undefined;
 }
+/** A directed, independently editable kinetic headline is creative
+ * video content, not a subtitle or generic narration duplicate. */
+export function isDirectedKineticHeadline(e:CanvasElement,s:Scene):boolean {
+ return e.label==='PulseCut kinetic headline'&&e.type==='heading'&&!!e.typeMotion&&
+  !!e.text?.trim()&&e.text.trim()===s.caption.trim()&&within(e,s)&&e.width>=40&&e.height>=10;
+}
 function meaningfulCandidates(s:Scene) {
  return s.elements.flatMap(e=>{
   const route=offlineLayerRoute(e);
@@ -195,7 +201,7 @@ export function inspectOfflineSceneSet(scenes:readonly Scene[]):OfflineQuality {
   if(!finite(s.duration)||s.duration<=0)issues.push(s.id+': invalid duration');
   const w=s.captionWindow;
   if(w&&(!finite(w.startSec)||!finite(w.endSec)||w.startSec<0||w.endSec<w.startSec||w.endSec>s.duration+.001))issues.push(s.id+': invalid caption window');
-  const candidates=meaningfulCandidates(s).filter(c=>c.route!=='typography'&&c.route!=='abstract');
+  const candidates=meaningfulCandidates(s).filter(c=>c.route!=='abstract'&&(c.route!=='typography'||isDirectedKineticHeadline(c.e,s)));
   if(s.caption.trim()&&!candidates.length)issues.push(s.id+': needs meaningful visible illustration, evidence or authorized media; caption-only not accepted');
   const expected=offlineEnvironmentRoles(s.caption);
   // A narration naming several concrete landscape entities requires distinct
@@ -222,7 +228,8 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
   // Structured existing evidence takes precedence; the learned policy may
   // never discard an already verified literal route in favor of decoration.
   const evidence=candidates.filter(c=>evidenceRoute(c.route));
-  const eligible=evidence.length?evidence:candidates.filter(c=>c.route!=='typography');
+  const visibleVisuals=candidates.filter(c=>c.route!=='typography');
+  const eligible=evidence.length?evidence:visibleVisuals.length?visibleVisuals:candidates.filter(c=>isDirectedKineticHeadline(c.e,s));
   const routes=[...new Set(eligible.map(c=>c.route))];
   const context={previous:scenes[i-1]?.caption,next:scenes[i+1]?.caption,availableRoutes:routes};
   const baseline=baselinePredict(s.caption,context,s.duration);

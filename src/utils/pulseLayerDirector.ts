@@ -211,7 +211,9 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  usedEntrances.push(animation);
  // Native exits fade during the last .45s; reserve them for a genuine final tail.
  const exit:NonNullable<CanvasElement['exitAnimation']>=sceneIndex===scenes.length-1&&d-timing.end>=.45&&length>=1.2?'fade-out':'none';
- const [x,y,width,height]=layouts[i];
+ // A sole source-matched native module is the visual, not a small icon.
+ // Keep its canvas large and leave the native caption band available.
+ const [x,y,width,height]=routed&&assets.length===1?[4,5,92,76]:layouts[i];
  add({...t,type:t.type,label:`AssetVault · ${asset.name}`,x,y,width,height,locked:false,hidden:false,layerLink:undefined,physicsMotion:undefined,depthMotion:undefined,motionTracks:!policy.allowMeaningTracks?undefined:pulseMeaningTracks(text,assets.length,length,motionDuration,tracks),particleForge:undefined,soundFx:undefined,loopAnimation:'none',exitAnimation:exit,animation,easing:'ease-out',animDuration:motionDuration,delay:0,clipWindow:{start:entry,end},text:undefined,...(t.type==='vector-icon'?{badgeStyle:'minimal' as const}:{})});
  };
  assets.forEach(assetLayer);

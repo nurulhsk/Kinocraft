@@ -155,8 +155,14 @@ function particleFor(decision: PulseSegmentDecision): string | null {
  * script meaning (data, map, staged Vector Forge scene, typography,
  * documentary/editorial), never by template roulette.
  */
+export interface NativePrimaryRoute {
+ engine:'evidence'|'scene-template'|'documentary-studio';
+ subModule?:'geo-motion'|'data-motion'|'vector-motion'|'scene-builder';
+ graphicKind:string;
+}
 export function planPulseEngineInstructions(
   captions: readonly string[],sourceClock?:readonly PulseSourceClock[],
+  nativePrimary?:readonly (NativePrimaryRoute|undefined)[],
 ): PulseEnginePlan {
   const decisions = directPulseScript(captions,sourceClock);
   const brain = analyzePulseScript(decisions);
@@ -229,12 +235,13 @@ export function planPulseEngineInstructions(
     const isChapter = Boolean(d.chapter) && d.index > 0;
     const evidence = evidencePlan.segments[d.index];
     const comparison = evidence?.comparison;
-    const evidenceSubModule = isMap && !comparison ? 'geo-motion' : 'data-motion';
+    const native=nativePrimary?.[d.index];
+    const evidenceSubModule = native?.engine==='evidence' ? (native.subModule==='geo-motion'?'geo-motion':'data-motion') : isMap&&!comparison?'geo-motion':'data-motion';
     const primary: PulseEngineId =
-      comparison || d.mode === 'data-visual' ? 'evidence'
+      native?.engine ?? (comparison || d.mode === 'data-visual' ? 'evidence'
       : d.mode === 'typography' ? 'type-motion'
       : d.mode === 'scene' ? 'vector-forge'
-      : 'asset-vault';
+      : 'asset-vault');
 
     // --- primary visual engine, chosen from script meaning ---
     if (primary === 'vector-forge') {
@@ -256,6 +263,21 @@ export function planPulseEngineInstructions(
             payload: { beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate },
             constraints: [FLAT, NO_TEXT_IN_ART] },
         ]);
+    } else if (primary === 'scene-template') {
+      const sceneTemplate=sceneTemplatePlan.segments[d.index];
+      const subModule=native?.subModule==='scene-builder'?'scene-builder':'vector-motion';
+      add(d,'scene-template','primary',100,'render the selected native mechanism or modular setting',
+        {template:d.template,sceneTemplate,nativeGraphicKind:native?.graphicKind,autonomous:true},
+        'source-matched native module already selected from the approved catalog',
+        [FLAT,'autonomous template composition from literal process cues','do not replace the native renderer'],[],
+        [{id:subModule,intent:'render the selected native template',payload:{sceneTemplate,nativeGraphicKind:native?.graphicKind},constraints:[FLAT]}]);
+    } else if (primary === 'documentary-studio') {
+      const documentary=documentaryPlan.segments[d.index];
+      add(d,'documentary-studio','primary',100,'render source-attributed documentary material',
+        {template:d.template,chapter:d.chapter,documentary,nativeGraphicKind:native?.graphicKind,autonomous:true},
+        'literal documentary material selected from the approved catalog',
+        ['autonomous documentary treatment from literal narration cues only','never invent facts, names, dates or sources'],
+        [],[{id:'documentary-studio',intent:'render the selected documentary material',payload:{documentary,nativeGraphicKind:native?.graphicKind},constraints:[]}]);
     } else if (primary === 'evidence') {
       const literal = ['only numbers/places literally in the narration', 'no invented data',
         'autonomous evidence decided from literal narration values only',
@@ -296,7 +318,7 @@ export function planPulseEngineInstructions(
     if (isChapter || documentary.treatment === 'quote-card' || documentary.treatment === 'lower-third' || documentary.treatment === 'document-reveal') documentarySubTasks.push({
       id: 'documentary-studio', intent: documentary.treatment,
       payload: { chapter: d.chapter, documentary }, constraints: [] });
-    if (documentarySubTasks.length) {
+    if (documentarySubTasks.length&&primary!=='documentary-studio') {
       add(d, 'documentary-studio', 'support', isChapter ? 60 : 40,
         documentarySubTasks.map(t => t.intent).join(' + '),
         { template: d.template, chapter: d.chapter, documentary, autonomous: true },

@@ -1,7 +1,7 @@
-import type { AspectRatio, CanvasElement, EntranceAnimation, MotionEasing, Scene, DetectedBeat } from '../types/studio';
+import type { AspectRatio, CanvasElement, EntranceAnimation, MotionEasing, Scene, DetectedBeat, LibraryAsset } from '../types/studio';
 import {
   executePulseEnginePlan, planPulseEngineInstructions,
-  type PulseEngineInstruction, type PulseEnginePlan, type PulseEngineReportEntry,
+  type PulseEngineInstruction, type PulseEnginePlan, type PulseEngineReportEntry, type NativePrimaryRoute,
 } from './pulseEngineContract';
 import { decideAutonomousSequence, statsFromPalette } from './chromaAutonomous';
 import { normalizeParticles, type ParticleSettings } from './particleForge';
@@ -27,9 +27,10 @@ import { understandScript } from './scriptUnderstanding';
 import { reviewOfflineEngineDraft, type OfflineEngineReviewReport, type OfflineDraftContext } from './offlineEngineReview';
 import { planEnvironmentalScene } from './vectorEnvironmentalScene';
 import {compilePhysicsBeat,createAtmosphereLayer,fitNativeTypeBeat} from './offlineMotionEngine';
-import { editorialContext, offlineLayerHasVisibleGeometry, offlineLayerRoute, offlineLayerEvidenceMatches } from './offlineIntelligence';
+import { editorialContext, offlineLayerHasVisibleGeometry, offlineLayerRoute, offlineLayerEvidenceMatches, isDirectedKineticHeadline, offlineEnvironmentRoles } from './offlineIntelligence';
 import {analyzeOceanDepthJourney,directOceanDepthScene} from './oceanDepthDirector';
 import {composeSourceBoundContext,planSourceBoundContext} from './sourceBoundContextComposition';
+import {approvedStructuredRoutes} from './pulseApprovedRoute';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -271,6 +272,20 @@ function applyCaption(scene: Scene, ins: PulseEngineInstruction, applied: string
 
 /* ---------------- vector-forge ---------------- */
 
+// An actual, useful native output is the authority here, not a plan label.
+function hasNativeVisualAlternative(scene:Scene):boolean {
+ return scene.elements.some(e=>{
+  const w=e.clipWindow??{start:0,end:scene.duration};
+  if(e.hidden||e.opacity<=.01||e.width<=0||e.height<=0||e.x+e.width<=0||e.y+e.height<=0||e.x>=100||e.y>=100||w.end<=w.start||w.start+e.delay>=Math.min(w.end,scene.duration))return false;
+  const route=offlineLayerRoute(e);
+  if(['comparison','data','map','mechanism'].includes(route??'')&&offlineLayerEvidenceMatches(e,scene))return true;
+  if(offlineEnvironmentRoles(scene.caption).length>=2)return false;
+  if(e.documentary&&/^ds-(quote|chapter|excerpt|timeline|document)$/.test(e.graphicKind??'')&&
+     e.label.startsWith('AssetVault · ')&&e.id.startsWith(scene.id+'-directed-'))return true;
+  if(isDirectedKineticHeadline(e,scene))return true;
+  return false;
+ });
+}
 function applyVectorForge(
   scene: Scene, ins: PulseEngineInstruction, caption: string,
   decision: PulseEnginePlan['decisions'][number] | undefined,
@@ -297,7 +312,7 @@ function applyVectorForge(
   if (useOfflineReview) {
     // Do not replace substantive literal chart/map/mechanism content with an
     // illustrative poster merely because it is an eligible second engine.
-    if(scene.elements.some(e=>!e.hidden&&e.opacity>.01&&offlineLayerEvidenceMatches(e,scene)&&['data','comparison','map','mechanism'].includes(offlineLayerRoute(e)??'')))return;
+    if(hasNativeVisualAlternative(scene))return;
     try {
       const environment = planEnvironmentalScene(caption);
       if (environment && environment.issues.length === 0) {
@@ -690,6 +705,7 @@ export function applyPulseEngineDecisions(
   localDirection?: readonly LocalSceneDirection[] | null,
   offlineReview?: OfflineDraftContext,
   actualBeats:readonly DetectedBeat[]=[],
+  actualAssetCatalog:readonly LibraryAsset[]=[],
 ): PulseSceneApplyResult {
   const allCaptions = captions ?? scenes.map(s => s.caption);
   const oceanJourney=offlineReview?analyzeOceanDepthJourney(allCaptions):undefined;
@@ -707,7 +723,15 @@ export function applyPulseEngineDecisions(
   // a second narration duration/beat sequence from text here.
   let clock=0;
   const sourceClock=scenes.map(scene=>{const start=clock;clock+=scene.duration;return {durationSec:scene.duration,visualBeatsSec:actualBeats.filter(b=>Number.isFinite(b.timeSec)&&b.timeSec>=start&&b.timeSec<clock).map(b=>Number((b.timeSec-start).toFixed(6))).filter(b=>b>=0&&b<scene.duration)};});
-  const plan = planPulseEngineInstructions(allCaptions,sourceClock);
+  const nativePrimary=offlineReview?scenes.map((scene,i):NativePrimaryRoute|undefined=>{
+    const approved=approvedStructuredRoutes(scene,allCaptions[i],actualAssetCatalog);
+    const e=scene.elements.find(e=>approved.has(e.id)&&!e.hidden&&e.opacity>.01);
+    if(!e)return;
+    if(e.dataMotion||e.geoMotion)return {engine:'evidence',subModule:e.geoMotion?'geo-motion':'data-motion',graphicKind:e.graphicKind!};
+    if(e.documentary)return {engine:'documentary-studio',graphicKind:e.graphicKind!};
+    if(e.graphicKind?.startsWith('vm-')||e.graphicKind?.startsWith('sb-'))return {engine:'scene-template',subModule:e.graphicKind.startsWith('vm-')?'vector-motion':'scene-builder',graphicKind:e.graphicKind};
+  }):undefined;
+  const plan = planPulseEngineInstructions(allCaptions,sourceClock,nativePrimary);
   const report = executePulseEnginePlan(plan, { scenes });
   const applied: string[] = [];
   const offlineReviews: OfflineEngineReviewReport[] = [];
@@ -753,8 +777,8 @@ export function applyPulseEngineDecisions(
           const type=ins.payload.typePlan as TypeSegmentPlan|undefined;
           if(type){const actual=scene.elements.map(e=>fitNativeTypeBeat(e,scene,type,allCaptions[ins.segmentIndex-1])??e);const n=actual.filter((e,i)=>e!==scene.elements[i]).length;scene.elements=actual;if(n)applied.push(`${tag}: TypeMotion fit ${n} literal editable text layer(s) to visible clip and reading hold`);
             else if(ins.role==='primary'&&!scene.manualAdded&&!scene.manualFields?.includes('elements')&&!scene.elements.some(e=>TEXT_TYPES.has(e.type)&&e.text?.trim())&&scene.caption.trim()){
-              const headline:CanvasElement={id:uniqueId(scene,`${scene.id}-pulse-type-heading`),type:'heading',label:'PulseCut kinetic headline',x:7,y:24,width:86,height:36,text:scene.caption,color:'#F4F6F8',fontSize:42,opacity:1,animation:'none',delay:0,zIndex:maxZ(scene)+1};
-              const fit=fitNativeTypeBeat(headline,scene,type,allCaptions[ins.segmentIndex-1]);scene.elements.push(fit??headline);applied.push(`${tag}: TypeMotion literal headline ${fit?'fitted to reading hold':'held static'}`);
+              const headline:CanvasElement={id:uniqueId(scene,`${scene.id}-pulse-type-heading`),type:'heading',label:'PulseCut kinetic headline',x:7,y:24,width:86,height:36,text:scene.caption,color:'#F4F6F8',fontSize:scene.caption.length<=36?84:scene.caption.length<=80?62:44,opacity:1,animation:'none',delay:0,zIndex:maxZ(scene)+1};
+              const fit=fitNativeTypeBeat(headline,scene,type,allCaptions[ins.segmentIndex-1]);scene.elements.push(fit??headline);if(fit)scene.elements.forEach(e=>{if(e.id!==headline.id&&!e.locked&&!e.manualEdit&&!e.manualAdded&&!e.manualFields?.length&&!e.agentEdited&&e.label.startsWith('AssetVault · ')&& !['comparison','data','map','mechanism','documentary'].includes(offlineLayerRoute(e)??''))e.hidden=true;});applied.push(`${tag}: TypeMotion literal headline ${fit?'fitted to reading hold':'held static'}`);
             }}
         }else applyType(scene, ins, preExisting[ins.segmentIndex], applied, tag);
         break;
@@ -811,13 +835,14 @@ export function applyPulseEngineDecisions(
     }
   }
 
-  // Guarantee pass: when the plan's primary is asset-vault / evidence /
-  // type-motion there is no vector-forge instruction at all, so an
-  // audio-built scene stayed a lone generic icon on the same
-  // background ("still same"). Every built scene gets a designed
-  // Vector Forge illustration unless it already carries one.
+  // Last resort only: an actual native visual from Evidence, SceneTemplate,
+  // Documentary, TypeMotion or approved imported media wins. Illustrate
+  // only where the scene genuinely still lacks meaningful visual output.
   out.forEach((scene, segmentIndex) => {
     if(oceanJourney){out[segmentIndex]=directOceanDepthScene(scene,oceanJourney[segmentIndex],aspectRatio??'16:9',segmentIndex);applied.push(`scene ${segmentIndex+1}: source-bound ocean depth ${oceanJourney[segmentIndex].kind}; actual caption unchanged`);return;}
+    if(offlineReview&&hasNativeVisualAlternative(scene)){
+      applied.push(`scene ${segmentIndex+1}: native non-VectorForge visual already fulfills this beat; fallback skipped`);return;
+    }
     if(offlineReview&&contextRoutes[segmentIndex]){
       const contextual=composeSourceBoundContext(scene,aspectRatio??'16:9',segmentIndex);
       if(contextual){
