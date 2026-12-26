@@ -924,8 +924,8 @@ function drawElementContent(
     }
 
     case 'image': {
-      if(el.reservedMedia&&!el.imageUrl)break;
-      if (el.vectorForge) { drawVector(ctx,el.vectorForge,x,y,w,h); break; }
+      if(el.reservedMedia&&!el.imageUrl&&!el.vectorForge)break;
+      if (el.vectorForge&&(!el.reservedMedia||!el.imageUrl)) { drawVector(ctx,el.vectorForge,x,y,w,h); break; }
       if(el.diagram){
         const img=el.imageUrl?imageCache.get(el.imageUrl):undefined;
         if(img?.width&&img?.height){

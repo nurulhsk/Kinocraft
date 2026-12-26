@@ -59,10 +59,12 @@ async function requestPythonScenes(segments:readonly {id:string;caption:string;d
    // Python can create original, flat, editable native path geometry.
    // A vector document is not footage, does not load an external URL,
    // and uses the existing VectorForge edit/export/render implementation.
+   const replacement=e.reservedMedia;
+   if(replacement&&(e.type!=='image'||!['image','svg','video'].includes(replacement.kind)||typeof replacement.sourceText!=='string'||!replacement.sourceText.trim()||typeof replacement.subject!=='string'||!replacement.subject.trim()||!src.caption.toLowerCase().includes(replacement.sourceText.toLowerCase())))throw Error('Python composer returned invalid source replacement metadata.');
    if(e.vectorForge){
-    if(e.type!=='image'||e.reservedMedia||e.imageUrl||e.mediaKind||e.vectorForge.paths.length>64)throw Error('Python composer returned invalid native graphics.');
+    if(e.type!=='image'||e.imageUrl||e.mediaKind||e.vectorForge.paths.length>64)throw Error('Python composer returned invalid native graphics.');
     validateVector(e.vectorForge);
-   }else if(e.imageUrl||e.mediaKind||e.type==='image'&&(!e.reservedMedia||!['image','svg','video'].includes(e.reservedMedia.kind)||typeof e.reservedMedia.sourceText!=='string'||typeof e.reservedMedia.subject!=='string'||!src.caption.toLowerCase().includes(e.reservedMedia.sourceText.toLowerCase())))throw Error('Python composer returned unverified media.');
+   }else if(e.imageUrl||e.mediaKind||e.type==='image'&&!replacement)throw Error('Python composer returned unverified media.');
    ids.add(e.id);
    return {...e,...(e.motionTracks?{motionTracks:normalizeTracks(e.motionTracks)}:{})};
   });

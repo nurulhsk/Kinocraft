@@ -988,18 +988,18 @@ function InspectorPanelImpl({
         ) : selectedElement ? (
           <>
             {selectedElement.reservedMedia && <label className="block p-2 rounded border border-white/20 text-xs cursor-pointer">
-                {selectedElement.imageUrl?'Replace media':'Fill media slot'} · {selectedElement.reservedMedia.subject}
+                {selectedElement.imageUrl||selectedElement.vectorForge?'Replace media':'Fill media slot'} · {selectedElement.reservedMedia.subject}
                 <input aria-label="Replace slot media" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.svg,video/mp4,video/webm" disabled={selectedElement.locked} className="block w-full mt-1" onChange={async ev=>{
                   const file=ev.currentTarget.files?.[0];ev.currentTarget.value='';if(!file)return;
                   try {
                     if(/^video\/(mp4|webm)$/.test(file.type)) {
                       if(!file.size||file.size>25*1024*1024)throw Error('Video must be 1 byte to 25 MB');
                       const url=createManagedMediaUrl(file);
-                      try{await new Promise<void>((resolve,reject)=>{const video=document.createElement('video');const timer=setTimeout(()=>{video.removeAttribute('src');reject(Error('Video decode timed out'));},10000);video.onloadeddata=()=>{clearTimeout(timer);video.removeAttribute('src');resolve();};video.onerror=()=>{clearTimeout(timer);video.removeAttribute('src');reject(Error('Video could not be decoded'));};video.muted=true;video.preload='auto';video.src=url;});onUpdateElement(selectedElement.id,{imageUrl:url,mediaKind:'video'},true);}catch(error){discardUnpublishedMediaUrl(url);throw error;}
+                      try{await new Promise<void>((resolve,reject)=>{const video=document.createElement('video');const timer=setTimeout(()=>{video.removeAttribute('src');reject(Error('Video decode timed out'));},10000);video.onloadeddata=()=>{clearTimeout(timer);video.removeAttribute('src');resolve();};video.onerror=()=>{clearTimeout(timer);video.removeAttribute('src');reject(Error('Video could not be decoded'));};video.muted=true;video.preload='auto';video.src=url;});onUpdateElement(selectedElement.id,{imageUrl:url,mediaKind:'video',vectorForge:undefined},true);}catch(error){discardUnpublishedMediaUrl(url);throw error;}
                     } else {
                       const result=await importImageFilesToLibraryAssets([file]);const url=result.assets[0]?.elementTemplate.imageUrl;
                       if(!url)throw Error(result.rejected[0]??'Could not import media');
-                      onUpdateElement(selectedElement.id,{imageUrl:url,mediaKind:'image'},true);
+                      onUpdateElement(selectedElement.id,{imageUrl:url,mediaKind:'image',vectorForge:undefined},true);
                     }
                     setExportError(null);
                   }catch(error){setExportError(String(error));}

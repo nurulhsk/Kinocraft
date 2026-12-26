@@ -89,7 +89,7 @@ export function applyPulseFinalOperations(directedScenes:Scene[],summary:string,
       }
 
  const drafts=directedScenes.filter(s=>s.motionDraft==='choreography'||s.motionDraft==='python-editorial').length;
- const slots=directedScenes.flatMap(s=>s.elements).filter(e=>e.reservedMedia&&!e.imageUrl).length;
+ const slots=directedScenes.flatMap(s=>s.elements).filter(e=>e.reservedMedia&&!e.imageUrl&&!e.vectorForge).length;
  if(drafts)summary+=` · ${drafts} motion-first scenes`;
  if(slots)summary+=` · ${slots} editable media slots awaiting replacement`;
  return {scenes:directedScenes,summary,music};

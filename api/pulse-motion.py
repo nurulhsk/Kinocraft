@@ -176,11 +176,166 @@ def media_requests(s):
     if claims and not qtys(text):
         for c in claims[:2 if action else 1]:
             add("video" if action else "image",c["text"],c["text"])
-        # One factual shot can cover an actor plus its described setting.
-        if len(out)>1 and action:
-            a=out[0]
-            return [{**a,"subject":" · ".join(x["subject"] for x in out)}]
     return out[:2]
+# Model-free native anatomical/structural geometry. Families describe
+# actual source subjects, never a stock image, external media or a claim
+# to reproduce the appearance of a particular historic record. Named
+# examples map to a known physical class, not a stored scene.
+FACTUAL_FAMILIES = [
+ ("liner",r"\b(?:Titanic|ocean liner|passenger liner|cruise ship)\b|টাইটানিক|टाइटैनिक"),
+ ("snailfish",r"\b(?:snailfish|liparid)\b|স্নেইলফিশ|स्नेलफिश"),
+ ("fish",r"\b(?:fish|trout|salmon|carp|goldfish)\b|মাছ|मछली"),
+ ("submarine",r"\b(?:submarine|submersible)\b|ডুবোজাহাজ|पनडुब्बी"),
+ ("ship",r"\b(?:boat|ship|vessel|ferry|canoe|sailboat)s?\b|নৌকা|জাহাজ|नाव|जहाज"),
+ ("bicycle",r"\b(?:bicycle|bike|cycle)s?\b|সাইকেল|साइकिल"),
+ ("train",r"\b(?:train|locomotive|railcar)s?\b|ট্রেন|রেল|ट्रेन"),
+ ("car",r"\b(?:car|truck|bus|vehicle)s?\b|গাড়ি|গাড়ি|गाड़ी"),
+ ("bridge",r"\b(?:bridge|viaduct)s?\b|সেতু|পুল|पुल"),
+ ("settlement",r"\b(?:city|cities|town|village|settlement)s?\b|গ্রাম|শহর|गाँव|शहर"),
+ ("building",r"\b(?:house|cottage|building|school|hospital|factory|tower|temple|mosque|church|station)s?\b|বাড়ি|বাড়ি|ঘর|কারখানা|मकान|घर|कारखाना"),
+ ("tree",r"\b(?:tree|forest|pine|oak|palm)s?\b|গাছ|বন|पेड़|जंगल"),
+ ("mountain",r"\b(?:mountain|peak|summit|Everest|hill)s?\b|পাহাড়|पहाड़"),
+ ("bird",r"\b(?:bird|sparrow|pigeon|eagle|dove|owl)s?\b|পাখি|चिड़िया"),
+ ("pet",r"\b(?:dog|cat|puppy|kitten|fox)s?\b|কুকুর|বিড়াল|कुत्ता|बिल्ली"),
+ ("human",r"\b(?:man|woman|person|people|child|farmer|worker)s?\b|মানুষ|মহিলা|শিশু|কৃষক|आदमी|महिला|बच्चा|किसान"),
+ ("book",r"\b(?:book|notebook)s?\b|বই|किताब"),
+ ("bottle",r"\b(?:bottle|flask)s?\b|বোতল|बोतल"),
+ ("apple",r"\b(?:apple|fruit)s?\b|আপেল|सेब"),
+ ("sphere",r"\b(?:ball|sphere|globe)s?\b|বল|गेंद"),
+ ("river",r"\b(?:river|lake|waterfall|coast|sea)s?\b|নদী|সমুদ্র|नदी|समुद्र"),
+]
+
+def factual_art(req,caption):
+    subject=req['subject']; family=next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,subject,re.I)),None)
+    # Unknown names can receive an honest class illustration when the
+    # narration actually classifies that entity (city of X, X is a city,
+    # X, a particular animal). A nearby unrelated noun is NOT evidence.
+    if not family:
+        hit=re.search(re.escape(subject),caption,re.I)
+        if hit:
+            before=caption[max(0,hit.start()-52):hit.start()];after=caption[hit.end():hit.end()+76]
+            descriptor=re.search(r"([\w -]{2,30})\s+(?:of|named|called)\s+(?:the\s+)?$",before,re.I)
+            if not descriptor:descriptor=re.match(r"\s*(?:,\s*|(?:is|was)\s+)(?:a|an|the)\s+([\w -]{2,38})(?=[,.;!?]|\s+(?:with|in|on|near|that|which|where|and)\b|$)",after,re.I)
+            if descriptor:family=next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,descriptor.group(1),re.I)),None)
+    if not family:return None
+    # Color modifiers are admitted only from the source subject phrase.
+    palette={"red":"#BE624D","green":"#668D70","blue":"#598CBD","yellow":"#D9B85A","brown":"#A27958","white":"#E7E7DF","black":"#454C53","orange":"#D98C55","pale":"#D7D9D4"}
+    paint=next((v for k,v in palette.items() if re.search(r"\b"+k+r"\b",subject,re.I)),"#7896A2")
+    light="#D9E9E7";shade="#405F70";ink="#233942";mid="#8EA8AF";p=[]
+    def fill(d,c=paint,o=1):p.append((d,c,"none",0,o))
+    def line(d,c=light,w=1.2,o=.9):p.append((d,"none",c,w,o))
+    def circle(cx,cy,rr,c=paint,o=1):fill(f"M {cx} {cy-rr} A {rr} {rr} 0 1 1 {cx} {cy+rr} A {rr} {rr} 0 1 1 {cx} {cy-rr} Z",c,o)
+    if family=="liner":
+        # Side-on liner schematic: broad hull, multiple decks and funnel
+        # silhouettes. Descending/resting context permits a seabed and
+        # broken contour, not an invented photographic wreck survey.
+        wreck=bool(re.search(r"\b(?:wreck|resting|sank|sunken|seafloor|seabed|bottom|depth|meters)\b",caption,re.I))
+        if wreck:
+            fill("M 1 88 Q 23 80 46 84 T 85 87 T 122 84 T 159 89 Q 154 98 122 98 Q 83 96 40 99 Q 6 97 1 88 Z","#203743",.72)
+            line("M 0 88 Q 23 80 46 84 T 85 87 T 122 84 T 160 89","#496773",.8,.8)
+        if wreck:
+            # Asymmetric complementary sections of ONE liner: pointed
+            # bow, broken midsection and rounded stern. Avoid two separate
+            # ship silhouettes or pretending to show the exact wreck site.
+            fill("M 8 50 L 22 58 H 81 L 75 64 85 70 77 76 82 83 H 31 Q 19 79 13 64 Z",shade)
+            fill("M 94 58 H 151 Q 157 67 149 75 Q 142 82 130 83 H 93 L 99 76 90 70 96 64 Z",shade)
+            fill("M 22 54 H 79 L 75 60 H 26 Z M 97 54 H 151 L 151 60 H 94 Z",mid)
+            fill("M 30 42 H 76 L 81 54 H 25 Z M 98 42 H 140 Q 145 47 147 54 H 94 Z",mid)
+            fill("M 37 34 H 74 L 76 42 H 30 Z M 103 34 H 135 L 140 42 H 99 Z",light,.75)
+        else:
+            fill("M 8 50 L 20 58 H 151 Q 157 67 149 75 Q 142 82 130 83 H 31 Q 19 79 13 64 Z",shade)
+            fill("M 22 54 H 150 V 60 H 26 Z",mid);fill("M 30 42 H 140 L 147 54 H 25 Z",mid);fill("M 37 34 H 135 L 140 42 H 30 Z",light,.78)
+        for x in (42,58,110,126):
+            fill(f"M {x} 36 L {x-1} 20 Q {x+3} 17 {x+7} 20 L {x+7} 36 Z","#A9846D",.92);fill(f"M {x-1} 20 Q {x+3} 17 {x+7} 20 V 23 H {x-1} Z",ink)
+        for x in (32,42,52,62,72,104,114,124,134):fill(f"M {x} 47 H {x+3} V 50 H {x} Z",ink)
+        for x in (31,41,51,61,71,104,114,124,134,144):fill(f"M {x} 65 A 1.1 1.1 0 1 1 {x} 67.2 A 1.1 1.1 0 1 1 {x} 65 Z",ink,.8)
+        line("M 23 62 H 78 M 96 62 H 151",light,.8,.65);line("M 31 76 H 72 M 104 76 H 139",ink,.8,.8)
+        line("M 37 34 V 13 M 37 15 L 25 36 M 136 35 V 17 M 136 19 L 145 42",mid,.85,.75)
+        return "Ocean liner reconstruction",(0,0,160,100),p
+    if family in ("fish","snailfish"):
+        # Rounded head, soft taper, fin attachment and eye are actual
+        # fish anatomy classes. Snailfish uses a pale tapered body rather
+        # than an unrelated tropical fish or an invented species photo.
+        pale=family=="snailfish";body="#D5D6CF" if pale else paint;shadow="#8A9F9F" if pale else shade;highlight="#E8E9DC" if pale else light
+        fill("M 57 35 Q 73 17 100 35 Q 123 46 143 30 L 137 48 L 143 69 Q 122 55 97 62 L 69 67 Z",shadow)
+        if pale:fill("M 21 54 C 15 37 29 19 48 22 C 80 16 104 39 145 46 Q 151 48 147 53 C 112 58 93 71 54 76 C 32 79 19 67 21 54 Z",body)
+        else:fill("M 19 51 C 27 22 67 20 94 40 L 118 50 L 94 64 C 59 86 27 75 19 51 Z",body)
+        fill("M 26 45 C 38 30 55 29 73 32 C 57 40 45 45 34 58 Z",highlight,.75)
+        fill("M 27 61 Q 53 69 87 59 Q 113 54 141 50 Q 120 60 94 66 Q 53 80 27 67 Z",shadow,.72)
+        fill("M 60 50 Q 86 45 87 67 Q 75 74 58 67 Z",shadow,.86);line("M 61 51 Q 78 60 81 67",highlight,1,.85)
+        circle(34,44,5,ink);circle(33,42.5,1.45,light)
+        line("M 21 56 Q 28 59 34 55",ink,1.15,.8);line("M 43 46 Q 48 54 44 61",shadow,1.1,.8)
+        for x in (68,83,97,112):line(f"M {x} 34 Q {x+6} 42 {x+10} 43",highlight,.55,.6)
+        return ("Snailfish schematic" if pale else "Fish illustration"),(0,0,160,100),p
+    if family=="submarine":
+        fill("M 18 56 Q 21 40 45 39 H 122 Q 142 40 145 56 Q 142 73 122 74 H 45 Q 21 72 18 56 Z",paint);fill("M 63 39 V 24 H 93 V 39 Z",mid);line("M 76 24 V 14 H 91",light,2);fill("M 20 57 L 7 39 V 74 Z",shade);line("M 29 56 H 130",light,1,.6)
+        for x in (47,67,87,107):circle(x,54,4,ink);circle(x,53.5,2.1,mid)
+        return "Submarine schematic",(0,0,160,100),p
+    if family=="ship":
+        fill("M 10 59 H 150 L 135 80 H 24 Z",shade);fill("M 26 44 H 112 L 127 59 H 23 Z",paint);fill("M 46 28 H 91 V 44 H 39 Z",light);fill("M 68 17 H 78 V 28 H 68 Z",mid);line("M 27 67 H 138",light,1);line("M 2 84 Q 21 78 40 84 T 80 84 T 120 84 T 158 84",mid,1.7,.8)
+        for x in (50,61,72,83):fill(f"M {x} 34 H {x+5} V 40 H {x} Z",ink)
+        return "Vessel illustration",(0,0,160,100),p
+    if family=="bicycle":
+        for x in (35,125):circle(x,70,27,ink);circle(x,70,22,"#C3D2D1");circle(x,70,20,"#182C35");circle(x,70,2,light)
+        for x in (35,125):
+            for dx,dy in ((20,0),(-20,0),(0,20),(0,-20),(14,14),(-14,14),(14,-14),(-14,-14)):line(f"M {x} 70 L {x+dx} {70+dy}",mid,.75,.7)
+        line("M 35 70 L 64 35 L 82 70 L 35 70 M 64 35 H 105 L 82 70 M 105 35 L 125 70",paint,5,1);line("M 65 35 L 60 23 M 105 35 L 110 18 L 125 18",light,2.5);line("M 52 23 H 70",ink,4);circle(82,70,7,shade);line("M 82 70 L 95 78 H 101",light,2)
+        return "Bicycle geometry",(0,0,160,100),p
+    if family in ("train","car"):
+        if family=="train":
+            fill("M 8 24 H 121 Q 144 24 151 43 V 73 H 8 Z",paint);fill("M 8 66 H 151 V 76 H 8 Z",shade);fill("M 125 35 Q 138 37 144 47 H 125 Z",ink)
+            for x in (16,40,64,88,112):fill(f"M {x} 34 H {x+15} V 52 H {x} Z",light,.9)
+            for x in (25,47,112,134):circle(x,78,9,ink);circle(x,78,4,mid)
+            line("M 0 89 H 160 M 0 96 H 160",mid,1.7)
+        else:
+            fill("M 9 53 L 30 46 L 43 29 Q 50 23 68 23 H 105 Q 118 24 129 45 L 149 52 V 73 H 9 Z",paint);fill("M 46 31 H 72 V 46 H 35 Z M 78 31 H 105 L 117 46 H 78 Z",ink);line("M 76 47 V 67 M 15 59 H 28 M 133 59 H 148",light,1.6);
+            for x in (36,122):circle(x,72,15,ink);circle(x,72,8,mid);circle(x,72,3,light)
+        return ("Rail vehicle illustration" if family=="train" else "Road vehicle illustration"),(0,0,160,100),p
+    if family=="bridge":
+        fill("M 5 65 H 155 V 71 H 5 Z",shade);fill("M 25 22 H 33 V 87 H 25 Z M 127 22 H 135 V 87 H 127 Z",mid);line("M 29 22 Q 79 96 131 22",light,2.1);line("M 2 63 L 29 22 M 131 22 L 158 63",light,1.7)
+        for x in range(40,125,12):line(f"M {x} {22+min(x-29,131-x)*.83} V 65",mid,1.1)
+        return "Bridge structure",(0,0,160,100),p
+    if family=="settlement":
+        # A class-level skyline, not a map or purported exact city likeness.
+        for x,y,w,h in ((10,49,29,39),(43,31,34,57),(82,18,30,70),(116,43,34,45)):
+            fill(f"M {x} {y} H {x+w} V {y+h} H {x} Z",paint if x in (43,116) else shade)
+            for yy in range(y+7,y+h-5,11):
+                for xx in range(x+5,x+w-5,9):fill(f"M {xx} {yy} H {xx+5} V {yy+6} H {xx} Z",light,.72)
+        line("M 5 90 H 155",mid,1.6);return "Conceptual settlement illustration",(0,0,160,100),p
+    if family=="building":
+        fill("M 21 41 H 139 V 94 H 21 Z",paint);fill("M 9 42 L 79 7 151 42 Z",shade);fill("M 66 63 H 95 V 94 H 66 Z",ink);
+        for x in (35,106):fill(f"M {x} 53 H {x+20} V 74 H {x} Z",light);line(f"M {x+10} 53 V 74 M {x} 63 H {x+20}",shade,.9)
+        line("M 21 86 H 65 M 96 86 H 139",mid,1.1);return "Building illustration",(0,0,160,100),p
+    if family=="tree":
+        fill("M 74 91 L 75 51 H 85 L 88 91 Z","#896A50");fill("M 35 66 Q 22 51 47 39 Q 36 15 66 17 Q 80 -2 98 17 Q 131 17 123 42 Q 145 56 123 70 Q 105 88 84 70 Q 51 85 35 66 Z","#668D70");fill("M 43 50 Q 45 27 68 26 Q 79 10 93 23 Q 106 26 103 44 Q 75 37 43 50 Z","#9DB88A",.85);line("M 80 91 V 45 M 80 69 L 56 51 M 81 60 L 105 44","#896A50",2,.85);return "Tree illustration",(0,0,160,100),p
+    if family=="mountain":
+        fill("M 0 91 L 29 67 55 30 72 51 104 8 160 91 Z",shade);fill("M 74 49 L 104 8 125 39 107 32 99 42 89 33 Z",light);fill("M 104 8 L 160 91 H 104 L 120 62 108 42 Z",mid);line("M 20 78 L 55 30 72 51",light,1.1,.7);return "Mountain landform",(0,0,160,100),p
+    if family=="bird":
+        fill("M 26 54 Q 54 24 79 40 Q 101 35 115 44 L 139 48 L 116 54 Q 92 79 56 70 L 20 81 L 29 64 Z",paint);fill("M 53 48 Q 41 11 15 12 Q 47 15 76 43 L 97 69 Q 66 67 53 48 Z",shade);circle(105,46,2.2,ink);line("M 68 77 L 64 86 M 79 77 L 78 86",mid,1.6);return "Bird silhouette",(0,0,160,100),p
+    if family=="pet":
+        cat=bool(re.search(r"\b(?:cat|kitten)\b|বিড়াল|बिल्ली",subject,re.I));sitting=bool(re.search(r"\b(?:sits?|sitting)\b|বসে|बैठ",caption,re.I));base=paint if paint!="#7896A2" else "#A27958"
+        fill("M 49 43 Q 91 26 117 50 Q 129 64 116 75 H 60 Q 43 63 49 43 Z",base);fill("M 22 39 Q 22 20 41 20 Q 62 24 61 43 Q 53 60 30 57 Z",base);fill("M 27 26 L 23 9 42 22 Z M 42 23 L 56 9 57 35 Z" if cat else "M 27 24 Q 11 23 16 49 Q 20 57 29 43 Z M 49 24 Q 65 20 61 44 Q 56 50 49 40 Z",shade);fill("M 29 45 Q 43 48 49 53 Q 44 62 30 57 Z",light,.7);circle(34,38,2.8,ink);circle(25,50,2.5,ink);
+        if sitting:fill("M 61 58 H 76 V 88 H 54 Z M 101 61 Q 121 72 120 88 H 89 Q 90 70 101 61 Z",base)
+        else:fill("M 56 60 L 63 73 48 89 H 36 L 48 70 Z M 103 66 L 116 77 131 89 H 118 L 99 76 Z",base)
+        line("M 116 55 Q 145 54 148 35",base,6,1);line("M 38 79 H 132",mid,.75,.45);return "Animal illustration",(0,0,160,100),p
+    if family=="human":
+        circle(80,19,12,"#C6A88A");fill("M 61 34 Q 80 27 99 34 L 107 60 H 53 Z",paint);fill("M 59 59 H 77 L 75 94 H 57 Z M 83 59 H 101 L 103 94 H 85 Z",shade);line("M 61 38 L 43 63 M 99 38 L 117 63","#C6A88A",6);fill("M 53 91 H 76 V 97 H 50 Z M 84 91 H 106 L 110 97 H 84 Z",ink);return "Human figure illustration",(0,0,160,100),p
+    if family=="book":
+        fill("M 24 19 L 80 31 136 19 V 82 L 80 94 24 82 Z",paint);fill("M 29 25 L 77 36 V 87 L 29 77 Z M 83 36 L 131 25 V 77 L 83 87 Z",light);line("M 80 31 V 94",ink,1.5);
+        for y in (42,52,62,72):line(f"M 38 {y} L 70 {y+7} M 90 {y+7} L 122 {y}",mid,.9)
+        return "Open book illustration",(0,0,160,100),p
+    if family=="bottle":
+        fill("M 68 8 H 92 V 31 Q 111 39 111 55 V 91 H 49 V 55 Q 49 39 68 31 Z",paint);fill("M 66 4 H 94 V 13 H 66 Z",shade);fill("M 54 56 H 106 V 76 H 54 Z",light,.85);line("M 58 43 Q 57 50 57 83",light,2,.7);return "Bottle illustration",(0,0,160,100),p
+    if family=="apple":
+        fill("M 80 34 C 35 5 20 52 43 80 C 60 101 80 84 80 84 C 80 84 100 101 117 80 C 139 52 124 5 80 34 Z",paint if paint!="#7896A2" else "#BE624D");line("M 80 35 Q 72 18 84 9","#76513C",3);fill("M 83 23 Q 104 4 119 14 Q 106 32 83 23 Z","#668D70");line("M 48 44 Q 35 55 48 65",light,2,.6);return "Fruit illustration",(0,0,160,100),p
+    if family=="sphere":
+        circle(80,50,39,paint);circle(67,35,18,light,.35);line("M 43 58 Q 79 86 117 58 M 80 11 Q 60 49 80 89",shade,1.2,.8);return "Spherical object",(0,0,160,100),p
+    if family=="river":
+        fill("M 0 13 Q 35 11 64 34 Q 103 59 160 48 V 100 H 0 Z","#315B70");fill("M 0 9 Q 35 15 65 28 Q 104 51 160 42 V 48 Q 100 59 64 34 Q 35 11 0 13 Z","#668D70");
+        for y in (52,66,79):line(f"M 6 {y} Q 34 {y-6} 64 {y} T 124 {y} T 156 {y}",light,1,.55)
+        return "Water landscape schematic",(0,0,160,100),p
+    return None
+
 def split_headline(s):
     words=clean(s).split()
     if len(words)<=7:return clean(s),""
@@ -317,10 +472,90 @@ class Composition:
         # No generic counters, section names, grid or elapsed-time rail.
         # The scene background itself remains the sole neutral stage.
         return
+    def background_pattern(self,kind,requests,series,state):
+        """One transparent, editable pattern behind the authored scene.
+
+        Use the actual stage aspect for even visual spacing. All paths
+        stop before the caption-safe lower band. This is decorative
+        styling only; no fabricated chart data or additional backdrop.
+        """
+        # Measured viewbox proportional to the actual 100% x 82% box.
+        W=100.0;H=82*self.h/self.w
+        left,right,top,bottom=3,W-3,2.5,H-2.5
+        pitch=5.6 if self.wide else 8.2
+        text=self.s["caption"]
+        color="#91A8B7" if self.bg==INK else "#4E666D"
+        alpha=.125 if self.bg==INK else .10
+        paths=[]
+        def line(d,weight=.10,opacity=1):
+            paths.append((d,"none",color,weight,opacity))
+        if any(e.get("reservedMedia") for e in self.layers):
+            # Documentary evidence: discrete dots do not compete with
+            # the replacement media or imply measurement.
+            name="Dot matrix";dots=[]
+            y=top+pitch/2
+            while y<bottom:
+                x=left+pitch/2
+                while x<right:
+                    dots.append(f"M {r(x)} {r(y)} h .02")
+                    x+=pitch
+                y+=pitch
+            if dots:line(" ".join(dots),.23)
+        elif kind in ("comparison","contrast","cause","sequence") or re.search(r"\b(?:pressure|compress|crush|weight|pushes|maps?)\b",text,re.I):
+            # Sparse diagonal drafting strokes suit relationship or force
+            # graphics, clipped mathematically to the safe region.
+            name="Diagonal drafting";diagonals=[];step=pitch*1.75
+            a=left-(bottom-top)
+            while a<right:
+                x0=max(left,a);y0=top+max(0,left-a)
+                x1=min(right,a+bottom-top);y1=top+min(bottom-top,right-a)
+                if x1>x0 and y1>=top:diagonals.append(f"M {r(x0)} {r(y0)} L {r(x1)} {r(y1)}")
+                a+=step
+            if diagonals:line(" ".join(diagonals),.10)
+        elif kind=="MEASURE" or series:
+            # Subtle alignment grid, no labels, ticks or data values.
+            name="Precision grid";minor=[];major=[]
+            for vertical,lo,hi in ((True,left,right),(False,top,bottom)):
+                i=0;v=lo
+                while v<=hi:
+                    d=f"M {r(v)} {r(top)} V {r(bottom)}" if vertical else f"M {r(left)} {r(v)} H {r(right)}"
+                    (major if i%4==0 else minor).append(d);v+=pitch;i+=1
+            if minor:line(" ".join(minor),.075,.64)
+            if major:line(" ".join(major),.105,1)
+        elif kind=="FLOW" or self.s.get("depthContext") or state:
+            # Broad parallel contour rhythm, source-world styling only.
+            name="Soft contour";contours=[];y=top+2
+            while y+1.8<bottom:
+                contours.append(f"M {r(left)} {r(y)} C 26 {r(y-1.6)} 37 {r(y+1.6)} 50 {r(y)} S 78 {r(y-1.6)} {r(right)} {r(y)}")
+                y+=pitch*1.55
+            if contours:line(" ".join(contours),.10)
+        else:
+            name="Fine grid";guides=[]
+            x=left
+            while x<=right:
+                guides.append(f"M {r(x)} {r(top)} V {r(bottom)}");x+=pitch*1.7
+            y=top
+            while y<=bottom:
+                guides.append(f"M {r(left)} {r(y)} H {r(right)}");y+=pitch*1.7
+            if guides:line(" ".join(guides),.09)
+        if paths:
+            e=self.vector("Background pattern · "+name,0,0,100,82,paths,view=(0,0,W,r(H)),opacity=alpha)
+            # Append for stable existing foreground IDs, but paint first.
+            e["zIndex"]=-1
     def slot(self,req,x,y,w,h):
-        e=self.add("image","Media · "+req["subject"],x,y,w,h,reservedMedia=req)
-        self.enter(e,req["sourceText"],dy=1.5,scale=.98)
-        return e
+        # This is a filled native illustration, not a mandatory media
+        # placeholder. A later user replacement keeps this same scene
+        # layer, source anchor, geometry and timing.
+        art=factual_art(req,self.s["caption"])
+        if art:
+            label,view,paths=art
+            e=self.vector(label+" · "+req["subject"],x,y,w,h,paths,view=view,reservedMedia=req)
+            self.enter(e,req["sourceText"],dy=1.5,scale=.98)
+            return e
+        # An unknown named subject may not be turned into an invented
+        # real-world photo or a misleading unrelated icon. Retain the
+        # verified source name visibly, rather than an empty media guide.
+        return self.text("Unresolved source illustration · "+req["subject"],req["subject"],x,y+h*.32,w,h*.35,64,False,anchor=req["sourceText"],maxlines=2)
     def verify_media_layout(self):
         # Media and meaningful graphics each have their own spatial lane.
         # Stage decoration/temporary transition may pass behind or in
@@ -345,31 +580,52 @@ class Composition:
         self.text("Narrated headline",title,x,y,w,h,137 if self.wide else 116,False,anchor=title,maxlines=2)
         if sub:self.text("Narrated context",sub,x,y+h+1.5,w,13.5,34 if self.wide else 38,True,self.mute,True,sub,maxlines=3)
     def depth_world(self,x,y,w,h,series=None):
-        # Conceptual cross-section, not an asserted bathymetric map.
-        # A dark ocean trench with sloping seafloor, surface and light.
-        # A steady graphic carries connecting narration without captions.
+        # An open cross-section lives in the composition, rather than
+        # inside a boxed illustration. For a quantified passage, the
+        # left typography/scale lane is negative space; otherwise the
+        # world occupies the full available stage. The water and terrain
+        # are separate native transparent shapes whose irregular soft
+        # edges use the base palette, not a second rectangular backdrop.
+        if series:x,y,w,h=(46,0,54,82) if self.wide else (39,35,61,44)
+        else:x,y,w,h=0,1,100,81
+        # Native flat fills, restrained opacity falloff and organic
+        # contours. No externally generated image or opaque rectangle.
         paths=[
-            ("M 0 0 H 100 V 100 H 0 Z","#173A54","none",0,1),
-            ("M 0 22 Q 24 18 50 22 T 100 22 V 100 H 0 Z","#133047","none",0,1),
-            ("M 0 47 Q 30 49 56 43 T 100 47 V 100 H 0 Z","#0B2438","none",0,1),
-            ("M 0 70 Q 28 67 50 73 T 100 70 V 100 H 0 Z","#081B2A","none",0,1),
-            ("M 0 34 L 12 38 23 44 31 62 38 68 44 89 49 94 56 91 64 73 75 62 88 38 100 34 V 100 H 0 Z","#324C59","none",0,1),
-            ("M 0 34 L 12 38 23 44 31 62 38 68 44 89 49 94 56 91 64 73 75 62 88 38 100 34","none","#698698",1.7,1),
-            ("M 0 3 Q 10 1 20 3 T 40 3 T 60 3 T 80 3 T 100 3","none","#8CC4D0",1.2,1)]
-        self.vector("Conceptual underwater cross-section",x,y,w,h,paths)
+            ("M 7 7 C 30 0 61 3 100 2 L 100 58 C 72 58 54 53 35 45 Q 9 35 4 19 Q 1 11 7 7 Z","#254C62","none",0,.24),
+            ("M 11 14 C 34 8 69 10 100 9 L 100 64 C 76 62 55 58 34 50 Q 15 44 9 32 Q 4 20 11 14 Z","#21435D","none",0,.35),
+            ("M 11 31 Q 32 25 50 31 T 100 29 L 100 82 Q 73 84 50 76 Q 26 70 16 59 Q 8 50 11 31 Z","#13384E","none",0,.55),
+            ("M 16 53 Q 38 48 61 53 T 100 52 L 100 94 Q 84 97 66 94 Q 40 87 26 76 Q 16 66 16 53 Z","#0B273B","none",0,.70),
+            ("M 0 35 Q 14 37 26 49 Q 32 62 40 70 L 49 91 Q 51 96 55 92 L 65 75 Q 74 65 84 41 Q 91 34 100 30 L 100 100 Q 70 98 55 100 Q 34 98 15 84 Q 4 64 0 35 Z","#345461","none",0,.68),
+            ("M 0 35 Q 14 37 26 49 Q 32 62 40 70 L 49 91 Q 51 96 55 92 L 65 75 Q 74 65 84 41 Q 91 34 100 30","none","#90A9B4",1.6,.86),
+            ("M 5 9 C 18 7 30 11 44 9 S 71 7 85 9 S 95 10 100 8","none","#8CC4D0",.85,.80),
+            ("M 12 12 Q 27 10 43 12 T 75 12 T 100 12","none","#4C8099",.60,.58),
+            ("M 7 40 Q 20 46 27 57 M 36 75 L 47 89 M 65 81 Q 74 65 80 54 M 87 44 L 100 37","none","#5D7D88",.75,.54)]
+        # Terrain is a conceptual cross-section, not a solid sticker.
+        # Author a landscape-aware coordinate space so it exactly spans
+        # its chosen stage region (without stretching recognisable
+        # people, vehicles or recorded evidence). These paths only use
+        # absolute M/L/H/V/C/S/Q/T/Z commands.
+        aspect=w*self.w/(h*self.h)
+        def fit(d):
+            commands=[]
+            for m in re.finditer(r"([MLHVCSQTZ])([^MLHVCSQTZ]*)",d):
+                op=m.group(1);coords=re.findall(r"[-+]?\d+(?:\.\d+)?",m.group(2))
+                values=[r(float(v)*aspect) if op=="H" or op not in ("V","Z") and i%2==0 else r(float(v)) for i,v in enumerate(coords)]
+                commands.append(op+(" "+" ".join(map(str,values)) if values else ""))
+            return " ".join(commands)
+        self.vector("Integrated underwater cross-section",x,y,w,h,[(fit(d),f,c,t,o) for d,f,c,t,o in paths],view=(0,0,r(100*aspect),100))
         if series:
-            # Actual stated position on a conceptual water-column marker.
-            pos=lambda v:y+h*(.05+.85*clamp(v/series["max"],0,1))
+            # Existing source-position timing/easing; align marker with
+            # the open cross-section, not an unrelated tiled card.
+            pos=lambda v:y+h*(.09+.84*clamp(v/series["max"],0,1))
             meta,a,b=self.onset(series["literal"])
             if series.get("carry"):a=b=0
-            marker=self.shape("Water-column depth marker",x+w*.49,pos(series["value"]),1.5,2.7,ORANGE,"circle")
-            marker.update(meta);marker["motionTracks"]={"y":self.track([(0,pos(series["previous"]),"hold"),(a,pos(series["previous"]),"smooth"),(max(b,.001),pos(series["value"]),"hold"),(self.d,pos(series["value"]),"hold")])}
+            marker=self.shape("Water-column depth marker",x+w*.52-.75,pos(series["value"])-1.35,1.5,2.7,ORANGE,"circle")
+            marker.update(meta);marker["motionTracks"]={"y":self.track([(0,pos(series["previous"])-1.35,"hold"),(a,pos(series["previous"])-1.35,"smooth"),(max(b,.001),pos(series["value"])-1.35,"hold"),(self.d,pos(series["value"])-1.35,"hold")])}
         elif re.search(r"\b(?:sink|sinking|descend|go down)\b|ডুব|নামে|उतर|डूब",self.s["caption"],re.I):
             cue=re.search(r"\b(?:sink|sinking|descend|go down)\b|ডুব|নামে|उतर|डूब",self.s["caption"],re.I).group(0)
-            # Conceptual movement, unlabelled and not a measured depth.
-            # The same cross-section remains as the viewer moves inside it.
             meta,a,b=self.onset(cue)
-            marker=self.shape("Qualitative descent marker",x+w*.49,y+h*.32,1.5,2.7,ORANGE,"circle")
+            marker=self.shape("Qualitative descent marker",x+w*.52,y+h*.32,1.5,2.7,ORANGE,"circle")
             marker.update(meta);marker["motionTracks"]={"y":self.track([(0,y+h*.10,"hold"),(a,y+h*.10,"smooth"),(max(b,.001),y+h*.32,"hold"),(self.d,y+h*.32,"hold")])}
     def concept_world(self,text):
         # Recognizable concept graphics, selected by explicit source
@@ -382,9 +638,9 @@ class Composition:
         if mountain and depth:
             x,y,w,h=9,10,82,76
             self.vector("Water column",x,y,w,h,[
-                ("M 0 12 H 100 V 100 H 0 Z","#173B53","none",0,1),
-                ("M 0 15 Q 12 12 25 15 T 50 15 T 75 15 T 100 15","none","#8DBDCC",1.7,1),
-                ("M 0 61 H 100 V 100 H 0 Z","#102D43","none",0,1)])
+                ("M 2 16 Q 31 8 56 14 T 98 15 Q 99 46 91 73 Q 77 94 52 96 Q 25 96 10 78 Q 1 56 2 16 Z","#173B53","none",0,.38),
+                ("M 2 15 Q 12 12 25 15 T 50 15 T 75 15 T 98 15","none","#8DBDCC",1.2,.85),
+                ("M 11 63 Q 30 58 48 63 T 89 61 Q 79 92 52 96 Q 24 94 11 63 Z","#102D43","none",0,.52)])
             e=self.vector("Submerged mountain silhouette",x,y,w,h,[
                 ("M 3 100 L 13 84 26 78 39 53 48 34 55 44 65 65 80 80 91 90 97 100 Z","#708D9B","none",0,1),
                 ("M 39 53 L 48 34 55 44 61 56 54 54 49 58 45 50 Z",WHITE,"none",0,.9),
@@ -406,7 +662,7 @@ class Composition:
                 # A persistent water-column visual, three distinct light
                 # paths and the spoken colour selectively attenuates.
                 self.vector("Water surface and light field",x,y,w,h,[
-                    ("M 7 18 H 93 V 91 H 7 Z","#143449","none",0,1),
+                    ("M 7 18 Q 29 12 50 18 T 93 18 Q 98 49 84 75 Q 73 91 50 94 Q 25 91 14 72 Q 4 49 7 18 Z","#143449","none",0,.4),
                     ("M 7 18 Q 20 16 32 18 T 58 18 T 93 18","none","#79B9D1",1.6,1)])
                 palette=[("red","#EE6B5B",22,34,52),("green","#72B4B2",43,57,89),("blue","#72A6DD",65,84,91)]
                 loss=ABSENCE.search(text)
@@ -419,7 +675,7 @@ class Composition:
             return True
         if re.search(r"\b(?:diver|dive|diving|scuba|tank)\b",text,re.I) and depth:
             x,y,w,h=14,12,72,75
-            self.vector("Conceptual diver silhouette",x,y,w,h,[
+            diver=self.vector("Conceptual diver silhouette",x,y,w,h,[
               ("M 23 41 Q 28 32 38 36 L 58 44 55 61 33 54 Z",self.accent,"none",0,1),
               ("M 28 29 A 9 9 0 1 1 28 47 A 9 9 0 1 1 28 29 Z",self.fg,"none",0,1),
               ("M 19 34 H 34 V 39 H 19 Z","#163A4B","none",0,1),
@@ -428,6 +684,8 @@ class Composition:
               ("M 54 48 L 79 50 88 44 93 51 81 58 58 57 Z",self.mute,"none",0,1),
               ("M 29 46 L 19 57 9 50","none",self.fg,3.4,1),
               ("M 20 32 Q 14 21 10 13 M 10 9 A 2 2 0 1 1 10 5 A 2 2 0 1 1 10 9","none","#8CC4D0",1.3,1),("M 39 39 L 56 45 M 39 44 L 55 50","none","#D8E9ED",.85,.9),("M 29 38 H 34 M 55 55 L 68 63 M 62 50 L 75 52","none","#AECBD1",1.2,.8)])
+            cue=re.search(r"\b(?:diver|dive|diving|scuba|tank)\b",text,re.I).group(0)
+            self.enter(diver,cue,dx=3,dy=0,scale=.96)
             return True
         if pressure and re.search(r"\bcar\b",text,re.I) and re.search(r"\b(?:thumbnail|thumb|finger)\b",text,re.I):
             # Narration's stated analogy made concrete: recognizable car
@@ -463,8 +721,8 @@ class Composition:
                 # Comparison of map availability, not numeric invented coverage.
                 for j,n in enumerate(names[:2]):
                     x=(7+46*j) if self.wide else 12
-                    y=20 if self.wide else 12+37*j
-                    w=40 if self.wide else 76;h=50 if self.wide else 31
+                    y=9 if self.wide else 12+37*j
+                    w=40 if self.wide else 76;h=66 if self.wide else 31
                     planet=bool(re.search(r"\b(?:Mars|Earth|Moon)\b",n,re.I))
                     base="#9A624B" if planet and n.casefold()=="mars" else "#274960"
                     path=[("M 50 6 A 44 44 0 1 1 50 94 A 44 44 0 1 1 50 6 Z",base,self.mute,1.3,1)]
@@ -593,9 +851,9 @@ class Composition:
         if series:
             self.axis(series,requests,state)
         elif requests:
-            if self.wide:self.slot(requests[0],54,14,40,56)
+            if self.wide:self.slot(requests[0],46,6,52,76)
             else:self.slot(requests[0],7,52,86,22)
-        elif has_concept and self.concept_lane(text,48 if self.wide else 6,10 if self.wide else 43,46 if self.wide else 88,71 if self.wide else 35):pass
+        elif has_concept and self.concept_lane(text,43 if self.wide else 6,3 if self.wide else 41,55 if self.wide else 88,79 if self.wide else 39):pass
         elif q["kind"]=="percent" and 0<=q["value"]<=100:
             by=58 if self.wide else 53
             self.line("Percentage scale",6,by,88,9 if self.wide else 7,self.panel_color)
@@ -611,12 +869,22 @@ class Composition:
             self.enter(self.shape("Metric measure rule",6,y,88,.8,self.accent),q["literal"],dy=0,scale=.04)
     def axis(self,series,requests,state=None):
         maxv=series["max"];prev=series["previous"];cur=series["value"]
-        x=10;top=54 if self.wide else 44;bottom=82 if self.wide else 74
+        detail=bool(re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",self.s["caption"],re.I))
+        integrated=series.get("domain")=="depth" and not requests and not state and not detail
+        if integrated:
+            # One coordinate system: the depth rail and the visual-world
+            # marker represent the same source value at the same height.
+            # The left title remains undisturbed; the rail lies in the
+            # former gap at the edge of the large cross-section.
+            self.depth_world(0,0,0,0,series)
+            wx,wy,ww,wh=(46,0,54,82) if self.wide else (39,35,61,44)
+            x=wx;top=wy+wh*.09;bottom=wy+wh*.93
+        else:x=10;top=54 if self.wide else 44;bottom=82 if self.wide else 74
         span=bottom-top
         # Stable lane allocation for the entire measurement sequence,
         # including scenes with a later media slot. The measurement
         # labels and marker cannot be occluded by the actual media.
-        lane_end=43 if self.wide else 34
+        lane_end=(wx+ww*.52+.6) if integrated else (43 if self.wide else 34)
         media_x=48 if self.wide else 39;media_w=46 if self.wide else 55
         py=lambda v:top+span*clamp(v/maxv,0,1)
         # Open-stage precision ruler: no panel behind another panel.
@@ -630,7 +898,7 @@ class Composition:
         # A linear depth scale can cluster early depth values in a few
         # pixels. Keep unlabeled ticks; show only noncolliding text.
         swept_lo=min(py(prev),py(cur));swept_hi=max(py(prev),py(cur))
-        if swept_lo-top>8:
+        if swept_lo-top>8 and not integrated:
             self.text("Scale origin","0",x+1.7,top-2,8,5,26,True,self.mute,False,mono=True,maxlines=1)
         last=-100
         for n in series["marks"]:
@@ -638,7 +906,7 @@ class Composition:
             yy=py(n["value"])
             if yy-last<5:continue
             self.line("Source level tick · "+n["label"],x-2.9,yy,5.5,.24,self.accent,.85)
-            if yy-top>6 and (yy<swept_lo-8 or yy>swept_hi+8) and abs(n["value"]-cur)>1e-5:
+            if not integrated and yy-top>6 and (yy<swept_lo-8 or yy>swept_hi+8) and abs(n["value"]-cur)>1e-5:
                 last=yy
                 self.text("Previous stated measurement",n["label"],x+3.4,yy-2.3,lane_end-x-4,4.8,26 if self.wide else 30,True,self.mute,False,maxlines=1)
         phrase=series["literal"];meta,a,b=self.onset(phrase)
@@ -664,16 +932,16 @@ class Composition:
             # in export, no rules behind it. Editor owns its dashed guide.
             n=len(requests)
             if self.wide:
-                for j,req in enumerate(requests):self.slot(req,media_x,17+j*50/n,media_w,50/n-3)
+                for j,req in enumerate(requests):self.slot(req,44.8,6+j*76/n,53.2,76/n-2)
             else:
-                for j,req in enumerate(requests):self.slot(req,media_x,43+j*31/n,media_w,31/n-2)
-        elif re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",self.s["caption"],re.I) and self.concept_lane(self.s["caption"],media_x,8 if self.wide else 40,media_w,77 if self.wide else 36):pass
+                for j,req in enumerate(requests):self.slot(req,media_x,40+j*39/n,media_w,39/n-2)
+        elif re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",self.s["caption"],re.I) and self.concept_lane(self.s["caption"],44 if self.wide else media_x,3 if self.wide else 38,54 if self.wide else media_w,79 if self.wide else 41):pass
         elif state:
             # The original state animation goes in its own graphic lane;
             # choose familiar visual symbols tied to the source (sunlight,
             # luminous organisms/signals), not arbitrary concentric UI.
             self.state_visual(state,72 if self.wide else 67,45 if self.wide else 58,36 if self.wide else 39,49 if self.wide else 25,domain=series.get("domain"))
-        elif series.get("domain")=="depth":
+        elif series.get("domain")=="depth" and not integrated:
             self.depth_world(media_x,8 if self.wide else 41,media_w,74 if self.wide else 35,series)
     def state_visual(self,state,cx,cy,w,h,domain=None):
         # Editable qualitative diagrams for a narratively asserted change,
@@ -786,6 +1054,31 @@ class Composition:
                 edge=self.shape("Qualitative comparison marker "+str(j+1),cx+sign*w*.55,cy-h*.56,.55,h*1.12,ORANGE)
                 edge["motionTracks"]={"x":self.track([(0,cx+sign*w*.55*start,"hold"),(a,cx+sign*w*.55*start,"smooth"),(b,cx+sign*w*.55*end,"hold"),(self.d,cx+sign*w*.55*end,"hold")])}
             self.text("Source change action",verb.upper(),cx-w/2,cy+h*.65,w,5,27,True,self.accent,True,verb,mono=True,maxlines=1)
+    def settle_visual_exits(self):
+        if self.d<.85:return
+        row_end=max((row["endSec"] for row in self.s["rows"]),default=self.d)
+        trailing=[(a,b) for a,b in self.s["pauses"] if b>=self.d-.055 and self.d-.65<=a<=self.d-.13]
+        start=max(row_end,self.d-.35) if row_end<=self.d-.13 else None
+        if trailing:
+            # Do not assert exact word sync in an SRT-only cue. Pause
+            # evidence is acoustic; a verified subtitle interval is
+            # also sufficient to protect the spoken phrase.
+            a=max(a for a,b in trailing)
+            start=max(a,self.d-.35) if start is None else max(start,a)
+        if start is None or start>=self.d-.12:return
+        for e in self.layers:
+            if not e.get("vectorForge") or not e.get("semanticVisualTiming") or e["label"].startswith(("Integrated underwater","Background","Editorial ")):continue
+            meta=e["semanticVisualTiming"]
+            if meta["sourceEndSec"]>self.s["startSec"]+start+.004:continue
+            tr=e.get("motionTracks",{}).get("opacity",[])
+            # Preserve an already-authored disappearance or deliberate
+            # opacity. Only a settled, visible transient can depart.
+            if tr and tr[-1]["value"]<.9:continue
+            if any(k["at"]>start/self.d and k["at"]<1-.00001 for k in tr):continue
+            initial=tr[-1]["value"] if tr else e["opacity"]
+            if initial<.9:continue
+            prefix=[k for k in tr if k["at"]<start/self.d]
+            e.setdefault("motionTracks",{})["opacity"]=prefix+self.track([(start,initial,"smooth"),(self.d,.0,"hold")])
     def plate_wipe(self,previous_bg):
         # Deliberate semantic contrast: an editable facing plane slides
         # away from the previous palette in sync with the first cue.
@@ -904,19 +1197,24 @@ def plan(payload):
         else:comp.editorial(requests,rel,source[i-1] if i else None,state)
         if scenes and len(comp.layers)==1 and comp.layers[0]["label"]=="Quiet continuity":
             import copy
-            previous_visuals=[e for e in scenes[-1]["elements"] if e.get("vectorForge") and not e["label"].startswith("Palette")]
+            previous_visuals=[e for e in scenes[-1]["elements"] if e.get("vectorForge") and not e["label"].startswith(("Palette","Background pattern ·"))]
             if previous_visuals:
                 comp.layers=[]
                 for e in previous_visuals:
                     held=copy.deepcopy(e)
                     held.pop("motionTracks",None);held.pop("semanticVisualAnchor",None);held.pop("semanticVisualTiming",None)
+                    # A carried native illustration is artwork continuity, not a new
+                    # source-owned media request in a different cue.
+                    if held.get("reservedMedia") and held["reservedMedia"]["sourceText"].casefold() not in s["caption"].casefold():held.pop("reservedMedia",None)
                     held["opacity"]=1
                     comp.layers.append(held)
         comp.verify_media_layout()
+        comp.settle_visual_exits()
         if scenes:comp.plate_wipe(scenes[-1]["backgroundColor"])
         # Reindex after provisional layouts are replaced. Stable unique
         # IDs independent of display time and actual editable per layer.
         for j,e in enumerate(comp.layers):e["id"]=f"{s['id']}-py-{j}";e["zIndex"]=j
+        comp.background_pattern(kind,requests,series.get(i),state)
         scenes.append({"id":s["id"],"caption":s["caption"],"duration":s["duration"],"backgroundColor":comp.bg,"elements":comp.layers,"motionDraft":"python-editorial"})
     return {"version":VERSION,"runtime":"python","scenes":scenes}
 
