@@ -1,18 +1,12 @@
-import type {AudioSegmentMix} from '../utils/audioEngineIntelligence';
 import type {PlannedOfflineAudioMix} from '../utils/pulseOfflineAudioPolicy';
 import { normalizePulseFilmStyle, type PulseFilmStyle } from '../utils/pulseFilmStyle';
 import {PulseFilmStyleSelect} from './PulseFilmStyleSelect';
-import { executePulsePlan } from '../utils/pulseExecution';
 import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
-import { assertGeneratedScenes, readBoundedImage } from '../utils/pulseGenerationSafety';
+import { assertGeneratedScenes } from '../utils/pulseGenerationSafety';
 import { readPulsePreferences, enablePulsePreferences, resetPulsePreferences } from '../utils/pulsePreferences';
-import { getBuiltInAssetCatalog } from '../data/assetCatalog';
-import { searchOpenAssets } from '../utils/assetVaultDiscovery';
-import { importImageFilesToLibraryAssets, writeVaultVisual } from '../utils/customAssetStore';
 import { ScriptToSceneModal } from './ScriptToSceneModal';
 import type { AspectRatio } from '../types/studio';
 import { createManagedMediaUrl, protectDraftMedia, discardUnpublishedMediaUrl } from '../utils/projectStore';
-import { buildOfflinePlans, compileOfflineScenes } from '../utils/offlineDirector';
 import {generatePythonMotionScenes} from '../utils/pythonMotionComposer';
 import {directPulseScript} from '../utils/pulseSceneDirector';
 import {decideSegmentMix} from '../utils/audioEngineIntelligence';
@@ -165,7 +159,6 @@ export function PulseCutModal({
   onDirectorModeChange,
   existingVoiceover,
   customLibraryAssets = [],
-  onVaultAssetSaved,
   onClose,
   onApplyGeneratedScenes,
 }: PulseCutModalProps) {
@@ -223,12 +216,9 @@ export function PulseCutModal({
   const [adaptive, setAdaptive] = useState(()=>readPulsePreferences().enabled);
   const [enableAutoFoley, setEnableAutoFoley] = useState(false);
   const [autoMusic,setAutoMusic]=useState(true);
-  const legacy=directorMode==='legacy-qwen';
-  const [useVaultDiscovery,setUseVaultDiscovery]=useState(false);
-  const [vaultStatus,setVaultStatus]=useState('');
   const [generating,setGenerating]=useState(false);
   const generationJob=useRef<AbortController|null>(null);
-  useEffect(()=>{if(!isOpen){generationJob.current?.abort();generationJob.current=null;setGenerating(false);setVaultStatus('');}return()=>{generationJob.current?.abort();generationJob.current=null;};},[isOpen]);
+  useEffect(()=>{if(!isOpen){generationJob.current?.abort();generationJob.current=null;setGenerating(false);}return()=>{generationJob.current?.abort();generationJob.current=null;};},[isOpen]);
   const closeStudio=()=>{generationJob.current?.abort();onClose();};
 
   // Acoustic DNA controls
@@ -494,7 +484,7 @@ export function PulseCutModal({
       manualCutsSec,
       removedCutsSec,
       subtitleCues: subtitleError ? undefined : subtitleCues,
-      visualCuePlanning: !legacy,
+      visualCuePlanning: true,
     });
   }, [
     profile,
@@ -509,7 +499,6 @@ export function PulseCutModal({
     removedCutsSec,
     subtitleCues,
     subtitleError,
-    legacy,
   ]);
 
   const analysis = acousticAnalysis;
@@ -688,7 +677,7 @@ export function PulseCutModal({
       setProcessNotice('The word timings no longer match this audio.');
       return;
     }
-    const controller=new AbortController();generationJob.current=controller;setGenerating(true);setVaultStatus('');
+    const controller=new AbortController();generationJob.current=controller;setGenerating(true);
     const check=()=>{controller.signal.throwIfAborted();if(generationJob.current!==controller)throw new DOMException('Cancelled','AbortError');};
     setErrorMsg(null);
     try {
@@ -697,45 +686,16 @@ export function PulseCutModal({
 
     const generationAnalysis = analysis;
     let plannedAudioMix:PlannedOfflineAudioMix[]|undefined;
-    // Default voiceover composition is now actual Python runtime output.
-    // Legacy Qwen remains an explicit opt-in, never a silent fallback.
-    const usingPython=!processScene&&!legacy;
-    let scenes = processScene ? [processScene] : usingPython ? await generatePythonMotionScenes(generationAnalysis,subtitleCues,ratio,controller.signal) : compileOfflineScenes(generationAnalysis.segments,buildOfflinePlans(generationAnalysis.segments,visualStyle),visualStyle,false,{vectorForgeGraphics:true,aspectRatio:ratio,sourceDirected:true});
+    // Every automatic voiceover build uses Python. Explicitly provided
+    // process cue diagrams are existing native timeline material.
+    const usingPython=!processScene;
+    let scenes=processScene?[processScene]:await generatePythonMotionScenes(generationAnalysis,subtitleCues,ratio,controller.signal);
     check();
     if (!processScene && subtitleCues.length) {
       const spans = generationAnalysis.visualSceneSpans??cueSceneSpans(subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
       scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, ...(generationAnalysis.visualSceneSpans?{captionRows:generationAnalysis.visualSceneSpans[i].captionRows}:{}), transition: 'cut'}));
     }
-    // Optional and bounded: no bulk library download, no third-party AI service.
-    // The user explicitly opts in. Network errors never prevent offline direction.
-    const discovered:LibraryAsset[]=[];
-    if(legacy&&useVaultDiscovery&&!processScene){
-      const cueTexts=(subtitleCues.length?subtitleCues.map(c=>c.text):generationAnalysis.segments.map(s=>s.caption??''))
-        .map(t=>t.replace(/[^\p{L}\p{M}\p{N}\s-]/gu,' ').trim()).filter(t=>t.length>=4);
-      const unique=[...new Set(cueTexts.map(t=>t.split(/\s+/).slice(0,5).join(' ')))].slice(0,3);
-      setVaultStatus('Searching public-domain images for up to 3 scenes…');
-      for(const term of unique){
-        check();
-        try{
-          const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
-          const results=await searchOpenAssets(term,signal);
-          check();
-          const found=results[0];if(!found)continue;
-          const response=await fetch(found.original,{signal});
-          const blob=await readBoundedImage(response,12*1024*1024,signal);
-          check();
-          const imported=await importImageFilesToLibraryAssets([new File([blob],found.title,{type:blob.type})]);
-          check();
-          for(const asset of imported.assets){
-            const record={...asset,name:term,tags:[...asset.tags,...term.toLowerCase().split(/\s+/),'commons','review-license'],description:`Source: ${found.page}; listed license: ${found.license}; manual rights verification required.`};
-            check();await writeVaultVisual(record);onVaultAssetSaved?.(record);check();discovered.push(record);
-          }
-        }catch(error){check();console.warn('AssetVault discovery skipped',term,error);}
-      }
-      setVaultStatus(discovered.length?`${discovered.length} assets found and saved. Review licenses before publishing.`:'No suitable assets found; continuing with local graphics.');
-    }
-    check();
     if (processScene) {
       // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
       assertGeneratedScenes(scenes,profile.durationSec,[]);
@@ -743,17 +703,10 @@ export function PulseCutModal({
       // Python owns the complete editable composition: no legacy engine
       // may overwrite its geometry and timing. Keep only the independent
       // existing audio decision path (and user opt-ins).
-      const decisions=directPulseScript(scenes.map(s=>s.caption),generationAnalysis.segments.map(b=>({durationSec:b.durationSec,visualBeatsSec:b.beatOffsetsSec.filter(t=>t>=0&&t<b.durationSec)})),true);
+      const decisions=directPulseScript(scenes.map(s=>s.caption),generationAnalysis.segments.map(b=>({durationSec:b.durationSec,visualBeatsSec:b.beatOffsetsSec.filter(t=>t>=0&&t<b.durationSec)})),true,true);
       plannedAudioMix=scenes.map((s,i)=>({sceneId:s.id,caption:s.caption,durationSec:s.duration,mix:decideSegmentMix(decisions[i],undefined)}));
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();
-    } else {
-      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,generationAnalysis.visualSceneSpans?.map(s=>s.cue)??subtitleCues,readPulsePreferences()],legacy&&enableAutoFoley,undefined,!legacy);
-      scenes=execution.scenes;
-      if(!legacy)plannedAudioMix=scenes.map((s,i)=>({sceneId:s.id,caption:s.caption,durationSec:s.duration,mix:execution.enginePlan.instructions.find(ins=>ins.operation==='audio-mix'&&ins.segmentIndex===i)?.payload.mix as AudioSegmentMix|undefined}));
-      assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
-      check();
-      if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
     }
     const voiceoverMeta: VoiceoverTrackMeta = {
       name: audioName || 'Uploaded Voiceover',
@@ -775,7 +728,7 @@ export function PulseCutModal({
       replaceExisting: true,
       autoMusic,
       enableAutoFoley,
-      mode:directorMode,
+      mode:'offline',
       signal:controller.signal,
       processScene:Boolean(processScene),
       semanticTiming:{beats:generationAnalysis.beats,pauses:generationAnalysis.pauses},
@@ -833,16 +786,16 @@ export function PulseCutModal({
         <fieldset disabled={generating} className="min-w-0 w-full space-y-5">
           <div className="flex items-center justify-between gap-3 rounded-lg border border-[#343C54] p-3"><div><strong className="text-sm">Local script storyboard</strong><p className="text-xs text-[#9AA3B2]">Local storyboard without recorded audio.</p></div><button type="button" onClick={()=>{voiceoverPlayer.stop();setIsAuditioning(false);setScriptMode(true);}} className="rounded-lg bg-[#FF5722] px-3 py-2 text-xs font-semibold">Open script storyboard</button></div>
           <section aria-label="Shared editorial settings" className="rounded-lg border border-[#343C54] bg-[#151923] p-3 space-y-2">
-          <div><strong className="text-sm">Editorial intelligence</strong><p className="text-xs text-[#9AA3B2]">One shared selection for PulseCut and the editing agent.</p></div>
-          <label className="block text-xs">Direction mode
+          <div><strong className="text-sm">Editorial intelligence</strong><p className="text-xs text-[#9AA3B2]">PulseCut always uses Python; the mode below only sets the separate editing agent.</p></div>
+          <label className="block text-xs">Editing agent mode
             <select aria-label="Editorial direction" value={directorMode} onChange={e=>onDirectorModeChange?.(e.target.value as PulseDirectorMode)} className="w-full px-3 py-2 rounded-lg bg-[#141822] border border-[#2A3142] text-[#F4F6F8]">
-              <option value="offline">Python motion composition (default)</option>
-              <option value="legacy-qwen">Optional local Qwen 3 4B (high-quality · slower)</option>
+              <option value="offline">Offline editing agent</option>
+              <option value="legacy-qwen">Optional local Qwen 3 4B editing agent</option>
             </select>
           </label>
           <PulseFilmStyleSelect value={filmStyle} onChange={setFilmStyle}/>
           <p className="text-xs text-[#9AA3B2]">Python builds editable graphic motion from the actual narration and acoustic timing. {import.meta.env.VITE_KINOCRAFT_BROWSER_ONLY==='true'?'Hosted Python receives source text and timing only; your audio stays in the browser.':'Python runs on your own computer; no network or model required.'} Missing factual media stays as an editable slot; no fake image is generated.</p>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!legacy} checked={legacy&&useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online (sends short narration search phrases; optional local Qwen mode only)</label>
+
           </section>
           {/* Step 1: Voiceover Audio Source Row */}
           <div className="space-y-2.5">
@@ -1345,7 +1298,7 @@ export function PulseCutModal({
                 onBusyChange={setLocalTranscribing} onScriptChange={handleTranscriptChange}
                 onChange={next => { setSubtitleCues(next); clearSmartDirection(); }}
                 onSeek={time => { if (!Number.isFinite(time)) return; const t = Math.max(0, Math.min(profile!.durationSec, time)); setAuditionTime(t); voiceoverPlayer.play(audioUrl, t, 1, false); voiceoverPlayer.seek(t); setIsAuditioning(true); }}/>
-              {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">{legacy?'Subtitle-locked legacy mode: scene timing follows cue starts.':'Subtitle-locked captions: vocal pauses and meaning select visual scenes; original caption timestamps stay unchanged.'} Manual cuts are ignored. Building replaces existing timeline scenes to keep the voiceover at time zero.</p>}
+              {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">Subtitle-locked captions: vocal pauses and meaning select visual scenes; original caption timestamps stay unchanged. Manual cuts are ignored. Building replaces existing timeline scenes to keep the voiceover at time zero.</p>}
               {profile && <div className="space-y-1 text-xs text-[#9AA3B2]">
                 <label>Optional: word-timed process JSON
                   <input type="file" accept=".json,application/json" aria-label="Word-timed process JSON"
@@ -1373,13 +1326,12 @@ export function PulseCutModal({
                 onChange={(e) => setEnableAutoFoley(e.target.checked)}
                 className="accent-[#FF5722] rounded cursor-pointer"
               />
-              <span>Automatic sound effects{!legacy?" (local narrated events)":""}</span>
+              <span>Automatic sound effects (local narrated events)</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Automatic music (local in offline mode)</label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
             <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
           </fieldset>
-        {vaultStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{vaultStatus}</p>}
         {generating&&<p role="status" className="px-5 py-2 text-xs text-[#CBD5E1]">Building scenes. Existing timeline remains unchanged until generation succeeds.</p>}
         {errorMsg && <div role="alert" className="px-5 py-2 text-xs text-[#CBD5E1]">{errorMsg}</div>}
         </div>

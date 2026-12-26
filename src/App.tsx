@@ -1402,29 +1402,15 @@ export default function App() {
     const expectedDuration=options.voiceover?.durationSec??scenes.reduce((sum,s)=>sum+s.duration,0);
     const cues=options.processScene?[]:options.voiceover?.subtitleCues??[];
     try{
-      reportGenProgress(options.mode==='legacy-qwen'?'Building with explicitly selected legacy Qwen…':'Ranking actual editable scenes offline…',0,scenes.length);
+      reportGenProgress('Applying authored PulseCut scenes…',0,scenes.length);
       await yieldToPaint();check();
       let directedScenes:Scene[];let summary:string;
       let music:ReturnType<typeof directPulseMusic>|undefined;
-      if(options.mode==='legacy-qwen'){
-        const directed=await raceGenBuild(qwenDirect(scenes,(m,ms)=>{if(!token.cancelled&&genBuildRef.current===token)showToast(m,ms);},current.aspectRatio,(m,d,t)=>{if(!token.cancelled&&genBuildRef.current===token)reportGenProgress(m,d,t);},token.signal),token);
-        check();
-        reportGenProgress('Composing legacy scenes…',0,scenes.length);
-        await yieldToPaint();check();
-        const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{voice:voiceTimingOf(options.voiceover),modelPlan:directed.modelPlan,modelArt:directed.modelArt});
-        directedScenes=finalizePulseFoley(bridged.scenes,options.enableAutoFoley===true);
-        if(options.autoMusic){
-          try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
-          catch(error){console.warn('Optional legacy music retained previous settings',error);}
-        }
-        summary=bridged.modelUsed?directed.coverage:'Legacy brain without model';
-      }else if(options.voiceover&&scenes.length&&scenes.every(s=>s.motionDraft==='python-editorial')){
-        directedScenes=scenes;summary='Python motion composition · editable source-timed layers';
-      }else{
-        const local=directOfflineEditorialScenes(scenes,current.aspectRatio);
-        if(!local.quality.ok)throw Error('Offline direction needs review: '+local.quality.issues.slice(0,4).join('; ')+'. Existing timeline was preserved.');
-        directedScenes=local.scenes;summary=local.summary;
-      }
+      // PulseCut generation owns its original scene data. No old
+      // illustration or model director may re-process it here.
+      directedScenes=scenes;
+      summary=scenes.every(s=>s.motionDraft==='python-editorial')
+        ?'Python motion composition · editable source-timed layers':'Authored storyboard/process layout';
       // Offline direction has no automatic Foley opt-in. Legacy direction has
       // already been gated above, including explicit silence/non-event lines.
       if(options.mode==='offline')directedScenes=enforcePulseFoleyPolicy(directedScenes,false);
@@ -1441,7 +1427,7 @@ export default function App() {
         throw Error('Offline direction changed scene identity or authored timing. Existing timeline was preserved.');
       }
       const final=applyPulseFinalOperations(directedScenes,summary,music,current,cues,replace,{
-        mode:options.mode,voiceover:!!options.voiceover,filmStyle:options.voiceover?.filmStyle??options.filmStyle,
+        mode:'offline',preserveAuthoredVisuals:true,voiceover:!!options.voiceover,filmStyle:options.voiceover?.filmStyle??options.filmStyle,
         processScene:options.processScene,autoMusic:options.autoMusic,enableAutoFoley:options.enableAutoFoley,
         semanticTiming:options.semanticTiming,plannedAudioMix:options.plannedAudioMix});
       directedScenes=final.scenes;summary=final.summary;music=final.music;
@@ -1472,9 +1458,9 @@ export default function App() {
   const handleApplyPulseCutScenes=async({scenes,voiceover,replaceExisting,autoMusic,enableAutoFoley,mode='offline',signal,processScene,semanticTiming,plannedAudioMix}:{
     scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean;
     enableAutoFoley?:boolean;mode?:PulseDirectorMode;signal?:AbortSignal;processScene?:boolean;semanticTiming?:SemanticTimingInput;plannedAudioMix?:PlannedOfflineAudioMix[];
-  })=>applyPulseDirection(scenes,replaceExisting,{mode,signal,voiceover,autoMusic,enableAutoFoley,processScene,semanticTiming,plannedAudioMix});
+  })=>applyPulseDirection(scenes,replaceExisting,{mode:'offline',signal,voiceover,autoMusic,enableAutoFoley,processScene,semanticTiming,plannedAudioMix});
   const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean,options:{mode?:PulseDirectorMode;signal?:AbortSignal;filmStyle?:PulseFilmStyle}={})=>
-    applyPulseDirection(scenes,replace,{mode:options.mode??'offline',signal:options.signal,filmStyle:options.filmStyle});
+    applyPulseDirection(scenes,replace,{mode:'offline',signal:options.signal,filmStyle:options.filmStyle});
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
   useEffect(() => {

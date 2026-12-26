@@ -21,8 +21,8 @@ import type {directPulseMusic} from './pulseMusicDirection';
  * Foley itself remains a separate authorized source producer. */
 export function applyPulseFinalOperations(directedScenes:Scene[],summary:string,music:ReturnType<typeof directPulseMusic>|undefined,
  current:VideoProject,cues:readonly SubtitleCue[],replace:boolean,
- options:{mode:'offline'|'legacy-qwen';voiceover:boolean;filmStyle?:PulseFilmStyle;processScene?:boolean;autoMusic?:boolean;enableAutoFoley?:boolean;semanticTiming?:SemanticTimingInput;plannedAudioMix?:PlannedOfflineAudioMix[]}){
-      const authoredPython=directedScenes.length>0&&directedScenes.every(s=>s.motionDraft==='python-editorial');
+ options:{mode:'offline'|'legacy-qwen';voiceover:boolean;filmStyle?:PulseFilmStyle;preserveAuthoredVisuals?:boolean;processScene?:boolean;autoMusic?:boolean;enableAutoFoley?:boolean;semanticTiming?:SemanticTimingInput;plannedAudioMix?:PlannedOfflineAudioMix[]}){
+      const authoredPython=options.preserveAuthoredVisuals===true||directedScenes.length>0&&directedScenes.every(s=>s.motionDraft==='python-editorial');
       // Final timing uses the actual engine layers, not the discarded preliminary artwork.
       if(!authoredPython&&options.mode==='offline'&&options.voiceover&&!options.processScene&&replace){
         directedScenes=finalizeSemanticVoiceover(directedScenes,cues,options.semanticTiming);

@@ -48,7 +48,7 @@ export function finishOfflineAudioDirection(
    // The normal plan became stale or was absent. An unambiguous explicit
    // source command is still binding; use the existing audio engine on
    // this exact final cue, not a neighboring mix or arbitrary parameters.
-   const decision=directPulseScript([s.caption],[{durationSec:s.duration,visualBeatsSec:[]}])[0];
+   const decision=directPulseScript([s.caption],[{durationSec:s.duration,visualBeatsSec:[]}],true,true)[0];
    if(decision)m=decideSegmentMix(decision,undefined);
   }
   if(!validPulseAudioMix(m))return s;

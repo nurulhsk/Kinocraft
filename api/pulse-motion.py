@@ -151,6 +151,15 @@ def media_requests(s):
         kind="video" if re.search(r"footage|video|clip",m.group(1),re.I) else "svg" if re.search(r"svg|illustration",m.group(1),re.I) else "image"
         add(kind,m.group(2),m.group(0))
     if out:return out[:3]
+    # A hypothetical spatial comparison is far clearer as a diagram
+    # than as a photo of the named landmark.
+    if re.search(r"\b(?:if|would|could|imagine)\b",text,re.I) and re.search(r"\b(?:drop(?:ped|s|ping)?|peak|underwater|depth|compare)\b",text,re.I):return []
+    # An observation described as photographed/filmed needs the real
+    # evidence, not a made-up species/individual appearance.
+    if re.search(r"\b(?:filmed|photographed|recorded)\b",text,re.I):
+        subject=re.search(r"\b(?:a|an)\s+(?:[A-Za-z-]+\s+){0,3}([A-Za-z-]+)(?=,|\s+(?:drifts?|swims?|moves?|was|is|has)\b)",text,re.I)
+        if subject:add("video",subject.group(1),subject.group(1))
+        if out:return out
     # Real named evidence is different from a merely symbolic concept:
     # don't draw a fake historical object, place or person. Keep a slot.
     for m in NAME.finditer(text):
@@ -223,6 +232,15 @@ def timing(s,phrase,role="evidence"):
             basis="cue-estimated" if s["hasSrt"] else "scene-context"
         return {"semanticVisualAnchor":{"sourceText":phrase,"role":role},"semanticVisualTiming":{"basis":basis,"sourceStartSec":r(s["startSec"]+a),"sourceEndSec":r(s["startSec"]+b)}},a,b
     return {},max(0,s["rows"][0]["startSec"]),s["duration"]*.65
+
+def short_label(s, candidates=()):
+    source=s["caption"]
+    # Source wording only. Never turn every caption into a second subtitle.
+    for value in candidates:
+        value=clean(value)
+        if value and len(value)<=38 and 1<=len(tokens(value))<=3 and value.casefold() in source.casefold() and any(w not in DROP_WORDS for w in tokens(value)) and clean(source).casefold()!=value.casefold():
+            return value
+    return ""
 
 class Composition:
     def __init__(self,source,index,aspect,light=False):
@@ -326,73 +344,215 @@ class Composition:
     def headline(self,title,sub=None,x=6,y=12,w=88,h=23):
         self.text("Narrated headline",title,x,y,w,h,137 if self.wide else 116,False,anchor=title,maxlines=2)
         if sub:self.text("Narrated context",sub,x,y+h+1.5,w,13.5,34 if self.wide else 38,True,self.mute,True,sub,maxlines=3)
+    def depth_world(self,x,y,w,h,series=None):
+        # Conceptual cross-section, not an asserted bathymetric map.
+        # A dark ocean trench with sloping seafloor, surface and light.
+        # A steady graphic carries connecting narration without captions.
+        paths=[
+            ("M 0 0 H 100 V 100 H 0 Z","#173A54","none",0,1),
+            ("M 0 22 Q 24 18 50 22 T 100 22 V 100 H 0 Z","#133047","none",0,1),
+            ("M 0 47 Q 30 49 56 43 T 100 47 V 100 H 0 Z","#0B2438","none",0,1),
+            ("M 0 70 Q 28 67 50 73 T 100 70 V 100 H 0 Z","#081B2A","none",0,1),
+            ("M 0 34 L 12 38 23 44 31 62 38 68 44 89 49 94 56 91 64 73 75 62 88 38 100 34 V 100 H 0 Z","#324C59","none",0,1),
+            ("M 0 34 L 12 38 23 44 31 62 38 68 44 89 49 94 56 91 64 73 75 62 88 38 100 34","none","#698698",1.7,1),
+            ("M 0 3 Q 10 1 20 3 T 40 3 T 60 3 T 80 3 T 100 3","none","#8CC4D0",1.2,1)]
+        self.vector("Conceptual underwater cross-section",x,y,w,h,paths)
+        if series:
+            # Actual stated position on a conceptual water-column marker.
+            pos=lambda v:y+h*(.05+.85*clamp(v/series["max"],0,1))
+            meta,a,b=self.onset(series["literal"])
+            if series.get("carry"):a=b=0
+            marker=self.shape("Water-column depth marker",x+w*.49,pos(series["value"]),1.5,2.7,ORANGE,"circle")
+            marker.update(meta);marker["motionTracks"]={"y":self.track([(0,pos(series["previous"]),"hold"),(a,pos(series["previous"]),"smooth"),(max(b,.001),pos(series["value"]),"hold"),(self.d,pos(series["value"]),"hold")])}
+        elif re.search(r"\b(?:sink|sinking|descend|go down)\b|ডুব|নামে|उतर|डूब",self.s["caption"],re.I):
+            cue=re.search(r"\b(?:sink|sinking|descend|go down)\b|ডুব|নামে|उतर|डूब",self.s["caption"],re.I).group(0)
+            # Conceptual movement, unlabelled and not a measured depth.
+            # The same cross-section remains as the viewer moves inside it.
+            meta,a,b=self.onset(cue)
+            marker=self.shape("Qualitative descent marker",x+w*.49,y+h*.32,1.5,2.7,ORANGE,"circle")
+            marker.update(meta);marker["motionTracks"]={"y":self.track([(0,y+h*.10,"hold"),(a,y+h*.10,"smooth"),(max(b,.001),y+h*.32,"hold"),(self.d,y+h*.32,"hold")])}
+    def concept_world(self,text):
+        # Recognizable concept graphics, selected by explicit source
+        # semantics. Each visual has a separate editable native path.
+        depth=re.search(r"\b(?:ocean|underwater|undersea|depth|deepest|deep|sink|sinking|bottom|abyss|below)\b|সমুদ্র|গভীর|ডুব|समुद्र|गहराई",text,re.I)
+        pressure=re.search(r"\b(?:pressure|crush|compress|weight|pushes)\b|চাপ|दबाव",text,re.I)
+        map_compare=re.search(r"\bmaps?\b",text,re.I) and re.search(r"\b(?:than|versus|compared)\b",text,re.I)
+        # Physical spatial relationships get a single coherent visual.
+        mountain=re.search(r"\b(?:mountain|Mount [A-Z][a-z]+|peak|summit)\b",text)
+        if mountain and depth:
+            x,y,w,h=9,10,82,76
+            self.vector("Water column",x,y,w,h,[
+                ("M 0 12 H 100 V 100 H 0 Z","#173B53","none",0,1),
+                ("M 0 15 Q 12 12 25 15 T 50 15 T 75 15 T 100 15","none","#8DBDCC",1.7,1),
+                ("M 0 61 H 100 V 100 H 0 Z","#102D43","none",0,1)])
+            e=self.vector("Submerged mountain silhouette",x,y,w,h,[
+                ("M 3 100 L 13 84 26 78 39 53 48 34 55 44 65 65 80 80 91 90 97 100 Z","#708D9B","none",0,1),
+                ("M 39 53 L 48 34 55 44 61 56 54 54 49 58 45 50 Z",WHITE,"none",0,.9),
+                ("M 49 57 L 65 65 80 80 91 90 97 100 H 48 Z","#435D6C","none",0,1)])
+            self.enter(e,mountain.group(0),dy=-5,scale=.94)
+            label=short_label(self.s,[mountain.group(0)])
+            if label:self.text("Geographic subject",label,11,76,42,7,42,True,self.fg,True,label,maxlines=1)
+            return True
+        colour=re.search(r"\b(?:red|green|blue)\b",text,re.I)
+        if colour and re.search(r"\b(?:blood|bleed|light)\b",text,re.I):
+            x,y,w,h=18,12,64,70
+            c={"red":"#EE6B5B","green":"#8BCB83","blue":"#668BDA"}[colour.group(0).lower()]
+            if re.search(r"\b(?:blood|bleed)\b",text,re.I):
+                e=self.vector("Conceptual colour droplet",x,y,w,h,[
+                    ("M 50 7 C 43 20 23 39 23 60 C 23 76 35 90 50 90 C 65 90 77 76 77 60 C 77 39 57 20 50 7 Z",c,"none",0,1),
+                    ("M 38 43 Q 29 58 35 70","none",WHITE,3,.45)])
+                self.enter(e,colour.group(0),dy=0,scale=.91)
+            else:
+                # A persistent water-column visual, three distinct light
+                # paths and the spoken colour selectively attenuates.
+                self.vector("Water surface and light field",x,y,w,h,[
+                    ("M 7 18 H 93 V 91 H 7 Z","#143449","none",0,1),
+                    ("M 7 18 Q 20 16 32 18 T 58 18 T 93 18","none","#79B9D1",1.6,1)])
+                palette=[("red","#EE6B5B",22,34,52),("green","#72B4B2",43,57,89),("blue","#72A6DD",65,84,91)]
+                loss=ABSENCE.search(text)
+                for name,paint,left,right,depth_y in palette:
+                    beam=self.vector("Light path · "+name,x,y,w,h,[(f"M {left} 18 L {(left+right)/2} {depth_y} {right} 18 Z",paint,"none",0,.82 if name==colour.group(0).lower() else .63)])
+                    if loss and name==colour.group(0).lower():
+                        meta,a,b=self.onset(loss.group(0));beam.update(meta)
+                        beam["motionTracks"]={"opacity":self.track([(0,1,"hold"),(a,1,"smooth"),(b,.13,"hold"),(self.d,.13,"hold")])}
+                    else:self.enter(beam,colour.group(0),dy=0,scale=1)
+            return True
+        if re.search(r"\b(?:diver|dive|diving|scuba|tank)\b",text,re.I) and depth:
+            x,y,w,h=14,12,72,75
+            self.vector("Conceptual diver silhouette",x,y,w,h,[
+              ("M 23 41 Q 28 32 38 36 L 58 44 55 61 33 54 Z",self.accent,"none",0,1),
+              ("M 28 29 A 9 9 0 1 1 28 47 A 9 9 0 1 1 28 29 Z",self.fg,"none",0,1),
+              ("M 19 34 H 34 V 39 H 19 Z","#163A4B","none",0,1),
+              ("M 39 36 L 61 43 59 50 37 43 Z","#7C9CA8","none",0,1),
+              ("M 53 51 L 74 64 89 65 86 72 69 71 48 59 Z",self.fg,"none",0,1),
+              ("M 54 48 L 79 50 88 44 93 51 81 58 58 57 Z",self.mute,"none",0,1),
+              ("M 29 46 L 19 57 9 50","none",self.fg,3.4,1),
+              ("M 20 32 Q 14 21 10 13 M 10 9 A 2 2 0 1 1 10 5 A 2 2 0 1 1 10 9","none","#8CC4D0",1.3,1),("M 39 39 L 56 45 M 39 44 L 55 50","none","#D8E9ED",.85,.9),("M 29 38 H 34 M 55 55 L 68 63 M 62 50 L 75 52","none","#AECBD1",1.2,.8)])
+            return True
+        if pressure and re.search(r"\bcar\b",text,re.I) and re.search(r"\b(?:thumbnail|thumb|finger)\b",text,re.I):
+            # Narration's stated analogy made concrete: recognizable car
+            # above an enlarged thumbnail, not an invented load reading.
+            x,y,w,h=22,10,56,74
+            parts=[
+              ("Car silhouette",[("M 13 30 L 21 16 Q 25 12 37 12 H 63 Q 72 12 77 18 L 86 30 H 92 V 44 H 8 V 30 Z",self.accent,"none",0,1),("M 28 18 H 45 V 29 H 21 Z M 51 18 H 69 L 77 29 H 51 Z",self.panel_color,"none",0,1),("M 23 38 A 8 8 0 1 1 23 54 A 8 8 0 1 1 23 38 Z M 77 38 A 8 8 0 1 1 77 54 A 8 8 0 1 1 77 38 Z",self.fg,"none",0,1)]),
+              ("Force arrow",[("M 47 50 H 53 V 65 H 61 L 50 77 39 65 H 47 Z",ORANGE,"none",0,1)]),
+              ("Thumbnail schematic",[("M 30 100 V 83 Q 30 71 42 71 H 58 Q 70 71 70 83 V 100 Z",self.mute,"none",0,1),("M 41 75 H 59 Q 63 75 63 81 V 90 H 37 V 81 Q 37 75 41 75 Z",self.fg,"none",0,1)])]
+            for label,paths in parts:
+                e=self.vector(label,x,y,w,h,paths);self.enter(e,"car" if label=="Car silhouette" else pressure.group(0),dy=0,scale=.96)
+            return True
+        if pressure:
+            # Qualitative compression: arrows press on a deformable vessel.
+            # No fake pressure value; no military vehicle depiction.
+            label=short_label(self.s,[pressure.group(0)])
+            if label:self.text("Physical concept",label,6,8,88,9,57,False,anchor=label,maxlines=1)
+            parts=[
+              ("Intact container","M 9 24 Q 9 19 14 19 H 30 Q 35 19 35 24 V 76 Q 35 81 30 81 H 14 Q 9 81 9 76 Z",self.mute),
+              ("Intact container rim","M 10 24 Q 22 30 34 24 M 10 76 Q 22 70 34 76","none"),
+              ("Compression direction","M 39 47 H 56 V 41 L 66 50 56 59 V 53 H 39 Z",ORANGE),
+              ("Compressed container","M 70 24 Q 67 19 78 20 L 87 24 82 39 90 47 83 58 88 76 Q 88 81 77 80 L 69 75 74 61 67 50 74 41 Z",self.mute),
+              ("Fold highlights","M 70 24 L 83 37 74 41 M 67 50 L 83 58 74 61 M 69 75 L 85 74","none"),
+              ("Pressure from above","M 76 4 H 82 V 12 H 88 L 79 20 70 12 H 76 Z",ORANGE),
+              ("Pressure from below","M 76 96 H 82 V 88 H 88 L 79 80 70 88 H 76 Z",ORANGE)]
+            for label,d,paint in parts:
+                e=self.vector(label,12,18,76,64,[(d,paint,self.fg if paint=="none" else "none",1.6 if paint=="none" else 0,1)])
+                self.enter(e,pressure.group(0),dy=0,scale=.96)
+            return True
+        if map_compare:
+            names=[m.group(0) for m in re.finditer(r"\b(?:Mars|Earth|ocean|sea|Moon)\b",text,re.I)]
+            if len(names)>=2:
+                # Comparison of map availability, not numeric invented coverage.
+                for j,n in enumerate(names[:2]):
+                    x=(7+46*j) if self.wide else 12
+                    y=20 if self.wide else 12+37*j
+                    w=40 if self.wide else 76;h=50 if self.wide else 31
+                    planet=bool(re.search(r"\b(?:Mars|Earth|Moon)\b",n,re.I))
+                    base="#9A624B" if planet and n.casefold()=="mars" else "#274960"
+                    path=[("M 50 6 A 44 44 0 1 1 50 94 A 44 44 0 1 1 50 6 Z",base,self.mute,1.3,1)]
+                    if planet:
+                        path.extend([
+                            ("M 13 35 Q 30 12 53 18 L 66 26 63 37 81 44 76 61 62 71 45 63 36 74 25 64 Z","#C89974","none",0,.8),
+                            ("M 48 8 Q 72 10 80 30 L 63 22 45 32 30 28 Z","#EAC4A0","none",0,.52),
+                            ("M 33 39 A 9 6 0 1 1 51 39 A 9 6 0 1 1 33 39 M 56 59 A 10 7 0 1 1 76 59 A 10 7 0 1 1 56 59","none","#664C43",1.4,.8)])
+                    else:
+                        path.extend([
+                            ("M 12 34 Q 25 23 40 30 L 47 41 58 45 54 61 69 75 59 89 33 79 18 62 Z","#456E7D","none",0,.9),
+                            ("M 12 38 Q 29 42 38 34 T 65 39 T 86 39 M 17 63 Q 35 70 50 61 T 82 64","none","#6FA5B5",1.4,.67)])
+                    # Qualitative map detail, never a percentage or invented exact map.
+                    for k in (24,36,50,64,76) if j==0 else (38,65):
+                        path.append((f"M 15 {k} Q 33 {k+5} 50 {k} T 85 {k}","none",self.accent if j==0 else self.mute,1,.52 if j==0 else .28))
+                    e=self.vector("Conceptual map · "+n,x,y,w,h,path);self.enter(e,n,dy=0)
+                    self.text("Map subject",n,x,y+h+1,w,7,44,True,self.fg,True,n,maxlines=1)
+                return True
+        if depth or self.s.get("depthContext") and re.search(r"\b(?:keep going|sink|sinking|bottom|abyss|how deep|touch)\b",text,re.I):
+            self.depth_world(11,11,78,71)
+            return True
+        return False
+    def concept_lane(self,text,x,y,w,h):
+        start=len(self.layers)
+        if not self.concept_world(text):return False
+        self.layers[start:]=[e for e in self.layers[start:] if e["type"] not in ("heading","body")]
+        authored=self.layers[start:]
+        if not authored:return False
+        def limits(e,key):
+            return [e[key]]+[k["value"] for k in e.get("motionTracks",{}).get(key,[])]
+        left=min(min(limits(e,"x")) for e in authored)
+        right=max(max(limits(e,"x"))+e["width"] for e in authored)
+        top=min(min(limits(e,"y")) for e in authored)
+        bottom=max(max(limits(e,"y"))+e["height"] for e in authored)
+        factor=min(w/max(.01,right-left),h/max(.01,bottom-top))
+        ox=x+(w-(right-left)*factor)/2-left*factor
+        oy=y+(h-(bottom-top)*factor)/2-top*factor
+        # Preserve the same relative geometry, motion timing and curves.
+        # No second opaque panel or disconnected tiny icon.
+        for e in authored:
+            e["x"]=r(ox+e["x"]*factor);e["y"]=r(oy+e["y"]*factor)
+            e["width"]=r(e["width"]*factor);e["height"]=r(e["height"]*factor)
+            for k in e.get("motionTracks",{}).get("x",[]):k["value"]=r(ox+k["value"]*factor)
+            for k in e.get("motionTracks",{}).get("y",[]):k["value"]=r(oy+k["value"]*factor)
+        return True
     def editorial(self,requests,relation,previous,state=None):
         s=self.s["caption"]
-        title,sub=split_headline(s)
+        if requests and re.search(r"\b(?:maps?|pressure|weight|pushes|crush)\b",s,re.I) and self.concept_world(s):return
         if requests:
+            # Use useful subject names only; full screen reserved evidence
+            # remains editable and has an independent label lane.
+            title=short_label(self.s,[r["subject"] for r in requests])
+            if title:self.text("Evidence subject",title,6,8,88,11,63,False,anchor=title,maxlines=1)
             if self.wide:
-                self.headline(title,sub,6,13,42,32)
-                for j,req in enumerate(requests):
-                    self.slot(req,53,14+j*(57/len(requests)),41,57/len(requests)-6)
+                for j,req in enumerate(requests):self.slot(req,6+j*(88/len(requests)),23,88/len(requests)-2,60)
             else:
-                self.headline(title,sub,6,11,88,24)
-                for j,req in enumerate(requests):
-                    self.slot(req,7+j*(86/len(requests)),51,86/len(requests)-2,23)
+                for j,req in enumerate(requests):self.slot(req,7,23+j*(59/len(requests)),86,59/len(requests)-3)
             return
+        if re.search(r"\b(?:mountain|Mount [A-Z]|peak|summit|blood|bleed|pressure|crush|maps?)\b",s,re.I) and self.concept_world(s):return
+        if state:
+            label=short_label(self.s,[state[2],state[1]])
+            if label:self.text("Narrated state",label,6,8,88,10,60,False,anchor=label,maxlines=1)
+            self.state_visual(state,50,53,65 if self.wide else 76,62 if self.wide else 48,domain="depth" if self.s.get("depthContext") else None)
+            return
+        if self.concept_world(s):return
         if relation:
             kind,a,word,b=relation
-            # The second clause is the visual event. One first clause
-            # remains settled while an independently timed connector and
-            # result arrive; comparison uses contrasted color.
-            self.text("Narrated relationship",word.upper() if word.isascii() else word,6,12,88,12,66,False,self.accent,True,word,maxlines=1)
-            if self.wide:
-                ax,ay,aw,ah=6,31,39,32; bx,by,bw,bh=55,31,39,32
-            else:
-                ax,ay,aw,ah=6,26,88,19;bx,by,bw,bh=6,52,88,19
-            # Semantic backing shapes distinguish two propositions,
-            # not decorative nested stage backgrounds. Both are aligned,
-            # same size, palette coordinated and separate from each other.
-            # When media is requested, the earlier media layout is used.
-            first=self.shape("First proposition shape",ax,ay,aw,ah,self.panel_color)
-            self.enter(first,a,dy=2.6,scale=.96)
-            second=self.shape("Second proposition shape",bx,by,bw,bh,"#D8F28D" if self.bg==PAPER else "#30422C")
-            self.enter(second,b,dy=2.6,scale=.96)
-            self.text("First proposition",a,ax+2.4,ay+3,aw-4.8,ah-5,70 if self.wide else 66,False,anchor=a,maxlines=4 if self.wide else 2)
-            self.text("Second proposition",b,bx+2.4,by+3,bw-4.8,bh-5,70 if self.wide else 66,False,INK if self.bg==PAPER else WHITE,True,b,maxlines=4 if self.wide else 2)
-            ix,iy,iw,ih=(46,44,8,6) if self.wide else (46,45.5,8,5)
-            # Thin connector crossing the boundary; source word clocks it.
-            arrow=self.shape("Narrated connector",ix,iy,iw,ih,ORANGE,"arrow")
-            if not self.wide:arrow["rotation"]=90
-            self.enter(arrow,word,dy=0,scale=.7)
+            # A relationship visual joins two distinct semantic objects.
+            # Avoid copying full propositions into large title cards.
+            left=short_label(self.s,[source_subject({"caption":a,"claims":[]})])
+            right=short_label(self.s,[source_subject({"caption":b,"claims":[]})])
+            if left and right:
+                self.text("First subject",left,6,20,39,12,57,False,anchor=left,maxlines=1)
+                self.text("Second subject",right,55,20,39,12,57,False,anchor=right,maxlines=1)
+            for d,anchor,paint in [
+                ("M 8 42 H 30 V 58 H 8 Z",a,self.mute),
+                ("M 34 47 H 62 V 41 L 72 50 62 59 V 53 H 34 Z",word,ORANGE),
+                ("M 75 35 H 94 V 65 H 75 Z",b,self.accent)]:
+                e=self.vector("Qualitative relationship",8,33,84,49,[(d,paint,"none",0,1)]);self.enter(e,anchor,dy=0)
             return
-        if state:
-            self.headline(title,sub,6,12,88,25)
-            self.state_visual(state,50,61,35 if self.wide else 43,24 if self.wide else 18)
-            return
-        # Generic abstract or unsupported source: honest designed text,
-        # source exact, not a fabricated scene or arbitrary decorative icon.
-        # If two sentences/cues are grouped, carry the earlier line and
-        # stage each subsequent clause on its own real timing.
-        rows=self.s["rows"]
-        if len(rows)>1 and len(rows)<=3:
-            y=16
-            for j,row in enumerate(rows):
-                a=clean(row["text"])
-                self.enter(self.shape(f"Source row {j+1} accent",6,y+1.2,1.1,15,ORANGE if j else self.accent),a,dy=0,scale=.6)
-                self.text(f"Source row {j+1}",a,9,y,84,17,75 if self.wide else 79,False,anchor=a,maxlines=2)
-                y+=20
-            return
-        self.headline(title,sub,6,15,88,30)
-        # Real narration emphasis: selected exact source phrase. For
-        # short source use one broad, readable headline (no duplicate quote).
-        marker=self.shape("Headline underline",6,62,88,.8,self.accent)
-        self.enter(marker,title,dy=0,scale=.04)
-        if sub:
-            self.line("Context rule",6,66,88,.11,self.mute,.5)
-        # Clock moves continuously along the underline to give the
-        # information a measured life without implying sample counts.
-        p=self.shape("Spoken phrase marker",6,60.9,.8,3,ORANGE)
-        _,a,b=self.onset(title);p["motionTracks"]={"x":self.track([(0,6,"hold"),(a,6,"smooth"),(min(self.d-self.read_hold,max(b,self.d*.72)),93,"hold"),(self.d,93,"hold")]),"opacity":self.track([(0,0,"hold"),(a,0,"smooth"),(b,1,"hold"),(self.d,1,"hold")])}
+        # No fabricated subject. The single relevant label is optional,
+        # never a large caption repeated verbatim. Source itself remains
+        # in the caption track. A connective beat may be visually quiet.
+        label=short_label(self.s,[c.get("text","") for c in self.s.get("claims",[])])
+        if label:self.text("Editorial focus",label,6,39,88,13,58,False,anchor=label,maxlines=1)
+        else:
+            e=self.line("Quiet continuity",6,82,88,.2,self.mute,.35)
+            self.enter(e,s,dy=0,scale=.96)
     def metric(self,q,requests,series,state=None):
         # Metric typography is literal. Don't invent baselines or fill
         # a bar for incompatible units. Measurements form a common
@@ -400,7 +560,8 @@ class Composition:
         text=self.s["caption"];rest=clean(text[:q["start"]]+" "+text[q["end"]:])
         # Remove a dangling preposition immediately before a measurement.
         rest=re.sub(r"^(?:At|At a depth of|At depth|In|At around|প্রায়|लगभग)\s*","",rest,flags=re.I)
-        if self.wide: tx,ty,tw,th=6,8,(39 if requests or series else 88),24
+        has_concept=bool(re.search(r"\b(?:mountain|peak|underwater|pressure|crush|maps?|diver|dive|tank|depth)\b",text,re.I))
+        if self.wide: tx,ty,tw,th=6,8,(39 if requests or series or has_concept else 88),21
         else:tx,ty,tw,th=6,11,88,13
         literal=q["literal"];parts=literal.split(maxsplit=1)
         if len(parts)==2 and len(parts[0])<=10:
@@ -414,29 +575,27 @@ class Composition:
             if self.wide:
                 shown=numeral
                 if re.fullmatch(r"\d{4,}",numeral):shown=f"{int(numeral):,}"
-                self.text("Narrated numeral",shown,tx,ty,tw,th+2,172,False,self.accent,True,literal,maxlines=1)
-                self.text("Narrated unit",unit,tx+.7,ty+th*.73,tw-1.4,9.4,62,False,self.fg,True,literal,maxlines=1)
+                self.text("Narrated numeral",shown,tx,ty,tw,th,172,False,self.accent,True,literal,maxlines=1)
+                self.text("Narrated unit",unit,tx+.7,ty+th+1,tw-1.4,8,58,False,self.fg,True,literal,maxlines=1)
             else:
                 nwidth=tw*.68
                 self.text("Narrated numeral",numeral,tx,ty,nwidth,th+2,188,False,self.accent,True,literal,maxlines=1)
                 self.text("Narrated unit",unit,tx+nwidth+1.5,ty+th*.68,tw-nwidth-1.5,th*.47,55,False,self.fg,True,literal,maxlines=1)
         else:self.text("Literal narrated figure",literal,tx,ty,tw,th,152 if self.wide else 132,False,self.accent,True,literal,maxlines=1)
-        if rest:
-            # In a wide scale composition, a named evidence subject or
-            # explicit source state receives clear separate hierarchy.
-            # These are literal source spans, not descriptive filler.
-            focus=requests[0]["subject"] if requests else state[2] if state and state[2] else ""
-            found=re.search(re.escape(focus),rest,re.I) if focus and self.wide and series else None
-            if found:
-                actual=found.group(0);tail=clean(rest[found.end():])
-                self.text("Narrated focus",actual,tx,ty+th+.9,tw,11.1,80,False,self.fg,True,actual,maxlines=1)
-                if tail:self.text("Narrated focus context",tail,tx,ty+th+9.0,tw,8.4,41,True,self.mute,True,tail,maxlines=2)
-            else:self.text("Narrated metric context",rest,tx,ty+th+1.4,tw,(16 if self.wide and series else 23 if self.wide else 12),72 if self.wide else 57,False,anchor=rest,maxlines=2 if self.wide else 3)
+        focus=short_label(self.s,[requests[0]["subject"] if requests else "",state[2] if state else ""])
+        if not focus:
+            # A named place/evidence label is useful; surrounding sentence
+            # fragments (e.g. "almost, the…") are not.
+            name=next((m.group(0) for m in NAME.finditer(rest) if len(tokens(m.group(0)))<=3),"")
+            tail=clean(text[q["end"]:]);tail=re.sub(r"^(?:the|a|an|at)\s+","",tail,flags=re.I)
+            focus=short_label(self.s,[name,tail])
+        if focus:self.text("Metric subject",focus,tx,ty+th+11,tw,8.2,57,False,anchor=focus,maxlines=1)
         if series:
             self.axis(series,requests,state)
         elif requests:
             if self.wide:self.slot(requests[0],54,14,40,56)
             else:self.slot(requests[0],7,52,86,22)
+        elif has_concept and self.concept_lane(text,48 if self.wide else 6,10 if self.wide else 43,46 if self.wide else 88,71 if self.wide else 35):pass
         elif q["kind"]=="percent" and 0<=q["value"]<=100:
             by=58 if self.wide else 53
             self.line("Percentage scale",6,by,88,9 if self.wide else 7,self.panel_color)
@@ -452,7 +611,7 @@ class Composition:
             self.enter(self.shape("Metric measure rule",6,y,88,.8,self.accent),q["literal"],dy=0,scale=.04)
     def axis(self,series,requests,state=None):
         maxv=series["max"];prev=series["previous"];cur=series["value"]
-        x=10;top=56 if self.wide else 44;bottom=79 if self.wide else 74
+        x=10;top=54 if self.wide else 44;bottom=82 if self.wide else 74
         span=bottom-top
         # Stable lane allocation for the entire measurement sequence,
         # including scenes with a later media slot. The measurement
@@ -468,16 +627,20 @@ class Composition:
             major=k in (0,5,10)
             ww=3.0 if major else 1.3
             self.line("Measurement major tick" if major else "Measurement minor tick",x-ww,yy,ww,.19 if major else .09,self.mute,.85 if major else .65)
-        self.text("Scale origin","0",x+1.7,top-2,8,5,26,True,self.mute,False,mono=True,maxlines=1)
+        # A linear depth scale can cluster early depth values in a few
+        # pixels. Keep unlabeled ticks; show only noncolliding text.
+        swept_lo=min(py(prev),py(cur));swept_hi=max(py(prev),py(cur))
+        if swept_lo-top>8:
+            self.text("Scale origin","0",x+1.7,top-2,8,5,26,True,self.mute,False,mono=True,maxlines=1)
         last=-100
         for n in series["marks"]:
             if n.get("scene",self.index)>self.index:continue
             yy=py(n["value"])
             if yy-last<5:continue
-            last=yy
             self.line("Source level tick · "+n["label"],x-2.9,yy,5.5,.24,self.accent,.85)
-            if abs(n["value"]-cur)>1e-5:
-                self.text("Previous stated measurement",n["label"],x+3.4,yy-1.65,lane_end-x-4,5.4,28 if self.wide else 32,True,self.mute,False,maxlines=1)
+            if yy-top>6 and (yy<swept_lo-8 or yy>swept_hi+8) and abs(n["value"]-cur)>1e-5:
+                last=yy
+                self.text("Previous stated measurement",n["label"],x+3.4,yy-2.3,lane_end-x-4,4.8,26 if self.wide else 30,True,self.mute,False,maxlines=1)
         phrase=series["literal"];meta,a,b=self.onset(phrase)
         if series.get("carry"):a=b=0
         def move(y):return self.track([(0,py(prev)+y,"hold"),(a,py(prev)+y,"smooth"),(max(b,.001),py(cur)+y,"hold"),(self.d,py(cur)+y,"hold")])
@@ -490,9 +653,11 @@ class Composition:
         dot_h=dot_w*(16/9 if self.wide else 9/16 if self.aspect=="9:16" else 4/5 if self.aspect=="4:5" else 1)
         m=self.shape("Source-position marker",x-dot_w/2,py(cur)-dot_h/2,dot_w,dot_h,ORANGE,"circle")
         m.update(meta);m["motionTracks"]={"y":move(-dot_h/2)}
-        lab=self.text("Current axis measurement",phrase,x+2.9,py(cur)-3.3,lane_end-x-3.3,5.6,30 if self.wide else 39,False,self.accent,False,maxlines=1)
+        lab=self.text("Current axis measurement",phrase,x+2.9,py(cur)-6,lane_end-x-3.3,4.8,28 if self.wide else 35,False,self.accent,False,maxlines=1)
+        if lab and not series.get("carry"):
+            self.layers.remove(lab);lab=None
         if lab:
-            lab["motionTracks"]={"y":move(-3.3)}
+            lab["motionTracks"]={"y":move(-6)}
             if not series.get("carry"):lab["motionTracks"]["opacity"]=self.track([(0,0,"hold"),(a,0,"smooth"),(max(b,.001),1,"hold"),(self.d,1,"hold")])
         if requests:
             # Independent disjoint geometry. No matte, no empty rectangle
@@ -502,11 +667,14 @@ class Composition:
                 for j,req in enumerate(requests):self.slot(req,media_x,17+j*50/n,media_w,50/n-3)
             else:
                 for j,req in enumerate(requests):self.slot(req,media_x,43+j*31/n,media_w,31/n-2)
+        elif re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",self.s["caption"],re.I) and self.concept_lane(self.s["caption"],media_x,8 if self.wide else 40,media_w,77 if self.wide else 36):pass
         elif state:
             # The original state animation goes in its own graphic lane;
             # choose familiar visual symbols tied to the source (sunlight,
             # luminous organisms/signals), not arbitrary concentric UI.
             self.state_visual(state,72 if self.wide else 67,45 if self.wide else 58,36 if self.wide else 39,49 if self.wide else 25,domain=series.get("domain"))
+        elif series.get("domain")=="depth":
+            self.depth_world(media_x,8 if self.wide else 41,media_w,74 if self.wide else 35,series)
     def state_visual(self,state,cx,cy,w,h,domain=None):
         # Editable qualitative diagrams for a narratively asserted change,
         # not a factual depiction or fabricated measured percentage.
@@ -630,7 +798,8 @@ class Composition:
         # Reusable representation of an explicitly named abstract flow.
         # Not a tile fallback: only source-stated interruption/reassembly
         # warrants this visual mechanism, with identical group positions.
-        title,sub=split_headline(self.s["caption"]);self.headline(title,sub,6,13,88,25)
+        label=short_label(self.s,[concept]);
+        if label:self.text("Flow subject",label,6,12,88,11,66,False,anchor=label,maxlines=1)
         y=60;count=12;gap=.55;w=(88-gap*(count-1))/count
         def coord(j,p):
             x=6+j*(w+gap)
@@ -671,7 +840,7 @@ def plan(payload):
     measurements=[]
     for i,s in enumerate(source):
         qs=qtys(s["caption"])
-        q=next((q for q in qs if q["kind"]=="length" and q["normalized"]>=0 and (re.match(r"^\s*(?:at|depth|a depth|around|প্রায়|গভীরতা|लगभग|गहराई)\b",s["caption"],re.I) or len(clean(s["caption"]).split())<=3)),None)
+        q=next((q for q in qs if q["kind"]=="length" and q["normalized"]>=0 and (re.match(r"^\s*(?:at|depth|a depth|around|almost|approximately|প্রায়|গভীরতা|लगभग|गहराई)\b",s["caption"],re.I) or len(clean(s["caption"]).split())<=3 or re.search(r"(?:^|[.!?]\s*)(?:[\d,]+\s*(?:meters?|kilometers?|km))\b",s["caption"],re.I))),None)
         if q:measurements.append((i,q))
     series={}
     runs=[]
@@ -705,8 +874,11 @@ def plan(payload):
             phase="join" if JOIN.search(text) else "split" if SPLIT.search(text) else last_flow[2]
             phases[i]=(phase,last_flow[1],last_flow[2]);last_flow=(last_flow[0],last_flow[1],phase)
             if phase=="join":last_flow=None
+    depth_context=bool(re.search(r"\b(?:ocean|underwater|undersea|seafloor)\b|সমুদ্র|समुद्र"," ".join(s["caption"] for s in source),re.I))
     scenes=[]
     for i,s in enumerate(source):
+        s["depthContext"]=depth_context
+
         rel=relations(s["caption"]);qs=qtys(s["caption"]);requests=media_requests(s)
         # Explicit source media and factual named evidence coexist with
         # graphics. A comparison of two quantities gets two separate
@@ -726,25 +898,20 @@ def plan(payload):
         if i in phases and not requests and not q:comp.carrier(*phases[i])
         elif q:comp.metric(q,requests,series.get(i),state)
         elif i in series and series[i].get("carry"):
-            title,sub=split_headline(s["caption"])
-            if state and state[0]=="emergence":
-                event=re.search(re.escape(state[1]),s["caption"],re.I)
-                if event:
-                    candidate=clean(s["caption"][event.start():])
-                    if 2<=len(candidate.split())<=8:
-                        title=candidate
-                        sub=re.sub(r"\s+(?:has to|have to|had to|must|can|could|will|would)\s*$","",clean(s["caption"][:event.start()]),flags=re.I)
-            if comp.wide and state and state[0]=="emergence" and sub and title.casefold().endswith(state[2].casefold()):
-                # The actual subject/context is read first. Then the
-                # precise action and final focus word gain distinct
-                # typographic levels at their source phrase onsets.
-                focus=state[2];phrase=clean(title[:-len(focus)])
-                comp.text("Narrated context",sub,6,10,39,7,40,True,comp.mute,True,sub,maxlines=1)
-                comp.text("Narrated action",phrase,6,18,39,11.5,84,False,comp.fg,True,phrase,maxlines=1)
-                comp.text("Narrated focus",focus,6,29,39,18,158,False,comp.accent,True,focus,maxlines=1)
-            else:comp.headline(title,sub,6,11,39 if comp.wide else 88,19)
+            focus=short_label(s,[state[2] if state else ""])
+            if focus and not state:comp.text("Narrated focus",focus,6,12,39 if comp.wide else 88,10,65,False,anchor=focus,maxlines=1)
             comp.axis(series[i],requests,state)
         else:comp.editorial(requests,rel,source[i-1] if i else None,state)
+        if scenes and len(comp.layers)==1 and comp.layers[0]["label"]=="Quiet continuity":
+            import copy
+            previous_visuals=[e for e in scenes[-1]["elements"] if e.get("vectorForge") and not e["label"].startswith("Palette")]
+            if previous_visuals:
+                comp.layers=[]
+                for e in previous_visuals:
+                    held=copy.deepcopy(e)
+                    held.pop("motionTracks",None);held.pop("semanticVisualAnchor",None);held.pop("semanticVisualTiming",None)
+                    held["opacity"]=1
+                    comp.layers.append(held)
         comp.verify_media_layout()
         if scenes:comp.plate_wipe(scenes[-1]["backgroundColor"])
         # Reindex after provisional layouts are replaced. Stable unique
