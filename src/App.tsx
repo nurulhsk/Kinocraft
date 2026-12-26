@@ -249,6 +249,7 @@ export default function App() {
   const closeAgent=useCallback(()=>{agentDialogRef.current?.close();},[]);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPulseCutOpen, setIsPulseCutOpen] = useState(false);
+  const [pulseAgentSettingsOnly,setPulseAgentSettingsOnly]=useState(false);
   const [pulseDirectorMode,setPulseDirectorMode]=useState<PulseDirectorMode>('offline');
   const [isVoxScoreOpen, setIsVoxScoreOpen] = useState(false);
   const [isCaptionStudioOpen, setIsCaptionStudioOpen] = useState(false);
@@ -1564,7 +1565,7 @@ export default function App() {
   const openExport = useCallback(() => { setIsPlaying(false); setIsExportOpen(true); }, []);
   const retrySave = useCallback(() => setSaveAttempt(n => n + 1), []);
   const editVector = useCallback(() => { setIsPlaying(false); setPreviewingAudioId(null); setVectorForgeMode('edit'); }, []);
-  const openPulseCut = useCallback(() => { setMobileSheet('none'); setIsPlaying(false); setIsPulseCutOpen(true); }, []);
+  const openPulseCut = useCallback(() => { setMobileSheet('none'); setIsPlaying(false); setPulseAgentSettingsOnly(false); setIsPulseCutOpen(true); }, []);
   const openVoxScore = useCallback(() => { setMobileSheet('none'); setIsPlaying(false); setIsVoxScoreOpen(true); }, []);
   const importDockAssets = useCallback((files: FileList | File[]) => { void handleImportAssets(files); }, [handleImportAssets]);
   const addDockAsset = useCallback((asset: LibraryAsset) => addLibraryAssetToScene(asset), [addLibraryAssetToScene]);
@@ -1578,7 +1579,7 @@ export default function App() {
               case 'assets':setIsAssetVaultOpen(true);break;
               case 'editorial':setIsEditorialOpen(true);break;
               case 'chroma':setIsChromaOpen(true);break;
-              case 'pulse':setIsPulseCutOpen(true);break;
+              case 'pulse':setPulseAgentSettingsOnly(false);setIsPulseCutOpen(true);break;
               case 'vox':setIsVoxScoreOpen(true);break;
               case 'caption':setIsCaptionStudioOpen(true);break;
               case 'foley':setFoleyFocusTick(n=>n+1);if(window.matchMedia('(max-width:1023px)').matches)setMobileSheet('inspector');break;
@@ -1672,7 +1673,7 @@ export default function App() {
   // even while closed. Deps are exactly the values each studio
   // reads; a project/scene edit recreates the element as before.
   const pulseCutStudio = useMemo(() => (
-    <DeferredStudio retain open={isPulseCutOpen} onClose={() => setIsPulseCutOpen(false)}>
+    <DeferredStudio retain open={isPulseCutOpen} onClose={() => {setIsPulseCutOpen(false);setPulseAgentSettingsOnly(false);}}>
       <PulseCutModal
         key={activeProject.id}
         isOpen={isPulseCutOpen}
@@ -1680,7 +1681,8 @@ export default function App() {
         manualAudioMaster={activeProject.audioMaster?.enabled === true}
         customLibraryAssets={customAssets}
         onVaultAssetSaved={a => setCustomAssets(old => [a, ...old.filter(x => x.id !== a.id)])}
-        onClose={() => setIsPulseCutOpen(false)}
+        onClose={() => {setIsPulseCutOpen(false);setPulseAgentSettingsOnly(false);}}
+        agentSettingsOnly={pulseAgentSettingsOnly}
         ratio={activeProject.aspectRatio}
         directorMode={pulseDirectorMode}
         onDirectorModeChange={setPulseDirectorMode}
@@ -1689,7 +1691,7 @@ export default function App() {
       />
     </DeferredStudio>
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ), [isPulseCutOpen, activeProject, pulseDirectorMode, customAssets]);
+  ), [isPulseCutOpen, activeProject, pulseDirectorMode, pulseAgentSettingsOnly, customAssets]);
   const voxScoreStudio = useMemo(() => (
     <DeferredStudio retain open={isVoxScoreOpen} onClose={() => setIsVoxScoreOpen(false)}>
       <VoxScoreModal
@@ -1699,7 +1701,7 @@ export default function App() {
         voiceover={activeProject.voiceover}
         onClose={() => setIsVoxScoreOpen(false)}
         onApplyConfig={handleApplyBackgroundMusic}
-        onOpenPulseCut={() => setIsPulseCutOpen(true)}
+        onOpenPulseCut={() => {setPulseAgentSettingsOnly(false);setIsPulseCutOpen(true);}}
       />
     </DeferredStudio>
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1796,7 +1798,7 @@ export default function App() {
         onOpenExport={openExport}
       />
 
-      <KinoAgentWindow dialogRef={agentDialogRef} onClose={closeAgent} onCommand={runAgent} canUndo={Boolean(undoTarget(projectState,activeProject.id))} onUndo={handleUndo} directionMode={pulseDirectorMode} onOpenDirectionSettings={()=>{closeAgent();setIsPulseCutOpen(true);}} />
+      <KinoAgentWindow dialogRef={agentDialogRef} onClose={closeAgent} onCommand={runAgent} canUndo={Boolean(undoTarget(projectState,activeProject.id))} onUndo={handleUndo} directionMode={pulseDirectorMode} onOpenDirectionSettings={()=>{closeAgent();setPulseAgentSettingsOnly(true);setIsPulseCutOpen(true);}} />
 
       {activeView !== 'editor' && <div role="status" className="shrink-0 px-4 py-2 text-xs bg-[#191D26] border-b border-[#252A36] flex flex-wrap items-center gap-3"><span className={shouldWarnBeforeLeaving(saveStatus)?'text-amber-300':'text-[#CBD5E1]'}>{saveStatus}</span>{saveStatus.startsWith('NOT SAVED') && <button type="button" className="underline text-[#FF946E]" onClick={retrySave}>Retry save</button>}</div>}
 

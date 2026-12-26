@@ -71,6 +71,7 @@ interface PulseCutModalProps {
   ratio: AspectRatio;
   directorMode?: PulseDirectorMode;
   onDirectorModeChange?: (mode:PulseDirectorMode)=>void;
+  agentSettingsOnly?: boolean;
   onApplyScriptScenes: (scenes: Scene[], replace: boolean, options?:{mode:PulseDirectorMode;signal:AbortSignal;filmStyle?:PulseFilmStyle}) => Promise<void>;
   existingVoiceover?: VoiceoverTrackMeta | null;
   customLibraryAssets?: LibraryAsset[];
@@ -157,6 +158,7 @@ export function PulseCutModal({
   onApplyScriptScenes,
   directorMode='offline',
   onDirectorModeChange,
+  agentSettingsOnly=false,
   existingVoiceover,
   customLibraryAssets = [],
   onClose,
@@ -395,7 +397,7 @@ export function PulseCutModal({
         err instanceof Error ? err.message : 'Unable to decode this audio file. Try MP3 or WAV.';
       if (typeof source === 'string' && source.startsWith('blob:')) {
         setErrorMsg(
-          'Your previous browser-session audio link expired after reload. Click Choose File to reload your voiceover.'
+          'Your previous browser-session audio link expired after reload. Click Choose file to reload your voiceover.'
         );
       } else {
         setErrorMsg(msg + ' Existing timeline is unchanged. Choose a valid voiceover before building.');
@@ -504,7 +506,7 @@ export function PulseCutModal({
   const analysis = acousticAnalysis;
 
   if (!isOpen) return null;
-  if (scriptMode) return <ScriptToSceneModal ratio={ratio} directorMode={directorMode} initialFilmStyle={filmStyle} assets={customLibraryAssets} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
+  if (scriptMode && !agentSettingsOnly) return <ScriptToSceneModal ratio={ratio} directorMode={directorMode} initialFilmStyle={filmStyle} assets={customLibraryAssets} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
 
   const latestUploadedVo = uploadedVOs[0] ?? null;
   const projectCustomVo =
@@ -649,7 +651,7 @@ export function PulseCutModal({
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const clickedSec = Number((pct * profile.durationSec).toFixed(2));
 
-    if (waveformTool === 'audition') {
+    if (waveformTool === 'audition' || subtitleCues.length > 0) {
       setAuditionTime(clickedSec);
       voiceoverPlayer.play(audioUrl, clickedSec, 1, false);
       setIsAuditioning(true);
@@ -738,13 +740,22 @@ export function PulseCutModal({
     finally {if(generationJob.current===controller){generationJob.current=null;setGenerating(false);}}
   };
 
+  if(agentSettingsOnly)return (
+    <div role="dialog" aria-modal="true" aria-label="Editing agent settings" className="kc-pulse-overlay fixed inset-0 z-[100] bg-black/75 flex items-center justify-center p-3" onClick={closeStudio}>
+      <section className="w-full max-w-sm rounded-xl border border-[#2A3142] bg-[#13161E] p-4 space-y-3" onClick={e=>e.stopPropagation()}>
+        <div className="flex items-center justify-between"><h2 className="font-semibold">Editing agent settings</h2><button type="button" aria-label="Close editing agent settings" onClick={closeStudio}><X className="w-5 h-5"/></button></div>
+        <label className="block text-xs">Mode<select aria-label="Editorial direction" value={directorMode} onChange={e=>onDirectorModeChange?.(e.target.value as PulseDirectorMode)} className="mt-1 w-full p-2 rounded-lg bg-[#141822] border border-[#2A3142] text-[#F4F6F8]"><option value="offline">Offline editing agent</option><option value="legacy-qwen">Optional local Qwen 3 4B editing agent</option></select></label>
+        <button type="button" onClick={closeStudio} className="w-full min-h-[40px] rounded-lg bg-[#FF5722] text-sm font-semibold">Done</button>
+      </section>
+    </div>
+  );
   const isDemoActive = audioUrl === ATTACHED_STUDIO_VOICEOVER.audioUrl;
   // Discovery is disabled by default so PulseCut remains fast and fully offline-capable.
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="pulsecut-title"
+      aria-label="PulseCut™ Smart Auto-Director"
       className="kc-pulse-overlay fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center md:p-6"
       onClick={closeStudio}
     >
@@ -763,11 +774,9 @@ export function PulseCutModal({
                 id="pulsecut-title"
                 className="font-display text-base md:text-lg font-bold text-[#F4F6F8] truncate"
               >
-                PulseCut™ Smart Auto-Director
+                PulseCut
               </h2>
-              <p className="text-xs text-[#9AA3B2] truncate">
-                Builds scenes locally from narration and subtitles.
-              </p>
+              <p className="text-[11px] text-[#9AA3B2]">{ratio}</p>
             </div>
           </div>
 
@@ -783,20 +792,11 @@ export function PulseCutModal({
 
         {/* Scrollable Content */}
         <div data-testid="pulsecut-scroll-body" className="kc-pulse-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain studio-scroll px-3 py-4 md:p-5">
-        <fieldset disabled={generating} className="min-w-0 w-full space-y-5">
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-[#343C54] p-3"><div><strong className="text-sm">Local script storyboard</strong><p className="text-xs text-[#9AA3B2]">Local storyboard without recorded audio.</p></div><button type="button" onClick={()=>{voiceoverPlayer.stop();setIsAuditioning(false);setScriptMode(true);}} className="rounded-lg bg-[#FF5722] px-3 py-2 text-xs font-semibold">Open script storyboard</button></div>
-          <section aria-label="Shared editorial settings" className="rounded-lg border border-[#343C54] bg-[#151923] p-3 space-y-2">
-          <div><strong className="text-sm">Editorial intelligence</strong><p className="text-xs text-[#9AA3B2]">PulseCut always uses Python; the mode below only sets the separate editing agent.</p></div>
-          <label className="block text-xs">Editing agent mode
-            <select aria-label="Editorial direction" value={directorMode} onChange={e=>onDirectorModeChange?.(e.target.value as PulseDirectorMode)} className="w-full px-3 py-2 rounded-lg bg-[#141822] border border-[#2A3142] text-[#F4F6F8]">
-              <option value="offline">Offline editing agent</option>
-              <option value="legacy-qwen">Optional local Qwen 3 4B editing agent</option>
-            </select>
-          </label>
-          <PulseFilmStyleSelect value={filmStyle} onChange={setFilmStyle}/>
-          <p className="text-xs text-[#9AA3B2]">Python builds editable graphic motion from the actual narration and acoustic timing. {import.meta.env.VITE_KINOCRAFT_BROWSER_ONLY==='true'?'Hosted Python receives source text and timing only; your audio stays in the browser.':'Python runs on your own computer; no network or model required.'} Missing factual media stays as an editable slot; no fake image is generated.</p>
-
-          </section>
+        <fieldset disabled={generating} className="min-w-0 w-full space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Voiceover</h3>
+            <button type="button" onClick={()=>{voiceoverPlayer.stop();setIsAuditioning(false);setScriptMode(true);}} className="rounded-lg border border-[#343C54] bg-[#1A1F2B] px-3 py-2 text-xs font-medium">Script storyboard</button>
+          </div>
           {/* Step 1: Voiceover Audio Source Row */}
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -807,18 +807,18 @@ export function PulseCutModal({
                   e.preventDefault();
                   handleFileSelected(e.dataTransfer.files?.[0]);
                 }}
-                className="p-3.5 rounded-xl bg-[#0F1117] border border-dashed border-[#343C50] hover:border-[#FF5722]/70 transition-colors flex items-center justify-between gap-3"
+                className="p-2.5 rounded-xl bg-[#0F1117] border border-dashed border-[#343C50] hover:border-[#FF5722]/70 transition-colors flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-[#1A1F2B] border border-[#2B3244] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#1A1F2B] border border-[#2B3244] flex items-center justify-center shrink-0">
                     <Upload className="w-4 h-4 text-[#CBD5E1]" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#F4F6F8] truncate">
-                      1. Upload Voiceover Audio
+                      Upload audio
                     </p>
                     <p className="text-[11px] text-[#9AA3B2] truncate">
-                      Drop MP3, WAV, M4A, or OGG narration
+                      MP3, WAV, M4A, OGG
                     </p>
                   </div>
                 </div>
@@ -840,184 +840,50 @@ export function PulseCutModal({
                   disabled={isDecoding || localTranscribing}
                   className="px-3 py-2 rounded-lg bg-[#222836] hover:bg-[#2D3548] text-xs font-medium text-[#F4F6F8] whitespace-nowrap cursor-pointer transition-colors shrink-0"
                 >
-                  Choose File
+                  Choose file
                 </button>
               </div>
 
-              {/* Dynamic Card: User's Latest Uploaded VO OR Built-In Demo Sample */}
-              <div className="p-3.5 rounded-xl bg-[#181B25] border border-[#2C3346] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-[#FF5722]/15 border border-[#FF5722]/40 flex items-center justify-center shrink-0">
-                    <FileAudio className="w-4 h-4 text-[#FF5722]" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <p
-                      data-testid="pulsecut-quickload-title"
-                      className="text-xs font-semibold text-[#F4F6F8] truncate"
-                    >
-                      {hasCustomUserVo
-                        ? latestUploadedVo?.name ?? projectCustomVo?.name
-                        : `Demo Sample · ${ATTACHED_STUDIO_VOICEOVER.name}`}
-                    </p>
-                    <p className="text-[11px] text-[#9AA3B2] truncate">
-                      {hasCustomUserVo
-                        ? `${
-                            latestUploadedVo && audioUrl === latestUploadedVo.audioUrl && profile
-                              ? 'Active VO'
-                              : 'Your saved VO'
-                          } · ${formatTimecode(
-                            latestUploadedVo?.durationSec ?? projectCustomVo?.durationSec ?? 0
-                          )}`
-                        : 'Built-in studio narrator MP3 · instant prosody test'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {hasCustomUserVo ? (
-                    <button
-                      type="button"
-                      disabled={isDecoding || localTranscribing}
-                      onClick={() => void handleLoadUserLatestVo()}
-                      data-testid="pulsecut-load-your-vo"
-                      className="px-3.5 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] text-xs font-semibold text-white whitespace-nowrap cursor-pointer transition-colors shrink-0"
-                    >
-                      {latestUploadedVo && audioUrl === latestUploadedVo.audioUrl && profile
-                        ? 'Change VO'
-                        : 'Load Your VO'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isDecoding || localTranscribing}
-                      onClick={handleLoadDemoSample}
-                      data-testid="pulsecut-load-demo-vo"
-                      className="px-3.5 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] text-xs font-semibold text-white whitespace-nowrap cursor-pointer transition-colors shrink-0"
-                    >
-                      Load Demo VO
-                    </button>
-                  )}
-                </div>
+              {/* One compact saved-audio selector; all existing vault
+                  entries, project voiceover and demo remain reachable. */}
+              <div className="flex min-w-0 items-center gap-2 rounded-lg border border-[#2C3346] bg-[#181B25] px-3 py-2">
+                <FileAudio className="w-4 h-4 shrink-0 text-[#9AA3B2]" aria-hidden="true"/>
+                <select aria-label="Saved audio" data-testid="pulsecut-quickload-title"
+                  value={uploadedVOs.find(v=>v.audioUrl===audioUrl)?.id??(isDemoActive?'demo':(!latestUploadedVo&&projectCustomVo&&audioUrl===projectCustomVo.audioUrl?'project':''))}
+                  disabled={isDecoding||localTranscribing}
+                  onChange={e=>{const id=e.target.value;if(id==='demo')handleLoadDemoSample();else if(id==='project')void handleLoadUserLatestVo();else{const item=uploadedVOs.find(v=>v.id===id);if(item)void activateVaultEntry(item);}}}
+                  className="min-w-0 flex-1 rounded bg-[#181B25] px-1 py-2 text-xs text-[#F4F6F8]">
+                  <option value="">{profile&&audioName?audioName: "Saved audio / demo"}</option>
+                  {uploadedVOs.map(entry=><option key={entry.id} value={entry.id}>{entry.name} · {formatTimecode(entry.durationSec)}</option>)}
+                  {!latestUploadedVo&&projectCustomVo&&<option value="project">{projectCustomVo.name} · {formatTimecode(projectCustomVo.durationSec)}</option>}
+                  <option value="demo">Demo audio</option>
+                </select>
               </div>
             </div>
 
-            {voNotice && (
-              <div
-                role="status"
-                data-testid="pulsecut-vo-notice"
-                className="px-3 py-2 rounded-lg bg-[#10B981]/12 border border-[#10B981]/35 text-[11px] text-[#6EE7B7] flex items-center justify-between gap-2"
-              >
-                <span className="truncate">{voNotice}</span>
-                <button
-                  type="button"
-                  onClick={() => setVoNotice(null)}
-                  className="text-[#A7F3D0] hover:text-white text-[10px] shrink-0 cursor-pointer"
-                >
-                  Dismiss
-                </button>
-              </div>
-            )}
-
-            {/* Session & Persisted Uploaded VOs Switcher */}
-            {uploadedVOs.length > 0 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 text-[11px]">
-                <span className="text-[#7D879A] shrink-0">Your uploads:</span>
-                {uploadedVOs.map((entry) => {
-                  const active = audioUrl === entry.audioUrl && Boolean(profile);
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => void activateVaultEntry(entry)}
-                      className={`px-2.5 py-1 rounded-md border whitespace-nowrap cursor-pointer transition-colors shrink-0 ${
-                        active
-                          ? 'bg-[#211A18] border-[#FF5722] text-[#F4F6F8] font-medium'
-                          : 'bg-[#12151D] border-[#252B3A] text-[#9AA3B2] hover:text-[#F4F6F8]'
-                      }`}
-                    >
-                      {entry.name} · <span className="font-mono">{formatTimecode(entry.durationSec)}</span>
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={handleLoadDemoSample}
-                  className={`px-2.5 py-1 rounded-md border whitespace-nowrap cursor-pointer transition-colors shrink-0 ${
-                    isDemoActive
-                      ? 'bg-[#211A18] border-[#FF5722] text-[#F4F6F8] font-medium'
-                      : 'bg-[#12151D] border-[#252B3A] text-[#7D879A] hover:text-[#CBD5E1]'
-                  }`}
-                >
-                  Demo Sample
-                </button>
+            {voNotice && (!voNotice.startsWith('Loaded your voiceover') || voNotice.includes('Saving to your library')) && (
+              <div role="status" data-testid="pulsecut-vo-notice" className="flex items-center justify-between gap-2 text-xs text-[#CBD5E1]">
+                <span className="break-words">{voNotice.startsWith('Loaded your voiceover')?'Saving audio…':voNotice}</span>
+                <button type="button" aria-label="Dismiss audio notice" onClick={()=>setVoNotice(null)} className="shrink-0"><X className="w-4 h-4"/></button>
               </div>
             )}
           </div>
-
-          {errorMsg && (
-            <div
-              role="alert"
-              data-testid="pulsecut-error-banner"
-              className="px-3.5 py-2.5 rounded-xl bg-[#2A1719] border border-[#7F1D1D] text-xs text-[#FCA5A5]"
-            >
-              {errorMsg}
-            </div>
-          )}
 
           {isDecoding && (
             <div className="py-10 rounded-xl bg-[#0F1117] border border-[#242A38] flex flex-col items-center justify-center gap-3">
               <Loader2 className="w-6 h-6 text-[#FF5722] animate-spin" />
               <p className="text-xs text-[#CBD5E1]">
-                Decoding PCM waveform & mapping vocal pauses and emphasis beats…
-              </p>
-            </div>
-          )}
-
-          {!isDecoding && !analysis && (
-            <div className="py-10 px-6 rounded-xl bg-[#0F1117] border border-[#242A38] text-center space-y-2">
-              <AudioWaveform className="w-8 h-8 text-[#4B5568] mx-auto" aria-hidden="true" />
-              <p className="text-sm font-semibold text-[#F4F6F8]">
-                Upload a voiceover or load the demo sample to launch Smart Auto-Director
-              </p>
-              <p className="text-xs text-[#9AA3B2] max-w-lg mx-auto">
-                PulseCut detects vocal pauses and beats and builds local storyboard scenes from narration.
-
+                Reading audio…
               </p>
             </div>
           )}
 
           {!isDecoding && analysis && profile && (
             <>
-              {/* Acoustic Summary Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#0F1117] border border-[#232937]">
-                  <p className="text-[11px] text-[#9AA3B2]">Voiceover Length</p>
-                  <p className="font-mono text-sm font-semibold text-[#F4F6F8] tabular-nums mt-0.5">
-                    {formatTimecode(profile.durationSec)}
-                  </p>
-                </div>
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#0F1117] border border-[#232937]">
-                  <p className="text-[11px] text-[#9AA3B2]">Breath Pauses</p>
-                  <p className="font-mono text-sm font-semibold text-[#10B981] tabular-nums mt-0.5">
-                    {analysis.pauses.length} valleys
-                  </p>
-                </div>
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#0F1117] border border-[#232937]">
-                  <p className="text-[11px] text-[#9AA3B2]">Vocal Emphasis Beats</p>
-                  <p className="font-mono text-sm font-semibold text-[#F59E0B] tabular-nums mt-0.5">
-                    {analysis.beats.length} peaks
-                  </p>
-                </div>
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#201815] border border-[#FF5722]/50">
-                  <p className="text-[11px] text-[#FDA488]">Provisional timing windows</p>
-                  <p
-                    data-testid="pulsecut-scene-count"
-                    className="font-mono text-sm font-bold text-[#FF5722] tabular-nums mt-0.5"
-                  >
-                    {analysis.segments.length} scenes
-                  </p>
-                </div>
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-[#232937] bg-[#0F1117] px-3 py-2 text-xs">
+                <span className="text-[#9AA3B2]">Duration <strong className="ml-1 text-[#F4F6F8] font-mono">{formatTimecode(profile.durationSec)}</strong></span>
+                <strong data-testid="pulsecut-scene-count" className="text-[#FF5722]">{analysis.segments.length} scenes</strong>
               </div>
-
               {/* Interactive Prosody Waveform & Cut Editor */}
               <div className="rounded-xl bg-[#0D1016] border border-[#262C3B] p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1030,12 +896,12 @@ export function PulseCutModal({
                       {isAuditioning ? (
                         <>
                           <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Pause VO</span>
+                          <span>Pause</span>
                         </>
                       ) : (
                         <>
                           <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Audition VO</span>
+                          <span>Play</span>
                         </>
                       )}
                     </button>
@@ -1055,7 +921,9 @@ export function PulseCutModal({
                       <button
                         type="button"
                         onClick={() => setWaveformTool('slice')}
-                        aria-pressed={waveformTool === 'slice'}
+                        aria-pressed={waveformTool === 'slice' && !subtitleCues.length}
+                        disabled={!!subtitleCues.length}
+                        hidden={!!subtitleCues.length}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
                           waveformTool === 'slice'
                             ? 'bg-[#2A3245] text-[#F4F6F8]'
@@ -1063,23 +931,23 @@ export function PulseCutModal({
                         }`}
                       >
                         <Scissors className="w-3 h-3" aria-hidden="true" />
-                        <span>Click to Slice</span>
+                        <span>Split</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setWaveformTool('audition')}
-                        aria-pressed={waveformTool === 'audition'}
+                        aria-pressed={waveformTool === 'audition' || !!subtitleCues.length}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-medium cursor-pointer transition-colors ${
-                          waveformTool === 'audition'
+                          (waveformTool === 'audition' || subtitleCues.length > 0)
                             ? 'bg-[#2A3245] text-[#F4F6F8]'
                             : 'text-[#9AA3B2] hover:text-white'
                         }`}
                       >
-                        Click to Scrub
+                        Scrub
                       </button>
                     </div>
 
-                    {(manualCutsSec.length > 0 || removedCutsSec.length > 0) && (
+                    {!subtitleCues.length && (manualCutsSec.length > 0 || removedCutsSec.length > 0) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1236,89 +1104,51 @@ export function PulseCutModal({
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="inline-flex items-center gap-1.5">
                         <span className="w-2.5 h-2.5 rounded-xs bg-[#10B981]/40 border border-[#10B981]" />
-                        Pause Valley
+                        Pause
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-[#F59E0B]" />
-                        Vocal Beat
+                        Beat
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <span className="w-2.5 h-0.5 bg-[#FF5722]" />
-                        Auto Scene Cut
+                        Scene cut
                       </span>
                     </div>
                     <span>
-                      {waveformTool === 'slice'
-                        ? 'Click waveform to add or remove a scene cut'
-                        : 'Click waveform to scrub audition playback'}
+                      {subtitleCues.length ? 'SRT timing locked' : waveformTool === 'slice' ? 'Tap to split' : 'Tap to scrub'}
                     </span>
                   </div>
                 </div>
               </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-[#0F1117] border border-[#232937] p-3">
-                <label className="text-xs text-[#CBD5E1]">Visual style <select value={visualStyle} onChange={e=>setVisualStyle(e.target.value as VoiceoverVisualStyle)} className="ml-2 rounded bg-[#1C212D] p-2">{VISUAL_STYLES.map(st=><option key={st.id} value={st.id}>{st.label}</option>)}</select></label>
-                <button type="button" onClick={()=>setShowScriptBox(v=>!v)} className="text-xs text-[#FF7A50]">{showScriptBox?'Hide transcript':'Edit transcript'}</button>
-              </div>
-              {/* Transcript Box */}
-              {showScriptBox && (
-                <div className="p-3.5 rounded-xl bg-[#0F1117] border border-[#232937] space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="pulsecut-script-input"
-                      className="text-xs font-semibold text-[#F4F6F8]"
-                    >
-                      Spoken Voiceover Transcript (Auto-filled by local transcription or paste your own)
-                    </label>
-                    {transcript && (
-                      <button
-                        type="button"
-                        disabled={localTranscribing || isDecoding}
-                        onClick={() => handleTranscriptChange('')}
-                        className="text-[11px] text-[#9AA3B2] hover:text-white cursor-pointer"
-                      >
-                        Clear Script
-                      </button>
-                    )}
-                  </div>
-                  <textarea
-                    id="pulsecut-script-input"
-                    disabled={localTranscribing || isDecoding}
-                    rows={3}
-                    value={transcript}
-                    onChange={(e) => handleTranscriptChange(e.target.value)}
-                    placeholder="Paste your script here, or use Local Transcription in Subtitle Studio..."
-                    className="w-full px-3 py-2 rounded-lg bg-[#141822] border border-[#2A3142] text-xs text-[#F4F6F8] placeholder:text-[#6B7486] focus:outline-none focus:border-[#FF5722] resize-none"
-                  />
-                </div>
-              )}
 
               <PulseCutSubtitles key={audioUrl} profile={profile!} audioUrl={audioUrl} audioName={audioName} audioBlob={activeAudioBlob}
                 script={transcript} cues={subtitleCues} auditionTime={auditionTime} disabled={isDecoding}
                 onBusyChange={setLocalTranscribing} onScriptChange={handleTranscriptChange}
                 onChange={next => { setSubtitleCues(next); clearSmartDirection(); }}
                 onSeek={time => { if (!Number.isFinite(time)) return; const t = Math.max(0, Math.min(profile!.durationSec, time)); setAuditionTime(t); voiceoverPlayer.play(audioUrl, t, 1, false); voiceoverPlayer.seek(t); setIsAuditioning(true); }}/>
-              {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">Subtitle-locked captions: vocal pauses and meaning select visual scenes; original caption timestamps stay unchanged. Manual cuts are ignored. Building replaces existing timeline scenes to keep the voiceover at time zero.</p>}
-              {profile && <div className="space-y-1 text-xs text-[#9AA3B2]">
-                <label>Optional: word-timed process JSON
-                  <input type="file" accept=".json,application/json" aria-label="Word-timed process JSON"
-                    onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void importProcessTimings(file);}} />
-                </label>
-                {activeProcess&&<button type="button" onClick={()=>{setProcessTimings(null);setProcessNotice('');}}>Clear word timings</button>}
-                {processNotice&&<div role="status">{processNotice}</div>}
-                <p>Caption rows must include text, startSec, endSec, and matching wordTimes. No upload or online transcription.</p>
-              </div>}
+              <details className="rounded-lg border border-[#262D3D] bg-[#0F1117] p-3">
+                <summary className="cursor-pointer text-xs font-medium text-[#CBD5E1]">Advanced timing</summary>
+                <div className="mt-2 space-y-2 text-xs text-[#9AA3B2]">
+                  <label>Word-timed process JSON
+                    <input type="file" accept=".json,application/json" aria-label="Word-timed process JSON"
+                      onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void importProcessTimings(file);}} />
+                  </label>
+                  {activeProcess&&<button type="button" onClick={()=>{setProcessTimings(null);setProcessNotice('');}}>Clear word timings</button>}
+                  {processNotice&&<div role="status">{processNotice}</div>}
+                  <p>JSON requires text, startSec, endSec, and wordTimes.</p>
+                </div>
+              </details>
               <details className="rounded-xl border border-[#262D3D] bg-[#0F1117] p-3">
                 <summary className="cursor-pointer text-xs font-medium text-[#CBD5E1]">Timing preview · {analysis.segments.length} visual scenes{analysis.visualSceneSpans?` from ${subtitleCues.length} captions`:''}</summary>
-                <p className="mt-2 text-xs text-[#9AA3B2]">Scene windows follow the local acoustic analysis and subtitle timing.</p>
-                <div className="mt-2 md:max-h-56 md:overflow-y-auto divide-y divide-[#262D3D]">{analysis.segments.map(seg=><div key={seg.index} className="flex items-start gap-3 py-2 text-xs"><span className="font-mono text-[#9AA3B2] shrink-0">{formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span><span className="text-[#CBD5E1]">{seg.caption||'Pause / untranscribed speech'}{analysis.visualSceneSpans?.[seg.index]&&<small className="block text-[#9AA3B2]">{analysis.visualSceneSpans[seg.index].captionRows.length} source caption(s) · {analysis.visualSceneSpans[seg.index].boundaryReason.replace('-', ' ')}</small>}</span></div>)}</div>
+                
+                <div className="mt-2 md:max-h-56 md:overflow-y-auto divide-y divide-[#262D3D]">{analysis.segments.map(seg=><div key={seg.index} className="flex items-start gap-3 py-2 text-xs"><span className="font-mono text-[#9AA3B2] shrink-0">{formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span><span className="text-[#CBD5E1]">{seg.caption||'Pause'}</span></div>)}</div>
               </details>
             </>
           )}
         </fieldset>
           <fieldset disabled={generating} className="min-w-0 flex flex-wrap items-center gap-3 rounded-xl border border-[#262D3D] p-3">
-            <span className="basis-full text-xs font-medium text-[#CBD5E1]">Scene generation options</span>
-            <p className="basis-full text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</p>
+            <span className="basis-full text-xs font-medium text-[#CBD5E1]">Audio options</span>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
               <input
                 type="checkbox"
@@ -1326,18 +1156,16 @@ export function PulseCutModal({
                 onChange={(e) => setEnableAutoFoley(e.target.checked)}
                 className="accent-[#FF5722] rounded cursor-pointer"
               />
-              <span>Automatic sound effects (local narrated events)</span>
+              <span>Sound effects</span>
             </label>
-            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Automatic music (local in offline mode)</label>
-            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
-            <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
+            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Music</label>
           </fieldset>
-        {generating&&<p role="status" className="px-5 py-2 text-xs text-[#CBD5E1]">Building scenes. Existing timeline remains unchanged until generation succeeds.</p>}
-        {errorMsg && <div role="alert" className="px-5 py-2 text-xs text-[#CBD5E1]">{errorMsg}</div>}
+        {generating&&<p role="status" className="px-5 py-2 text-xs text-[#CBD5E1]">Building scenes…</p>}
         </div>
         {/* Footer Action Bar */}
         <div className="kc-pulse-footer px-3 md:px-5 pt-2.5 border-t border-[#242A38] bg-[#10131A] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <span className="hidden sm:block text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</span>
+          {errorMsg&&<p role="alert" data-testid="pulsecut-error-banner" className="basis-full rounded-lg bg-[#2A1719] px-3 py-2 text-xs text-[#FCA5A5]">{errorMsg}</p>}
+          <span className="text-[11px] text-[#9AA3B2]">Replaces current timeline</span>
 
 
           <div className="flex w-full sm:w-auto sm:ml-auto items-center gap-2.5">
@@ -1356,7 +1184,7 @@ export function PulseCutModal({
               className="min-h-[44px] flex-1 sm:flex-none justify-center px-5 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
               <Sparkles className="w-4 h-4" aria-hidden="true" />
-              <span>{generating?'Building…':activeProcess?'Build Offline Process Diagram':'Build scenes'}</span>
+              <span>{generating?'Building…':activeProcess?'Build process diagram':'Build scenes'}</span>
             </button>
           </div>
         </div>

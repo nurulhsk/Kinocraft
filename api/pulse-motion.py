@@ -934,7 +934,10 @@ class Composition:
             if self.wide:
                 for j,req in enumerate(requests):self.slot(req,44.8,6+j*76/n,53.2,76/n-2)
             else:
-                for j,req in enumerate(requests):self.slot(req,media_x,40+j*39/n,media_w,39/n-2)
+                # The portrait metric subject occupies y=35..43.2 and
+                # enters from y=38.3. Start the replaceable art lane below
+                # its full animated bounds, not underneath the title.
+                for j,req in enumerate(requests):self.slot(req,media_x,48+j*31/n,media_w,31/n-2)
         elif re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",self.s["caption"],re.I) and self.concept_lane(self.s["caption"],44 if self.wide else media_x,3 if self.wide else 38,54 if self.wide else media_w,79 if self.wide else 41):pass
         elif state:
             # The original state animation goes in its own graphic lane;
