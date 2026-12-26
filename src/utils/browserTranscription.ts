@@ -1,6 +1,8 @@
 import type {SubtitleCue} from './subtitles';
 
-export async function transcribeInBrowser(source:Blob, language:string, duration:number, words:number, signal:AbortSignal, progress:(message:string)=>void):Promise<SubtitleCue[]> {
+export interface TranscriptionProgress { stage: 'prepare' | 'download' | 'recognize' | 'finalize'; done?: number; total?: number }
+
+export async function transcribeInBrowser(source:Blob, language:string, duration:number, words:number, signal:AbortSignal, progress:(update:TranscriptionProgress)=>void):Promise<SubtitleCue[]> {
   signal.throwIfAborted();
   if (!Number.isFinite(duration)||duration<=0||duration>1800) throw Error('Browser transcription supports audio up to 30 minutes.');
   if(!source.size)throw Error('Voiceover is empty.');
@@ -24,7 +26,7 @@ export async function transcribeInBrowser(source:Blob, language:string, duration
     signal.addEventListener('abort',cancel,{once:true});
     worker.onerror=()=>finish(Error('Browser Whisper could not start. Check your connection and browser compatibility.'));
     worker.onmessageerror=()=>finish(Error('Browser Whisper returned unreadable data.'));
-    worker.onmessage=({data})=>{if(settled)return;if(data?.error)finish(Error(data.error));else if(Array.isArray(data?.cues))finish(undefined,data.cues);else if(typeof data?.progress==='string'){resetTimeout();progress(data.progress);}};
+    worker.onmessage=({data})=>{if(settled)return;if(data?.error)finish(Error(data.error));else if(Array.isArray(data?.cues))finish(undefined,data.cues);else if(data?.progress && ['prepare','download','recognize','finalize'].includes(data.progress.stage)){resetTimeout();progress(data.progress);}};
     if(signal.aborted){cancel();return;}
     resetTimeout();
     try{worker.postMessage({audio,language,duration,words},[audio.buffer]);}catch(error){finish(error instanceof Error?error:Error(String(error)));}
