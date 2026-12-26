@@ -1,3 +1,4 @@
+import {resolveSemanticLayerWindow} from './semanticVisualBeats';
 import type {CanvasElement,Scene} from '../types/studio';
 import {predict,baselinePredict} from '../../model/editorialRanker.mjs';
 import {predictMotion} from '../../model/motionRankerV03.mjs';
@@ -19,7 +20,12 @@ const BOUNCE=/\b(?:bounces?|bouncing|rebounds?|rebounding)\b|লাফিয়�
 const ABSTRACT_MOTION=/\b(?:price|prices|sales|temperature|rate|value|score|pressure|percent|ratio|growth|inflation|market|stocks?|population)\b|দাম|মূল্য|তাপমাত্রা|হার|শতাংশ|দর|कीमत|मूल्य|तापमान|दर|प्रतिशत|बाजार/u;
 const TARGET=/^(?:pulsecut object\s*[·:–-]\s*|vector forge\s*\/\s*)([^/]+)$/u;
 const GENERIC=/^(?:object|subject|visual|illustration|graphic|image|shape|part|element|detail|outline|body|layer|foreground|background)$/u;
-const subject=(e:CanvasElement)=>{const m=e.label.toLowerCase().normalize('NFC').match(TARGET);return m&&!GENERIC.test(m[1].trim())&&!env.test(m[1])?editorialWords(m[1]):[];};
+const subject=(e:CanvasElement)=>{
+ // Final native contextual physical primitive carries the exact source
+ // noun, including localized text. Never target an unrelated scenic prop.
+ if(e.label==='PulseCut context · ball'&&e.semanticVisualAnchor?.role==='subject'&&!e.semanticVisualObject)return editorialWords(e.semanticVisualAnchor.sourceText);
+ const m=e.label.toLowerCase().normalize('NFC').match(TARGET);return m&&!GENERIC.test(m[1].trim())&&!env.test(m[1])?editorialWords(m[1]):[];
+};
 const names=(text:string,name:string[])=>{const w=editorialWords(text);return name.length>0&&name.length<=4&&w.some((_,i)=>name.every((t,j)=>w[i+j]===t||(j===name.length-1&&/[\p{Script=Bengali}]/u.test(t)&&['টি','টা','টির','টার','কে'].some(x=>w[i+j]===t+x))));};
 const visible=(e:CanvasElement,s:Scene)=>{const w=window(e,s);return !e.hidden&&e.opacity>.01&&[e.x,e.y,e.width,e.height,e.delay,w.start,w.end].every(Number.isFinite)&&e.width>0&&e.height>0&&w.start>=0&&w.end>w.start&&w.end<=s.duration+.001;};
 export function literalPhysicsCue(text:string):'gravity'|'bounce'|undefined{
@@ -72,7 +78,13 @@ export function compilePhysicsBeat(s:Scene,previous?:string){
  // learned action head accepted. v0.2 pace was qualified for an
  // entrance only, not ballistic speed; the native physics timing uses
  // deterministic source pace while learned pace remains advisory.
- const start=Math.max(e.delay+(e.animation==='none'?0:e.animDuration??.55),sourceBeat(s,clause)-w.start,.12);
+ // Use actual verified caption row/word clock when available; otherwise
+ // retain the existing cue-estimated timing, never fabricate word data.
+ const verb=(mode==='bounce'?BOUNCE:DROP).exec(clause)?.[0];
+ const actionRows=verb?s.captionRows?.filter(row=>editorialWords(row.text).some(t=>editorialWords(verb).includes(t))):undefined;
+ const actual=verb&&actionRows?.length===1?resolveSemanticLayerWindow({...actionRows[0],wordTimes:actionRows[0].wordTimes?.map(w=>({...w}))},{sourceText:verb,role:'action'}):undefined;
+ const actionStart=actual?.sourceStartSec??sourceBeat(s,clause);
+ const start=Math.max(e.delay+(e.animation==='none'?0:e.animDuration??.55),actionStart-w.start,.12);
  const speed=pace==='quiet'?1.1:pace==='energetic'?1.8:1.4;
  const physical=normalizePhysics({mode,amplitude,speed,damping:.7,restitution:mode==='bounce'?.32:.15,angle:0})!;
  const settle=mode==='bounce'?(1+2*.32/(1-.32))/speed:(1+2*.15)/speed;
@@ -90,6 +102,14 @@ export function compilePhysicsBeat(s:Scene,previous?:string){
  const motionTracks=normalizeTracks({y:keys});if(validateMotionTracks(motionTracks).length)return;
  const element={...e,motionTracks,loopAnimation:'none' as const};
  return {element,mode,amplitude,startSec:w.start+start,finishSec:w.start+finish,keyCount:motionTracks.y?.length??0,pace,paceAdvice,paceModel:false,actionAccepted,version};
+}
+export function applyPulseFinalPhysics(scenes:readonly Scene[]):{scenes:Scene[];animated:number}{
+ let animated=0;
+ return {scenes:scenes.map((s,i)=>{
+  const result=compilePhysicsBeat(s,scenes[i-1]?.caption);
+  if(!result)return s;
+  animated++;return {...s,elements:s.elements.map(e=>e.id===result.element.id?result.element:e)};
+ }),animated};
 }
 export function createAtmosphereLayer(s:Scene){
  if(s.manualAdded||s.manualFields?.includes('elements')||s.elements.some(e=>e.particleForge))return;

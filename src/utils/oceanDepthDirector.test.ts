@@ -6,7 +6,7 @@ import {directOfflineEditorialScenes} from './offlineIntelligence';
 import {assertGeneratedScenes} from './pulseGenerationSafety';
 import {cueSceneSpans} from './subtitles';
 const captions=['A mountain is shown against the deepest ocean.','At 20 meters, red light fades.','The drop would look green.','At 250 meters, a diver carries a tank.', 'At 1200 meters, sunlight is gone.','The creatures make their own light.','At 4,000 meters, a shipwreck rests in darkness.','Keep going.','At 6500 meters, the abyss.','A submarine would be crushed by the pressure.','A snailfish swims past.','At 10500 meters, the trench floor.','The weight of a car on every thumbnail.','Maps of Mars are clearer than maps of the ocean floor.'];
-const expected=['depth','red-light','depth','diver','darkness','glowfish','titanic','depth','abyss','submarine','snailfish','trench','pressure','mars-comparison'];
+const expected=['depth','red-light','green-appearance','diver','darkness','glowfish','titanic','depth','abyss','submarine','snailfish','trench','pressure','mars-comparison'];
 const scene=(caption:string,i:number):Scene=>({id:'fixture-'+i,title:'Original silent test',caption,duration:3,captionWindow:{startSec:0,endSec:3},backgroundType:'solid',backgroundColor:'#334455',transition:'cut',elements:[]});
 test('generalized measured ocean journey tracks explicit current depth and source subject; no future subject carry or generic scenery',()=>{
  const p=analyzeOceanDepthJourney(captions);assert.ok(p);assert.deepEqual(p.map(x=>x.kind),expected);assert.equal(p[0].depthM,0);assert.equal(p[4].depthM,1200);assert.equal(p[7].depthM,4000);assert.equal(p[10].depthM,6500);assert.equal(p[13].depthM,10500);assert.equal(p[7].literalDepth,undefined);

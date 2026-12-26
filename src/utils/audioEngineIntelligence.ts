@@ -21,6 +21,10 @@ import { planAmbienceContinuity, requestsSilence, type AmbienceBedKind } from '.
 
 export interface AudioSegmentMix {
   segmentIndex: number;
+  /** Normal offline voiceover requests apply accompaniment decisions only:
+   * preserve the existing narration gain and processing path. Old saved
+   * full-mix metadata intentionally retains its established behavior. */
+  scope?: 'accompaniment-only';
   /** Music bed level 0..1 before ducking. */
   musicLevel: number;
   /** Music ducking depth under narration, dB (positive = reduction). */

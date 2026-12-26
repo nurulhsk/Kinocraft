@@ -1,3 +1,5 @@
+import {applyPulseFinalPhysics} from './utils/offlineMotionEngine';
+import {finishOfflineAudioDirection,type PlannedOfflineAudioMix} from './utils/pulseOfflineAudioPolicy';
 import {applyPulseFilmStyle,filmStyleSourceStatus,normalizePulseFilmStyle,type PulseFilmStyle} from './utils/pulseFilmStyle';
 import {applySemanticMotion} from './utils/semanticObjectMotion';
 import {applyPulseContextActionMotion} from './utils/pulseContextActionMotion';
@@ -1386,7 +1388,7 @@ export default function App() {
   async function applyPulseDirection(
     scenes:Scene[],replace:boolean,options:{
       mode:PulseDirectorMode;signal?:AbortSignal;voiceover?:VoiceoverTrackMeta;filmStyle?:PulseFilmStyle;
-      autoMusic?:boolean;enableAutoFoley?:boolean;processScene?:boolean;semanticTiming?:SemanticTimingInput;
+      autoMusic?:boolean;enableAutoFoley?:boolean;processScene?:boolean;semanticTiming?:SemanticTimingInput;plannedAudioMix?:PlannedOfflineAudioMix[];
     }
   ) {
     const current=activeProjectLatest.current;
@@ -1450,6 +1452,9 @@ export default function App() {
       // Existing MotionForge tracks on independently supported actors, with
       // final source clock established first (also applies to script-only).
       if(options.mode==='offline'&&!options.processScene){
+        const physical=applyPulseFinalPhysics(directedScenes);
+        directedScenes=physical.scenes;
+        if(physical.animated)summary+=' · '+physical.animated+' source-bound physical actions';
         const contextMotion=applyPulseContextActionMotion(directedScenes);
         directedScenes=contextMotion.scenes;
         const wheelRig=applyPulseWheelRig(directedScenes,current.aspectRatio);
@@ -1486,6 +1491,13 @@ export default function App() {
         const source=filmStyleSourceStatus(directedScenes,film.decision.look);
         if(!source.ready)summary+=' · native treatment only; '+source.reason;
       }
+      // Finish the existing audio plan independently of the earlier Foley
+      // mutation guard. Explicit sound/music opt-outs, source silence and
+      // user-selected music remain distinct; narration stays unprocessed.
+      if(options.mode==='offline'&&options.voiceover&&!options.processScene){
+        const audio=finishOfflineAudioDirection(directedScenes,options.plannedAudioMix,current,options.autoMusic===true,options.enableAutoFoley===true,music);
+        directedScenes=audio.scenes;music=audio.music;
+      }
       if(options.mode==='offline'&&options.voiceover&&!options.processScene&&options.enableAutoFoley===true){
         const foley=applyOfflineNarratedFoley(directedScenes,true);
         directedScenes=foley.scenes;
@@ -1515,10 +1527,10 @@ export default function App() {
       }
     }
   }
-  const handleApplyPulseCutScenes=async({scenes,voiceover,replaceExisting,autoMusic,enableAutoFoley,mode='offline',signal,processScene,semanticTiming}:{
+  const handleApplyPulseCutScenes=async({scenes,voiceover,replaceExisting,autoMusic,enableAutoFoley,mode='offline',signal,processScene,semanticTiming,plannedAudioMix}:{
     scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean;
-    enableAutoFoley?:boolean;mode?:PulseDirectorMode;signal?:AbortSignal;processScene?:boolean;semanticTiming?:SemanticTimingInput;
-  })=>applyPulseDirection(scenes,replaceExisting,{mode,signal,voiceover,autoMusic,enableAutoFoley,processScene,semanticTiming});
+    enableAutoFoley?:boolean;mode?:PulseDirectorMode;signal?:AbortSignal;processScene?:boolean;semanticTiming?:SemanticTimingInput;plannedAudioMix?:PlannedOfflineAudioMix[];
+  })=>applyPulseDirection(scenes,replaceExisting,{mode,signal,voiceover,autoMusic,enableAutoFoley,processScene,semanticTiming,plannedAudioMix});
   const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean,options:{mode?:PulseDirectorMode;signal?:AbortSignal;filmStyle?:PulseFilmStyle}={})=>
     applyPulseDirection(scenes,replace,{mode:options.mode??'offline',signal:options.signal,filmStyle:options.filmStyle});
 

@@ -1,3 +1,5 @@
+import type {AudioSegmentMix} from '../utils/audioEngineIntelligence';
+import type {PlannedOfflineAudioMix} from '../utils/pulseOfflineAudioPolicy';
 import { normalizePulseFilmStyle, type PulseFilmStyle } from '../utils/pulseFilmStyle';
 import {PulseFilmStyleSelect} from './PulseFilmStyleSelect';
 import { executePulsePlan } from '../utils/pulseExecution';
@@ -88,6 +90,7 @@ interface PulseCutModalProps {
     signal?:AbortSignal;
     processScene?:boolean;
     semanticTiming?:import('../utils/semanticVisualBeats').SemanticTimingInput;
+    plannedAudioMix?: PlannedOfflineAudioMix[];
   }) => Promise<void>;
 }
 
@@ -184,6 +187,20 @@ export function PulseCutModal({
   const [voNotice, setVoNotice] = useState<string | null>(null);
   const [profile, setProfile] = useState<AcousticProfile | null>(null);
   const [isDecoding, setIsDecoding] = useState(false);
+  // Audio, acoustic profile, transcript and SRT are one draft transaction.
+  // A superseded decoder must never repopulate a newer or failed selection.
+  const audioLoadEpoch = useRef(0);
+  const audioLoadPending = useRef(false);
+  const explicitAudioSelection = useRef(false);
+  const previousCommittedAudio = useRef(existingVoiceover?.audioUrl);
+  useEffect(() => {
+    if (!isOpen) {
+      audioLoadEpoch.current++;
+      audioLoadPending.current = false;
+      setIsDecoding(false);
+    }
+    return () => { audioLoadEpoch.current++; audioLoadPending.current = false; };
+  }, [isOpen]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [processTimings,setProcessTimings] = useState<{audio:string;cues:ProcessCue[]}|null>(null);
   const [processNotice,setProcessNotice] = useState('');
@@ -260,63 +277,18 @@ export function PulseCutModal({
 
   const clearSmartDirection = () => { setErrorMsg(null); };
 
-  const activateVaultEntry = async (entry: UploadedVoEntry) => {
-    if (localTranscribing || isDecoding || generationJob.current) return;
-    setSubtitleCues(existingVoiceover?.audioUrl === entry.audioUrl ? existingVoiceover.subtitleCues ?? [] : []);
-    voiceoverPlayer.stop();
-    setIsAuditioning(false);
-    setAuditionTime(0);
-    setErrorMsg(null);
-    setVoNotice(null);
-    setManualCutsSec([]);
-    setRemovedCutsSec([]);
-    setVariationSeed(0);
-    clearSmartDirection();
-
-    if (entry.profile) {
-      setProfile(entry.profile);
-      setAudioName(entry.name);
-      setAudioUrl(entry.audioUrl);
-      setAudioMimeType(entry.mimeType);
-      setActiveAudioBlob(entry.blob);
-      setTranscript(entry.transcript);
-      setVoNotice(`Loaded your voiceover "${entry.name}" (${formatTimecode(entry.durationSec)}).`);
-      return;
-    }
-
-    if (entry.blob) {
-      setIsDecoding(true);
-      try {
-        const { samples, sampleRate } = await decodeAudioSourceToMonoPcm(entry.blob);
-        const decodedProfile = extractAcousticFeatures(samples, sampleRate);
-        entry.profile = decodedProfile;
-        entry.durationSec = decodedProfile.durationSec;
-        setProfile(decodedProfile);
-        setAudioName(entry.name);
-        setAudioUrl(entry.audioUrl);
-        setAudioMimeType(entry.mimeType);
-        setActiveAudioBlob(entry.blob);
-        setTranscript(entry.transcript);
-        setUploadedVOs([...sessionUploadedVoVault]);
-        setVoNotice(`Loaded your voiceover "${entry.name}" (${formatTimecode(decodedProfile.durationSec)}).`);
-      } catch (err) {
-        setErrorMsg(
-          err instanceof Error ? err.message : 'Unable to decode saved voiceover. Please re-upload it.'
-        );
-      } finally {
-        setIsDecoding(false);
-      }
-    }
-  };
-
-  const loadAudioSource = async (
-    source: File | Blob | string,
-    displayName: string,
-    prefillTranscript?: string,
-    saveToUserVault = false,
-    mimeHint = 'audio/mp3'
-  ) => {
-    setSubtitleCues(typeof source === 'string' && source === existingVoiceover?.audioUrl ? existingVoiceover.subtitleCues ?? [] : []);
+  const beginAudioLoad = (explicit: boolean) => {
+    if (explicit) explicitAudioSelection.current = true;
+    const token = ++audioLoadEpoch.current;
+    audioLoadPending.current = true;
+    // Invalidate only the modal draft. The committed timeline stays unchanged
+    // until an entirely decoded source is explicitly built.
+    setSubtitleCues([]);
+    setTranscript('');
+    setProfile(null);
+    setAudioName('');
+    setAudioUrl('');
+    setActiveAudioBlob(undefined);
     voiceoverPlayer.stop();
     setIsAuditioning(false);
     setAuditionTime(0);
@@ -327,9 +299,60 @@ export function PulseCutModal({
     setRemovedCutsSec([]);
     setVariationSeed(0);
     clearSmartDirection();
+    return token;
+  };
+
+  const finishAudioLoad = (token: number) => {
+    if (token !== audioLoadEpoch.current) return;
+    audioLoadPending.current = false;
+    setIsDecoding(false);
+  };
+
+  const activateVaultEntry = async (entry: UploadedVoEntry) => {
+    if (localTranscribing || generationJob.current) return;
+    const savedCues = existingVoiceover?.audioUrl === entry.audioUrl ? existingVoiceover.subtitleCues ?? [] : [];
+    const token = beginAudioLoad(true);
+    try {
+      if (!entry.profile) {
+        const { samples, sampleRate } = await decodeAudioSourceToMonoPcm(entry.blob ?? entry.audioUrl);
+        if (token !== audioLoadEpoch.current) return;
+        const decoded = extractAcousticFeatures(samples, sampleRate);
+        entry.profile = decoded;
+        entry.durationSec = decoded.durationSec;
+      }
+      if (token !== audioLoadEpoch.current) return;
+      setProfile(entry.profile);
+      setAudioName(entry.name);
+      setAudioUrl(entry.audioUrl);
+      setAudioMimeType(entry.mimeType);
+      setActiveAudioBlob(entry.blob);
+      setTranscript(entry.transcript);
+      setSubtitleCues(savedCues);
+      setUploadedVOs([...sessionUploadedVoVault]);
+      setVoNotice(`Loaded your voiceover "${entry.name}" (${formatTimecode(entry.durationSec)}).`);
+    } catch (err) {
+      if (token === audioLoadEpoch.current) setErrorMsg(
+        (err instanceof Error ? err.message : 'Unable to decode saved voiceover.') + ' Existing timeline is unchanged. Choose a valid voiceover before building.'
+      );
+    } finally {
+      finishAudioLoad(token);
+    }
+  };
+
+  const loadAudioSource = async (
+    source: File | Blob | string,
+    displayName: string,
+    prefillTranscript?: string,
+    saveToUserVault = false,
+    mimeHint = 'audio/mp3',
+    explicit = true
+  ) => {
+    const savedCues = typeof source === 'string' && source === existingVoiceover?.audioUrl ? existingVoiceover.subtitleCues ?? [] : [];
+    const token = beginAudioLoad(explicit);
 
     try {
       const { samples, sampleRate } = await decodeAudioSourceToMonoPcm(source);
+      if (token !== audioLoadEpoch.current) return;
       const decodedProfile = extractAcousticFeatures(samples, sampleRate);
       const nextUrl = typeof source === 'string' ? source : createManagedMediaUrl(source);
       const nextTranscript = prefillTranscript !== undefined ? prefillTranscript : '';
@@ -343,6 +366,7 @@ export function PulseCutModal({
       setAudioMimeType(nextMime);
       setActiveAudioBlob(nextBlob);
       setTranscript(nextTranscript);
+      setSubtitleCues(savedCues);
 
       if (saveToUserVault && nextBlob) {
         const entryId = `vo-up-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -373,6 +397,7 @@ export function PulseCutModal({
         }).then(()=>{if(retainedAudio.current===nextUrl)setVoNotice(`Loaded your voiceover "${displayName}" (${formatTimecode(decodedProfile.durationSec)}). Saved to your library.`);},error=>{if(retainedAudio.current===nextUrl)setVoNotice('Voiceover available for this session, but library save failed: '+String(error));});
       }
     } catch (err) {
+      if (token !== audioLoadEpoch.current) return;
       const msg =
         err instanceof Error ? err.message : 'Unable to decode this audio file. Try MP3 or WAV.';
       if (typeof source === 'string' && source.startsWith('blob:')) {
@@ -380,10 +405,10 @@ export function PulseCutModal({
           'Your previous browser-session audio link expired after reload. Click Choose File to reload your voiceover.'
         );
       } else {
-        setErrorMsg(msg);
+        setErrorMsg(msg + ' Existing timeline is unchanged. Choose a valid voiceover before building.');
       }
     } finally {
-      setIsDecoding(false);
+      finishAudioLoad(token);
     }
   };
 
@@ -402,6 +427,13 @@ export function PulseCutModal({
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
+    // A separate studio may commit a different voiceover within the same project.
+    // Only that real project change resets the unsaved explicit draft decision.
+    if (previousCommittedAudio.current !== existingVoiceover?.audioUrl) {
+      previousCommittedAudio.current = existingVoiceover?.audioUrl;
+      if (existingVoiceover?.audioUrl !== audioUrl) explicitAudioSelection.current = false;
+    }
+    const openingEpoch = audioLoadEpoch.current;
 
     const hydrateAndSync = async () => {
       if (!voDbHydrated) {
@@ -431,9 +463,9 @@ export function PulseCutModal({
         (existingVoiceover?.audioUrl && existingVoiceover.audioUrl !== audioUrl) ||
         (!profile && existingVoiceover?.audioUrl);
 
-      if (shouldLoadExisting && existingVoiceover?.audioUrl) {
+      if (shouldLoadExisting && existingVoiceover?.audioUrl && !explicitAudioSelection.current && openingEpoch === audioLoadEpoch.current) {
         // Project storage rehydrates its own object URL. Use that exact audio, not a name match.
-        await loadAudioSource(existingVoiceover.audioUrl, existingVoiceover.name, existingVoiceover.transcript ?? '', false);
+        await loadAudioSource(existingVoiceover.audioUrl, existingVoiceover.name, existingVoiceover.transcript ?? '', false, 'audio/mp3', false);
 
       }
     };
@@ -490,7 +522,7 @@ export function PulseCutModal({
   const hasCustomUserVo = Boolean(latestUploadedVo || projectCustomVo);
 
   const handleFileSelected = (file: File | null | undefined) => {
-    if (!file || localTranscribing || isDecoding || generationJob.current) return;
+    if (!file || localTranscribing || generationJob.current) return;
     const cleanName = file.name.replace(/\.[^.]+$/, '');
     void loadAudioSource(file, cleanName, '', true);
   };
@@ -647,7 +679,7 @@ export function PulseCutModal({
   };
 
   const handleGenerate = async () => {
-    if (!analysis || !profile || !audioUrl || subtitleError || localTranscribing || isDecoding || generationJob.current || (!activeProcess && !transcript.trim() && !subtitleCues.length)) return;
+    if (!analysis || !profile || !audioUrl || subtitleError || localTranscribing || isDecoding || audioLoadPending.current || generationJob.current || (!activeProcess && !transcript.trim() && !subtitleCues.length)) return;
     const processScene=activeProcess?buildNarratedProcessScene(activeProcess.cues,profile.durationSec,ratio,`process-${crypto.randomUUID()}`):undefined;
     if(activeProcess&&!processScene){
       setProcessNotice('The word timings no longer match this audio.');
@@ -662,6 +694,7 @@ export function PulseCutModal({
 
     const generationAnalysis = analysis;
     const generationPlans = buildOfflinePlans(generationAnalysis.segments, visualStyle);
+    let plannedAudioMix:PlannedOfflineAudioMix[]|undefined;
     let scenes = processScene ? [processScene] : compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false,{vectorForgeGraphics:true,aspectRatio:ratio});
     if (!processScene && subtitleCues.length) {
       const spans = generationAnalysis.visualSceneSpans??cueSceneSpans(subtitleCues, profile.durationSec);
@@ -703,6 +736,7 @@ export function PulseCutModal({
     } else {
       const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,generationAnalysis.visualSceneSpans?.map(s=>s.cue)??subtitleCues,readPulsePreferences()],legacy&&enableAutoFoley,undefined,!legacy);
       scenes=execution.scenes;
+      if(!legacy)plannedAudioMix=scenes.map((s,i)=>({sceneId:s.id,caption:s.caption,durationSec:s.duration,mix:execution.enginePlan.instructions.find(ins=>ins.engine==='audio-engine'&&ins.segmentIndex===i)?.payload.mix as AudioSegmentMix|undefined}));
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();
       if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
@@ -731,6 +765,7 @@ export function PulseCutModal({
       signal:controller.signal,
       processScene:Boolean(processScene),
       semanticTiming:{beats:generationAnalysis.beats,pauses:generationAnalysis.pauses},
+      plannedAudioMix,
     });
     } catch(err) { if(generationJob.current===controller&&!controller.signal.aborted)setErrorMsg(err instanceof Error ? err.message : String(err)); }
     finally {if(generationJob.current===controller){generationJob.current=null;setGenerating(false);}}

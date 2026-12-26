@@ -13,7 +13,14 @@ export function pulseAudioMixAt(project:VideoProject,time:number):AudioSegmentMi
  if(project.audioMaster?.enabled||!Number.isFinite(time)||time<0)return;
  let start=0;for(const s of project.scenes){const end=start+sceneDurationSec(s);if(time<end)return validPulseAudioMix(s.pulseAudioMix)?s.pulseAudioMix:undefined;start=end;}
 }
-export function hasPulseAudioMix(p:VideoProject){return !p.audioMaster?.enabled&&p.scenes.some(s=>validPulseAudioMix(s.pulseAudioMix));}
+export function hasPulseAudioMix(p:VideoProject){return !p.audioMaster?.enabled&&p.scenes.some(s=>validPulseAudioMix(s.pulseAudioMix)&&s.pulseAudioMix.scope!=='accompaniment-only');}
+/** Independently suppress a soundtrack during an explicit music-only
+ * directive, without treating its narrated physical events as absent. */
+export function pulseDirectedMusicOffAt(project:VideoProject,time:number):boolean {
+ if(!Number.isFinite(time)||time<0)return false;
+ let start=0;for(const s of project.scenes){const end=start+sceneDurationSec(s);if(time<end){const m=s.pulseAudioMix;return validPulseAudioMix(m)&&(m.silence||m.scope==='accompaniment-only'&&m.musicLevel===0);}start=end;}
+ return false;
+}
 /** Directed silence at t, readable even when her manual AudioMaster
  *  is enabled (pulseAudioMixAt hides the whole mix then, which let
  *  manual sliders resurrect music/foley over a silence scene). */

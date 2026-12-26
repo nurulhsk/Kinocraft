@@ -10,7 +10,7 @@ import type {SubtitleCue} from './subtitles';
 type Actor='train'|'bicycle'|'boat'|'bee';
 type Profile={actor:Actor;subject:RegExp;action:RegExp;support:string};
 const profiles:readonly Profile[]=[
- {actor:'train',subject:/\btrain\b|ট্রেন|রেলগাড়ি|ट्रेन|रेलगाड़ी/iu,action:/\b(?:approach(?:es|ed|ing)?|travels?|rolls?|moves?|runs?|moving|travelling)\b|এগিয়ে|এগিয়ে|চলছে|চলে|আসছে|चलती|चलता|आती|आता|बढ़ती|बढ़ता/iu,support:'railway ballast and track'},
+ {actor:'train',subject:/\btrain\b|ট্রেন|রেলগাড়ি|ट्रेन|रेलगाड़ी/iu,action:/\b(?:approach(?:es|ed|ing)?|reach(?:es|ed|ing)?|arriv(?:es|ed|ing)|travels?|rolls?|moves?|runs?|moving|travelling)\b|এগিয়ে|এগিয়ে|পৌঁছায়|পৌঁছেছে|চলছে|চলে|আসছে|पहुँचता|पहुँची|चलती|चलता|आती|आता|बढ़ती|बढ़ता/iu,support:'railway ballast and track'},
  {actor:'bicycle',subject:/\b(?:bicycle|bike)\b|সাইকেল|साइकिल/iu,action:/\b(?:travels?|rolls?|moves?|rides?|cycling|moving|travelling)\b|চলছে|চলে|এগিয়ে|এগিয়ে|चलती|चलता|बढ़ती|बढ़ता/iu,support:'street road surface'},
  {actor:'boat',subject:/\b(?:boat|rowboat|ferry)\b|নৌকা|নাও|नाव|नौका/iu,action:/\b(?:floats?|floating|drifts?|drifting|sails?|sailing|glides?|moves?)\b|ভাসছে|ভাসে|ভেসে|চলছে|तैरती|तैरता|बहती|बहता|चलती|चलता/iu,support:'river water surface'},
  {actor:'bee',subject:/\bbee\b|মৌমাছি|मधुमक्खी/iu,action:/\b(?:flies|flying|flutters?|hovers?|approach(?:es|ed|ing)?)\b|উড়ে|উড়ে|উড়ছে|উড়ছে|উড়তে|उड़ती|उड़ता|मंडराती|मंडराता/iu,support:'garden ground'},
@@ -52,7 +52,7 @@ function actionClock(s:Scene,action:string){
 }
 function makeTracks(s:Scene,e:CanvasElement,p:Profile):MotionTracks|undefined{
  if(!valid(s.duration)||s.duration<1.15||!visible(e)||authored(e)||!e.vectorGraphic||e.semanticVisualAnchor?.role!=='subject'||
-   !p.subject.test(e.semanticVisualAnchor.sourceText)||!s.elements.some(o=>visible(o)&&o.label===prefix+p.support))return;
+   !p.subject.test(e.semanticVisualAnchor.sourceText)||!s.elements.some(o=>visible(o)&&(o.label===prefix+p.support||p.actor==='boat'&&o.label===prefix+'dock water surface')))return;
  if(s.elements.filter(x=>visible(x)&&x.label===e.label).length!==1)return;
  const action=actionFor(s.caption,p);if(!action)return;
  const cue=actionClock(s,action.action);if(!cue)return;

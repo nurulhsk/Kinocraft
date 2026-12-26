@@ -281,7 +281,7 @@ export function applyGeneratedProjectCommit(project: VideoProject, patch: Genera
     scenes: patch.scenes,
     ...(patch.voiceover !== undefined ? { voiceover: patch.voiceover } : {}),
     ...(patch.backgroundMusic && !keepHerMusic
-      ? { backgroundMusic: patch.backgroundMusic, audioTrackId: patch.audioTrackId ?? project.audioTrackId }
+      ? { backgroundMusic: patch.backgroundMusic, audioTrackId: patch.audioTrackId !== undefined ? patch.audioTrackId : project.audioTrackId }
       : {}),
   };
 }

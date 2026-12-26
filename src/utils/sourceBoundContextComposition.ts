@@ -19,11 +19,12 @@ const street=/\b(?:street|road|cycle lane)\b|রাস্তা|সড়ক|स
 const city=/\b(?:city|urban)\b|শহর|নগর|शहर|नगर/iu;
 const boat=/\b(?:boat|rowboat|ferry)\b|নৌকা|নাও|नाव|नौका/iu;
 const river=/\b(?:river|lake|water)\b|নদী|হ্রদ|জল|नदी|झील|पानी/iu;
+const dock=/\b(?:dock|pier|jetty|wharf)\b|ঘাট|জেটি|घाट|जेटी/iu;
 const forest=/\b(?:forest|woods|woodland)\b|বন|জঙ্গল|वन|जंगल/iu;
 const bee=/\bbee\b|মৌমাছি|मधुमक्खी/iu;
 const flower=/\bflower\b|ফুল|फूल/iu;
 const garden=/\b(?:garden|meadow)\b|বাগান|তৃণভূমি|बगीचा|बगीचे|उद्यान/iu;
-const motionRelation=/\b(?:on|over|along|overhead|across|toward|towards|through|into|floats?|floating|swims?|travels?|rolls?|approaches?|flies|flying|near|at|in)\b|উপর|উপরে|দিকে|কাছে|চলছে|ভাসছে|উড়ে|মধ্যে|তে|पर|ऊपर|ओर|पास|चलती|चलता|तैरती|उड़ती|में/iu;
+const motionRelation=/\b(?:on|over|along|overhead|across|toward|towards|through|into|floats?|floating|swims?|travels?|rolls?|approaches?|flies|flying|near|beside|by|next to|reaches?|arrives?|at|in)\b|উপর|উপরে|দিকে|কাছে|পাশে|পৌঁছায়|পৌঁছেছে|চলছে|ভাসছে|উড়ে|মধ্যে|তে|पर|ऊपर|ओर|पास|बगल|पहुँचता|पहुँची|चलती|चलता|तैरती|उड़ती|में/iu;
 // Negation comes from the shared language authority, figurative/exclusion
 // semantics are a separate reason to abstain from a literal setting.
 const figurativeOrExclusion=/\b(?:instead of|unlike|metaphor|as if|like a)\b|ছাড়া|যেন|जैसे/iu;
@@ -38,7 +39,7 @@ export function planSourceBoundContext(caption:string):ContextPlan|PhysicalSourc
  const roles:ContextPlan[]=[];
  if(train.test(caption)&&rail.test(caption))roles.push({kind:'rail',setting:literal(caption,rail),extraSetting:literal(caption,/\bstation\b|স্টেশন|स्टेशन/iu),roles:[make('train',train,'rail',.50,.73,.72,.36)]});
  if(bicycle.test(caption)&&street.test(caption))roles.push({kind:'street',setting:literal(caption,street),extraSetting:literal(caption,city),roles:[make('bicycle',bicycle,'road',.50,.76,.40,.36)]});
- if(boat.test(caption)&&river.test(caption))roles.push({kind:'water',setting:literal(caption,river),extraSetting:literal(caption,forest),roles:[make('boat',boat,'water',.53,.72,.40,.34)]});
+ if(boat.test(caption)&&(river.test(caption)||dock.test(caption)))roles.push({kind:'water',setting:literal(caption,river)||literal(caption,dock),extraSetting:literal(caption,dock)||literal(caption,forest),roles:[make('boat',boat,'water',dock.test(caption)?.38:.53,.72,.40,.34)]});
  if(bee.test(caption)&&flower.test(caption)&&garden.test(caption))roles.push({kind:'garden',setting:literal(caption,garden),roles:[make('flower',flower,'ground',.58,.83,.22,.46),make('bee',bee,'air',.40,.40,.12,.16)]});
  return roles.length===1?roles[0]:null;
 }
@@ -80,7 +81,7 @@ export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:numbe
     const e=layers.at(-1)!;
     const ratio=e.width/e.height,a=aspect==='9:16'?9/16:aspect==='1:1'?1:aspect==='4:5'?4/5:16/9;
     const width=Math.min(spec.placement.width,spec.placement.height*ratio/a),height=width*a/ratio;
-    const bottom=(spec.name==='cart' ? .75 : plan.subject==='rock'&&plan.ground&&!plan.force&&!plan.action ? .75 : spec.placement.y+height/2);
+    const bottom=(spec.name==='ball' ? .68 : spec.name==='cart' ? .75 : plan.subject==='rock'&&plan.ground&&!plan.force&&!plan.action ? .75 : spec.placement.y+height/2);
     e.x=(spec.placement.x-width/2)*100;e.y=(bottom-height)*100;e.width=width*100;e.height=height*100;
    }
   }
@@ -106,13 +107,27 @@ export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:numbe
    surfaces.road={id:roadId,contains:(x,y)=>x>=0&&x<=1&&y>=.70&&y<=.95};
   }
  }else if(kind==='water'){
-  if(plan.extraSetting){
+  const hasDock=!!plan.extraSetting&&dock.test(plan.extraSetting);
+  if(plan.extraSetting&&!hasDock){
    const forest:VectorPath[]=[];for(let i=0;i<7;i++){const x=.05+i*.145,h=.18+(i%3)*.045;forest.push(...d.pine('far bank tree '+i,x,.51,h,'#4a746d','#83a49b'));}
    add('forested far bank',forest,'context',plan.extraSetting);
   }
-  add('far riverbank',[d.blob('bank',[[0,.45],[.18,.42],[.37,.50],[.58,.44],[.78,.48],[1,.41],[1,.57],[0,.57]],'#7b9c83','none',0,.48),d.line('shore contour',[[0,.52],[.25,.53],[.49,.54],[.76,.52],[1,.51]],'#abbfa7',.004)]);
-  const waterId=add('river water surface',[d.blob('water plane',[[0,.53],[.25,.51],[.50,.56],[.78,.51],[1,.52],[1,1],[0,1]],'#51949e','none',0,.5),...d.reflection('current',.53,.80,.30,'#a4d6d5',7,index+1)]);
+  if(!hasDock||river.test(plan.setting))add('far riverbank',[d.blob('bank',[[0,.45],[.18,.42],[.37,.50],[.58,.44],[.78,.48],[1,.41],[1,.57],[0,.57]],'#7b9c83','none',0,.48),d.line('shore contour',[[0,.52],[.25,.53],[.49,.54],[.76,.52],[1,.51]],'#abbfa7',.004)]);
+  const waterId=add(hasDock&&!river.test(plan.setting)?'dock water surface':'river water surface',[d.blob('water plane',[[0,.53],[.25,.51],[.50,.56],[.78,.51],[1,.52],[1,1],[0,1]],'#51949e','none',0,.5),...d.reflection('current',.53,.80,.30,'#a4d6d5',7,index+1)]);
   surfaces.water={id:waterId,contains:(x,y)=>x>.025&&x<.975&&y>.58&&y<.97};
+  if(hasDock){
+   // Existing diagram primitives; the named dock is an independently
+   // editable environmental object, not part of a floating boat icon.
+   const parts=[d.poly('dock deck',[[.68,.58],[.98,.54],[.98,.69],[.69,.74]],'#9b8270'),
+     d.poly('dock fascia',[[.69,.74],[.98,.69],[.98,.74],[.69,.79]],'#685548')];
+   for(let i=0;i<4;i++){
+    const x=.70+i*.085,y=.72-i*.015;
+    parts.push(d.line('dock plank '+i,[[x,.59-i*.012],[x,y]],'#ceb6a0',.004),
+      d.rect('dock support post '+i,x,y,.022,.13,.002,'#584b43'));
+   }
+   add('dock structure',parts,'context',plan.extraSetting);
+  }
+
  }else{
   add('garden foliage depth',[d.blob('distant leaf canopy',[[0,.45],[.12,.32],[.25,.44],[.37,.30],[.53,.47],[.68,.35],[.84,.43],[1,.32],[1,.71],[0,.71]],'#91b9a4','none',0,.55)]);
   const gardenId=add('garden ground',[d.blob('ground and grass support',[[0,.75],[.17,.73],[.35,.77],[.58,.74],[.78,.77],[1,.75],[1,1],[0,1]],'#739d80','none',0,.52),...d.reedClump('low grass',.13,.86,.10,'#709576','#a4bd98',2,5)]);
@@ -134,7 +149,14 @@ export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:numbe
   const {graphic,slot}=naturalLayerGraphic({role:'land',name:role.subject,id:'object-'+layers.length,paths:objectPaths.map((p,i)=>({...p,pathId:'part-'+i})),depth:layers.length});
   const a=aspect==='9:16'?9/16:aspect==='1:1'?1:aspect==='4:5'?4/5:16/9;
   const ratio=slot.width/slot.height;
-  const width=Math.min(role.width,role.maxHeight*ratio/a),height=width*a/ratio;
+  // A landscape-derived 40% slot leaves bicycle/boat illegibly small
+  // in the narrow portrait stage. Increase only these isolated actors,
+  // preserve the physical aspect and existing contact plane, and leave
+  // room for the explicit dock (its edge starts at 67%).
+  const portrait=aspect==='9:16';
+  const preferredWidth=portrait&&role.subject==='bicycle'?.58:portrait&&role.subject==='boat'?.55:role.width;
+  const maxHeight=portrait&&role.subject==='boat'?Math.max(role.maxHeight,.36):role.maxHeight;
+  const width=Math.min(preferredWidth,maxHeight*ratio/a),height=width*a/ratio;
   const xx=role.targetX-width/2,yy=role.targetY-height;
   const support=surfaces[role.support];if(!support)return null;
   const f=Array.from({length:17},(_,i)=>xx+width*(.10+.80*i/16));

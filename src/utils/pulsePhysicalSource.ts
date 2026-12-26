@@ -4,7 +4,7 @@ import type {VectorPath} from './vectorForge';
 import type {SemanticRole} from './oceanSceneContext';
 
 export type PhysicalSourcePlan = {
- kind:'physical'; setting:string; subject:'rock'|'cart'|'earth-sun'|'moon'|'dry-river';
+ kind:'physical'; setting:string; subject:'rock'|'cart'|'earth-sun'|'moon'|'dry-river'|'ball';
  literal:string; action?:string; ground?:string; sunLiteral?:string; relation?:string; force?:string;
 };
 const rock=/\b(?:stone|rock)\b|পাথর|শিলা|पत्थर|चट्टान/iu;
@@ -54,6 +54,14 @@ export function planPhysicalSource(caption:string):PhysicalSourcePlan|null {
   const moving=!negated&&/\b(?:rolls?|rolled|rolling|moves?|moved|moving)\b|চলে|চলছে|গড়া|গড়া|चलता|चल रहा|लुढ़कता/u.test(text);
   return {kind:'physical',subject:'cart',literal:cartLiteral,action:moving?text:undefined,setting:''};
  }
+ // A named simple ball with an explicit physical support and positive
+ // bounce/fall is the existing circle primitive + native physics, not
+ // abstract motion illustration. Unsupported/metaphoric ball stays out.
+ const ballLiteral=subjectInflected(text,/\bball\b|বল|गेंद/iu);
+ const floorRx=/\b(?:floor|ground)\b|মেঝে|মাটি|फ़र्श|फर्श|ज़मीन|जमीन/iu;
+ const floorLiteral=subjectInflected(text,floorRx);
+ const ballSource=/^(?:(?:a |the )?ball\s+(?:bounces?|bounced|is bouncing|falls?|fell|is falling)\s+(?:on|onto|toward|towards)\s+(?:the )?(?:floor|ground)|(?:বলটি|বলটা|বল)\s+(?:মেঝেতে|মাটিতে)\s+(?:লাফিয়ে ওঠে|পড়ে|পড়ছে)|(?:एक\s+)?गेंद\s+(?:फ़र्श|फर्श|ज़मीन|जमीन)\s+पर\s+(?:उछलती है|गिरती है|गिर रही है))$/iu;
+ if(!negated&&ballLiteral&&floorLiteral&&ballSource.test(text))return {kind:'physical',subject:'ball',literal:ballLiteral,ground:floorLiteral,setting:floorLiteral,action:text};
  const rockLiteral=subjectInflected(text,rock),groundLiteral=subjectInflected(text,ground);
  if(!rockLiteral)return null;
  const forceEn=/^gravity\s+(?:pulls?|draws?|attracts?)\s+(?:a |the )?(?:stone|rock)\s+(?:toward(?:s)?|to)\s+(?:the )?ground$/iu;
@@ -117,6 +125,12 @@ export function physicalSourceLayers(p:PhysicalSourcePlan):PhysicalLayerSpec[]{
  }
  if(p.subject==='cart'){
   out.push({name:'cart',reuse:'cart',role:p.action?'action':'subject',sourceText:p.action??p.literal,placement:{x:.48,y:.60,width:.62,height:.30}});
+  return out;
+ }
+ if(p.subject==='ball'){
+  add('ball',[d.ellipse('ball circular body',.50,.50,.42,.42,'#d69a55'),
+   d.ellipse('ball shaded surface',.61,.63,.22,.20,'#b67848'),
+   d.ellipse('ball soft reflection',.36,.34,.12,.09,'#f3ce99')],'subject',p.literal,{x:.50,y:.60,width:.22,height:.22});
   return out;
  }
  // A true irregular, faceted, independently editable silhouette. Avoid

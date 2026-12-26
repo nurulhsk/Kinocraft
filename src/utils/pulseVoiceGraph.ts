@@ -9,7 +9,7 @@ export function createPulseVoiceGraph(ctx:BaseAudioContext,output:AudioNode){
  dry.gain.value=1;wet.gain.value=0;let initial=true;
  const set=(p:AudioParam,value:number,at:number)=>{if(initial)p.setValueAtTime(value,at);else p.setTargetAtTime(value,at,.02);};
  return {input,update(project:VideoProject,time:number,at=ctx.currentTime){
-  const mix=pulseAudioMixAt(project,time);set(gain.gain,masterGains(project,time).voice,at);set(dry.gain,mix?0:1,at);
+  const directed=pulseAudioMixAt(project,time),mix=directed?.scope==='accompaniment-only'?undefined:directed;set(gain.gain,masterGains(project,time).voice,at);set(dry.gain,mix?0:1,at);
   // Wet path carries compressor makeup (+~1dB): compression with
   // no makeup only ever makes the voice smaller (Alisha
   // 2026-12-24: voiceover faded). The compressor sits before this

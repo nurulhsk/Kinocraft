@@ -8,7 +8,7 @@ export function requestsPulseSilence(text:string):boolean {
  return /\b(?:a moment of silence|in complete silence|silent tribute|let there be silence|remain in silence|observe silence)\b/i.test(normalized);
 }
 export function entirelySilentDirection(scenes:readonly {caption?:string;duration:number}[]):boolean {
- return scenes.length>0 && scenes.every(s=>Number.isFinite(s.duration)&&s.duration>0&&requestsPulseSilence(s.caption??''));
+ return scenes.length>0 && scenes.every(s=>Number.isFinite(s.duration)&&s.duration>0&&requestsPulseAccompanimentSilence(s.caption??''));
 }
 
 /**
@@ -72,4 +72,21 @@ export function captionIsAbsentOrNonEvent(text:string):boolean {
 /** Shared metadata policy: prevent newly directed effects, without changing any existing user cue. */
 export function suppressNewPulseEffects(text:string):boolean {
  return requestsPulseSilence(text) || captionIsAbsentOrNonEvent(text);
+}
+
+/** Explicit source music opt-out. A narrated absence elsewhere is not a
+ * command to turn the soundtrack off. The accepted whole-clause form
+ * matches the existing music-direction rule. */
+export function requestsPulseMusicOff(text:string):boolean {
+ return /(?:^|[.!?।;]\s*)(?:no (?:background )?music(?: or sound)?|without (?:background )?music|no soundtrack|কোনো মিউজিক নয়|কোনো গান নয়|গান ছাড়া|बिना संगीत|कोई संगीत नहीं)[.!?।;]*\s*$/iu.test(text.trim());
+}
+/** Full accompaniment silence is narrower than music-only opt-out. */
+export function requestsPulseAccompanimentSilence(text:string):boolean {
+ const clauses=text.trim().split(/[.!?।;]+/u).map(c=>c.trim()).filter(Boolean);
+ if(!clauses.length||/[?？]/u.test(text))return false;
+ // A merged continuation can contain a later audible event. A scene-level
+ // mute must not suppress that event merely because an earlier clause
+ // requested silence. With no distinct timed silent span, abstain.
+ if(/\b(?:silence (?:broke|ended)|broke the silence|breaks the silence|then|afterwards|later|however|but|yet)\b|তারপর|এরপর|কিন্তু|फिर|लेकिन/u.test(text.toLowerCase()))return false;
+ return clauses.every(c=>requestsPulseSilence(c)||/^(?:complete silence|total silence|no music or sound|no sound|no audio|no background sound|without any sound|কোনো শব্দ নয়|শব্দ ছাড়া|कोई आवाज़ नहीं|कोई आवाज नहीं|बिना आवाज़)$/iu.test(c));
 }

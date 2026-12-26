@@ -4,6 +4,7 @@ import {naturalLayerGraphic} from './vectorNaturalLandscape';
 import type {VectorPath} from './vectorForge';
 import {pulseNormalizedVectorDataUrl} from './pulseNormalizedSvg';
 import type {OceanBeat} from './oceanDepthDirector';
+import type {OceanDocumentaryShotKind} from './oceanDocumentaryShots';
 export type SemanticRole='subject'|'context'|'evidence'|'action'|'continuation';
 export type SemanticVisualAnchor={sourceText:string;role:SemanticRole};
 export type SourceLayer=CanvasElement&{semanticVisualAnchor?:SemanticVisualAnchor};
@@ -18,12 +19,12 @@ const line=(n:string,pts:Pt[],c:string,w=.004)=>d.line(n,pts,c,w);
  * Each plane is separately editable and independently transforms. No image
  * plate is baked together with the hero subject. Context may be inferred
  * solely from the established ocean journey, and is never a claimed cue word. */
-export function oceanSceneContext(sceneId:string,beat:OceanBeat,index:number,zStart:number,protectedBackground=false):SourceLayer[]{
+export function oceanSceneContext(sceneId:string,beat:OceanBeat,index:number,zStart:number,protectedBackground=false,shot?:OceanDocumentaryShotKind):SourceLayer[]{
  const out:SourceLayer[]=[];
  const depth=beat.depthM,shallow=depth<200,lit=depth<1000;
- const comparison=beat.kind==='mars-comparison'||beat.kind==='pressure';
+ const comparison=beat.kind==='mars-comparison'||beat.kind==='pressure'&&beat.pressureAnalogy!==false;
  const cutaway=beat.kind==='everest'||beat.kind==='depth';
- const geology=beat.kind==='titanic'||beat.kind==='trench'||beat.kind==='abyss';
+ const geology=beat.kind==='titanic'||!shot&&(beat.kind==='trench'||beat.kind==='abyss');
  const sky=depth===0;
  const ink=depth<200?'#82ceeb':depth<1000?'#4383a1':'#45748c';
  const dim=depth<200?'#155b77':depth<1000?'#13364e':'#071727';
@@ -88,7 +89,7 @@ export function oceanSceneContext(sceneId:string,beat:OceanBeat,index:number,zSt
    alpha(d.ellipse('outer diffuse emission',.51,.42,.21,.14,'#58c0cb'),.12),
    alpha(d.ellipse('local emission bloom',.51,.42,.13,.085,'#8bdddd'),.11)
   ],'action');
- }else if(beat.kind==='trench'||beat.kind==='abyss'){
+ }else if(!shot&&(beat.kind==='trench'||beat.kind==='abyss')){
   add('descending water column',[
    alpha(line('descent path',[[.50,.20],[.50,.66]],'#b6e2e6',.004),.7),
    alpha(d.poly('descent head',[[.48,.64],[.52,.64],[.50,.685]],'#b6e2e6'),.7)

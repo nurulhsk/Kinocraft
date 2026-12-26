@@ -1,4 +1,4 @@
-import {entirelySilentDirection} from './pulseSilence';
+import {entirelySilentDirection,requestsPulseMusicOff} from './pulseSilence';
 import type {BackgroundMusicConfig, Scene, VoxScoreProfileId} from '../types/studio';
 import type {AudioEmotion, AudioEmotionCue} from './pulseEmotion';
 import {AUDIO_TRACKS} from '../data/library';
@@ -29,9 +29,9 @@ export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Pa
  // switched off) is her manual edit — auto direction returning
  // undefined leaves it exactly as she set it.
  // Explicit music-off directions outrank any style or mood.
- const noMusicDirective=(s:{caption?:string})=>/(?:^|[.!?।;]\s*)(?:no (?:background )?music(?: or sound)?|without (?:background )?music|no soundtrack|কোনো মিউজিক নয়|কোনো গান নয়|গান ছাড়া|बिना संगीत|कोई संगीत नहीं)[.!?।;]*\s*$/iu.test(s.caption??'');
+
  const ownMusic=current?.enabled&&current.source==='custom'&&current.customAudioUrl&&!current.bgmCredits;
- if(!enabled||ownMusic||current?.manualChoice||!scenes.length||entirelySilentDirection(scenes)||scenes.some(noMusicDirective))return undefined;
+ if(!enabled||ownMusic||current?.manualChoice||!scenes.length||entirelySilentDirection(scenes)||scenes.some(s=>requestsPulseMusicOff(s.caption??'')))return undefined;
  const byId=new Map(cues.map(c=>[c.sceneId,c]));
  const weights=new Map<AudioEmotion,number>();let total=0;
  for(const s of scenes){if(!Number.isFinite(s.duration)||s.duration<=0)continue;const e=byId.get(s.id)?.emotion??'neutral';weights.set(e,(weights.get(e)??0)+s.duration);total+=s.duration;}

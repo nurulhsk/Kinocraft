@@ -131,6 +131,9 @@ export interface PulseEngineReportEntry {
   segmentIndex: number;
   status: 'done' | 'skipped' | 'failed';
   detail: string;
+  /** Smoke/preflight status is separate from actual scene assembly. */
+  planningStatus?: 'done'|'skipped'|'failed';
+  stage?: 'scene-assembly';
 }
 
 const NO_TEXT_IN_ART = 'no speech bubbles; no Bengali/Hindi/English text inside illustration';
@@ -156,9 +159,10 @@ function particleFor(decision: PulseSegmentDecision): string | null {
  * documentary/editorial), never by template roulette.
  */
 export interface NativePrimaryRoute {
- engine:'evidence'|'scene-template'|'documentary-studio';
+ engine:'evidence'|'scene-template'|'documentary-studio'|'vector-forge';
+ sourceBound?:true;
  subModule?:'geo-motion'|'data-motion'|'vector-motion'|'scene-builder';
- graphicKind:string;
+ graphicKind?:string;
 }
 export function planPulseEngineInstructions(
   captions: readonly string[],sourceClock?:readonly PulseSourceClock[],
@@ -247,7 +251,7 @@ export function planPulseEngineInstructions(
     if (primary === 'vector-forge') {
       add(d, 'vector-forge', 'primary', 100, 'draw staged layered scene',
         { subjects: d.subjects, staging: d.staging, presentation: d.presentation === 'speech-bubble' ? 'scene' : d.presentation, template: d.template, contrastDirection: d.contrastDirection, semanticTokens: d.semanticTokens, variant: d.variant, motion: d.motion },
-        `${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
+        native?.sourceBound?'source-qualified native context composition':`${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
         [FLAT, NO_TEXT_IN_ART, 'layer by layer, every layer animatable']);
       const sceneTemplate = sceneTemplatePlan.segments[d.index];
       add(d, 'scene-template', 'support', 40, 'template setting parts + beat accents',
@@ -270,7 +274,7 @@ export function planPulseEngineInstructions(
         {template:d.template,sceneTemplate,nativeGraphicKind:native?.graphicKind,autonomous:true},
         'source-matched native module already selected from the approved catalog',
         [FLAT,'autonomous template composition from literal process cues','do not replace the native renderer'],[],
-        [{id:subModule,intent:'render the selected native template',payload:{sceneTemplate,nativeGraphicKind:native?.graphicKind},constraints:[FLAT]}]);
+        [{id:subModule,intent:'render the selected native template',payload:{sceneTemplate,nativeGraphicKind:native?.graphicKind,beatsSec:d.timing.visualBeatsSec},constraints:[FLAT]}]);
     } else if (primary === 'documentary-studio') {
       const documentary=documentaryPlan.segments[d.index];
       add(d,'documentary-studio','primary',100,'render source-attributed documentary material',
@@ -547,7 +551,7 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
   'vector-forge': ins => `staged scene directed: ${(ins.payload.subjects as string[]).join(', ')} (${String(ins.payload.staging)}/${String(ins.payload.template)})`,
   'scene-template': (ins, _ctx, sub) => {
     if (sub.id === 'vector-motion') {
-      return `${VECTOR_GRAPHICS.length} animated vector templates available; beat accents at ${(sub.payload.beatsSec as number[]).join(', ')}s`;
+      return `${VECTOR_GRAPHICS.length} animated vector templates available; beat accents at ${(Array.isArray(sub.payload.beatsSec)?sub.payload.beatsSec:ins.timing.beatsSec).join(', ')}s`;
     }
     const kind = SCENE_GRAPHICS[0]?.[0];
     const parts = kind ? defaultParts(kind) : [];

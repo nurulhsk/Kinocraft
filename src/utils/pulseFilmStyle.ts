@@ -138,8 +138,22 @@ export function choosePulseFilmLook(scenes:readonly FilmSceneInput[],requested:P
   ['reference-pop-art',/\bpop art\b/iu],
   ['reference-transit-map',/\b(?:transit map|subway map)\b/iu],
  ] as const;
- const exact=explicit.filter(([id,pattern])=>filmReference(id)&&scenes.some(scene=>editorialClauses(scene.caption).filter(c=>!editorialIsNegated(c)).some(c=>pattern.test(c))));
- if(exact.length===1&&filmReference(exact[0][0])?.requirement==='native')return{look:exact[0][0],reason:'Auto: specific native technique mentioned in source',matched:1};
+ const namedIn=(scene:FilmSceneInput):FilmReferenceId[]=>{
+  const positive=editorialClauses(scene.caption).filter(c=>!editorialIsNegated(c));
+  const terms=positive.map(editorialWords);
+  // The catalogue is the authority for exact technique labels. Compare
+  // token runs so that case, hyphens, dots, and middle dots don't force
+  // manual selection. Never choose media-dependent recipes by name alone.
+  const named=PULSE_FILM_CATALOG.filter(ref=>ref.requirement==='native').filter(ref=>{
+   const words=editorialWords(ref.label);return words.length>0&&terms.some(t=>t.some((_,i)=>words.every((w,j)=>t[i+j]===w)));
+  }).map(ref=>ref.id);
+  const aliases=explicit.filter(([id,pattern])=>filmReference(id)?.requirement==='native'&&positive.some(c=>pattern.test(c))).map(([id])=>id as FilmReferenceId);
+  // An exact full catalogue label outranks a shorter legacy alias.
+  return [...new Set(named.length?named:aliases)];
+ };
+ const namedRows=scenes.map(namedIn);
+ const exact=[...new Set(namedRows.flat())];
+ if(exact.length===1)return{look:exact[0],reason:'Auto: explicit native catalogue technique mentioned in source',matched:1};
  const evidence=scenes.map(sceneFilmEvidence);
  const ranked=signals.map(s=>{
   const rows=evidence.flatMap(row=>row.filter(e=>e.id===s.id));
@@ -159,6 +173,7 @@ export function choosePulseFilmLook(scenes:readonly FilmSceneInput[],requested:P
  // subject earns a different native treatment only on strong evidence:
  // two literal cues, or a literal cue backed by the actual final visual.
  const sceneLooks=evidence.map((row,index)=>{
+  if(namedRows[index].length===1)return {look:namedRows[index][0],reason:'Auto scene: explicit native catalogue technique',matched:1};
   const a=row[0],b=row[1];
   const strong=a.score>=4&&a.score-b.score>=2&&(a.source>=2||a.native>=2||a.source>=1&&a.native>=1);
   if(strong){const sceneLook=nativeTreatment(a.id,[scenes[index]],true);return{look:sceneLook,reason:'Auto scene: '+evidenceReason(a)+nativeReason(sceneLook),matched:a.source+a.native};}
@@ -286,7 +301,12 @@ function restyleLayer(scene:Scene,e:CanvasElement,look:PulseFilmLook,automatic=f
   const adaptive=automatic&&filmReference(look)?.requirement==='native';
   const textColors=edge?[]:scene.elements.filter(x=>!x.hidden&&x.text?.trim()).map(x=>x.color);
   const literal=e.semanticVisualAnchor?.role==='evidence'||/literal .*colou?r|spectrum|legend/i.test(e.label);
-  const graphic:VectorGraphic={...e.vectorGraphic,paths:e.vectorGraphic.paths.map((p,i)=>pathStyle(p,look,edge,i<12&&(!adaptive||!literal),adaptive,textColors))};
+  // In Auto, broad context planes must not fight a small focal object.
+  // Native normalized sky/road/water can turn a local hatch recipe into
+  // dense full-stage overdraw; retain paint, contours, and explicit looks.
+  const broadContext=adaptive&&(e.fullBleed||/^Vector Forge \/ Background\b/i.test(e.label)
+    ||e.semanticVisualAnchor?.role==='context'&&(e.width>=45||e.height>=40));
+  const graphic:VectorGraphic={...e.vectorGraphic,paths:e.vectorGraphic.paths.map((p,i)=>pathStyle(p,look,edge,i<12&&(!adaptive||!literal)&&!broadContext,adaptive,textColors))};
   const imageUrl=e.diagramFit==='fill'?pulseNormalizedVectorDataUrl(graphic):vectorDataUrl(graphic);
   const styled=imageUrl===e.imageUrl?e:{...e,vectorGraphic:graphic,imageUrl};
   return directStyleEntrance(scene,styled,look);

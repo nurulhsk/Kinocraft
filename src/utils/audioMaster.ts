@@ -1,4 +1,4 @@
-import {pulseAudioMixAt,pulseDirectedSilenceAt,pulseNarrationActivity,pulseVoiceTrim} from './pulseAudioRuntime';
+import {pulseAudioMixAt,pulseDirectedSilenceAt,pulseDirectedMusicOffAt,pulseNarrationActivity,pulseVoiceTrim} from './pulseAudioRuntime';
 import type { VideoProject, AudioMasterConfig } from '../types/studio';
 import type { VoxScoreReactionState } from './voxScoreEngine';
 import { sampleNarrationPeak } from './narrationEnvelope';
@@ -30,7 +30,7 @@ export function narrationActivity(p:VideoProject,t:number):number{
 // already directed under voice via cue volume + foleyLevel, so no
 // second duck; directed silence still zeroes it.
 export function masterGains(p:VideoProject,t:number){
- const c=normalizeAudioMaster(p.audioMaster);if(p.audioMuted)return {voice:0,music:0,foley:0,activity:0};if(!c.enabled){const m=pulseAudioMixAt(p,t);if(!m)return {voice:unit(p.audioVolume),music:1,foley:unit(p.audioVolume),activity:0};const activity=pulseNarrationActivity(p,t,m),duck=Math.pow(10,-m.duckDepthDb*activity/20);return {voice:unit(p.audioVolume)*.9*pulseVoiceTrim(p,m),music:m.silence?0:m.musicLevel*.9*duck,foley:m.silence?0:unit(p.audioVolume)*m.foleyLevel*.9,activity};}
+ const c=normalizeAudioMaster(p.audioMaster);if(p.audioMuted)return {voice:0,music:0,foley:0,activity:0};if(!c.enabled){const m=pulseAudioMixAt(p,t);if(!m)return {voice:unit(p.audioVolume),music:1,foley:unit(p.audioVolume),activity:0};const activity=pulseNarrationActivity(p,t,m),duck=Math.pow(10,-m.duckDepthDb*activity/20);return {voice:unit(p.audioVolume)*(m.scope==='accompaniment-only'?1:.9*pulseVoiceTrim(p,m)),music:m.silence?0:m.musicLevel*.9*duck,foley:m.silence?0:unit(p.audioVolume)*(m.scope==='accompaniment-only'?1:m.foleyLevel*.9),activity};}
  const activity=c.voice>0&&p.audioVolume>0?narrationActivity(p,t):0;
  // Directed silence is the story's decision, not a level: her
  // manual sliders set how loud music/foley are, they do not
@@ -39,7 +39,7 @@ export function masterGains(p:VideoProject,t:number){
  // back over directed silence; auto path and ambience already
  // honoured it). Voice is never touched.
  const silent=pulseDirectedSilenceAt(p,t);
- return {voice:unit(p.audioVolume)*c.voice*c.headroom,music:silent?0:c.music*c.headroom*(1-activity*c.musicDuck),foley:silent?0:unit(p.audioVolume)*c.foley*c.headroom*(1-activity*c.foleyDuck),activity};
+ return {voice:unit(p.audioVolume)*c.voice*c.headroom,music:pulseDirectedMusicOffAt(p,t)?0:c.music*c.headroom*(1-activity*c.musicDuck),foley:silent?0:unit(p.audioVolume)*c.foley*c.headroom*(1-activity*c.foleyDuck),activity};
 }
 /**
  * Narration priority is a ceiling, never a volume floor. Normalized
@@ -85,7 +85,7 @@ function protectNarration(p:VideoProject,r:VoxScoreReactionState):VoxScoreReacti
  };
 }
 export function masterMusic(p:VideoProject,r:VoxScoreReactionState):VoxScoreReactionState{
- if(p.audioMuted||p.backgroundMusic?.enabled===false||pulseDirectedSilenceAt(p,r.timeSec))return {...r,targetGain:0};
+ if(p.audioMuted||p.backgroundMusic?.enabled===false||pulseDirectedMusicOffAt(p,r.timeSec))return {...r,targetGain:0};
  if(!p.audioMaster?.enabled){
   const m=pulseAudioMixAt(p,r.timeSec);
   if(!m)return protectNarration(p,r);
