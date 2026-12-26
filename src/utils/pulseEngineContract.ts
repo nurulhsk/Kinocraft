@@ -167,8 +167,9 @@ export interface NativePrimaryRoute {
 export function planPulseEngineInstructions(
   captions: readonly string[],sourceClock?:readonly PulseSourceClock[],
   nativePrimary?:readonly (NativePrimaryRoute|undefined)[],
+  sourceDirected=false,
 ): PulseEnginePlan {
-  const decisions = directPulseScript(captions,sourceClock);
+  const decisions = directPulseScript(captions,sourceClock,sourceDirected);
   const brain = analyzePulseScript(decisions);
   // Audio Engine decides its own mix autonomously from PulseCut's
   // tone/arc/energy instruction (owner: autonomous professional

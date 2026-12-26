@@ -1,3 +1,7 @@
+import {isFixedPulseScenicPart} from './pulseVisualObjectIdentity';
+import {planPulseSourceContract,discoverPulseSourceCandidates,composePulseSourceCandidates,applyPulseSourceGraphLayout,pulseSourceSpatialRelation} from './pulseSourceContract';
+import {requestsOpenVectorComposition,planOpenVectorComposition} from './vectorOpenComposition';
+import {literalGeneralSettingMatch} from './sentenceGeneral';
 import {applyPulseSourceShotFraming} from './pulseSourceShotFraming';
 import type { AspectRatio, CanvasElement, EntranceAnimation, MotionEasing, Scene, DetectedBeat, LibraryAsset } from '../types/studio';
 import {
@@ -9,7 +13,7 @@ import { normalizeParticles, type ParticleSettings } from './particleForge';
 import { normalizeTypeMotion, type TypeMotionSettings } from './typeMotion';
 import {
   directPulseVectorGraphic, directPulseVectorScene, detectSceneSubjectsForDirector,
-  pulseVectorForgeElements, pulseVectorSceneElements,
+  pulseVectorForgeElements, pulseVectorSceneElements, sourceBoundVectorSlot,
 } from './pulseVectorForgeProducer';
 import { defaultData, readData, type DataKind } from './dataMotion';
 import { defaultGeo, readGeo, type GeoKind } from './geoMotion';
@@ -275,7 +279,7 @@ function applyCaption(scene: Scene, ins: PulseEngineInstruction, applied: string
 /* ---------------- vector-forge ---------------- */
 
 // An actual, useful native output is the authority here, not a plan label.
-function hasNativeVisualAlternative(scene:Scene):boolean {
+function hasNativeVisualAlternative(scene:Scene,allowHeadline=true):boolean {
  if(hasVisiblePulsePhoto(scene))return true;
  return scene.elements.some(e=>{
   const w=e.clipWindow??{start:0,end:scene.duration};
@@ -285,12 +289,12 @@ function hasNativeVisualAlternative(scene:Scene):boolean {
   if(offlineEnvironmentRoles(scene.caption).length>=2)return false;
   if(e.documentary&&/^ds-(quote|chapter|excerpt|timeline|document)$/.test(e.graphicKind??'')&&
      e.label.startsWith('AssetVault · ')&&e.id.startsWith(scene.id+'-directed-'))return true;
-  if(isDirectedKineticHeadline(e,scene))return true;
+  if(allowHeadline&&isDirectedKineticHeadline(e,scene))return true;
   return false;
  });
 }
 function hasGroundedNativeIllustration(scene:Scene):boolean {
- const expected=detectSceneSubjectsForDirector(scene.caption);
+ const expected=detectSceneSubjectsForDirector(scene.caption,true);
  if(!expected.length||editorialContext(scene.caption).explicitNegation)return false;
  const visible=scene.elements.filter(e=>{
    const w=e.clipWindow??{start:0,end:scene.duration};
@@ -337,9 +341,9 @@ function applyVectorForge(
         // Use the real VectorForge producer: its environmental result also
         // retains any separately generated named narrative foreground (e.g.
         // the farmer, not just the village terrain).
-        const native=directPulseVectorScene({caption,durationSec:scene.duration,accentColor:accentOf(scene),sceneIndex:ins.segmentIndex,flatStyle:true,template:'scene',presentation:'scene',captionSafeArea:'bottom'});
+        const native=directPulseVectorScene({caption,durationSec:scene.duration,accentColor:accentOf(scene),sceneIndex:ins.segmentIndex,flatStyle:true,template:'scene',presentation:'scene',captionSafeArea:'bottom',sourceDirected:true});
         if(!native?.environment)throw Error('Native environment production unavailable');
-        const parts=pulseVectorSceneElements(native,{x:0,y:0,width:100,height:100},prefix,0);
+        const parts=pulseVectorSceneElements(native,{x:0,y:0,width:100,height:100},prefix,0,aspectRatio??'16:9');
         const taken = new Set(scene.elements.map(e => e.id));
         if (parts.some(e => taken.has(e.id))) return;
         // Scene owns background. Preserve manual backgrounds and don't
@@ -362,22 +366,50 @@ function applyVectorForge(
     // first choice when a concrete named object has verified native art.
     // The old order hid exact animals/vehicles behind unrelated hero
     // circles, workshop tools, and hospital scenery in multilingual text.
-    const concrete=detectSceneSubjectsForDirector(caption);
+    const concrete=detectSceneSubjectsForDirector(caption,true);
     const settingOnly=new Set(['rain cloud','house','sun','tree','city skyline','farm','river','mountain','ocean wave']);
     const positive=!editorialContext(caption).explicitNegation&&!/\b(?:like|as if|metaphor|figuratively)\b|যেন|মতো|की तरह|जैसे/iu.test(caption);
     if(positive&&concrete.some(subject=>!settingOnly.has(subject))){
       try{
-        const request={caption,durationSec:scene.duration,accentColor:accentOf(scene),sceneIndex:ins.segmentIndex,flatStyle:true,template:'scene' as const,presentation:'scene' as const,captionSafeArea:'bottom' as const};
+        const shot=localDirection?.shot?.shot;
+        const staging=concrete.length>=2&&(shot==='two-shot-contrast'||shot==='over-shoulder')?'thirds' as const:concrete.length>=2&&shot==='top-down-scale'?'scale-contrast' as const:undefined;
+        const request={caption,durationSec:scene.duration,accentColor:accentOf(scene),sceneIndex:ins.segmentIndex,flatStyle:true,template:'scene' as const,presentation:'scene' as const,captionSafeArea:'bottom' as const,sourceDirected:true,...(staging?{staging}: {})};
         const native=directPulseVectorScene(request);
         let parts:CanvasElement[]=[];let covered:string[]=[];
         if(native?.quality.ok&&native.qc.ok&&concrete.every(subject=>native.subjects.some(s=>s.subject===subject))){
-          parts=pulseVectorSceneElements(native,{x:0,y:0,width:100,height:100},prefix,0);covered=native.subjects.map(s=>s.subject);
+          parts=pulseVectorSceneElements(native,{x:0,y:0,width:100,height:100},prefix,0,aspectRatio??'16:9');covered=native.subjects.map(s=>s.subject);
         }else if(concrete.length===1){
           const graphic=directPulseVectorGraphic(request);
-          if(graphic?.subject===concrete[0]){parts=pulseVectorForgeElements(graphic,{x:16,y:8,width:68,height:72},prefix,1);covered=[graphic.subject];}
+          if(graphic?.subject===concrete[0]){
+            // An actual editorial shot chooses the safe object framing
+            // without moving the stage or generating arbitrary scenery.
+            const slot=shot==='detail-insert'||shot==='close-up-emotion'?{x:7,y:8,width:86,height:72}:{x:10,y:12,width:80,height:66};
+            parts=pulseVectorForgeElements(graphic,sourceBoundVectorSlot(graphic.graphic,slot,aspectRatio??'16:9',false,shot==='detail-insert'||shot==='close-up-emotion'?.96:.85),prefix,1);covered=[graphic.subject];
+          }
         }
         const foreground=parts.filter(e=>!/^Vector Forge \/ Background/i.test(e.label));
         if(foreground.some(offlineLayerHasVisibleGeometry)&&covered.length){
+          const explicitSetting=literalGeneralSettingMatch(caption);
+          // Reuse existing editable setting painter if the source names a
+          // supported physical place. Do not commit the unused fallback
+          // hero/person or a second stock illustration.
+          const authoredBackground=scene.backgroundType==='image'||!!scene.backgroundImage||scene.manualFields?.some(k=>k.startsWith('background'));
+          if(explicitSetting&&!native?.environment&&!authoredBackground){
+            const settingDraft=sentenceIllustrationElements(caption,ins.segmentIndex,prefix+'-setting',0,aspectRatio??'16:9',
+              {captions:[caption],index:0,sourceDirected:true,sourceShot:localDirection?.shot});
+            const settingParts=settingDraft.elements.filter(e=>e.type==='image'&&/\/ Setting (?:background|midground)(?: \/|$)/.test(e.label)).map(e=>({...e,
+              label:e.label.replace(/^Sentence illustration \/ [^/]+ \/ /,'PulseCut setting · '),
+              animation:'none' as const,delay:0,loopAnimation:'none' as const,motionTracks:undefined,
+              semanticVisualAnchor:{sourceText:explicitSetting.sourceText,role:'context' as const}}));
+            if(settingParts.length){
+              const foregroundParts=parts.filter(e=>!/^Vector Forge \/ Background/i.test(e.label));
+              const highest=Math.max(0,...settingParts.map(e=>e.zIndex));
+              parts=[...settingParts,...foregroundParts.map(e=>({...e,zIndex:e.zIndex+highest+1}))];
+              scene.backgroundType='solid';scene.backgroundColor=settingDraft.background;
+              applied.push('scene '+(ins.segmentIndex+1)+': source-named '+explicitSetting.setting+' built with existing editable setting painter');
+            }
+          }
+
           const taken=new Set(scene.elements.map(e=>e.id));if(parts.some(e=>taken.has(e.id)))return;
           const manualBackground=scene.backgroundType==='image'||!!scene.backgroundImage||scene.manualFields?.some(k=>k.startsWith('background'));
           if(manualBackground)parts=parts.filter(e=>!/^Vector Forge \/ Background/i.test(e.label));
@@ -394,6 +426,21 @@ function applyVectorForge(
         }
       }catch{/* Unsupported concrete geometry: existing fallback remains, never claim exact match. */}
     }
+    // A whole-scene producer may legitimately reject its generic staging
+    // (e.g. two small tabletop objects), though each named role has a
+    // drawable native asset. Recover only a complete affirmed literal
+    // spatial graph after that producer has failed. Never swap a complete
+    // existing native scene, evidence, imported photo, or authored layer.
+    if(positive&&concrete.length>=2&&!hasNativeVisualAlternative(scene,false)){
+      const contract=planPulseSourceContract(caption),relation=pulseSourceSpatialRelation(contract);
+      if(relation&&contract.claims.length>=2&&contract.claims.every(c=>!!c.subject&&c.count===1)){
+        const candidates=discoverPulseSourceCandidates(contract,scene.duration);
+        if(candidates.length===contract.claims.length){
+          const recovered=composePulseSourceCandidates(scene,contract,candidates,aspectRatio??'16:9',ins.segmentIndex);
+          if(recovered!==scene){scene.elements=recovered.elements;applied.push(tag+': complete source spatial roles recovered after generic native scene staging declined');return;}
+        }
+      }
+    }
   }
 
   // Full-frame (owner verdict 2026-12-22): the illustration must MATCH
@@ -407,7 +454,8 @@ function applyVectorForge(
     && scene.backgroundType !== 'image' && !scene.backgroundImage) {
     const { family, elements, background, cameraMotion: storyCamera, enginePlan } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
-      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? ruleVisualHint(localDirection) : undefined },
+      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? ruleVisualHint(localDirection) : undefined,
+        ...(useOfflineReview?{sourceDirected:true,sourceShot:localDirection?.shot}:{} ) },
     );
     const taken = new Set(scene.elements.map(e => e.id));
     for (const el of elements) {
@@ -775,15 +823,41 @@ export function applyPulseEngineDecisions(
   // a second narration duration/beat sequence from text here.
   let clock=0;
   const sourceClock=scenes.map(scene=>{const start=clock;clock+=scene.duration;return {durationSec:scene.duration,visualBeatsSec:actualBeats.filter(b=>Number.isFinite(b.timeSec)&&b.timeSec>=start&&b.timeSec<clock).map(b=>Number((b.timeSec-start).toFixed(6))).filter(b=>b>=0&&b<scene.duration)};});
+  // Before primary selection, discover actual source-role geometry via
+  // available native producers. Only request additional candidates when
+  // the existing strict whole-caption adapter cannot cover the source.
+  // Existing native structural composer already accepts explicit
+  // descriptions of named parts and their geometric relationships. It
+  // must be available to actual narration, not only manual prompts.
+  const structuralSources=offlineReview?allCaptions.map((caption,i)=>{
+    if(contextRoutes[i]||oceanRoutes[i]||!requestsOpenVectorComposition(caption))return undefined;
+    const source=planOpenVectorComposition(caption);
+    if(!source.ok||source.semanticFidelity.status!=='structure-only')return undefined;
+    const production=directPulseVectorGraphic({caption,durationSec:scenes[i].duration,sourceDirected:true});
+    return production?{source,production}:undefined;
+  }):[];
+  const sourceContracts=offlineReview?allCaptions.map(planPulseSourceContract):[];
+  const sourceCandidates=offlineReview?sourceContracts.map((contract,i)=>{
+    if(contextRoutes[i]||oceanRoutes[i]||structuralSources[i])return [];
+    const existing=detectSceneSubjectsForDirector(contract.caption,true);
+    if(!contract.claims.some(c=>!c.subject||!existing.includes(c.subject)))return [];
+    const candidates=discoverPulseSourceCandidates(contract,scenes[i].duration);
+    // Preserve the existing multi-object environmental producer whenever
+    // no newly discovered actual object needs recovery. A parser's
+    // unresolved phrase is not reason to throw out a complete landscape.
+    const env=planEnvironmentalScene(contract.caption);
+    if(env&&!env.issues.length&&candidates.every(c=>existing.includes(c.production.subject)))return [];
+    return candidates;
+  }):[];
   const nativePrimary=offlineReview?scenes.map((scene,i):NativePrimaryRoute|undefined=>{
     const approved=approvedStructuredRoutes(scene,allCaptions[i],actualAssetCatalog);
     const e=scene.elements.find(e=>approved.has(e.id)&&!e.hidden&&e.opacity>.01);
-    if(!e)return contextRoutes[i]?{engine:'vector-forge',sourceBound:true}:undefined;
+    if(!e)return contextRoutes[i]||structuralSources[i]||sourceCandidates[i]?.length?{engine:'vector-forge',sourceBound:true}:undefined;
     if(e.dataMotion||e.geoMotion)return {engine:'evidence',subModule:e.geoMotion?'geo-motion':'data-motion',graphicKind:e.graphicKind!};
     if(e.documentary)return {engine:'documentary-studio',graphicKind:e.graphicKind!};
     if(e.graphicKind?.startsWith('vm-')||e.graphicKind?.startsWith('sb-'))return {engine:'scene-template',subModule:e.graphicKind.startsWith('vm-')?'vector-motion':'scene-builder',graphicKind:e.graphicKind};
   }):undefined;
-  const plan = planPulseEngineInstructions(allCaptions,sourceClock,nativePrimary);
+  const plan = planPulseEngineInstructions(allCaptions,sourceClock,nativePrimary,!!offlineReview);
   const report = executePulseEnginePlan(plan, { scenes });
   const applied: string[] = [];
   const offlineReviews: OfflineEngineReviewReport[] = [];
@@ -839,6 +913,22 @@ export function applyPulseEngineDecisions(
         break;
       case 'vector-forge':
         if(oceanRoutes[ins.segmentIndex])break;
+        const structural=offlineReview?structuralSources[ins.segmentIndex]:undefined;
+        if(structural&&!hasNativeVisualAlternative(scene,false)&&!hasVisiblePulsePhoto(scene)&&!scene.manualAdded&&!scene.manualFields?.length&&!scene.elements.some(e=>!e.hidden&&(e.manualAdded||e.manualEdit||e.locked||e.agentEdited||e.manualFields?.length))){
+          const prefix=scene.id+'-source-structure-'+ins.segmentIndex;
+          const parts=pulseVectorForgeElements(structural.production,sourceBoundVectorSlot(structural.production.graphic,{x:8,y:8,width:84,height:74},aspectRatio??'16:9'),prefix,1);
+          if(parts.length===structural.production.manifest.length&&parts.every(offlineLayerHasVisibleGeometry)){
+            const authoredPart=(e:CanvasElement)=>e.locked||e.manualEdit||e.manualAdded||e.agentEdited||e.manualFields?.length;
+            scene.elements=scene.elements.map(e=>!authoredPart(e)&&(/^(?:AssetVault · |Sentence illustration \/ |Illustration stage|Decorative pattern|Accent rule)/u.test(e.label)||e.label==='PulseCut kinetic headline')?{...e,hidden:true}:e);
+            scene.elements.push(...parts);
+            applied.push(tag+': actual explicitly described native structural parts; semantic fidelity structure-only, not object recognition');
+            break;
+          }
+        }
+        if(offlineReview&&sourceCandidates[ins.segmentIndex]?.length&&!hasNativeVisualAlternative(scene,false)&&!hasVisiblePulsePhoto(scene)){
+          const candidate=composePulseSourceCandidates(scene,sourceContracts[ins.segmentIndex],sourceCandidates[ins.segmentIndex],aspectRatio??'16:9',ins.segmentIndex);
+          if(candidate!==scene){scene.elements=candidate.elements;applied.push(tag+': source-qualified native role recovery applied independent editable objects');break;}
+        }
         applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], directionSource, Boolean(offlineReview));
         break;
       case 'evidence':
@@ -926,6 +1016,7 @@ export function applyPulseEngineDecisions(
     // every recognized source subject already has an actual visible primary
     // and its components, do not call VectorForge again just because the
     // background is separate. This is coverage, not an engine quota.
+    if(offlineReview&&scene.elements.some(e=>!e.hidden&&(e.semanticVisualObject?.role==='primary'&&e.id.startsWith(scene.id+'-source-contract-')||e.id.startsWith(scene.id+'-source-structure-')&&offlineLayerHasVisibleGeometry(e)))){applied.push('scene '+(segmentIndex+1)+': actual source-role candidate already applied; no duplicate generic illustration');return;}
     if(offlineReview&&hasGroundedNativeIllustration(scene)){
       applied.push(`scene ${segmentIndex+1}: source-qualified independent illustration already fulfills this beat; fallback skipped`);return;
     }
@@ -952,8 +1043,25 @@ export function applyPulseEngineDecisions(
   });
 
   if(offlineReview)out.forEach((scene,i)=>{
-    const framed=applyPulseSourceShotFraming(scene,effectiveDirection[i]?.shot);
-    if(framed!==scene){out[i]=framed;applied.push(`scene ${i+1}: literal detail insert reframed native object group; no background camera`);}
+    // The hot-air balloon producer includes a little separate aerial
+    // patchwork/river illustration. Once detached from the moving object,
+    // it would hover in the sky independently of the existing land.
+    // It is not a source object unless the narration actually names
+    // that location. Hide only this unowned generated collateral;
+    // an authored or explicitly named Field remains untouched.
+    if(!scene.manualAdded&&!scene.manualFields?.includes('elements')&&
+        !/\b(?:fields?|farmlands?|farms?|crops?|meadows?|pastures?|plots?)\b|মাঠ|খেত|চাষের জমি|खेत|मैदान/iu.test(scene.caption)&&
+        scene.elements.some(e=>!e.hidden&&e.semanticVisualObject?.role==='primary'&&e.semanticVisualObject.subject==='balloon')){
+      const cleared=scene.elements.map(e=>!e.hidden&&!e.semanticVisualObject&&!e.locked&&!e.manualEdit&&!e.manualAdded&&!e.manualFields?.length&&!e.agentEdited&&
+        (e.id.startsWith(scene.id+'-pulse-vf-')||e.id.startsWith(scene.id+'-source-contract-'))&&
+        e.label==='Vector Forge / Field'&&e.vectorGraphic&&isFixedPulseScenicPart('balloon',{name:'Field',role:'detail'},e.vectorGraphic.paths.map(p=>p.name))
+        ?{...e,hidden:true}:e);
+      if(cleared.some((e,j)=>e!==scene.elements[j])){scene={...scene,elements:cleared};out[i]=scene;applied.push('scene '+(i+1)+': unrequested detached aerial field collateral hidden; fixed existing stage retained');}
+    }
+    const laid=applyPulseSourceGraphLayout(scene,sourceContracts[i]);
+    if(laid!==scene){out[i]=laid;applied.push('scene '+(i+1)+': source graph corrected an actual contradicted spatial relationship without redrawing native parts');}
+    const framed=applyPulseSourceShotFraming(out[i],effectiveDirection[i]?.shot);
+    if(framed!==out[i]){out[i]=framed;applied.push(`scene ${i+1}: literal detail insert reframed native object group; no background camera`);}
   });
   // Background never moves (owner 2026-12-24 19:21 IST): no
   // automatic whole-frame camera on any scene — the old ~1/3

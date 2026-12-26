@@ -1,3 +1,4 @@
+import {buildPulseSourceGraph} from './pulseSourceGraph';
 import type { CanvasElement, Scene, EntranceAnimation, MotionEasing } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import { vectorUrl } from './vectorDocument';
@@ -75,13 +76,23 @@ function groundedNativeTerms(scene:FilmSceneInput):string[]{
  return [...terms];
 }
 type FilmSignal={id:FilmFamily;reason:string;source:number;native:number;score:number};
+/** Physical operation style only when its actor, patient and instrument
+ * are all actual source-owned editable outputs. A missing role, generic
+ * visual or unsupported medium cannot earn a technical look. */
+function hasGroundedOperation(scene:FilmSceneInput){
+ const graph=buildPulseSourceGraph(scene.caption);if(!graph.asserted)return false;
+ const native=(scene.elements??[]).filter(e=>!e.hidden&&e.semanticVisualObject?.role==='primary'&&!!e.vectorGraphic?.paths.length);
+ const actual=(role:'actor'|'patient'|'instrument')=>graph.nodes.some(n=>n.role===role&&n.confidence==='syntax'&&native.some(e=>{const o=e.semanticVisualObject!;return o.sourceIndex>=n.start&&o.sourceIndex+o.sourceText.length<=n.end;}));
+ return graph.actions.some(a=>a.asserted&&a.actorId&&a.patientId)&&actual('actor')&&actual('patient')&&actual('instrument');
+}
 function sceneFilmEvidence(scene:FilmSceneInput):FilmSignal[]{
  const source=editorialClauses(scene.caption).filter(c=>!editorialIsNegated(c)).join(' ');
- const native=groundedNativeTerms(scene).join(' ');
+ const native=groundedNativeTerms(scene).join(' ');const operation=hasGroundedOperation(scene);
  return signals.map(s=>{
-  const literal=Math.min(3,distinctMatches(source,s.pattern));
-  const actual=Math.min(2,distinctMatches(native,s.pattern));
-  return{id:s.id,reason:s.reason,source:literal,native:actual,score:literal*2+actual*3};
+  const graphCue=s.id==='technical-sheet'&&operation;
+  const literal=Math.min(3,distinctMatches(source,s.pattern)+(graphCue?1:0));
+  const actual=Math.min(2,distinctMatches(native,s.pattern)+(graphCue?2:0));
+  return{id:s.id,reason:graphCue?'source-grounded actor, patient and instrument operation':s.reason,source:literal,native:actual,score:literal*2+actual*3};
  }).sort((a,b)=>b.score-a.score);
 }
 const evidenceReason=(s:FilmSignal)=>s.reason+' ('+s.source+' narration, '+s.native+' grounded visual cue'+(s.native===1?'':'s')+')';
@@ -96,7 +107,7 @@ function nativeTreatment(family:FilmFamily,scenes:readonly FilmSceneInput[],spec
    ? specific&&/\b(?:bioluminescen\w*|own light|glow\w*|firefl(?:y|ies))\b|নিজের আলো|জৈব আলো|জোনাকি|अपनी रोशनी|जुगनू/iu.test(text)
       ?'reference-firefly-pointillism':'reference-watercolor-brush'
    : family==='technical-sheet'
-   ? specific&&/\b(?:mechanism|motor|turbine|engine|circuits?|cart|train|railway|bicycle|wheels?|machines?)\b|যন্ত্র|চাকা|সাইকেল|ট্রেন|ঠেলাগাড়ি|यंत्र|पहिया|साइकिल|ट्रेन|ठेला/iu.test(text)
+   ? specific&&(grounded.some(hasGroundedOperation)||/\b(?:mechanism|motor|turbine|engine|circuits?|cart|train|railway|bicycle|wheels?|machines?)\b|যন্ত্র|চাকা|সাইকেল|ট্রেন|ঠেলাগাড়ি|यंत्र|पहिया|साइकिल|ट्रेन|ठेला/iu.test(text))
       ?'reference-engineering-briefing-board':'reference-colored-pencil-science-illustration'
    : family==='archival-print'?'reference-vintage-engraving-collage'
    : family==='cut-paper'?'reference-paper-cut-lightbox'

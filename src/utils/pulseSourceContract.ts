@@ -1,0 +1,347 @@
+import {literalPersonClass} from './scriptDiscourse';
+import {buildPulseSourceGraph,type PulseSourceGraph,type SourceGraphNode} from './pulseSourceGraph';
+import {generatedArtworkFootprint} from './vectorComposition';
+import {literalPhysicalActionSpan} from './offlineMotionExecution';
+import {collectExistingPainterRoles} from './pulseExistingPainterRoles';
+import type {CanvasElement,Scene,AspectRatio} from '../types/studio';
+import type {PulseVisualSourceMention} from './pulseVisualObjectIdentity';
+import {analyzeSemantics} from './scriptSemantics';
+import {literalGeneralSettingMatch} from './sentenceGeneral';
+import {sentenceIllustrationElements} from './sentenceIllustration';
+import {editorialIsNegated,editorialWords} from './editorialLanguage';
+import {collectPulseLiteralMentions,collectPulseCanonicalMentions,directPulseExactRoleGraphic,directPulseHumanClassGraphic,directPulseVectorGraphic,pulseVectorForgeElements,sourceBoundVectorSlot,type PulseVectorForgeProduction} from './pulseVectorForgeProducer';
+
+// One pre-production evidence model, derived from exact source spans. The
+// parser may abstain. Existing engine capabilities are candidates, never
+// proof of source completion until independent real layers are checked.
+export interface PulseClaim {role:'actor'|'patient'|'context'|'subject'|'instrument'|'destination';mention:PulseVisualSourceMention;subject?:string;count:number;provider?:'painter'|'human-class';graphNodeId?:string;classExact?:boolean;gender?:'male'|'female'|'neutral'}
+export interface PulseSourceContract {claims:PulseClaim[];action:string|null;asserted:boolean;caption:string;graph:PulseSourceGraph}
+const words=(s:string)=>[...s.matchAll(/[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu)];
+const token=(s:string)=>s.normalize('NFC').toLowerCase();
+const nonReferent=/^(?:it|they|we|you|he|she|this|that|these|those|something|someone|nothing|everything|what|which|who|there|এটা|ওটা|সে|তারা|এটি|এগুলো|यह|वह|वे|हम|आप|कुछ)$/iu;
+function exactSpan(caption:string,phrase:string):PulseVisualSourceMention|undefined{
+ const src=words(caption),query=editorialWords(phrase);if(!query.length||query.length>10||nonReferent.test(phrase.trim()))return;
+ const hits=src.flatMap((_,i)=>query.every((q,j)=>token(src[i+j]?.[0]??'')===q)?[i]:[]);
+ if(hits.length!==1)return;
+ const a=src[hits[0]],b=src[hits[0]+query.length-1],start=a.index!,end=b.index!+b[0].length;
+ return {sourceText:caption.slice(start,end),sourceIndex:start,editorialRole:'subject'};
+}
+function overlaps(a:PulseVisualSourceMention,b:PulseVisualSourceMention){return a.sourceIndex<b.sourceIndex+b.sourceText.length&&b.sourceIndex<a.sourceIndex+a.sourceText.length;}
+// Local postpositions own a spatial relationship after the named target,
+// not an unrelated action elsewhere in the line. Exact two-role cases
+// only, because the current offline parser cannot disambiguate complex
+// Bengali/Hindi argument structure reliably.
+type LocalRelation='above'|'below'|'left'|'right'|'beside'|'toward'|'away';
+function localizedRelationAfter(caption:string,mention:PulseVisualSourceMention):LocalRelation|undefined{
+ const tail=caption.slice(mention.sourceIndex+mention.sourceText.length);
+ const patterns:[LocalRelation,RegExp][]=[
+  ['away',/^\s*(?:থেকে\s+দূরে|থেকে\s+সরে|से\s+दूर)/u],
+  ['toward',/^\s*(?:দিকে|এর দিকে|की\s+ओर|की\s+तरफ)/u],
+  ['above',/^\s*(?:উপরে|ওপরে|এর\s+উপরে|के\s+ऊपर)/u],
+  ['below',/^\s*(?:নিচে|নীচে|এর\s+নিচে|के\s+नीचे)/u],
+  ['left',/^\s*(?:বাঁদিকে|বামদিকে|বাম\s+দিকে|के\s+बाईं\s+ओर)/u],
+  ['right',/^\s*(?:ডানদিকে|ডান\s+দিকে|के\s+दाईं\s+ओर)/u],
+  ['beside',/^\s*(?:পাশে|কাছে|এর\s+পাশে|के\s+पास|के\s+बगल\s+में)/u],
+ ];
+ return patterns.find(([,rx])=>rx.test(tail))?.[0];
+}
+export function planPulseSourceContract(caption:string):PulseSourceContract{
+ const graph=buildPulseSourceGraph(caption);const asserted=graph.asserted;
+ const sem=analyzeSemantics([caption])[0],claims:PulseClaim[]=[];
+ const physical=asserted?literalPhysicalActionSpan(caption):undefined;
+ const agentSpan=sem?.agent?exactSpan(caption,sem.agent):undefined;
+ const agent=agentSpan&&physical&&physical.index>=agentSpan.sourceIndex&&physical.index<agentSpan.sourceIndex+agentSpan.sourceText.length?null:sem?.agent;
+ const roles=[['actor',agent],['patient',sem?.patient],['context',sem?.place]] as const;
+ const literal=collectPulseLiteralMentions(caption);
+ const painter=collectExistingPainterRoles(caption).filter(p=>{
+  // When the proposition names a compound (e.g. a ball bearing), do
+  // not silently substitute a selected path group for only its prefix.
+  const spans=[sem?.agent,sem?.patient].flatMap(t=>t?[exactSpan(caption,t)]:[]).filter((m):m is PulseVisualSourceMention=>!!m);
+  // A matched physical verb is stronger than a mistaken earlier noun
+  // lemma ("bearing" parsed as bear; "left" parsed as leave). The first
+  // named noun must actually own the proposition before that action.
+  if(physical&&/^[a-z]+$/i.test(physical.text)&&p.mention.sourceIndex<physical.index){
+   const tail=caption.slice(p.mention.sourceIndex+p.mention.sourceText.length,physical.index).trim();
+   if(tail&&/^[\p{L}\p{M}]+$/u.test(tail)&&! /^(?:slowly|quickly|gently|steadily|smoothly|silently|suddenly|is|was|will|can)$/iu.test(tail))return false;
+  }
+  return !spans.some(m=>(!physical||physical.index>=m.sourceIndex+m.sourceText.length)&&overlaps(m,p.mention)&&m.sourceIndex+m.sourceText.length>p.mention.sourceIndex+p.mention.sourceText.length&&/^[\p{L}\p{M}]+/u.test(caption.slice(p.mention.sourceIndex+p.mention.sourceText.length,m.sourceIndex+m.sourceText.length).trim()));
+ });
+ const actual=[...literal,...collectPulseCanonicalMentions(caption).filter(c=>!literal.some(l=>overlaps(l.mention,c.mention)))];
+ // A specific real native recipe wins over a narrower or inferred role.
+ // A literal painter supplies only an otherwise uncovered source object.
+ const graphOwn=(m:PulseVisualSourceMention)=>graph.nodes.find(n=>n.start<=m.sourceIndex&&n.end>=m.sourceIndex+m.sourceText.length);
+ const all=[...actual,...painter.filter(c=>!actual.some(l=>overlaps(l.mention,c.mention))).map(c=>({...c,provider:'painter' as const}))];
+ for(const found of all){
+  const node=graphOwn(found.mention);
+  // Keep actual whole noun phrases. A material/modifier token ("paper
+  // cup", "ball bearing") cannot become an extra standalone object.
+  // Tentative parses and explicit lists retain prior literal evidence.
+  if(node?.confidence==='syntax'&&node.headStart>=found.mention.sourceIndex+found.mention.sourceText.length&&
+    !/[,;&]|\b(?:and|or|of)\b|আর|এবং|और/u.test(node.text))continue;
+  const matched=roles.find(([,text])=>{const span=text?exactSpan(caption,text):undefined;return !!span&&overlaps(span,found.mention);});
+  claims.push({role:node?.confidence==='syntax'?node.role:matched?.[0]??(found.mention.editorialRole==='context'?'context':'subject'),mention:found.mention,subject:found.subject,count:found.count,...(node?{graphNodeId:node.id}:{}),...('provider' in found&&found.provider==='painter'?{provider:'painter' as const}: {})});
+ }
+ if(asserted&&graph.nodes.some(n=>n.confidence==='syntax')){
+  for(const node of graph.nodes.filter(n=>n.confidence==='syntax')){
+   if(!claims.some(c=>c.graphNodeId===node.id||c.mention.sourceIndex>=node.start&&c.mention.sourceIndex+c.mention.sourceText.length<=node.end)){
+    const person=literalPersonClass(caption.slice(node.headStart,node.headEnd));
+    const mention={sourceText:node.text,sourceIndex:node.start,editorialRole:node.role==='context'||node.role==='destination'?'context' as const:'subject' as const};
+    claims.push({role:node.role,mention,count:1,graphNodeId:node.id,...(person?{subject:'person',provider:'human-class' as const,classExact:person.exact,gender:person.gender}:{})});
+   }
+  }
+ }else if(asserted)for(const [role,text] of roles){
+  const span=text?exactSpan(caption,text):undefined;
+  if(span&&!/^(?:upward|downward|left|right|up|down|here|there|away|fast|slowly|today|tomorrow|yesterday|above|below)$/iu.test(span.sourceText)&&!claims.some(c=>overlaps(c.mention,span)))claims.push({role,mention:{...span,editorialRole:role==='context'?'context':'subject'},count:1});
+ }
+ // Explicit physical relation complements may be absent from the old
+ // SVO parser (e.g. "moves toward ..."). Preserve the source endpoint,
+ // including an unsupported noun, rather than silently reporting success.
+ if(asserted&&!graph.nodes.some(n=>n.confidence==='syntax')){
+  const actor=claims.find(c=>c.role==='actor')??claims.find(c=>c.role==='subject');
+  const link=/\b(?:towards?|away from|above|over|below|under|beneath|beside|next to|alongside|near|to the left of|to the right of|left of|right of|on|in|at)\s+((?:(?:the|a|an|this|that)\s+)?[\p{L}\p{M}]+(?:[ -][\p{L}\p{M}]+){0,3})/giu;
+  if(actor)for(const match of caption.matchAll(link)){
+   const raw=match[1],base=match.index!+match[0].lastIndexOf(raw);
+   if(base<=actor.mention.sourceIndex||!raw)continue;
+   const suffix=raw.split(/\s+(?:and|but|while|with|by|because|as|then|where|that|which|when|on|in|at|to|from)\b/iu)[0].trim();
+   if(!suffix||/^(?:the|a|an|this|that)$/iu.test(suffix))continue;
+   const m={sourceText:suffix,sourceIndex:base,editorialRole:'context' as const};
+   const known=claims.find(c=>c!==actor&&overlaps(c.mention,m));
+   if(known){if(!/^\b(?:on|in|at)\b/iu.test(match[0]))known.role='patient';}
+   else claims.push({role:'context',mention:m,count:1});
+  }
+ }
+ claims.sort((a,b)=>a.mention.sourceIndex-b.mention.sourceIndex);
+ if(asserted&&!graph.edges.length&&/[\p{Script=Bengali}\p{Script=Devanagari}]/u.test(caption)){
+  const named=claims.filter(c=>!!c.subject);
+  if(named.length===2&&named.every(c=>c.count===1)&&localizedRelationAfter(caption,named[1].mention)){
+   // A verified local postposition after the second role supplies the
+   // spatial target even when the old SOV verb lexicon missed the action.
+   named[0].role='actor';named[1].role='patient';
+  }
+ }
+
+ return {claims,caption,action:asserted?graph.actions[0]?.lemma??graph.actions[0]?.text??sem?.action??physical?.text??null:null,asserted,graph};
+}
+
+export type PulseSpatialRelation='above'|'below'|'left'|'right'|'beside'|'toward'|'away'|'on';
+export function pulseSourceSpatialRelation(plan:PulseSourceContract){
+ if(!plan.asserted)return;
+ for(const edge of plan.graph.edges.filter(e=>e.asserted&&['above','below','left','right','beside','toward','away','on'].includes(e.relation))){
+  const actor=plan.claims.find(c=>c.graphNodeId===edge.from&&!!c.subject),target=plan.claims.find(c=>c.graphNodeId===edge.to&&!!c.subject);
+  if(actor&&target&&actor!==target&&actor.count===1&&target.count===1)return {actor,target,kind:edge.relation as PulseSpatialRelation};
+ }
+ const actor=plan.claims.find(c=>c.role==='actor'),target=plan.claims.find(c=>c.role==='patient');
+ if(!actor||!target||actor===target||actor.count!==1||target.count!==1)return;
+ const left=actor.mention.sourceIndex<target.mention.sourceIndex?actor:target,right=left===actor?target:actor;
+ const middle=plan.caption.slice(left.mention.sourceIndex+left.mention.sourceText.length,right.mention.sourceIndex).toLowerCase();
+ // A relation is explicit, not inferred from two names. Exact English
+ // prepositions only here; other supported localized context routes keep
+ // priority until independently grounded role morphology is available.
+ const patterns:[PulseSpatialRelation,RegExp][]=[
+  ['away',/\baway from\b/u],['toward',/\b(?:towards?|approaches?)\b/u],
+  ['left',/\b(?:to the left of|left of)\b/u],['right',/\b(?:to the right of|right of)\b/u],
+  ['above',/\b(?:above|over)\b/u],['below',/\b(?:below|under|beneath)\b/u],
+  ['beside',/\b(?:beside|near|next to|alongside)\b/u],
+ ];
+ const local=localizedRelationAfter(plan.caption,target.mention);
+ const kind=patterns.find(([,rx])=>rx.test(middle))?.[0]??local;if(!kind)return;
+ // Do not turn a figurative "argues over" or conceptual comparison into
+ // a physical location merely because an incidental noun matches.
+ if(!local&&!/^(?:be|fly|move|roll|float|drift|hover|sit|stand|rest|walk|run|swim|sail|cross|hang|rise|fall|approach|travel|pull|go|stay|lie)$/u.test(plan.action??''))return;
+ return {actor,target,kind};
+}
+export interface PulseSourceCandidate {claim:PulseClaim;production:PulseVectorForgeProduction}
+export function discoverPulseSourceCandidates(plan:PulseSourceContract,durationSec:number):PulseSourceCandidate[]{
+ if(!plan.asserted)return [];
+ return plan.claims.flatMap(claim=>{
+  const setting=literalGeneralSettingMatch(plan.caption);
+  if(!claim.subject||claim.role==='context'&&setting&&setting.sourceText.includes(claim.mention.sourceText)||claim.count<1||claim.count>4)return []; // complete counted/environmental native paths retain priority
+  const actorAction=plan.graph.actions.find(a=>a.actorId===claim.graphNodeId&&a.asserted);
+  let production=claim.provider==='human-class'?directPulseHumanClassGraphic(plan.caption,claim.mention,durationSec,actorAction?.lemma??null,claim.gender??'neutral'):directPulseExactRoleGraphic(plan.caption,claim.mention,durationSec,claim.subject);
+  // Reuse a producer's existing source-owned pose rather than losing
+  // it while splitting a multi-object sentence into individual requests.
+  if(production&&claim.provider!=='human-class'&&claim.role==='actor'&&actorAction?.lemma&&/^(?:sit|walk|run|reach)$/u.test(actorAction.lemma)){
+   const pose=({sit:'sitting',walk:'walking',run:'running',reach:'reaching upward'} as Record<string,string>)[actorAction.lemma];
+   if(actorAction.lemma!=='reach'||/\bupward\b/iu.test(plan.caption)){
+    const posed=directPulseVectorGraphic({caption:claim.mention.sourceText+' '+pose,durationSec,sourceDirected:true});
+    if(posed?.subject===production.subject)production={...posed,sourceMention:claim.mention};
+   }
+  }
+  if(!production||claim.subject&&production.subject!==claim.subject)return [];
+  // A source-stated held/carried patient owns its own candidate. A
+  // stock prop inside the existing actor artwork cannot become a second
+  // unrelated carried object (many native human recipes include a bag).
+  if(claim.role==='actor'&&(/^(?:hold|carry|lift|take|give)$/u.test(plan.action??'')&&plan.claims.some(c=>c.role==='patient'&&c.subject)||plan.claims.some(c=>c.role==='instrument'&&c.subject))){
+   const separate=plan.claims.filter(c=>(c.role==='patient'||c.role==='instrument')&&c.subject);
+   const kept=production.manifest.filter(entry=>{
+    if(entry.role==='subject'||entry.role==='shadow'||entry.role==='background')return true;
+    const named=[...collectPulseLiteralMentions(entry.name),...collectPulseCanonicalMentions(entry.name),...collectExistingPainterRoles(entry.name)].find(r=>r.mention.sourceText.toLowerCase()===entry.name.toLowerCase());
+    return !named||named.subject===production!.subject||plan.claims.some(c=>!separate.includes(c)&&c.subject===named.subject);
+   });
+   if(kept.length&&kept.length!==production.manifest.length)production={...production,manifest:kept};
+  }
+  // Source action owns a recovered object. An automatic decorative
+  // sway/float loop would otherwise block the real physical action adapter.
+  if(literalPhysicalActionSpan(plan.caption)){
+   const clear=<T extends {animation?:{loop?:unknown}}>(part:T):T=>part.animation?{...part,animation:{...part.animation,loop:'none'}}:part;
+   production={...production,manifest:production.manifest.map(clear),direction:{...production.direction,parts:production.direction.parts?.map(clear)}};
+  }
+  return [{claim,production}];
+ });
+}
+const hand=(e:CanvasElement)=>e.locked||e.manualAdded||e.manualEdit||e.manualFields?.length||e.agentEdited;
+const same=(a:PulseVisualSourceMention,b:PulseVisualSourceMention)=>overlaps(a,b);
+const nativeGroups=(scene:Scene)=>scene.elements.filter(e=>!e.hidden&&e.opacity>.01&&e.semanticVisualObject?.role==='primary'&&e.vectorGraphic?.paths.length);
+export function pulseSourceCoverage(scene:Scene,plan=planPulseSourceContract(scene.caption),hasGeometry:(e:CanvasElement)=>boolean=e=>!!e.vectorGraphic?.paths.some(p=>!p.hidden&&(p.appearance?.opacity??1)>.01&&p.nodes?.length>=2)){
+ const groups=nativeGroups(scene).filter(hasGeometry);
+ const visuallyOwned=plan.claims.filter(c=>groups.filter(e=>e.semanticVisualObject&&same(e.semanticVisualObject,c.mention)&&(!c.subject||e.semanticVisualObject.subject===c.subject)).length>=c.count||scene.elements.some(e=>!e.hidden&&e.opacity>.01&&hasGeometry(e)&&e.semanticVisualAnchor&&/^PulseCut (?:context|setting|object) · /u.test(e.label)&&e.semanticVisualAnchor.sourceText&&scene.caption.includes(e.semanticVisualAnchor.sourceText)&&exactSpan(scene.caption,e.semanticVisualAnchor.sourceText)&&overlaps(exactSpan(scene.caption,e.semanticVisualAnchor.sourceText)!,c.mention)));
+ const approximated=visuallyOwned.filter(c=>c.provider==='human-class'&&!c.classExact);
+ const covered=visuallyOwned.filter(c=>!approximated.includes(c));
+ return {required:plan.claims.map(c=>c.mention.sourceText),covered:covered.map(c=>c.mention.sourceText),approximated:approximated.map(c=>c.mention.sourceText),unresolved:plan.claims.filter(c=>!covered.includes(c)).map(c=>c.mention.sourceText),action:plan.action,asserted:plan.asserted};
+}
+/** Independent source role candidate recovery. Only replace non-authored
+ * automatic visuals when this actually adds source ownership. Do not
+ * redraw established native special scenes, environmental contexts,
+ * multiple counts, or imported media; no arbitrary asset substitution. */
+export function composePulseSourceCandidates(scene:Scene,plan:PulseSourceContract,candidates:readonly PulseSourceCandidate[],ratio:AspectRatio,index:number):Scene{
+ if(!plan.asserted||!candidates.length||scene.manualAdded||scene.manualFields?.length||scene.backgroundType==='image'||!!scene.backgroundImage||scene.elements.some(e=>!e.hidden&&hand(e)))return scene;
+ const existing=nativeGroups(scene);
+ const missing=candidates.filter(c=>existing.filter(e=>e.semanticVisualObject&&same(e.semanticVisualObject,c.claim.mention)&&e.semanticVisualObject.subject===c.production.subject).length<c.claim.count);
+ if(!missing.length||existing.some(e=>!candidates.some(c=>same(e.semanticVisualObject!,c.claim.mention)&&e.semanticVisualObject!.subject===c.production.subject)))return scene;
+ // Don't add a second partial graphic on top of existing complete
+ // scene-specific context, evidence or author media.
+ if(scene.elements.some(e=>!e.hidden&&(e.graphicKind||e.geoMotion||e.dataMotion||e.documentary||(e.semanticVisualAnchor?.role==='context'&&!!e.semanticVisualAnchor.sourceText&&/^PulseCut /u.test(e.label))||e.physicsMotion||e.label.startsWith('PulseCut context')||e.label.startsWith('PulseCut ocean'))))return scene;
+ const expanded=candidates.flatMap(c=>Array.from({length:c.claim.count},()=>c));
+ if(expanded.length>4)return scene;
+ const relation=pulseSourceSpatialRelation(plan);
+ const slots=expanded.map((c,i)=>{
+  if(expanded.length>2&&relation&&['on','above','below'].includes(relation.kind)&&expanded.includes(expanded.find(x=>x.claim===relation.actor)!)&&expanded.includes(expanded.find(x=>x.claim===relation.target)!)){
+   if(c.claim===relation.actor)return relation.kind==='below'?{x:51,y:47,width:38,height:31}:{x:53,y:9,width:35,height:31};
+   if(c.claim===relation.target)return relation.kind==='below'?{x:48,y:6,width:44,height:35}:{x:48,y:45,width:44,height:33};
+   if(c.claim.role==='actor')return {x:5,y:12,width:39,height:65};
+   if(c.claim.role==='instrument')return {x:32,y:12,width:18,height:23};
+  }
+  if(expanded.length===2&&relation){
+   const actor=c.claim===relation.actor;
+   if(relation.kind==='above'||relation.kind==='below'||relation.kind==='on'){
+    const high=relation.kind==='above'||relation.kind==='on'?actor:!actor;
+    return high?{x:actor?12:24,y:5,width:50,height:32}:{x:24,y:41,width:57,height:38};
+   }
+   if(relation.kind==='left'||relation.kind==='right'){
+    const left=relation.kind==='left'?actor:!actor;
+    return {x:left?7:53,y:15,width:39,height:61};
+   }
+  }
+  return expanded.length===1?{x:10,y:12,width:80,height:65}:expanded.length===2?{x:8+i*45,y:15,width:39,height:61}:{x:8+(i%2)*45,y:9+Math.floor(i/2)*38,width:39,height:35};
+ });
+ const prefix=scene.id+'-source-contract-'+index;
+ // Some existing vector recipes include scenery whose paths have no
+ // emitted manifest part. Frame the visible committed parts only.
+ const actualDrawing=(production:PulseVectorForgeProduction)=>{
+  const ids=new Set(production.manifest.flatMap(p=>p.pathIds));
+  const paths=production.graphic.paths.filter(p=>ids.has(p.pathId??''));
+  return paths.length&&!production.graphic.clips?.length?{title:production.graphic.title,paths}:production.graphic;
+ };
+ const create=(c:PulseSourceCandidate,i:number,slot=slots[i])=>pulseVectorForgeElements(c.production,sourceBoundVectorSlot(actualDrawing(c.production),slot,ratio,true,.88),prefix+'-'+i,10+i*20);
+ let parts=expanded.flatMap((c,i)=>create(c,i));
+ // A positive held-object composition can reuse an actual named hand
+ // in the existing native artwork. This is static source staging, not
+ // a new grasp rig or a claim of simulated contact.
+ const hold=/^(?:hold|carry)$/u.test(plan.action??'')&&expanded.length===2;
+ const operation=expanded.length===3&&expanded.some(c=>c.claim.role==='actor')&&expanded.some(c=>c.claim.role==='patient')&&expanded.some(c=>c.claim.role==='instrument');
+ if(hold||operation){
+  const ai=expanded.findIndex(c=>c.claim.role==='actor'),pi=expanded.findIndex(c=>c.claim.role===(operation?'instrument':'patient'));
+  if(ai>=0&&pi>=0&&ai!==pi){
+   const actor=create(expanded[ai],ai,operation?{x:5,y:9,width:49,height:69}:{x:20,y:9,width:60,height:69});
+   const hands=actor.flatMap(e=>e.vectorGraphic?.paths.filter(p=>/^(?:Arm \/ (?:left|right) hand|Person arm (?:left|right) \/ Person hand (?:left|right))$/i.test(p.name)).flatMap(p=>{
+    const f=generatedArtworkFootprint({title:e.label,paths:[p]});return f?[{x:e.x+(f.minX+f.maxX)*e.width/2000,y:e.y+(f.minY+f.maxY)*e.height/2000}]:[];
+   })??[]);
+   if(hands.length){
+    const hand=hands.sort((a,b)=>b.x-a.x)[0],h=27,w=Math.min(32,h/(ratio==='16:9'?16/9:ratio==='9:16'?9/16:1));
+    const patient=create(expanded[pi],pi,{x:Math.max(2,Math.min(98-w,hand.x-w*.26)),y:Math.max(2,Math.min(80-h,hand.y-h*.58)),width:w,height:h});
+    const target=operation?expanded.flatMap((c,i)=>i!==ai&&i!==pi?create(c,i,{x:56,y:28,width:39,height:49}):[]):[];
+    const held=[...actor,...patient,...target];
+    if(held.every(e=>e.x>=-.01&&e.y>=-.01&&e.x+e.width<=100.01&&e.y+e.height<=100.01))parts=held;
+   }
+  }
+ }
+ const generated=parts.filter(e=>e.semanticVisualObject?.role==='primary');
+ // Every accepted candidate must exist as actual editable independent geometry.
+ if(generated.length!==expanded.length||parts.some(e=>e.x<-.01||e.y<-.01||e.x+e.width>100.01||e.y+e.height>100.01))return scene;
+ const hide=(e:CanvasElement)=>!hand(e)&&(/^(?:Sentence illustration \/ |AssetVault · |Illustration stage|Color accent|Character ·|Subject ·|Topic illustration|Decorative pattern|Accent rule|Vector Forge \/ )/u.test(e.label)||e.label==='PulseCut kinetic headline');
+ const setting=literalGeneralSettingMatch(plan.caption);
+ // Actual stated setting uses the existing painter's separate background
+ // and midground layers, never its unused generic hero.
+ const drafted=setting?sentenceIllustrationElements(plan.caption,index,prefix+'-setting',0,ratio,{captions:[plan.caption],index:0,sourceDirected:true}):undefined;
+ const context=drafted&&setting?drafted.elements.filter(e=>e.type==='image'&&/\/ Setting (?:background|midground)(?: \/|$)/u.test(e.label)).map(e=>({...e,label:e.label.replace(/^Sentence illustration \/ [^/]+ \/ /,'PulseCut setting · '),animation:'none' as const,delay:0,loopAnimation:'none' as const,motionTracks:undefined,semanticVisualAnchor:{sourceText:setting.sourceText,role:'context' as const}})):[];
+ const high=Math.max(0,...context.map(e=>e.zIndex));
+ return {...scene,...(context.length&&drafted?{backgroundType:'solid' as const,backgroundColor:drafted.background}:{}),elements:[...scene.elements.map(e=>hide(e)?{...e,hidden:true}:e),...context,...parts.map(e=>({...e,zIndex:e.zIndex+high+1}))]};
+}
+
+
+type GraphBox={left:number;right:number;top:number;bottom:number};
+const boxOf=(items:CanvasElement[],paint:boolean):GraphBox=>{
+ const bounds=items.map(e=>{
+  const f=paint&&e.vectorGraphic?generatedArtworkFootprint(e.vectorGraphic):undefined;
+  return f?{left:e.x+f.minX*e.width/1000,right:e.x+f.maxX*e.width/1000,top:e.y+f.minY*e.height/1000,bottom:e.y+f.maxY*e.height/1000}:{left:e.x,right:e.x+e.width,top:e.y,bottom:e.y+e.height};
+ });
+ return {left:Math.min(...bounds.map(b=>b.left)),right:Math.max(...bounds.map(b=>b.right)),top:Math.min(...bounds.map(b=>b.top)),bottom:Math.max(...bounds.map(b=>b.bottom))};
+};
+const groupsFor=(scene:Scene,claim:PulseClaim)=>{
+ const p=nativeGroups(scene).find(e=>e.semanticVisualObject&&same(e.semanticVisualObject,claim.mention)&&(!claim.subject||claim.subject===e.semanticVisualObject.subject));
+ const id=p?.semanticVisualObject?.groupId;
+ return id?scene.elements.filter(e=>!e.hidden&&e.semanticVisualObject?.groupId===id):[];
+};
+function spatiallySatisfied(a:GraphBox,b:GraphBox,kind:PulseSpatialRelation){
+ if(kind==='on')return a.bottom>=b.top-3&&a.bottom<=b.top+3&&(a.left+a.right)/2>=b.left&&(a.left+a.right)/2<=b.right;
+ if(kind==='above')return a.bottom<b.top-.5;
+ if(kind==='below')return b.bottom<a.top-.5;
+ if(kind==='left')return a.right<b.left-.5;
+ if(kind==='right')return b.right<a.left-.5;
+ return a.right<b.left-.5||b.right<a.left-.5;
+}
+const collides=(a:GraphBox,b:GraphBox)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+/** Scene graph layout is separate from production: keep the existing
+ * full-source native rig/paths whenever its relationship is already
+ * correct. Only a contradicted explicit relation triggers native group
+ * placement, preserving all original part IDs, paint and cue windows. */
+export function applyPulseSourceGraphLayout(scene:Scene,plan:PulseSourceContract):Scene{
+ const relation=pulseSourceSpatialRelation(plan);if(!relation||scene.manualAdded||scene.manualFields?.length)return scene;
+ if(scene.elements.some(e=>!e.hidden&&(/^(?:Vector Forge \/ Environment|PulseCut context ·|PulseCut ocean|PulseCut setting ·)/u.test(e.label)||e.fullBleed&&e.semanticVisualAnchor?.role==='context')&&e.opacity>.01))return scene;
+ const a=groupsFor(scene,relation.actor),b=groupsFor(scene,relation.target);
+ if(!a.length||!b.length||a===b||a[0].semanticVisualObject?.groupId===b[0].semanticVisualObject?.groupId)return scene;
+ const protectedGroup=(e:CanvasElement)=>hand(e)||e.motionTracks&&Object.values(e.motionTracks).some(v=>v?.length)||e.layerLink||e.physicsMotion||e.depthMotion||e.graphicKind||e.exitAnimation&&e.exitAnimation!=='none';
+ if([...a,...b].some(protectedGroup))return scene;
+ const av=boxOf(a,true),bv=boxOf(b,true);if(spatiallySatisfied(av,bv,relation.kind))return scene;
+ type Slot={x:number;y:number;width:number;height:number};
+ function fit(items:CanvasElement[],slot:Slot){
+  const old=boxOf(items,false),w=old.right-old.left,h=old.bottom-old.top;
+  const scale=Math.min(slot.width/w,slot.height/h,1.25);
+  const dx=slot.x+(slot.width-w*scale)/2-old.left*scale,dy=slot.y+(slot.height-h*scale)/2-old.top*scale;
+  return items.map(e=>({...e,x:e.x*scale+dx,y:e.y*scale+dy,width:e.width*scale,height:e.height*scale}));
+ }
+ let aa:CanvasElement[],bb:CanvasElement[];
+ if(relation.kind==='on'){
+  // Actual painted support and subject footprint, not their transparent
+  // crop padding. Use only a safe static contact arrangement. Do not
+  // imply a physical simulation or fabricated contact animation.
+  bb=b;
+  const scale=Math.min(1,(bv.right-bv.left)*.87/Math.max(.01,av.right-av.left));
+  const dx=(bv.left+bv.right)/2-(av.left+av.right)/2*scale,dy=bv.top+.7-av.bottom*scale;
+  aa=a.map(e=>({...e,x:e.x*scale+dx,y:e.y*scale+dy,width:e.width*scale,height:e.height*scale}));
+ }else if(relation.kind==='above'||relation.kind==='below'){
+  const top={x:15,y:7,width:70,height:30},bottom={x:13,y:43,width:74,height:37};
+  aa=fit(a,relation.kind==='above'?top:bottom);bb=fit(b,relation.kind==='above'?bottom:top);
+ }else{
+  const left={x:6,y:13,width:39,height:63},right={x:55,y:13,width:39,height:63};
+  aa=fit(a,relation.kind==='right'?right:left);bb=fit(b,relation.kind==='right'?left:right);
+ }
+ if([...aa,...bb].some(e=>e.x<-.01||e.y<-.01||e.x+e.width>100.01||e.y+e.height>100.01))return scene;
+ const anew=boxOf(aa,true),bnew=boxOf(bb,true);
+ if(!spatiallySatisfied(anew,bnew,relation.kind))return scene;
+ const ids=new Set([...a,...b].map(e=>e.id));
+ const others=nativeGroups(scene).filter(e=>!ids.has(e.id)).map(e=>boxOf(scene.elements.filter(x=>!x.hidden&&x.semanticVisualObject?.groupId===e.semanticVisualObject?.groupId),true));
+ if(others.some(o=>(!collides(av,o)&&collides(anew,o))||(!collides(bv,o)&&collides(bnew,o))))return scene;
+ const replacements=new Map([...aa,...bb].map(e=>[e.id,e]));
+ return {...scene,elements:scene.elements.map(e=>replacements.get(e.id)??e)};
+}

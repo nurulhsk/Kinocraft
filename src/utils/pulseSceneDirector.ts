@@ -84,7 +84,7 @@ const estimateNarrationSec = (caption: string) =>
   Math.max(2.5, caption.trim().split(/\s+/).filter(Boolean).length / 2.4);
 
 export interface PulseSourceClock {durationSec:number;visualBeatsSec:readonly number[]}
-export function directPulseScript(captions: readonly string[],sourceClock?:readonly PulseSourceClock[]): PulseSegmentDecision[] {
+export function directPulseScript(captions: readonly string[],sourceClock?:readonly PulseSourceClock[],sourceDirected=false): PulseSegmentDecision[] {
   if(sourceClock&&(sourceClock.length!==captions.length||sourceClock.some(t=>!Number.isFinite(t.durationSec)||t.durationSec<=0||t.visualBeatsSec.some(b=>!Number.isFinite(b)||b<0||b>=t.durationSec))))throw Error('PulseCut source clock does not match scenes.');
   const seenSubjects = new Map<string, number>();
   let previousMode: string | null = null;
@@ -97,7 +97,7 @@ export function directPulseScript(captions: readonly string[],sourceClock?:reado
     const position = captions.length <= 1 ? 0 : index / (captions.length - 1);
     const tone = TONE_CUES.find(c => c.rx.test(caption))?.tone ?? 'neutral';
     const rhetoric = RHETORIC_CUES.find(c => c.rx.test(caption))?.type ?? 'narration';
-    const subjects = detectSceneSubjectsForDirector(caption);
+    const subjects = detectSceneSubjectsForDirector(caption,sourceDirected);
     const concrete = subjects.length > 0;
     const callback = subjects.some(s => seenSubjects.has(s) && index - (seenSubjects.get(s) ?? 0) > 1);
     const topicShift = index > 0 && subjects.length > 0 && previousSubjects.length > 0

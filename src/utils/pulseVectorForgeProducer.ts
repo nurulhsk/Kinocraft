@@ -1,7 +1,12 @@
+import {drawPerson,personFromText} from './drawingPeople';
+import {D} from './sentenceDraw';
+import {splitAnimatedIllustrationParts} from './illustrationPartLayers';
+import {existingPainterDirection} from './pulseExistingPainterRoles';
+import {editorialIsNegated} from './editorialLanguage';
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import {literalHumanPoseSuffix} from './vectorHumanPose';
 import { generatedArtworkFootprint } from './vectorComposition';
-import { choosePulseObjectRepresentative, isDuplicatePulseScenicProp, pulseVisualSourceMention, type PulseVisualSourceMention } from './pulseVisualObjectIdentity';
+import { choosePulseObjectRepresentative, isDuplicatePulseScenicProp, isFixedPulseScenicPart, pulseVisualSourceMention, type PulseVisualSourceMention } from './pulseVisualObjectIdentity';
 import {
   compileVectorForgeDirection,
   vectorDirectionManifest,
@@ -27,7 +32,7 @@ import {
   applyVectorSceneVariant,
   assessVectorSceneQuality,
   composeVectorScenePlan,
-  planVectorPrompt,
+  planVectorPrompt, extractStagedSubjects,
   variantColor,
   type VectorBackgroundKind,
   type VectorSceneQuality,
@@ -96,6 +101,8 @@ export interface PulseVectorForgeRequest {
   /** Flat 2D only: solid colour, no gradients/shadows/volumetric shading.
    * Defaults to true — Vector Forge never makes 3D-looking illustration. */
   flatStyle?: boolean;
+  /** Automatic PulseCut draws literal source objects, not topic proxies. */
+  sourceDirected?:boolean;
 }
 
 export interface PulseVectorForgeProduction {
@@ -112,7 +119,12 @@ export interface PulseVectorForgeProduction {
 /** Caption keyword -> planner subject phrase. Ordered specific-first so that,
  * for example, "light bulb" wins over "light" and "wall clock" over "clock".
  * Subjects the planner cannot draw yet simply fail planning and yield null. */
-const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
+type SubjectEntry={subject:string;rx:RegExp;literal?:RegExp};
+// rx keeps the established conceptual/topic aliases for design and manual
+// requests. literal separates actual named objects from those proxies on
+// the automatic source-directed scene path. Ordinary exact species,
+// tools, vehicles and people already have concrete alias patterns.
+const SUBJECTS: readonly SubjectEntry[] = [
   // Round 12: dutch windmill before wind turbine — ডাচ বায়ুকল /
   // डच पवन चक्की contain the turbine words (substring trap);
   // bare windmill/বায়ুকল still draws the 105 turbine.
@@ -513,46 +525,59 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'sloth', rx: /\b(sloth|sloths)\b|শ্লথ|स्लॉथ/iu },
   { subject: 'armadillo', rx: /\b(armadillo|armadillos)\b|আর্মাডিলো|आर्माडिलो/iu },
   { subject: 'tractor', rx: /\b(tractor|tractors)\b|ট্রাক্টর|ट्रैक्टर/iu },
-  { subject: 'light bulb', rx: /\b(light ?bulb|bulb|idea)\b|বাল্ব|बल्ब/iu },
-  { subject: 'wall clock', rx: /\b(clock|time|hour|minute|deadline|schedule)\b|ঘড়ি|সময়|घड़ी|समय/iu },
-  { subject: 'potted plant', rx: /\b(plant|plants|seedling|sapling|growth|grow|growing)\b|চারা|पौधा/iu },
-  { subject: 'camera', rx: /\b(camera|photograph|photography|photo|lens)\b|ক্যামেরা|ছবি|कैमरा|तस्वीर/iu },
-  { subject: 'satellite', rx: /\b(satellite|orbit|orbital)\b|উপগ্রহ|उपग्रह/iu },
-  { subject: 'rocket', rx: /\b(rocket|spaceship|spacecraft|launch|space)\b|রকেট|মহাকাশ|रॉकेट|अंतरिक्ष/iu },
-  { subject: 'tree', rx: /\b(tree|trees|forest|forests|deforestation|jungle)\b|গাছ|বন|জঙ্গল|जंगल|पेड़|\bped\b/iu },
-  { subject: 'mountain', rx: /\b(mountain|mountains|peak|peaks|hill|hills|himalaya\w*)\b|পাহাড়|পর্বত|पहाड़|पर्वत/iu },
-  { subject: 'river', rx: /\b(river|rivers|stream|waterfall)\b|(?<![\p{L}\p{M}])(?:নদী(?:র|তে|টা|টির|গুলো|গুলোর|গুলি|গুলির)?|নদ(?:ে|র)?)(?![\p{L}\p{M}])|नदी/iu },
-  { subject: 'ocean wave', rx: /\b(ocean|sea|wave|waves|tide|coast|beach)\b|সমুদ্র|ঢেউ|समुद्र|लहर/iu },
-  { subject: 'sun', rx: /\b(sun|sunlight|solar|sunrise|sunset|daylight)\b|সূর্য|রোদ|सूर्य|धूप/iu },
-  { subject: 'rain cloud', rx: /\b(rain|raining|cloud|clouds|storm|monsoon|weather)\b|বৃষ্টি|মেঘ|ঝড়|बारिश|बादल|तूफान/iu },
-  { subject: 'city skyline', rx: /\b(city|cities|urban|skyline|skyscraper|buildings?)\b|শহর|নগর|शहर|इमारत/iu },
-  { subject: 'house', rx: /\b(house|houses|home|homes|housing|village)\b|বাড়ি|ঘর|গ্রাম|घर|गाँव|gaon/iu },
-  { subject: 'bridge', rx: /\b(bridge|bridges)\b|সেতু|पुल/iu },
-  { subject: 'factory', rx: /\b(factory|factories|industrial|industry|manufacturing|plant workers?)\b|কারখানা|शिल्प|कारखाना/iu },
-  { subject: 'farm', rx: /\b(farm|farms|agriculture|crop|crops|field|fields)\b|কৃষি|ফসল|মাঠ|फसल|खेत/iu },
+  { subject: 'light bulb', rx: /\b(light ?bulb|bulb|idea)\b|বাল্ব|बल्ब/iu, literal: /\b(?:light ?bulbs?|bulbs?)\b|বাল্ব|बल्ब/iu },
+  { subject: 'wall clock', rx: /\b(clock|time|hour|minute|deadline|schedule)\b|ঘড়ি|সময়|घड़ी|समय/iu, literal: /\b(?:wall clocks?|clocks?)\b|ঘড়ি|घड़ी/iu },
+  { subject: 'potted plant', rx: /\b(plant|plants|seedling|sapling|growth|grow|growing)\b|চারা|पौधा/iu, literal: /\b(?:potted plants?|houseplants?|plants?|seedlings?|saplings?)\b|গাছের চারা|চারা|গাছপালা|উদ্ভিদ|पौधा|पौधे/iu },
+  { subject: 'camera', rx: /\b(camera|photograph|photography|photo|lens)\b|ক্যামেরা|ছবি|कैमरा|तस्वीर/iu, literal: /\b(?:cameras?|lenses)\b|ক্যামেরা|कैमरा/iu },
+  { subject: 'satellite', rx: /\b(satellite|orbit|orbital)\b|উপগ্রহ|उपग्रह/iu, literal: /\b(?:satellites?)\b|উপগ্রহ|उपग्रह/iu },
+  { subject: 'rocket', rx: /\b(rocket|spaceship|spacecraft|launch|space)\b|রকেট|মহাকাশ|रॉकेट|अंतरिक्ष/iu, literal: /\b(?:rockets?|spaceships?|spacecraft)\b|রকেট|रॉकेट/iu },
+  { subject: 'tree', rx: /\b(tree|trees|forest|forests|deforestation|jungle)\b|গাছ|বন|জঙ্গল|जंगल|पेड़|\bped\b/iu, literal: /\b(?:trees?|forests?|jungle)\b|গাছ|বন|জঙ্গল|जंगल|पेड़|\bped\b/iu },
+  { subject: 'mountain', rx: /\b(mountain|mountains|peak|peaks|hill|hills|himalaya\w*)\b|পাহাড়|পর্বত|पहाड़|पर्वत/iu, literal: /\b(?:mountains?|peaks?|hills?|himalaya\w*)\b|পাহাড়|পর্বত|पहाड़|पर्वत/iu },
+  { subject: 'river', rx: /\b(river|rivers|stream|waterfall)\b|(?<![\p{L}\p{M}])(?:নদী(?:র|তে|টা|টির|গুলো|গুলোর|গুলি|গুলির)?|নদ(?:ে|র)?)(?![\p{L}\p{M}])|नदी/iu, literal: /\b(?:rivers?|streams?)\b|(?<![\p{L}\p{M}])(?:নদী(?:র|তে|টা|টির|গুলো|গুলোর|গুলি|গুলির)?|নদ(?:ে|র)?)(?![\p{L}\p{M}])|नदी/iu },
+  { subject: 'ocean wave', rx: /\b(ocean|sea|wave|waves|tide|coast|beach)\b|সমুদ্র|ঢেউ|समुद्र|लहर/iu, literal: /\b(?:oceans?|seas?|waves?|tides?)\b|সমুদ্র|ঢেউ|समुद्र|लहर/iu },
+  { subject: 'sun', rx: /\b(sun|sunlight|solar|sunrise|sunset|daylight)\b|সূর্য|রোদ|सूर्य|धूप/iu, literal: /\bsun\b|সূর্য|सूर्य|सूरज/iu },
+  { subject: 'rain cloud', rx: /\b(rain|raining|cloud|clouds|storm|monsoon|weather)\b|বৃষ্টি|মেঘ|ঝড়|बारिश|बादल|तूफान/iu, literal: /\b(?:clouds?|rain|raining|storm)\b|বৃষ্টি|মেঘ|ঝড়|बारिश|बादल|तूफान/iu },
+  { subject: 'city skyline', rx: /\b(city|cities|urban|skyline|skyscraper|buildings?)\b|শহর|নগর|शहर|इमारत/iu, literal: /\b(?:city|cities|skyline|skyscrapers?|buildings?)\b|শহর|নগর|शहर|इमारत/iu },
+  { subject: 'house', rx: /\b(house|houses|home|homes|housing|village)\b|বাড়ি|ঘর|গ্রাম|घर|गाँव|gaon/iu, literal: /\b(?:houses?|homes?|cottages?)\b|বাড়ি|বাড়ি|ঘর|घर|मकान/iu },
+  { subject: 'bridge', rx: /\b(bridge|bridges)\b|সেতু|पुल/iu, literal: /\b(?:bridges?)\b|সেতু|पुल/iu },
+  { subject: 'factory', rx: /\b(factory|factories|industrial|industry|manufacturing|plant workers?)\b|কারখানা|शिल्प|कारखाना/iu, literal: /\b(?:factories|factory)\b|কারখানা|कारखाना/iu },
+  { subject: 'farm', rx: /\b(farm|farms|agriculture|crop|crops|field|fields)\b|কৃষি|ফসল|মাঠ|फसल|खेत/iu, literal: /\b(?:farms?|fields?)\b|মাঠ|খেত|खेत/iu },
   // Long localized train nouns claim the entire span before generic car.
-  { subject: 'train', rx: /\b(train|trains|railway|rail|station)\b|রেলগাড়ি|রেলগাড়ি|ট্রেন|রেল|रेलगाड़ी|रेलगाडी|ट्रेन|रेल/iu },
-  { subject: 'car', rx: /\b(car|cars|vehicle|vehicles|traffic|road|roads)\b|গাড়ি|রাস্তা|गाड़ी|सड़क/iu },
-  { subject: 'boat', rx: /\b(boat|boats|ship|ships|ferry|sail\w*)\b|নৌকা|জাহাজ|नाव|जहाज|naav/iu },
-  { subject: 'airplane', rx: /\b(airplane|aeroplane|plane|flight|flights|airport|aviation)\b|বিমান|हवाई|विमान/iu },
-  { subject: 'book', rx: /\b(book|books|reading|library|education|school|learn\w*)\b|বই|শিক্ষা|স্কুল|किताब|शिक्षा|स्कूल/iu },
-  { subject: 'smartphone', rx: /\b(smartphone|phone|mobile|app|apps)\b|ফোন|মোবাইল|मोबाइल|फ़ोन/iu },
-  { subject: 'laptop', rx: /\b(laptop|computer|computers|software|internet|technology|digital|network)\b|কম্পিউটার|প্রযুক্তি|कंप्यूटर|तकनीक/iu },
-  { subject: 'coin', rx: /\b(money|coin|coins|cost|price|profit|wealth|tax|budget|income)\b|টাকা|অর্থ|লাভ|पैसा|धन|लाभ/iu },
-  { subject: 'bar chart', rx: /\b(chart|graph|data|statistics|percent\w*|growth rate)\b|তথ্য|চার্ট|গ্রাফ|डेटा|चार्ट/iu },
-  { subject: 'heart', rx: /\b(heart|health|hospital|patients?|disease|medical)\b|হৃদয়|স্বাস্থ্য|হাসপাতাল|दिल|स्वास्थ्य|अस्पताल/iu },
-  { subject: 'brain', rx: /\b(brain|mind|memory|thinking|intelligence|psychology)\b|মস্তিষ্ক|(?<![\u0980-\u09ff])মন|दिमाग|मन(?!ुष्य)/iu },
-  { subject: 'globe', rx: /\b(globe|earth|world|global|planet|countries|country|climate)\b|পৃথিবী|বিশ্ব|দেশ|जलवायु|दुनिया|देश|पृथ्वी/iu },
-  { subject: 'gear', rx: /\b(gear|gears|machine|machines|mechanism|engine|engineering)\b|যন্ত্র|मशीन|इंजन/iu },
-  { subject: 'shield', rx: /\b(shield|security|protect\w*|safety|defen[cs]e)\b|নিরাপত্তা|সুরক্ষা|सुरक्षा|रक्षा/iu },
-  { subject: 'speech bubble', rx: /\b(speech|talk|talking|conversation|voice|language|story|stories)\b|কথা|ভাষা|গল্প|बात|भाषा|कहानी/iu },
-  { subject: 'map pin', rx: /\b(map|location|place|places|region|district|destination)\b|মানচিত্র|জায়গা|এলাকা|नक्शा|जगह|क्षेत्र/iu },
-  { subject: 'magnifying glass', rx: /\b(search|searching|research|study|studies|discover\w*|investigat\w*)\b|গবেষণা|খোঁজ|शोध|खोज/iu },
-  { subject: 'key', rx: /\b(key|keys|unlock\w*|access|password)\b|চাবি|चाबी/iu },
-  { subject: 'trophy', rx: /\b(trophy|win|wins|winning|champion|award|success|victory)\b|জয়|সাফল্য|जीत|सफलता/iu },
-  { subject: 'person', rx: /\b(person|people|human|humans|man|woman|men|women|worker|workers|community|communities|child|children|doctor|teacher|farmer|farmers|student|students)\b|মানুষ|লোক|সমাজ|কৃষক|শিশু|ডাক্তার|শিক্ষক|लोग|समाज|इंसान|व्यक्ति|आदमी|किसान|बच्चे|डॉक्टर/iu },
+  { subject: 'train', rx: /\b(train|trains|railway|rail|station)\b|রেলগাড়ি|রেলগাড়ি|ট্রেন|রেল|रेलगाड़ी|रेलगाडी|ट्रेन|रेल/iu, literal: /\b(?:trains?)\b|রেলগাড়ি|রেলগাড়ি|ট্রেন|रेलगाड़ी|रेलगाडी|ट्रेन/iu },
+  { subject: 'car', rx: /\b(car|cars|vehicle|vehicles|traffic|road|roads)\b|গাড়ি|রাস্তা|गाड़ी|सड़क/iu, literal: /\b(?:cars?|automobiles?)\b|গাড়ি|গাড়ি|गाड़ी/iu },
+  { subject: 'boat', rx: /\b(boat|boats|ship|ships|ferry|sail\w*)\b|নৌকা|জাহাজ|नाव|जहाज|naav/iu, literal: /\b(?:boats?|ferries|ferry|sailboats?|yachts?)\b|নৌকা|नाव|naav/iu },
+  { subject: 'airplane', rx: /\b(airplane|aeroplane|plane|flight|flights|airport|aviation)\b|বিমান|हवाई|विमान/iu, literal: /\b(?:airplanes?|aeroplanes?|planes?|aircraft|jets?)\b|বিমান|विमान/iu },
+  { subject: 'book', rx: /\b(book|books|reading|library|education|school|learn\w*)\b|বই|শিক্ষা|স্কুল|किताब|शिक्षा|स्कूल/iu, literal: /\b(?:books?)\b|বই|किताब/iu },
+  { subject: 'smartphone', rx: /\b(smartphone|phone|mobile|app|apps)\b|ফোন|মোবাইল|मोबाइल|फ़ोन/iu, literal: /\b(?:smartphones?|phones?|mobiles?)\b|ফোন|মোবাইল|मोबाइल|फ़ोन/iu },
+  { subject: 'laptop', rx: /\b(laptop|computer|computers|software|internet|technology|digital|network)\b|কম্পিউটার|প্রযুক্তি|कंप्यूटर|तकनीक/iu, literal: /\b(?:laptops?|notebooks?)\b|ল্যাপটপ|लैपटॉप/iu },
+  { subject: 'coin', rx: /\b(money|coin|coins|cost|price|profit|wealth|tax|budget|income)\b|টাকা|অর্থ|লাভ|पैसा|धन|लाभ/iu, literal: /\b(?:coins?)\b|মুদ্রা|কয়েন|কয়েন|सिक्का|सिक्के/iu },
+  { subject: 'bar chart', rx: /\b(chart|graph|data|statistics|percent\w*|growth rate)\b|তথ্য|চার্ট|গ্রাফ|डेटा|चार्ट/iu, literal: /\b(?:bar charts?|bar graphs?)\b|বার চার্ট|बार चार्ट/iu },
+  { subject: 'heart', rx: /\b(heart|health|hospital|patients?|disease|medical)\b|হৃদয়|স্বাস্থ্য|হাসপাতাল|दिल|स्वास्थ्य|अस्पताल/iu, literal: /\b(?:hearts?)\b|হৃদয়|হৃদপিণ্ড|दिल|हृदय/iu },
+  { subject: 'brain', rx: /\b(brain|mind|memory|thinking|intelligence|psychology)\b|মস্তিষ্ক|(?<![\u0980-\u09ff])মন|दिमाग|मन(?!ुष्य)/iu, literal: /\b(?:brains?)\b|মস্তিষ্ক|दिमाग|मस्तिष्क/iu },
+  { subject: 'globe', rx: /\b(globe|earth|world|global|planet|countries|country|climate)\b|পৃথিবী|বিশ্ব|দেশ|जलवायु|दुनिया|देश|पृथ्वी/iu, literal: /\b(?:globe|planet earth|earth)\b|পৃথিবী|पृथ्वी/iu },
+  { subject: 'gear', rx: /\b(gear|gears|machine|machines|mechanism|engine|engineering)\b|যন্ত্র|मशीन|इंजन/iu, literal: /\b(?:gears?|cogs?|cogwheels?)\b|গিয়ার|গিয়ার|गियर/iu },
+  { subject: 'shield', rx: /\b(shield|security|protect\w*|safety|defen[cs]e)\b|নিরাপত্তা|সুরক্ষা|सुरक्षा|रक्षा/iu, literal: /\b(?:shields?)\b|ঢাল|ढाल/iu },
+  { subject: 'speech bubble', rx: /\b(speech|talk|talking|conversation|voice|language|story|stories)\b|কথা|ভাষা|গল্প|बात|भाषा|कहानी/iu, literal: /\b(?:speech bubbles?|speech balloons?|chat bubbles?)\b/iu },
+  { subject: 'map pin', rx: /\b(map|location|place|places|region|district|destination)\b|মানচিত্র|জায়গা|এলাকা|नक्शा|जगह|क्षेत्र/iu, literal: /\b(?:map pins?|map markers?|location pins?)\b/iu },
+  { subject: 'magnifying glass', rx: /\b(search|searching|research|study|studies|discover\w*|investigat\w*)\b|গবেষণা|খোঁজ|शोध|खोज/iu, literal: /\b(?:magnifying glass|magnifiers?)\b|আতস কাচ|आवर्धक काँच/iu },
+  { subject: 'key', rx: /\b(key|keys|unlock\w*|access|password)\b|চাবি|चाबी/iu, literal: /\b(?:keys?)\b|চাবি|चाबी/iu },
+  { subject: 'trophy', rx: /\b(trophy|win|wins|winning|champion|award|success|victory)\b|জয়|সাফল্য|जीत|सफलता/iu, literal: /\b(?:trophies|trophy)\b|ট্রফি|ट्रॉफी/iu },
+  { subject: 'person', rx: /\b(person|people|human|humans|man|woman|men|women|worker|workers|community|communities|child|children|doctor|teacher|farmer|farmers|student|students)\b|মানুষ|লোক|সমাজ|কৃষক|শিশু|ডাক্তার|শিক্ষক|लोग|समाज|इंसान|व्यक्ति|आदमी|किसान|बच्चे|डॉक्टर/iu, literal: /\b(?:person|people|humans?|man|woman|men|women|workers?|child|children|doctors?|teachers?|farmers?|students?)\b|মানুষ|লোক|কৃষক|শিশু|ডাক্তার|শিক্ষক|लोग|इंसान|व्यक्ति|आदमी|किसान|बच्चे|डॉक्टर/iu },
 ];
 
+/** Romanized bilingual aliases also need whole-token boundaries. A
+ * bare mor inside "memories" must never create a peacock. Local language
+ * inflections are preserved by the source mention metadata. */
+function subjectHits(caption:string,entry:SubjectEntry,sourceDirected=false):RegExpMatchArray[]{
+ const rx=sourceDirected&&entry.literal?entry.literal:entry.rx;
+ const scan=new RegExp(rx.source,rx.flags.includes('g')?rx.flags:rx.flags+'g');
+ return [...caption.matchAll(scan)].filter(m=>{
+  const at=m.index??0,end=at+m[0].length;
+  if(/^[\p{Script=Latin}\p{N}]/u.test(m[0])&&at>0&&/[\p{L}\p{M}\p{N}]/u.test(caption[at-1]))return false;
+  if(/[\p{Script=Latin}\p{N}]$/u.test(m[0])&&end<caption.length&&/[\p{L}\p{M}\p{N}]/u.test(caption[end]))return false;
+  return true;
+ });
+}
 const hex = /^#[\da-f]{6}$/i;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -691,14 +716,14 @@ export function directPulseVectorGraphic(request: PulseVectorForgeRequest): Puls
     const graphic=compileVectorForgeDirection(direction).graphic;
     return {subject:open.blueprint.title,direction,graphic,manifest:vectorDirectionManifest(direction,graphic)};
   }
-  const match = SUBJECTS.find(entry => entry.rx.test(caption)
+  const match = SUBJECTS.find(entry => subjectHits(caption,entry,request.sourceDirected).length>0
     && !(entry.subject === 'fish' && /fish in (its|the) pouch|থলিতে মাছ|थैली में मछली/iu.test(caption))
     // Round 15: carousel horses belong to the carousel.
     && !(entry.subject === 'horse' && /\bcarousel\b|ক্যারোসেল|कैरोसेल/iu.test(caption)));
   if (!match) return null;
   // A colour word right before the subject ("a red scooter",
   // "লাল স্কুটার") colours the drawing itself, not just scenes.
-  const literal = match.rx.exec(caption);
+  const literal = subjectHits(caption,match,request.sourceDirected)[0];
   const matchAt = literal?.index ?? 0;
   const beforeSubject = caption.slice(Math.max(0, matchAt - 42), matchAt);
   const captionColorWord = Object.keys(COLOR_WORDS).find(word =>
@@ -706,7 +731,7 @@ export function directPulseVectorGraphic(request: PulseVectorForgeRequest): Puls
     beforeSubject.toLowerCase().trimEnd().endsWith(word));
   const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase()
     : captionColorWord ? COLOR_WORDS[captionColorWord] : undefined;
-  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}${captionDirection(caption, match.subject, detectSceneSubjects(caption))}`;
+  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}${captionDirection(caption, match.subject, detectSceneSubjects(caption,request.sourceDirected))}`;
   let planned: VectorDrawingDirection;
   try {
     planned = planVectorPrompt(prompt);
@@ -829,6 +854,22 @@ function tightPartBox(
  * each in its own tight box around its own artwork (background/effect parts
  * keep the full-frame/overscan box), animating on its own directed timing.
  */
+/** Fit the actual native-path footprint into a source shot slot. Native
+ * vector coordinates are square; editor coordinates are stage-percent.
+ * Correct physical aspect before splitting editable parts, otherwise a
+ * circular wheel or face becomes an oval on portrait canvases. */
+export function sourceBoundVectorSlot(graphic:VectorGraphic,slot:{x:number;y:number;width:number;height:number},aspect:'16:9'|'9:16'|'1:1'|'4:5',bottom=false,pad=.96){
+ const footprint=generatedArtworkFootprint(graphic);
+ if(!footprint)return slot;
+ const a=aspect==='16:9'?16/9:aspect==='9:16'?9/16:aspect==='4:5'?4/5:1;
+ const fw=(footprint.maxX-footprint.minX)/1000,fh=(footprint.maxY-footprint.minY)/1000;
+ if(fw<=0||fh<=0||slot.width<=0||slot.height<=0)return slot;
+ const physical=Math.min(slot.width*pad*a/fw,slot.height*pad/fh),width=physical/a,height=physical;
+ const occupiedW=width*fw,occupiedH=height*fh;
+ const x=slot.x+(slot.width-occupiedW)/2-width*footprint.minX/1000;
+ const y=slot.y+(bottom?(slot.height-occupiedH)-slot.height*.02:(slot.height-occupiedH)/2)-height*footprint.minY/1000;
+ return {x,y,width,height};
+}
 export function pulseVectorForgeElements(
   production: PulseVectorForgeProduction,
   box: { x: number; y: number; width: number; height: number },
@@ -859,7 +900,8 @@ export function pulseVectorForgeElements(
     const bgPart = /^background\s+(.+)$/i.exec(entry.name.trim())?.[1]?.toLowerCase();
     const isEffect = !!bgPart && /^(rain|clouds?|stars|bunting)\b/.test(bgPart);
     const isBackground = !!bgPart && !isEffect;
-    const loop: LoopAnimation | undefined = isBackground ? undefined
+    const fixedScenery=!!production.sourceMention&&entry.id!==representative&&isFixedPulseScenicPart(production.subject,entry,owned.map(p=>p.name));
+    const loop: LoopAnimation | undefined = isBackground||fixedScenery ? undefined
       : intent?.loop && intent.loop !== 'none' ? intent.loop : undefined;
     // Object parts get their own tight box; background stays full-frame
     // and the effect layer keeps its overscan (see tightPartBox).
@@ -885,16 +927,16 @@ export function pulseVectorForgeElements(
       color: entry.palette?.[0] ?? '#F4F6F8',
       fontSize: 30,
       opacity: 1,
-      animation: isBackground ? 'fade' : ENTRANCE[intent?.kind ?? 'fade'] ?? 'fade',
+      animation:fixedScenery?'none':isBackground ? 'fade' : ENTRANCE[intent?.kind ?? 'fade'] ?? 'fade',
       easing: intent?.easing ?? 'ease-out',
       animDuration: clamp(intent?.durationSec ?? 0.55, 0.2, 2.5),
-      delay: Number(((timing?.startSec ?? 0) + (intent?.delaySec ?? 0)).toFixed(3)),
+      delay:fixedScenery?0:Number(((timing?.startSec ?? 0) + (intent?.delaySec ?? 0)).toFixed(3)),
       ...(loop ? { loopAnimation: loop } : {}),
       ...(timing ? { clipWindow: { start: timing.startSec, end: timing.startSec + timing.durationSec } } : {}),
       zIndex: baseZIndex + index,
       vectorGraphic: partGraphic,
       imageUrl: normalizedFill ? pulseNormalizedVectorDataUrl(partGraphic) : vectorDataUrl(partGraphic),
-      ...(representative && production.sourceMention ? {
+      ...(representative && production.sourceMention && !fixedScenery ? {
         semanticVisualObject: { ...production.sourceMention, groupId:`${idPrefix}-source-object`, subject:production.subject,
           partId:entry.id, role:entry.id===representative?'primary' as const:'component' as const,
           entranceOffsetSec:intent?.delaySec??0 },
@@ -1300,11 +1342,10 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
 }
 const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
 const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car', 'dump truck', 'tow truck', 'concrete pump', 'bumper car', 'asphalt paver', 'go-kart', 'motor grader', 'snowmobile', 'combine harvester', 'jet ski', 'snow groomer', 'hovercraft', 'road sweeper', 'cherry picker', 'water truck', 'scissor lift', 'vacuum truck', 'telehandler', 'hydro excavator', 'rough-terrain crane', 'crawler crane', 'reach stacker', 'bucket-wheel excavator', 'terminal tractor', 'bucket chain excavator', 'rubber-tyred gantry crane', 'rope shovel', 'straddle carrier', 'dragline excavator', 'ship-to-shore crane', 'longwall shearer', 'mobile harbour crane', 'continuous miner']);
-function detectSceneSubjects(caption: string): DetectedSubject[] {
+function detectSceneSubjects(caption: string,sourceDirected=false): DetectedSubject[] {
   const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
-    const rx = new RegExp(entry.rx.source, entry.rx.flags.includes('g') ? entry.rx.flags : entry.rx.flags + 'g');
-    for (const match of caption.matchAll(rx)) {
+    for (const match of subjectHits(caption,entry,sourceDirected)) {
       const index = match.index ?? 0;
       const span: [number, number] = [index, index + match[0].length];
       // A more specific subject already claiming this span wins (list order).
@@ -1349,7 +1390,7 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
           const gapText = caption.slice(countAt, index).replace(/^\S+\s+/, '')
             .replace(/বেগুনি|बैंगनी/g, ''); // purple, not eggplant
           const stolen = SUBJECTS.some(e => e.subject !== entry.subject
-            && new RegExp(e.rx.source, e.rx.flags.replace('g', '')).test(gapText));
+            && subjectHits(gapText,e,sourceDirected).length>0);
           if (stolen || found.some(f => f.span[0] > countAt && f.span[0] < index)) {
             drop = countAt - (index - before.length);
             continue;
@@ -1477,6 +1518,7 @@ function productionFromGraphic(
  * Phase 9: PulseCut also chooses a scene template, one text tier, a
  * contrast direction, semantic colour tokens and motion metadata.
  */
+const GENERIC_BIRD_MENTION=/\bbirds?\b|পাখি|पक्षी|चिड़िया/giu;
 export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseVectorSceneProduction | null {
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
   if (!caption || !(request.durationSec > 0)) return null;
@@ -1485,10 +1527,12 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   // scene route. Reject any uncovered explicit bird mention rather than
   // claiming a complete scene after dropping it.
   const namedBirdSpans = SUBJECTS.flatMap(entry => [...caption.matchAll(new RegExp(entry.rx.source, entry.rx.flags.includes('g') ? entry.rx.flags : entry.rx.flags + 'g'))].map(m => [m.index!, m.index! + m[0].length]));
-  if ([...caption.matchAll(/\bbirds?\b|পাখি|पक्षी|चिड़िया/giu)].some(m => !namedBirdSpans.some(([a,b]) => a <= m.index! && b >= m.index!+m[0].length))) return null;
+  if ([...caption.matchAll(GENERIC_BIRD_MENTION)].some(m => !namedBirdSpans.some(([a,b]) => a <= m.index! && b >= m.index!+m[0].length))) return null;
   if (requestsOpenVectorComposition(caption)) return null;
   const rich=planEnvironmentalScene(caption);
-  if(rich?.fidelity){
+  const sourceSubjects=request.sourceDirected?detectSceneSubjects(caption,true):undefined;
+  const richCoversLiteralActors=!sourceSubjects||sourceSubjects.every(x=>isEnvironmentalSubject(x.subject));
+  if(rich?.fidelity&&richCoversLiteralActors){
     if(rich.issues.length||rich.fidelity.status==='partial')return null;
     const sky=rich.assets.find(a=>a.kind==='sky')!;
     const backgroundProduction=productionFromGraphic('background',sky.graphic,caption,request.durationSec);
@@ -1504,7 +1548,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
       motion:motionDirection({template:'scene',durationSec:request.durationSec,sceneIndex:request.sceneIndex,partNames:rich.assets.map(a=>a.graphic.title)}),
       components:{},intelligence,qc:{ok:true,issues:[],repairs:['Structural role/count/component checks only; visual recognition not assessed automatically'],totalPaths,maxGraphicPaths,palette:intelligence.palette,captionIntrusionPct:0}};
   }
-  const detected = detectSceneSubjects(caption);
+  const detected = detectSceneSubjects(caption,request.sourceDirected);
   // Concrete subjects outrank setting-implied ones (weather/village words)
   // when the stage is full, so a named crowd is never crowded out by rain.
   const settingImplied = new Set(['rain cloud', 'house', 'sun', 'tree', 'city skyline', 'farm']);
@@ -1787,6 +1831,7 @@ export function pulseVectorSceneElements(
   box: { x: number; y: number; width: number; height: number },
   idPrefix: string,
   baseZIndex: number,
+  sourceAspect?: '16:9'|'9:16'|'1:1'|'4:5',
 ): CanvasElement[] {
   const environment=scene.environment;
   const elements = environment
@@ -1817,7 +1862,7 @@ export function pulseVectorSceneElements(
       }),
     }:subject.production;
     elements.push(...pulseVectorForgeElements(
-      production, slotBox, `${idPrefix}-s${index}`, baseZIndex + (environment?50:10) + index * 10, groundedSiblingSubjects));
+      production, sourceAspect?sourceBoundVectorSlot(production.graphic,slotBox,sourceAspect,true,foreground.length===1?.76:.78):slotBox, `${idPrefix}-s${index}`, baseZIndex + (environment?50:10) + index * 10, groundedSiblingSubjects));
   });
   const overlayZ = baseZIndex + 100;
   const heroToken = scene.subjects.length
@@ -1863,7 +1908,87 @@ export function pulseVectorSceneElements(
 }
 
 /** Subject names PulseCut's scene director uses for script understanding. */
-export function detectSceneSubjectsForDirector(caption: string): string[] {
+export function detectSceneSubjectsForDirector(caption: string,sourceDirected=false): string[] {
   if (UNSUPPORTED_SUBJECTS.test(caption)) return [];
-  return detectSceneSubjects(caption).map(d => d.subject);
+  return detectSceneSubjects(caption,sourceDirected).map(d => d.subject);
+}
+
+
+/** Source mentions are exposed before choosing the visual engine. Unlike
+ * the old whole-caption detector, a single unsupported noun does not
+ * erase independent source-owned objects that the producer CAN draw. */
+export function collectPulseLiteralMentions(caption:string):readonly {subject:string;mention:PulseVisualSourceMention;count:number}[]{
+ return detectSceneSubjects(caption,true).flatMap(r=>r.sourceMention?[{subject:r.subject,mention:r.sourceMention,count:r.count}]:[]);
+}
+/** Match the existing manual planner's canonical noun exactly, never its
+ * broader thematic aliases. Unlike enumerating another catalogue, this
+ * automatically uses every existing literal canonical manual subject. */
+function canonicalManualSpan(caption:string,canonical:string){
+ const escaped=canonical.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+');
+ const plural=canonical.endsWith('y')?canonical.slice(0,-1)+'ies':canonical+'s';
+ const alternatives=[escaped,plural.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')].join('|');
+ const matches=[...caption.matchAll(new RegExp('(?<![\\p{L}\\p{M}\\p{N}])(?:'+alternatives+')(?![\\p{L}\\p{M}\\p{N}])','giu'))];
+ return matches.length===1?matches[0]:undefined;
+}
+export function collectPulseCanonicalMentions(caption:string):readonly {subject:string;mention:PulseVisualSourceMention;count:number}[]{
+ if(editorialIsNegated(caption))return [];
+ const matched=extractStagedSubjects(caption).flatMap(row=>{
+  const hit=canonicalManualSpan(caption,row.subject);
+  const mention=hit&&pulseVisualSourceMention(caption,hit[0],hit.index!,row.subject);
+  return mention?[{subject:row.subject,mention,count:row.count??1}]:[];
+ });
+ // The long-standing uncovered generic bird guard already knows the
+ // exact EN/BN/HI words; connect that same source evidence to existing
+ // canonical editable bird art, without mapping a named species to bird.
+ const named=collectPulseLiteralMentions(caption);
+ for(const hit of caption.matchAll(GENERIC_BIRD_MENTION)){
+  const mention=pulseVisualSourceMention(caption,hit[0],hit.index!,'bird');if(!mention)continue;
+  const overlaps=(m:PulseVisualSourceMention)=>m.sourceIndex<mention.sourceIndex+mention.sourceText.length&&mention.sourceIndex<m.sourceIndex+m.sourceText.length;
+  if([...named,...matched].some(r=>overlaps(r.mention)))continue;
+  const before=caption.slice(Math.max(0,hit.index!-16),hit.index!);
+  const count=COUNT_WORDS.find(([rx])=>rx.test(before))?.[1]??1;
+  matched.push({subject:'bird',mention,count});
+ }
+ return matched;
+}
+/** Existing strict, manually supported VectorForge grammar can expose an
+ * exact literal canonical noun missing from PulseCut's adapter table.
+ * No broad conceptual alias, translation guess or unknown substitution. */
+export function directPulseExactRoleGraphic(caption:string,mention:PulseVisualSourceMention,durationSec:number,expectedSubject?:string):PulseVectorForgeProduction|null{
+ try{
+  if(caption.slice(mention.sourceIndex,mention.sourceIndex+mention.sourceText.length)!==mention.sourceText)return null;
+  const already=directPulseVectorGraphic({caption:mention.sourceText,durationSec,sourceDirected:true});
+  if(already&&(!expectedSubject||already.subject===expectedSubject))return {...already,sourceMention:mention};
+  const painter=expectedSubject?existingPainterDirection(expectedSubject):null;
+  if(painter&&expectedSubject)return productionFromDirection(painter,expectedSubject,caption,durationSec,0,undefined,mention);
+  const rows=extractStagedSubjects(mention.sourceText).filter(r=>canonicalManualSpan(mention.sourceText,r.subject));
+  const exactGeneric=collectPulseCanonicalMentions(mention.sourceText).find(r=>r.subject==='bird'&&r.mention.sourceText===mention.sourceText);
+  const noun=rows.length===1?rows[0].subject:exactGeneric?'bird':undefined;if(!noun)return null;
+  const planned=planVectorPrompt(noun);
+  return productionFromDirection(planned,noun,caption,durationSec,0,undefined,mention);
+ }catch{return null;}
+}
+
+
+/** Source-first person CLASS, from the existing detailed native people
+ * painter. A child/person is a real editable character, not a topic icon.
+ * An occupation's exact clothing/tools are not asserted by this class
+ * art; the caller records partial semantic coverage where appropriate. */
+export function directPulseHumanClassGraphic(caption:string,mention:PulseVisualSourceMention,durationSec:number,actorAction:string|null,gender:'male'|'female'|'neutral'):PulseVectorForgeProduction|null{
+ try{
+  const action=actorAction&&/^(?:sit|walk|run|reach|hold|carry|wait)$/u.test(actorAction)?({sit:'sitting',walk:'walking',run:'walking',reach:'reaching',hold:'holding',carry:'holding',wait:'waiting'} as Record<string,string>)[actorAction]:'standing';
+  const options=personFromText(mention.sourceText+' '+action,{gender,prop:'none',variant:0});
+  const raw=drawPerson(D.absolute(),.5,.85,.75,options);
+  const groups=splitAnimatedIllustrationParts({name:'Person body',paths:raw});
+  const commands:VectorDrawingDirection['commands'][number][]=[],requirements:{name:string;minPaths:number;minSpan:number}[]=[];
+  let index=0;
+  for(const group of groups){
+   const name=group.part?'Person '+group.part.replace(/^person\s+/iu,''):'Person body';
+   if(!group.paths.length||!generatedArtworkFootprint({title:name,paths:group.paths}))continue;
+   for(const p of group.paths)commands.push({kind:'path',path:{...p,name:name+' / '+p.name,pathId:'human-class-'+index++}});
+   requirements.push({name,minPaths:group.paths.length,minSpan:1});
+  }
+  if(!commands.length)return null;
+  return productionFromDirection({version:1,title:'Source person class',commands,requirements:{parts:requirements}},'person',caption,durationSec,0,undefined,mention);
+ }catch{return null;}
 }

@@ -2,6 +2,10 @@ import type { CanvasElement, Scene, DetectedBeat, DetectedPause } from '../types
 import { editorialWords, editorialIsNegated, editorialClauses } from './editorialLanguage';
 import { protectedPulseTransition, resolvePulseBoundary } from './pulseTransitionPolicy';
 import { normalizeTracks, type MotionTracks } from './motionComposer';
+import { resolveSemanticLayerWindow } from './semanticVisualBeats';
+import { planPulseSourceContract,pulseSourceSpatialRelation } from './pulseSourceContract';
+import {sourceGraphMotionOwners} from './pulseSourceGraph';
+import {literalPhysicalActionSpan,literalScopedDirection} from './offlineMotionExecution';
 
 /** Native editable animation over an existing, source-timed scene graph.
  * No geometry, words, audio, subject or scene duration is manufactured here.
@@ -134,4 +138,106 @@ export function applySemanticMotion(scenes:readonly Scene[],signals:Signals={}):
   motion.push(result);start+=s.duration;
  }
  return motion;
+}
+
+
+/** Execute the remaining ordinary, explicit physical source action on one
+ * complete editable native referent. Specialized choreography/physics and
+ * existing authored tracks have priority. A group is the unit of movement,
+ * never an arbitrary single vector part or background. */
+export function applyPulseGroupSourceMotion(scenes:readonly Scene[],signals:Signals={}):{scenes:Scene[];animated:number}{
+ let start=0,animated=0;
+ const result=scenes.map(s=>{
+  const sceneStart=start;start+=s.duration;
+  if(s.manualAdded||s.manualFields?.includes('elements')||!finite(s.duration))return s;
+  const groups=new Map<string,CanvasElement[]>();
+  for(const e of s.elements){const id=e.semanticVisualObject?.groupId;if(id&&!e.hidden)groups.set(id,[...(groups.get(id)??[]),e]);}
+  const primary=(parts:CanvasElement[])=>parts.find(e=>e.semanticVisualObject?.role==='primary');
+  const allPrimaries=[...groups.values()].map(primary).filter((e):e is CanvasElement=>!!e);
+  const contract=planPulseSourceContract(s.caption),sourceRelation=pulseSourceSpatialRelation(contract);
+  const rows=s.captionRows?.length?s.captionRows.map(r=>({text:r.text,startSec:r.startSec,endSec:r.endSec,...(r.wordTimes?{wordTimes:[...r.wordTimes]}:{})})):[{text:s.caption,startSec:sceneStart,endSec:sceneStart+s.duration}];
+  const updated=new Map<string,CanvasElement>();
+  for(const parts of groups.values()){
+   const p=primary(parts),id=p?.semanticVisualObject;
+   if(!p||!id||id.editorialRole!=='subject'||p.semanticVisualAnchor?.role!=='subject'||parts.filter(e=>e.semanticVisualObject?.role==='primary').length!==1)continue;
+   // If syntax identifies the actor, a known patient/instrument must
+   // never inherit the unknown actor's motion just because it is the
+   // only native drawing available in this source.
+   const motionOwners=sourceGraphMotionOwners(contract.graph);
+   const graphOwner=motionOwners.find(a=>a.node.start<=id.sourceIndex&&a.node.end>=id.sourceIndex+id.sourceText.length);
+   if(motionOwners.length&&!graphOwner)continue;
+   const explicitGraphOwner=!!graphOwner;
+   if(parts.some(e=>!e.vectorGraphic||!hasSafeGeometry(e)||e.fullBleed||e.locked||e.manualAdded||e.manualEdit||e.agentEdited||e.manualFields?.length||e.layerLink||e.depthMotion||e.physicsMotion||e.particleForge||e.typeMotion||e.dataMotion||e.geoMotion||e.documentary||e.sceneParts?.length||Object.values(e.motionTracks??{}).some(k=>k?.length)||e.loopAnimation&&e.loopAnimation!=='none'||e.exitAnimation&&e.exitAnimation!=='none'))continue;
+   // Never infer the actor of a clause with two separately named native
+   // subjects. Existing approach/comparison/rig paths own those relations.
+   const claims=rows.flatMap(row=>editorialClauses(row.text).filter(c=>phraseMatches(c,id.sourceText)===1).map(c=>({row,c})));
+   if(claims.length!==1)continue;
+   const {row,c}=claims[0];
+   const otherPrimaries=allPrimaries.filter(other=>other!==p&&phraseMatches(c,other.semanticVisualObject!.sourceText));
+   const relationActor=sourceRelation&&sourceRelation.actor.mention.sourceIndex===id.sourceIndex;
+   const relationTarget=relationActor&&otherPrimaries.length===1&&otherPrimaries[0].semanticVisualObject?.sourceIndex===sourceRelation.target.mention.sourceIndex?otherPrimaries[0]:undefined;
+   const relative=relationTarget&&sourceRelation&&['above','below','toward','away'].includes(sourceRelation.kind)&&( /\b(?:flies|fly|moves?|floats?|drifts?|sails?|approaches?)\b/u.test(c)||(/[\p{Script=Bengali}\p{Script=Devanagari}]/u.test(c)&&!!literalPhysicalActionSpan(c)&&/উড়ে|উড়ে|ভেসে|ভাসে|সরে|उड़|बह|सरक/u.test(c)))?sourceRelation.kind:undefined;
+   if(/\b(?:to\s+the\s+)?(?:left|right)\s+of\b/u.test(c)||editorialIsNegated(c)||stationary.test(c)||row.text.includes('?')||/\b(?:might|may|could|would|should|if|imagines?|suppose)\b|হয়তো|হয়তো|যদি|शायद|अगर/u.test(c)||otherPrimaries.length&&!relative&&!explicitGraphOwner)continue;
+   // A positional description is not motion: right/left requires a
+   // physical action verb, not “stands to the right”.
+   const active=/\b(?:moves?|rolls?|travels?|flies|fly|slides?|runs?|walks?|drifts?|flows?|swims?|approaches?|sinks?|descends?|dives?|falls?|rises?|ascends?)\b|চলে|গড়ায়|গড়ায়|ওড়ে|উড়ে|উড়ে|নামে|ওঠে|ভাসে|সরে|चलती|चलता|लुढ़क|उड़|बहती|बहता|गिर|उतर|उठ|सरक/u;
+   const knownDirections=direction.filter(d=>d.pattern.test(c));
+   const shared=literalScopedDirection(c);const dirs=knownDirections.length?knownDirections:shared?[shared]:[];
+   const growth=grow.test(c),shrinking=shrink.test(c);
+   if(dirs.length>1||dirs.length===1&&(!active.test(c)&&!literalPhysicalActionSpan(c)||growth||shrinking)||!dirs.length&&!relative&&growth===shrinking)continue;
+   const hit=c.match(dirs.length?dirs[0].pattern:relative?active:growth?grow:shrink);if(!hit||hit.index===undefined)continue;
+   // Localized stems carry inflected verb suffixes. Timing must use the
+   // exact full original word, not a partial token or fabricated word time.
+   const activeHit=c.match(active);
+   const sourceAt=c.indexOf(id.sourceText.normalize('NFC').toLowerCase());
+   if(sourceAt<0||!graphOwner?.patientMotion&&(sourceAt>hit.index||(dirs.length||relative)&&activeHit?.index!==undefined&&activeHit.index<sourceAt))continue;
+   const after=hit.index+hit[0].length;const action=hit[0]+(c.slice(after).match(/^[\p{L}\p{M}]+/u)?.[0]??'');
+   const timing=resolveSemanticLayerWindow(row,{sourceText:action,role:'action'},signals);if(!timing)continue;
+   const clip=p.clipWindow??{start:0,end:s.duration};
+   if(parts.some(e=>Math.abs((e.clipWindow?.start??0)-clip.start)>.001||Math.abs((e.clipWindow?.end??s.duration)-clip.end)>.001)||clip.end<=clip.start)continue;
+   const begin=Math.max(clip.start+.02,timing.sourceStartSec-sceneStart,...parts.map(e=>clip.start+e.delay+(e.animDuration??0)));
+   const end=Math.min(clip.end-.06,Math.max(timing.sourceEndSec-sceneStart,begin+.45));if(end-begin<.24)continue;
+   const l=Math.min(...parts.map(e=>e.x)),r=Math.max(...parts.map(e=>e.x+e.width)),t=Math.min(...parts.map(e=>e.y)),b=Math.max(...parts.map(e=>e.y+e.height));
+   const cx=(l+r)/2,cy=(t+b)/2,box={x:l,y:t,w:r-l,h:b-t};
+   // Existing source geometry must fit the target frame. Test the
+   // entire actor path against independently staged subjects, not scenery
+   // that correctly surrounds the actor.
+   const collision=(target:typeof box)=>[...groups.values()].some(other=>other!==parts&&other.some(e=>!overlap(box,rect(e))&&overlap(target,rect(e))));
+   const legal=(target:typeof box)=>target.x>=.25&&target.y>=.25&&target.x+target.w<=99.75&&target.y+target.h<=99.75&&!collision(target);
+   let dx=0,dy=0,initial=1,final=1;
+   if(relative&&relationTarget&&!dirs.length){
+    const targetParts=groups.get(relationTarget.semanticVisualObject!.groupId)!;
+    const tl=Math.min(...targetParts.map(e=>e.x)),tr=Math.max(...targetParts.map(e=>e.x+e.width)),tt=Math.min(...targetParts.map(e=>e.y)),tb=Math.max(...targetParts.map(e=>e.y+e.height));
+    if((relative==='above'&&b>tt)||(relative==='below'&&t<tb))continue;
+    const gapX=tl>r?tl-r:tr<l?tr-l:0,gapY=tt>b?tt-b:tb<t?tb-t:0;
+    const crossing=relative==='above'||relative==='below';
+    const axis=crossing||Math.abs(gapX)>=Math.abs(gapY)?'x':'y';
+    const gap=crossing?(tl+tr)/2-cx:axis==='x'?gapX:gapY;
+    const sign=Math.sign(gap)*(relative==='away'?-1:1);
+    if(!sign)continue;
+    let amount=Math.min(12,Math.abs(gap)*(crossing||relative==='away'?1:.65),(end-begin)*18);
+    while(amount>=2){dx=axis==='x'?amount*sign:0;dy=axis==='y'?amount*sign:0;if(legal({...box,x:l+dx,y:t+dy})&&!collision({x:Math.min(l,l+dx),y:Math.min(t,t+dy),w:box.w+Math.abs(dx),h:box.h+Math.abs(dy)}))break;amount-=.5;}
+    if(amount<2)continue;
+   }else if(dirs.length){
+    const d=dirs[0];let distance=Math.min(10,(end-begin)*15);
+    while(distance>=2){dx=d.axis==='x'?d.sign*distance:0;dy=d.axis==='y'?d.sign*distance:0;if(legal({...box,x:l+dx,y:t+dy})&&!collision({x:Math.min(l,l+dx),y:Math.min(t,t+dy),w:box.w+Math.abs(dx),h:box.h+Math.abs(dy)}))break;distance-=.5;}
+    if(distance<2)continue;
+   }else{initial=growth?.82:1;final=growth?1:.82;if(!legal({x:cx-box.w*initial/2,y:cy-box.h*initial/2,w:box.w*initial,h:box.h*initial})||!legal({x:cx-box.w*final/2,y:cy-box.h*final/2,w:box.w*final,h:box.h*final}))continue;}
+   const span=clip.end-clip.start,position=(x:number)=>(x-clip.start)/span;
+   const track=(a:number,z:number)=>[{at:0,value:a,easing:'hold' as const},{at:position(begin),value:a,easing:'smooth' as const},{at:position(end),value:z,easing:'hold' as const},{at:1,value:z,easing:'hold' as const}];
+   for(const e of parts){
+    const tracks:MotionTracks={};
+    if(dx)tracks.x=track(e.x,e.x+dx);
+    if(dy)tracks.y=track(e.y,e.y+dy);
+    if(!dirs.length&&!relative){
+     const x=(v:number)=>cx+(e.x+e.width/2-cx)*v-e.width/2,y=(v:number)=>cy+(e.y+e.height/2-cy)*v-e.height/2;
+     tracks.x=track(x(initial),x(final));tracks.y=track(y(initial),y(final));tracks.scale=track(initial,final);
+    }
+    updated.set(e.id,{...e,motionTracks:normalizeTracks(tracks)});
+   }
+   animated++;
+  }
+  return updated.size?{...s,elements:s.elements.map(e=>updated.get(e.id)??e)}:s;
+ });
+ return {scenes:result,animated};
 }

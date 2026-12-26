@@ -1,3 +1,4 @@
+import {buildPulseSourceGraph} from './pulseSourceGraph';
 import type {CanvasElement,Scene} from '../types/studio';
 import {editorialIsNegated,editorialWords} from './editorialLanguage';
 import {resolveSemanticLayerWindow,type SemanticTimingInput} from './semanticVisualBeats';
@@ -109,3 +110,46 @@ function applySequentialShots(scenes:readonly Scene[],recorded:boolean,input:Sem
 export function applyPulseSequentialScriptShots(scenes:readonly Scene[]):{scenes:Scene[];reveals:number}{return applySequentialShots(scenes,false,{});}
 /** Advance ordered native groups using the FINAL original voiceover cue/word clock. */
 export function applyPulseSequentialVoiceoverShots(scenes:readonly Scene[],input:SemanticTimingInput={}):{scenes:Scene[];reveals:number}{return applySequentialShots(scenes,true,input);}
+
+/** Source-role introduction over the existing OpenMotion/Shotcraft
+ * reveal clock. Ordinary actor→patient/instrument narration can earn
+ * one coordinated arrival without the old "first/then" magic words.
+ * Existing explicit sequence, physical and authored tracks retain
+ * priority. A still background never enters here; source actor motion
+ * is preserved and a held prop does not slide away from the hand. */
+export function applyPulseSourceRoleReveals(scenes:readonly Scene[],input:SemanticTimingInput={}):{scenes:Scene[];reveals:number}{
+ let absolute=0,reveals=0;
+ const result=scenes.map(scene=>{
+  const sceneStart=absolute;absolute+=scene.duration;
+  if(scene.manualAdded||scene.manualFields?.includes('elements')||editorialIsNegated(scene.caption)||/[?？]/u.test(scene.caption))return scene;
+  const graph=buildPulseSourceGraph(scene.caption);
+  if(!graph.asserted||!graph.actions.some(a=>a.asserted&&a.actorId&&a.patientId))return scene;
+  const actual=scene.elements.filter(e=>!e.hidden&&e.semanticVisualObject?.role==='primary');
+  const hasActor=graph.nodes.some(n=>n.role==='actor'&&actual.some(e=>{const o=e.semanticVisualObject!;return o.sourceIndex>=n.start&&o.sourceIndex+o.sourceText.length<=n.end;}));
+  if(!hasActor)return scene;
+  const replacements=new Map<string,CanvasElement>();
+  for(const actor of actual){
+   const object=actor.semanticVisualObject!;
+   const node=graph.nodes.find(n=>(n.role==='patient'||n.role==='instrument')&&object.sourceIndex>=n.start&&object.sourceIndex+object.sourceText.length<=n.end);
+   if(!node||node.confidence!=='syntax')continue;
+   const parts=scene.elements.filter(e=>e.semanticVisualObject?.groupId===object.groupId);
+   if(parts.some(e=>e.hidden||e.locked||e.manualAdded||e.manualEdit||e.agentEdited||e.manualFields?.length||e.layerLink||e.physicsMotion||e.depthMotion||e.particleForge||e.typeMotion||e.dataMotion||e.geoMotion||e.fullBleed||e.sceneParts?.length||e.motionTracks?.opacity?.length||e.exitAnimation&&e.exitAnimation!=='none'||!e.vectorGraphic))continue;
+   const clip=actor.clipWindow,timing=actor.semanticVisualTiming;
+   if(!clip||!timing||(timing.basis!=='word'&&timing.basis!=='cue-estimated')||clip.start<.18||clip.end-clip.start<.7||parts.some(e=>!e.clipWindow||Math.abs(e.clipWindow.start-clip.start)>.003||Math.abs(e.clipWindow.end-clip.end)>.003||!e.semanticVisualTiming||Math.abs(e.semanticVisualTiming.sourceStartSec-timing.sourceStartSec)>.003))continue;
+   const rows=scene.captionRows?.filter(r=>r.text.includes(object.sourceText));
+   if(scene.captionRows?.length){
+    if(rows?.length!==1)continue;
+    const r=rows[0],verified=resolveSemanticLayerWindow({text:r.text,startSec:sceneStart+r.startSec,endSec:sceneStart+r.endSec,wordTimes:r.wordTimes?.map(w=>({...w,startSec:sceneStart+w.startSec,endSec:sceneStart+w.endSec}))},{sourceText:object.sourceText,role:'subject'},input);
+    if(!verified||Math.abs(verified.sourceStartSec-timing.sourceStartSec)>.003||verified.basis!==timing.basis)continue;
+   }
+   const span=clip.end-clip.start,land=Math.min(.32,span-.52)/span;if(land<=0)continue;
+   for(const e of parts){
+    const opacity=[{at:0,value:0,easing:'smooth' as const},{at:land,value:e.opacity,easing:'hold' as const},{at:1,value:e.opacity,easing:'hold' as const}];
+    replacements.set(e.id,{...e,animation:'none',delay:0,animDuration:0,loopAnimation:'none',motionTracks:normalizeTracks({...e.motionTracks,opacity})});
+   }
+   reveals++;
+  }
+  return replacements.size?{...scene,elements:scene.elements.map(e=>replacements.get(e.id)??e)}:scene;
+ });
+ return {scenes:result,reveals};
+}

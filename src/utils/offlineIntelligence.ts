@@ -1,3 +1,4 @@
+import {pulseSourceCoverage} from './pulseSourceContract';
 import type { CanvasElement, Scene } from '../types/studio';
 import { predict,baselinePredict } from '../../model/editorialRanker.mjs';
 import {localFocusTarget,localFocusTreatment} from './offlineFocusMotion';
@@ -17,7 +18,7 @@ export interface OfflineEditorialDecision {
  motion:Motion;pace:Pace; advisoryMotion?:string; advisoryPace?:string; confidence:number; provenance:'first-party-trained'|'deterministic-fallback';
  modelVersion:string; targetLayerId?:string; appliedTreatment:boolean; semanticRoles:readonly {role:string;layerId:string}[]; supportedModelRoute?:boolean; sourceText:string; quantities:readonly string[];
  motionExecution?:{scope:string;reason:string;intent:string|null;keyCount:number;cueSec?:number;model:string;confidence:number};
- explicitNegation:boolean; review:readonly string[];
+ explicitNegation:boolean; review:readonly string[]; sourceCoverage?:ReturnType<typeof pulseSourceCoverage>;
  modelAppliedAxes:readonly ('route'|'pace'|'motion')[]; axisConfidence:Readonly<{route:number;motion:number;pace:number}>;
 }
 const ROUTES: readonly OfflineRoute[]=['illustration','comparison','data','map','mechanism','documentary','typography','abstract'];
@@ -222,9 +223,11 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
  const directed=scenes.map((s,i)=>{
   const ctx=editorialContext(s.caption);
   const semanticRoles=layerRoles(s);
+  const sourceCoverage=pulseSourceCoverage(s,undefined,offlineLayerHasVisibleGeometry);
   const candidates=meaningfulCandidates(s);
   const available=[...new Set(candidates.map(c=>c.route))];
   const review:string[]=[];
+  if(sourceCoverage.unresolved.length)review.push('Unresolved literal source roles: '+sourceCoverage.unresolved.join(', '));
   // Structured existing evidence takes precedence; the learned policy may
   // never discard an already verified literal route in favor of decoration.
   const evidence=candidates.filter(c=>evidenceRoute(c.route));
@@ -272,12 +275,14 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
   const declaredPace=paceAccepted&&pace!==basePace&&!modelAppliedAxes.includes('pace')?basePace:pace;
   decisions.push({sceneId:s.id,language:ctx.language,sourceText:s.caption,quantities:ctx.quantities,explicitNegation:ctx.explicitNegation,
     route:targetRoute,motion,pace:declaredPace,...(motionSuggestion?{advisoryMotion:motionSuggestion}:{}),...(paceAccepted&&pace!==declaredPace?{advisoryPace:pace}:{}),confidence,provenance:modelAppliedAxes.length?'first-party-trained':'deterministic-fallback',modelVersion:p?.modelVersion??'unavailable',
-    ...(target?{targetLayerId:target.e.id}:{}),appliedTreatment,semanticRoles,supportedModelRoute:trainedRoute,review,modelAppliedAxes,axisConfidence,...(execution?{motionExecution:{scope:localFocus?.scope??execution.scope,reason:localFocus?.reason??execution.reason,intent:localFocus?.intent??execution.intent,keyCount:localFocus?.keyCount??execution.keyCount,cueSec:localFocus?.cueSec??execution.cueSec,model:execution.model,confidence:execution.confidence}}:{})});
+    ...(target?{targetLayerId:target.e.id}:{}),appliedTreatment,semanticRoles,sourceCoverage,supportedModelRoute:trainedRoute,review,modelAppliedAxes,axisConfidence,...(execution?{motionExecution:{scope:localFocus?.scope??execution.scope,reason:localFocus?.reason??execution.reason,intent:localFocus?.intent??execution.intent,keyCount:localFocus?.keyCount??execution.keyCount,cueSec:localFocus?.cueSec??execution.cueSec,model:execution.model,confidence:execution.confidence}}:{})});
   if(s.manualAdded||!target)return s;
   const elements=s.elements.map(e=>e.id===target.e.id&&treated?treated:e);
   return {...s,elements};
  });
  const quality=inspectOfflineSceneSet(directed);
  const learned=decisions.filter(d=>d.provenance==='first-party-trained').length;
- return {scenes:directed,decisions,quality,summary:`Offline editorial director: ${learned}/${scenes.length} scenes used a qualified first-party route or pacing decision; ${scenes.length-learned} fallback; ${quality.issues.length} quality issues.`};
+ const required=decisions.reduce((n,d)=>n+(d.sourceCoverage?.required.length??0),0);
+ const unresolved=decisions.reduce((n,d)=>n+(d.sourceCoverage?.unresolved.length??0),0);
+ return {scenes:directed,decisions,quality,summary:`Offline editorial director: ${learned}/${scenes.length} scenes used a qualified first-party route or pacing decision; ${scenes.length-learned} fallback; ${quality.issues.length} technical quality issues. Source roles: ${required-unresolved}/${required} identified roles visually grounded; ${unresolved} unresolved (not a complete interpretation guarantee).`};
 }

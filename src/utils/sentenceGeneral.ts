@@ -17,7 +17,7 @@ import { designedPaletteForSetting, focalGrain, withoutSparkleNoise, type Emotio
 import { drawForegroundFrame, framingForSetting } from './drawingComposition';
 
 export type { SceneSetting };
-export type CameraShot = 'wide' | 'close-up' | 'over-shoulder' | 'top-down' | 'low-angle';
+export type CameraShot = 'medium' | 'wide' | 'close-up' | 'over-shoulder' | 'top-down' | 'low-angle';
 const CAMERAS: CameraShot[] = ['wide', 'close-up', 'over-shoulder', 'top-down', 'low-angle'];
 
 export { analyzeIntention };
@@ -253,7 +253,7 @@ function hash(s: string): number {
 /** Restrict diversity to composition, not the explicitly narrated place.
  * Only supported, literal location phrases are decisive. A bare topic
  * word (e.g. "bank rates") does not establish a physical setting. */
-export function literalGeneralSetting(caption:string):SceneSetting|undefined{
+export function literalGeneralSettingMatch(caption:string):{setting:SceneSetting;sourceText:string}|undefined{
  const explicit:readonly [SceneSetting,RegExp][]=[
   ['workshop',/\b(?:in|inside|at|within)\s+(?:the |a |an |his |her |their )?(?:small |large |local )?workshop\b|\bworkshop (?:bench|floor|room)\b/iu],
   ['hospital-room',/\b(?:in|inside|at|within)\s+(?:the |a |an |his |her |their )?(?:local |small )?(?:hospital|clinic)(?: room| ward)?\b|\bhospital (?:room|ward|bed)\b/iu],
@@ -268,10 +268,27 @@ export function literalGeneralSetting(caption:string):SceneSetting|undefined{
   ['garden',/\b(?:in|inside|at|within)\s+(?:the |a |an |his |her )?garden\b/iu],
   ['riverbank',/\b(?:on|along|beside|by|at)\s+(?:the |a )?(?:riverbank|river bank|bank of the river)\b/iu],
   ['field',/\b(?:in|across|along|over)\s+(?:the |a )?(?:dry |green |open )?fields?\b/iu],
+  ['street',/\b(?:in|on|along|beside|across|through|by)\s+(?:the |a )?(?:(?:quiet|busy|narrow|wide) )?(?:street|road)\b|রাস্তা(?:য়|য়|তে|র ধারে|র পাশে)|সড়কের পাশে|सड़क\s+(?:पर|के पास|के किनारे)/iu],
+  ['workshop',/কারখানায়|কারখানায়|ওয়ার্কশপে|কর্মশালায়|কর্মশালায়|कार्यशाला\s+(?:में|के अंदर)/iu],
+  ['hospital-room',/হাসপাতালে|চিকিৎসালয়ে|अस्पताल\s+(?:में|के अंदर)/iu],
+  ['office',/অফিসে|कार्यालय\s+(?:में|के अंदर)|ऑफिस\s+में/iu],
+  ['classroom',/স্কুলে|শ্রেণিকক্ষে|বিদ্যালয়ে|বিদ্যালয়ে|स्कूल\s+(?:में|के अंदर)|कक्षा\s+में/iu],
+  ['home-interior',/ঘরের ভিতরে|ঘরের ভেতরে|বাড়ির ভিতরে|বাড়ির ভিতরে|घर\s+(?:में|के अंदर)|कमरे\s+में/iu],
+  ['kitchen',/রান্নাঘরে|रसोई\s+(?:में|के अंदर)/iu],
+  ['bank-hall',/ব্যাংকের কাউন্টারে|ব্যাংকের ভিতরে|बैंक\s+(?:में|के अंदर)/iu],
+  ['library',/লাইব্রেরিতে|গ্রন্থাগারে|पुस्तकालय\s+में|लाइब्रेरी\s+में/iu],
+  ['station',/স্টেশনে|রেলস্টেশনে|स्टेशन\s+(?:पर|में)/iu],
+  ['market',/বাজারে|হাটে|बाज़ार\s+में|बाजार\s+में/iu],
+  ['garden',/বাগানে|बगीचे\s+में|उद्यान\s+में/iu],
+  ['riverbank',/নদীর পাশে|নদীর তীরে|নদীর ধারে|नदी\s+(?:के किनारे|के पास)/iu],
+  ['field',/মাঠে|ক্ষেতে|খেতে|खेत\s+में|मैदान\s+में/iu],
+
  ];
- const matches=explicit.filter(([,rx])=>rx.test(caption));
- return matches.length===1?matches[0][0]:undefined;
+ const matches=explicit.flatMap(([setting,rx])=>{const match=caption.match(rx);return match?[{setting,sourceText:match[0]}]:[];});
+ const names=[...new Set(matches.map(m=>m.setting))];
+ return names.length===1?matches[0]:undefined;
 }
+export function literalGeneralSetting(caption:string):SceneSetting|undefined{return literalGeneralSettingMatch(caption)?.setting;}
 
 function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, used: Set<string>, usedSettings: Set<string>, referent?: string): GeneralPlan {
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
@@ -297,6 +314,24 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   // Setting candidates: hero-plausible first, then style-preferred, then all.
   const candidates: GeneralPlan['setting'][] = [];
   const namedSetting=literalGeneralSetting(intention.focusText);
+  if(ctx.sourceDirected){
+    // Source context, not hero family or index, controls the actual
+    // setting. A conceptual illustration can still be richly painted
+    // without claiming the narrator is in an invented kitchen/office.
+    const setting=literalGeneralSetting(caption)??namedSetting??'neutral-stage';
+    const shot=ctx.sourceShot?.shot;
+    const camera:CameraShot=shot==='wide-establishing'&&setting!=='neutral-stage'?'wide'
+      : (shot==='detail-insert'||shot==='close-up-emotion')&&m.hero?'close-up':'medium';
+    // A real two-sided relation owns side-by-side space. A single object
+    // is placed once; do not create a shoulder, tabletop or scenery just
+    // to execute a camera label that has no physical source support.
+    const other=intention.otherText?matchGeneral(intention.otherText):undefined;
+    const layout=other?.hero&&(intention.intention==='contrast'||intention.intention==='cause')?1:0;
+    const variant=0;
+    return {intention,family,hero:m.hero,setting,sourceAnchor,layout,variant,palette:0,camera,details,style,
+      signature:family+'|'+setting+'|L'+layout+'|'+camera+'|V'+variant+'|'+details.join('+')+'|'+intention.intention};
+  }
+
   const plausible: GeneralPlan['setting'][] = namedSetting?[namedSetting]:m.hero ? settingsForHero(m.hero) : ['neutral-stage'];
   for (const c of plausible) {
     if (!candidates.includes(c)) candidates.push(c);
@@ -367,7 +402,7 @@ export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionC
     const references = resolvedSubjectReferences(ctx.captions);
     let plan: GeneralPlan | null = null;
     for (let i = 0; i <= idx && i < ctx.captions.length; i++) {
-      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i }, used, usedSettings, references[i]);
+      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i, ...(ctx.sourceDirected?{sourceDirected:true,sourceShot:i===idx?ctx.sourceShot:undefined}:{}) }, used, usedSettings, references[i]);
     }
     if (plan && ctx.captions[idx] === caption) return plan;
   }
@@ -573,7 +608,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     inten.intention === 'warning' ? 'warning' : 'neutral', plan.variant);
   // Branch framing read as a brown slab in renders — quiet frame only.
   const framePaths: VectorPath[] = [];
-  const grainPaths = neutral ? [] : focalGrain(d, 'Paper grain', pal.ground, [lay.cx, 0.5],
+  const grainPaths = neutral || ctx.sourceDirected ? [] : focalGrain(d, 'Paper grain', pal.ground, [lay.cx, 0.5],
     { density: 20, seed } as never);
 
   const rawLayers = [

@@ -1,10 +1,10 @@
 import {applyPulseFinalPhysics} from './utils/offlineMotionEngine';
 import {finishOfflineAudioDirection,type PlannedOfflineAudioMix} from './utils/pulseOfflineAudioPolicy';
 import {applyPulseFilmStyle,filmStyleSourceStatus,normalizePulseFilmStyle,type PulseFilmStyle} from './utils/pulseFilmStyle';
-import {applySemanticMotion} from './utils/semanticObjectMotion';
+import {applySemanticMotion,applyPulseGroupSourceMotion} from './utils/semanticObjectMotion';
 import {applyPulseContextActionMotion} from './utils/pulseContextActionMotion';
 import {applyPulseWheelRig} from './utils/pulseWheelRig';
-import {applyPulseSequentialScriptShots,applyPulseSequentialVoiceoverShots} from './utils/pulseSequentialShot';
+import {applyPulseSequentialScriptShots,applyPulseSequentialVoiceoverShots,applyPulseSourceRoleReveals} from './utils/pulseSequentialShot';
 import {applyPulseGroupComparisons} from './utils/pulseGroupComparison';
 import {applyPulseApproachMotion} from './utils/pulseApproachMotion';
 import {applyPulseHumanReachMotion} from './utils/pulseHumanReachMotion';
@@ -1476,6 +1476,12 @@ export default function App() {
           const reach=applyPulseHumanReachMotion(directedScenes,current.aspectRatio);
           directedScenes=reach.scenes;
           if(reach.reaches)summary+=' · '+reach.reaches+' articulated reach motions';
+          const groupAction=applyPulseGroupSourceMotion(directedScenes,options.voiceover?options.semanticTiming:undefined);
+          directedScenes=groupAction.scenes;
+          if(groupAction.animated)summary+=' · '+groupAction.animated+' source-owned whole-object actions';
+          const arrivals=applyPulseSourceRoleReveals(directedScenes,options.voiceover?options.semanticTiming:undefined);
+          directedScenes=arrivals.scenes;
+          if(arrivals.reveals)summary+=' · '+arrivals.reveals+' source-role arrivals on narration clock';
         }
       }
       // Optional film styling happens AFTER source-grounded direction and

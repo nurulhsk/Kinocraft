@@ -22,8 +22,19 @@ const DIRS=[
  {axis:'y' as const,sign:-1,words:/\b(?:upward|upwards|moves up|rises up|flies up)\b|উপরে|ওপরে|ऊपर/u},
  {axis:'y' as const,sign:1,words:/\b(?:downward|downwards|moves down|falls down|slides down)\b|নিচে|নীচে|नीचे/u},
 ];
-const ACTION=/\b(?:moves?|rolls?|slides?|glides?|drifts?|travels?|flies?|rises?|falls?|floats?|walks?|runs?|pushes?|pulls?)\b|গড়িয়ে|গড়িয়ে|চলে|সরে|যায়|যায়|ভেসে|উড়ে|ওঠে|নামে|गुड़|लुढ़क|खिसक|चल|सरक|जाती|जाता|उड़|बह|गिर/u;
+const ACTION=/\b(?:moves?|rolls?|slides?|glides?|drifts?|travels?|fly|flies|rises?|falls?|floats?|walks?|runs?|pushes?|pulls?)\b|গড়িয়ে|গড়িয়ে|চলে|সরে|যায়|যায়|ভেসে|উড়ে|ওঠে|নামে|गुड़|लुढ़क|खिसक|चल|सरक|जाती|जाता|उड़|बह|गिर/u;
 const STATIONARY=/\b(?:stationary|motionless|still|does not move|never moves)\b|স্থির|নড়ে না|নড়ে না|স্থিরভাবে|स्थिर|हिलती नहीं|हिलता नहीं/u;
+/** Existing multilingual explicit-motion grammar, exposed to the native
+ * whole-object adapter so local direction words are not defined twice. */
+export function literalPhysicalActionSpan(text:string){
+ if(editorialIsNegated(text)||STATIONARY.test(text))return;
+ const hit=text.match(ACTION);return hit?.index===undefined?undefined:{text:hit[0],index:hit.index};
+}
+export function literalScopedDirection(text:string){
+ if(editorialIsNegated(text)||STATIONARY.test(text)||!ACTION.test(text))return;
+ const dirs=DIRS.filter(d=>d.words.test(text));return dirs.length===1?{axis:dirs[0].axis,sign:dirs[0].sign,pattern:dirs[0].words}:undefined;
+}
+
 const ENV=/\b(?:background|landscape|environment|sky|ground|river|mountain|cloud|house|tree)\b|পটভূমি|আকাশ|জমি|নদী|পাহাড়|বাড়ি|গাছ|पृष्ठभूमि|आकाश|भूमि|नदी|पहाड़|घर|पेड़/u;
 const immutable=(e:CanvasElement)=>!!(e.hidden||e.locked||e.manualEdit||e.manualAdded||e.manualFields?.length||e.agentEdited||e.motionTracks||e.physicsMotion||e.depthMotion||e.layerLink||e.typeMotion||e.dataMotion||e.geoMotion||e.sceneParts?.length||e.graphicKind?.startsWith('vm-')||e.graphicKind?.startsWith('sb-')||e.fullBleed||ENV.test(e.label.toLowerCase())||!/^(?:PulseCut |Director |Repo )/.test(e.label));
 function candidate(e:CanvasElement):MotionCandidateType{

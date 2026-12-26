@@ -285,6 +285,15 @@ const PERSON_NOUNS = new Set((
   'lady gentleman aunt uncle cousin widow widower bride groom hero heroine actor actress author poet scientist ' +
   'villager citizen resident owner driver cook baker tailor weaver potter blacksmith carpenter'
 ).split(' '));
+// Existing lexical human-class ontology, exposed to the native scene
+// graph. This is a class capability, not a guessed named identity.
+export function literalPersonClass(head:string){
+ const word=lemma(head.toLowerCase());
+ if(!PERSON_NOUNS.has(word)&&!MALE_NOUNS.has(word)&&!FEMALE_NOUNS.has(word))return null;
+ const gender=MALE_NOUNS.has(word)?'male' as const:FEMALE_NOUNS.has(word)?'female' as const:'neutral' as const;
+ const exact=/^(?:person|people|human|man|woman|boy|girl|child|baby|mother|father|elder|grandmother|grandfather)$/u.test(word);
+ return {word,gender,exact};
+}
 const GROUP_NOUNS = new Set('family village town city community crowd team group government army tribe clan committee council company school hospital market nation country world generation'.split(' '));
 const PLACE_NOUNS = new Set((
   'village town city river lake sea ocean mountain hill valley forest field farm garden road bridge house home school hospital market temple mosque church ' +

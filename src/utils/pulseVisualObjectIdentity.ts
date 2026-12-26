@@ -48,6 +48,19 @@ export function isDuplicatePulseScenicProp(subject:string,entry:Pick<VectorLayer
   &&entry.role!=='subject'&&entry.role!=='background'&&entry.role!=='shadow';
 }
 
+/** A producer may draw a location as collateral alongside its subject.
+ * Exact native path semantics distinguish fixed scene support from body
+ * components: railway sleepers/rails, or the aerial field's patchwork.
+ * A vehicle's mechanical track is not a railway track; a farm's own
+ * field is its subject, not a scene collateral. */
+export function isFixedPulseScenicPart(subject:string,entry:Pick<VectorLayerManifestEntry,'name'|'role'>,pathNames:readonly string[]):boolean{
+ const own=norm(subject),name=norm(entry.name),paths=pathNames.map(norm);
+ if(name===own||entry.role==='subject'||!paths.length)return false;
+ if(entry.role==='background')return true;
+ return name==='track'&&paths.every(p=>/^track (?:rail|sleeper)(?: |$)/.test(p))||
+        name==='field'&&paths.every(p=>/^field (?:patchwork below|golden plot|green plot|winding river)$/.test(p));
+}
+
 /** Rank structural representation, not largest bounding box (cable/sun
  * rays/limbs are often larger than the actual deck/disc/body). Existing
  * part roles and names are used; no new visual template or subject rule. */

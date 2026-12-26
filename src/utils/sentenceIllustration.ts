@@ -1941,7 +1941,7 @@ export function sentenceIllustrationElements(
   const cleanAsserted = /\bclean\s+(energy|technology|transportation|future|where|word)\b|^\W*clean\W*$/i.test(caption)
     && !/\b(but|while|smoke|not|never|called it)\b/i.test(caption);
   const useGeneral =
-    specific === 'landscape' || specific === 'city' || specific === 'editorial'
+    (ctx.sourceDirected&&!cleanAsserted) || specific === 'landscape' || specific === 'city' || specific === 'editorial'
     || (intention.intention !== 'statement' && !cleanAsserted
       && specific !== 'clean-where'
       && !(specific === 'question' && /have a question/i.test(caption)))
@@ -1992,7 +1992,7 @@ export function sentenceIllustrationElements(
     }
   }
   const world = captions.length >= 3 ? analyzeWorld(captions) : null;
-  if (world?.world) {
+  if (world?.world && !ctx.sourceDirected) {
     const w = worldComposition(caption, ctx.index ?? sceneIndex, landscape, captions);
     family = w.family;
     signature = w.signature;

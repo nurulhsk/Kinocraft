@@ -1,5 +1,6 @@
 import type {VectorGradient,VectorGraphic,VectorNode,VectorPath} from './vectorForge';
 import {generatedArtworkFootprint} from './vectorComposition';
+import {outlineVectorStroke} from './vectorStrokeOutline';
 import type {VectorDrawingDirection,VectorPartDirection} from './vectorDirectedDrawing';
 
 /**
@@ -20,6 +21,9 @@ export type OpenVectorPart = {
   id:string; label:string; form:Form; color:string;
   target?:string; relation:Relation; count?:number;
   width?:number; height?:number; angle?:number; material?:Material; radial?:boolean;
+  /** Internal structural joint: directional parts can be physically attached.
+   * Ordinary spatial relations retain their separation by default. */
+  attachment?:'joined';
   /** Arbitrary user-specified editable local contours in 0…100 coordinates. */
   custom?:{nodes:VectorNode[];closed:boolean;fill?:string;stroke?:string;width?:number}[];
 };
@@ -101,7 +105,9 @@ export function parseOpenVectorPrompt(prompt:string):OpenVectorBlueprint {
   for(let index=0;index<clauses.length;index++){
     const clause=clauses[index];
     const match=/\b(on either side of|on both sides of|either side of|left of|right of|above|below|inside|within|around|over|on top of|behind|in front of|resting on)\b/u.exec(clause);
-    const partText=(match?clause.slice(0,match.index):clause).trim();
+    const rawPartText=(match?clause.slice(0,match.index):clause).trim();
+    const attachment=/\b(?:attached|joined)\s*(?:to\s*(?:the)?)?$/u.test(rawPartText)?'joined' as const:undefined;
+    const partText=attachment?rawPartText.replace(/\b(?:attached|joined)\s*(?:to\s*(?:the)?)?$/u,'').trim():rawPartText;
     const labelMatch=/\b(?:named|as|called)\s+([\p{L}\p{M}\p{N} -]+)$/u.exec(partText);
     const descriptor=labelMatch?partText.slice(0,labelMatch.index):partText;
     const form=formOf(descriptor);
@@ -125,7 +131,7 @@ export function parseOpenVectorPrompt(prompt:string):OpenVectorBlueprint {
     if(/\btall\b/.test(descriptor))height*=1.25;
     if(/\bsmall\b/.test(descriptor)){width*=.72;height*=.72;}
     if(/\blarge\b/.test(descriptor)){width*=1.2;height*=1.2;}
-    parts.push({id,label,form,color,relation,count,width,height,...(material?{material}:{}),...(radial?{radial:true}:{}),...(target[0]?{target:target[0].id}:{})});
+    parts.push({id,label,form,color,relation,count,width,height,...(material?{material}:{}),...(radial?{radial:true}:{}),...(attachment?{attachment}:{}),...(target[0]?{target:target[0].id}:{})});
   }
   return {version:1,title,parts,...(lighting?{lighting}:{})};
 }
@@ -143,6 +149,7 @@ function validateBlueprint(bp:OpenVectorBlueprint){
       throw Error('Radial orientation needs two or more surrounding parts; material must be supported.');
     if(index===0&&(p.relation!=='center'||p.target!==undefined||(p.count??1)!==1)||index>0&&(p.relation==='center'||!p.target||!ids.has(p.target))||p.relation==='either-side'&&(p.count??1)!==2)
       throw Error('A composition has one root and each following part addresses an earlier part; either-side needs two copies.');
+    if(p.attachment!==undefined&&(p.attachment!=='joined'||!['above','below','left','right','either-side'].includes(p.relation)))throw Error('A structural attachment needs a directional relationship.');
     if(p.form==='custom'){
       if(!Array.isArray(p.custom)||p.custom.length<1||p.custom.length>12)throw Error('Custom part needs 1–12 authored contours.');
       for(const path of p.custom){
@@ -277,9 +284,45 @@ function styledForms(part:OpenVectorPart,lighting:LightDirection|undefined):Loca
  if(!part.material&&!lighting)return rows;
  // Replace heavy decorative flat crescents, not rims/veins/structural geometry.
  const replaced=new Set(['shade crescent','shaded wall','lower crescent','fold shadow','recessed fold']);
- return rows.filter(p=>!replaced.has(p.name));
+ const styled=rows.filter(p=>!replaced.has(p.name));
+ // A pipe's primary enamel is an open stroke; a native fill gradient
+ // cannot be put on it. Outline that actual stroke rather than faking
+ // a material witness or removing the validator.
+ if(part.form==='pipe'){
+  const i=styled.findIndex(p=>p.name==='conduit enamel');
+  if(i>=0){
+   const outline=outlineVectorStroke({title:'Conduit material',paths:[styled[i]]},0).paths[0];
+   styled[i]={...styled[i],nodes:outline.nodes,closed:true,fill:outline.fill,stroke:outline.stroke,width:outline.width,...(outline.contours?{contours:outline.contours}:{})};
+  }
+ }
+ return styled;
 }
 type Instance={part:OpenVectorPart;copy:number;box:Box;paths:LocalPath[];depth:number;angle:number};
+/** Sample the actual cubic path, not nominal form width or rotated
+ * rectangle. Bounds conservatively include visible stroke thickness. */
+function paintedExtent(paths:readonly LocalPath[],box:Box,angle:number){
+ const points:Point[]=[];
+ for(const p of paths){
+  const local:Point[]=[];
+  const nodes=transformNodes(p.nodes,box,angle,1,0,0);
+  for(let i=0;i<nodes.length;i++){
+   const a=nodes[i],b=nodes[(i+1)%nodes.length];
+   local.push([a.x,a.y]);
+   if(i===nodes.length-1&&!p.closed)continue;
+   const u=a.out??[a.x,a.y],v=b.in??[b.x,b.y];
+   for(let j=1;j<16;j++){const t=j/16,q=1-t;local.push([q*q*q*a.x+3*q*q*t*u[0]+3*q*t*t*v[0]+t*t*t*b.x,q*q*q*a.y+3*q*q*t*u[1]+3*q*t*t*v[1]+t*t*t*b.y]);}
+  }
+  const pad=p.stroke!=='none'?p.width*Math.min(box.w,box.h)/200:0;
+  for(const q of local){points.push([q[0]-pad,q[1]-pad],[q[0]+pad,q[1]+pad]);}
+ }
+ return {left:Math.min(...points.map(p=>p[0])),right:Math.max(...points.map(p=>p[0])),top:Math.min(...points.map(p=>p[1])),bottom:Math.max(...points.map(p=>p[1]))};
+}
+function joinIncidence(target:ReturnType<typeof paintedExtent>,part:ReturnType<typeof paintedExtent>,kind:string,overlap:number){
+ if(kind==='left')return {dx:target.left-part.right+overlap,dy:(target.top+target.bottom-part.top-part.bottom)/2};
+ if(kind==='right')return {dx:target.right-part.left-overlap,dy:(target.top+target.bottom-part.top-part.bottom)/2};
+ if(kind==='above')return {dx:(target.left+target.right-part.left-part.right)/2,dy:target.top-part.bottom+overlap};
+ return {dx:(target.left+target.right-part.left-part.right)/2,dy:target.bottom-part.top-overlap};
+}
 function size(part:OpenVectorPart):[number,number]{return [part.width??DEFAULTS[part.form][0],part.height??DEFAULTS[part.form][1]]}
 const bounds=(boxes:Box[])=>({left:Math.min(...boxes.map(b=>b.x-b.w/2)),right:Math.max(...boxes.map(b=>b.x+b.w/2)),top:Math.min(...boxes.map(b=>b.y-b.h/2)),bottom:Math.max(...boxes.map(b=>b.y+b.h/2))});
 function layout(bp:OpenVectorBlueprint):Instance[]{
@@ -348,7 +391,15 @@ function layout(bp:OpenVectorBlueprint):Instance[]{
           b.w=w*f;b.h=h*f;b.x+=(i-(count-1)/2)*(b.w+gap*f);break;
         }
       }
-      instances.push({part,copy:i,box:b,paths:styledForms(part,bp.lighting),angle,depth:(related[0]?.depth??0)+(part.relation==='behind'?-1:part.relation==='in-front'?1:0)});
+      const paths=styledForms(part,bp.lighting);
+      if(part.attachment==='joined'){
+       const reference=related[0],kind=part.relation==='either-side'?(i===0?'left':'right'):part.relation;
+       const te=paintedExtent(reference.paths,reference.box,reference.angle),pe=paintedExtent(paths,b,angle);
+       const horizontal=kind==='left'||kind==='right';
+       const overlap=Math.min(horizontal?te.right-te.left:te.bottom-te.top,horizontal?pe.right-pe.left:pe.bottom-pe.top)*.22;
+       const move=joinIncidence(te,pe,kind,overlap);b.x+=move.dx;b.y+=move.dy;
+      }
+      instances.push({part,copy:i,box:b,paths,angle,depth:(related[0]?.depth??0)+(part.relation==='behind'?-1:part.relation==='in-front'?1:0)});
     }
   }
   if(instances.length>20)throw Error('Illustration exceeds 20 independent native object layers.');
@@ -429,6 +480,10 @@ export function critiqueOpenVectorDirection(bp:OpenVectorBlueprint,direction:Vec
    const tc={x:(target.left+target.right)/2,y:(target.top+target.bottom)/2};
    for(const group of groups){
      const e=pathExtent(group), x=(e.left+e.right)/2,y=(e.top+e.bottom)/2;
+     if(part.attachment==='joined'){
+      const ix=Math.min(e.right,target.right)-Math.max(e.left,target.left),iy=Math.min(e.bottom,target.bottom)-Math.max(e.top,target.top);
+      if(ix<=0||iy<=0)errors.push('Joined structural attachment disconnected: '+part.id);
+     }
      switch(part.relation){
       case 'above':if(y>=tc.y)errors.push('Above relationship failed');break;
       case 'below':if(y<=tc.y)errors.push('Below relationship failed');break;

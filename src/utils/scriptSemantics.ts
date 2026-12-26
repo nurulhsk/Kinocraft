@@ -82,13 +82,13 @@ const CONJ = new Set('and but or yet so because while when if as than that who w
 
 const VERBS = new Set(
   (
-    'abandon absorb accept accuse achieve act add admire admit adopt advance advise affect afford agree allow announce answer appear apply argue arrive ask attack attempt avoid awake ' +
+    'abandon absorb accept accuse achieve act add admire admit adopt advance advise affect afford agree allow announce answer appear apply approach argue arrive ask attack attempt avoid awake ' +
     'bake ban bear beat become beg begin behave believe belong bend betray bind bite blame bleed bless block blow boil borrow bounce break breathe bring build burn bury buy ' +
     'call calm carry catch cause celebrate change charge chase check choose chop claim clean clear climb close collect come command compare complain complete compose contain continue cook copy count cover crack crash create cross crush cry cure cut ' +
     'dance dare deal decide declare defeat defend delay deliver demand deny depend describe design destroy die dig discover discuss dive divide drag drain draw dream dress drift drink drive drop drown dry dump ' +
     'earn eat empty end enjoy enter escape examine exist expand expect explain explore expose extend ' +
     'face fade fail fall fear feed feel fight fill film find finish fire fish fix flee float flood flow fly fold follow forbid force forget forgive form freeze frighten ' +
-    'gain gather give glance go govern grab grant grow guard guess guide ' +
+    'gain gather give glance glide go govern grab grant grow guard guess guide ' +
     'hand hang happen harm harvest haul have hear heat help hide hire hit hold hope hunt hurry hurt ' +
     'ignore imagine improve include increase invade invent invite ' +
     'join judge jump ' +
@@ -98,8 +98,8 @@ const VERBS = new Set(
     'name need notice ' +
     'obey occur offer open operate order organize owe own ' +
     'pack paint pass pay perform pick plant play please plot plough point poison pollute pour praise pray predict prepare present press pretend prevent print promise protect protest prove pull punish push put ' +
-    'rain raise reach read realize receive record refuse regret reign release remain remember remind remove rent repair repeat replace reply report rescue resist return reveal ride ring rise risk roam rob roll row ruin rule run ' +
-    'sail save say scatter search see seek seem seize sell send serve set settle shake share shed shine ship shout show shut sign sing sink sit sleep slip smell smile sow spare speak spend spill spin split spread stand stare start starve steal steer step stir stop store strike struggle study succeed suffer suggest supply support survive swallow sweep swim swing ' +
+    'rain raise reach read realize receive record refuse regret reign release remain remember remind remove rent repair repeat replace reply report rescue resist rest return reveal ride ring rise risk roam rob roll row ruin rule run ' +
+    'sail save say scatter search see seek seem seize sell send serve set settle shake share shed shine ship shout show shut sign sing sink sit sleep slide slip smell smile sow spare speak spend spill spin split spread stand stare start starve steal steer step stir stop store strike struggle study succeed suffer suggest supply support survive swallow sweep swim swing ' +
     'take talk taste teach tear tell thank think throw tie tighten touch tow trace trade train trap travel treat tremble trick try turn twist ' +
     'understand unite unlock use ' +
     'vanish visit vote ' +
@@ -226,7 +226,7 @@ function npFrom(toks: Tok[], i: number, original: string): string | null {
 }
 
 /** Lemma of a token if it is (a form of) a known verb, else null. */
-function verbLemma(word: string): string | null {
+export function verbLemma(word: string): string | null {
   if (IRREGULAR[word]) return IRREGULAR[word];
   if (VERBS.has(word)) return word;
   const tries: string[] = [];

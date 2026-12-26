@@ -21,6 +21,9 @@ export interface IntentionContext {
   index?: number;
   /** Optional direction subject/setting/style hint for hero matching. */
   visualHint?: string;
+  /** Existing automatic director owns source setting and shot framing. */
+  sourceDirected?:boolean;
+  sourceShot?:import('./shotDirection').ShotDirection;
 }
 
 export interface SentenceIntention {
