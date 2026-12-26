@@ -42,7 +42,9 @@ test('PulseCut decisions actually land on scenes built from a 4-line script', ()
   const { scenes, plan, report, applied } = applyPulseEngineDecisions(input);
 
   assert.equal(plan.decisions.length, 4);
-  assert.ok(report.length > 0 && report.every(r => r.status === 'done'), JSON.stringify(report.filter(r => r.status !== 'done')));
+  assert.ok(report.length>0&&report.every(r=>r.stage==='scene-assembly'&&r.planningStatus==='done'&&r.status!=='failed'));
+  assert.ok(report.some(r=>r.operation==='color-grade'&&r.status==='done'));
+  assert.ok(report.filter(r=>r.operation==='music-source'||r.operation==='foley-source').every(r=>r.status==='skipped'),'no sound source is created at scene assembly');
   assert.ok(applied.length >= 12, applied.join('\n'));
 
   // Identity / timing / narration preserved on every scene.

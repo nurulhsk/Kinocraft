@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {executePulsePlan} from './pulseExecution';
 import {inspectOfflineSceneSet,offlineElementRole} from './offlineIntelligence';
-import {OFFLINE_ENGINE_IDS} from './offlineEngineReview';
+import {OFFLINE_OPERATION_IDS} from './offlineEngineReview';
 import type {Scene,LibraryAsset} from '../types/studio';
 const fixture=(caption:string,i:number):Scene=>({id:'s'+i,title:'fixture',caption,duration:5,captionWindow:{startSec:0,endSec:5},backgroundType:'solid',backgroundColor:'#223344',transition:'cut',elements:[]});
 const asset=(id:string,kind?:NonNullable<LibraryAsset['elementTemplate']['graphicKind']>):LibraryAsset=>({id,name:id,category:'Visuals',industry:'Education',tags:[id],description:'',elementTemplate:{type:kind?'animated-graphic':'pattern-visual',graphicKind:kind,patternKind:kind?undefined:'wave-mesh',label:id,width:40,height:30,color:'#fff',fontSize:20,opacity:1,animation:'fade',delay:0}});
@@ -24,7 +24,7 @@ test('actual engine pipeline executes shared review at native stage boundaries a
   const tree=env.elements.find(e=>offlineElementRole(e)==='tree')!;const clone=structuredClone(env);clone.elements.find(e=>e.id===tree.id)!.width+=4;
   assert.deepEqual(clone.elements.filter(e=>e.id!==tree.id),env.elements.filter(e=>e.id!==tree.id));
   const versions=new Set(r.offlineEngineReviews.map(x=>x.modelVersion));assert.equal(versions.size,1);assert.ok(!versions.has('unavailable'));
-  const ids=new Set(r.offlineEngineReviews.map(x=>x.engine));for(const e of OFFLINE_ENGINE_IDS)assert.ok(ids.has(e),e+' has real draft-stage reviewer invocation');
+  const ids=new Set(r.offlineEngineReviews.map(x=>x.operation));for(const e of OFFLINE_OPERATION_IDS)assert.ok(ids.has(e),e+' has real draft-stage reviewer invocation');
   assert.ok(r.offlineEngineReviews.every(x=>!x.modelUsedForMutation));
   assert.ok(inspectOfflineSceneSet([env]).ok);
  }finally{globalThis.fetch=saved;}

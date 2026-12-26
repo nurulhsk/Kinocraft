@@ -9,7 +9,7 @@ import {countriesInCaption,literalLocalizedMapCountries} from './evidenceIntelli
 import {editorialIsNegated,editorialQuantities} from './editorialLanguage';
 
 // Select approved templates only. Never use sample datasets or invent evidence.
-export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],duration:number):LibraryAsset|undefined {
+export function routePulseOperation(text:string,catalog:readonly LibraryAsset[],duration:number):LibraryAsset|undefined {
  if(!Number.isFinite(duration)||duration<2||editorialIsNegated(text)||/\b(?:if|might|could|hypothetical|fictional|imagine|suppose|pretend)\b|যদি|হয়তো|শায়দ|अगर|शायद/iu.test(text))return;
  const reveal=Math.max(.25,Math.min(60,duration*.5));
  const template=(kind:NonNullable<LibraryAsset['elementTemplate']['graphicKind']>,patch:Partial<LibraryAsset['elementTemplate']>)=>{
@@ -103,15 +103,19 @@ export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],dur
 }
 
 // Explicit independent clauses only: avoid splitting attributed evidence or inventing data.
-export function routePulseEngines(text:string,catalog:readonly LibraryAsset[],duration:number):LibraryAsset[]{
- const single=routePulseEngine(text,catalog,duration);
+export function routePulseOperations(text:string,catalog:readonly LibraryAsset[],duration:number):LibraryAsset[]{
+ const single=routePulseOperation(text,catalog,duration);
  if(single)return [single];
  if(duration<4||/[?？]|\b(?:not|never|no|without|if|might|could|hypothetical|fictional|according to|chapter|quotation|historical timeline)\b/i.test(text))return [];
  const clauses=text.split(/;|\s+\band then\b\s+/i).map(s=>s.trim()).filter(Boolean);
  if(clauses.length!==2)return [];
- const routes=clauses.map(c=>routePulseEngine(c,catalog,duration));
+ const routes=clauses.map(c=>routePulseOperation(c,catalog,duration));
  if(!routes[0]||!routes[1])return [];
  const family=(a:LibraryAsset)=>a.elementTemplate.graphicKind?.split('-')[0];
  if(family(routes[0])===family(routes[1]))return [];
  return [routes[0],routes[1]];
 }
+
+/** Compatibility names: both refer to the same PulseCut operation selector. */
+export const routePulseEngine=routePulseOperation;
+export const routePulseEngines=routePulseOperations;

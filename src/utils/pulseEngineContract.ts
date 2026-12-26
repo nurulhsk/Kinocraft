@@ -1,90 +1,27 @@
 import type { Scene } from '../types/studio';
-import { listEngineCapabilities, resolveEngineId } from './engineCapabilityRegistry';
-import { directPulseScript, type PulseSegmentDecision,type PulseSourceClock } from './pulseSceneDirector';
-import { decideAutonomousGrade, statsFromPalette, type ChromaTone } from './chromaAutonomous';
-import { cameraAtTime, defaultCamera } from './cameraMotion';
-import { depthCamera } from './depthMotion';
-import { physicsOffset, DEFAULT_PHYSICS } from './physicsMotion';
-import { particleFrame, normalizeParticles } from './particleForge';
-import { normalizeTypeMotion, typeProgress, DEFAULT_TYPE_MOTION } from './typeMotion';
-import { captionAtSceneTime } from './captionEngine';
-import { normalizeAudioMaster, DEFAULT_AUDIO_MASTER } from './audioMaster';
-import { motionPose } from './motionComposer';
-import { readData } from './dataMotion';
-import { readGeo } from './geoMotion';
-import { defaultParts, SCENE_GRAPHICS } from './sceneBuilder';
-import { VECTOR_GRAPHICS } from './vectorMotion';
-import { defaultDocumentary } from './documentaryStudio';
-import { analyzePulseScript, type PulseBrainPlan } from './pulseAdvancedDirector';
-import { planAutonomousAudioMix, type AudioSegmentMix } from './audioEngineIntelligence';
-import { planAutonomousMotion, type MotionSegmentPlan } from './motionForgeIntelligence';
-import { planAutonomousCamera, type CameraSegmentPlan } from './cameraIntelligence';
-import { planAutonomousCaptions, type CaptionSegmentPlan } from './captionIntelligence';
-import { planAutonomousType, type TypeSegmentPlan } from './typeIntelligence';
+import {PULSE_OWNERS,PULSE_OPERATIONS,PULSE_OPERATION_IDS,isPulseOperation,ownerOf,operationOwnsModule,resolvePulseOperation,type PulseOwner,type PulseOperation,type PulseOperationAccess} from './pulseOperationOwnership';
+import {planUnifiedPulseCut} from './pulseUnifiedPlanning';
+import { type PulseSegmentDecision,type PulseSourceClock } from './pulseSceneDirector';
+import { type PulseBrainPlan } from './pulseAdvancedDirector';
+import { type AudioSegmentMix } from './audioEngineIntelligence';
+import { type MotionSegmentPlan } from './motionForgeIntelligence';
+import { type CameraSegmentPlan } from './cameraIntelligence';
+import { type CaptionSegmentPlan } from './captionIntelligence';
+import { type TypeSegmentPlan } from './typeIntelligence';
 import { parseNarratedComparison } from './narratedComparison';
-import { planAutonomousEvidence, type EvidenceSegmentPlan } from './evidenceIntelligence';
-import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './documentaryIntelligence';
-import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
-import { planAutonomousAssets, type AssetSegmentPlan } from './assetVaultIntelligence';
+import { type EvidenceSegmentPlan } from './evidenceIntelligence';
+import { type DocumentarySegmentPlan } from './documentaryIntelligence';
+import { type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
+import { type AssetSegmentPlan } from './assetVaultIntelligence';
 import {literalAtmosphereCue,literalPhysicsCue} from './offlineMotionEngine';
-import { analyzeTypographicScript, typographicEnginePlan } from './typographicStyle';
 
-/**
- * PulseCut <-> engine communication contract (owner order, 2026-12-22):
- *  1. advanced communication between PulseCut and the engines
- *     (19, merged to 15 in stage 1 and to 11 in stage 2 below),
- *  2. PulseCut itself deciding from the script/video,
- *  3. every engine independently executing its instruction correctly.
- *
- * PulseCut is the only decision maker. It reads the whole script
- * (directPulseScript) and emits one typed instruction per engine per
- * segment: what to do, when (narration timing window), why (reason),
- * with which payload, under which constraints, depending on what, and
- * what to fall back to. Engines never guess from raw caption text and
- * never talk to each other; each validates its own instruction,
- * executes it with its existing inbuilt implementation, and reports
- * back done / skipped / failed. A failed engine never breaks the
- * video: the fallback is always "preserve existing".
- *
- * Deterministic and offline. No external AI model or API; the only
- * model in the app remains the inbuilt browser Whisper upstream.
- */
-
-/**
- * Engine merge stage 1 (owner-approved 2026-12-22): 19 -> 15 engines
- * under PulseCut. Editorial Studio is a sub-module of Documentary
- * Studio, DepthMotion a parallax sub-module of CameraMotion,
- * VectorMotion+SceneBuilder one scene-template engine, and
- * DataMotion+GeoMotion one evidence engine. Stage 2 (same day, owner
- * approved continuing to 11): Motion Composer+PhysicsMotion+
- * ParticleForge become MotionForge, and VoxScore+KinetiFoley+
- * AudioMaster one audio engine (master sub-task always runs last).
- * Merge changes only the
- * PulseCut-facing identity: every old id survives as a sub-module id
- * and alias (see engineCapabilityRegistry), no code is deleted, and
- * each sub-module still executes and reports independently.
- */
-export type PulseEngineId =
-  | 'asset-vault' | 'vector-forge' | 'scene-template' | 'evidence'
-  | 'motion-forge' | 'camera-motion'
-  | 'documentary-studio' | 'caption-studio'
-  | 'type-motion' | 'chroma-craft' | 'audio-engine';
-
-export const PULSE_ENGINE_IDS: readonly PulseEngineId[] =
-  listEngineCapabilities().map(e => e.id as PulseEngineId);
-
-/** Sub-module ids each merged engine may be instructed to run. */
-export const PULSE_ENGINE_SUB_MODULES: Readonly<Record<PulseEngineId, readonly string[]>> =
-  Object.fromEntries(listEngineCapabilities().map(e =>
-    [e.id, e.subModules.map(m => m.id)])) as unknown as Record<PulseEngineId, readonly string[]>;
-
-/** Resolve a pre-merge engine id (alias) to its merged engine + sub-module. */
-export function resolvePulseEngineId(id: string):
-  { engine: PulseEngineId; subModule: string } | undefined {
-  const resolved = resolveEngineId(id);
-  return resolved ? { engine: resolved.engine as PulseEngineId, subModule: resolved.subModule } : undefined;
-}
-
+/** Unified PulseCut contract. Engine identity is the canonical owner;
+ * operations are internal scene responsibilities, not independent engines.
+ * Existing native modules retain narrow deterministic code boundaries. */
+export type PulseEngineId=PulseOwner;
+export const PULSE_ENGINE_IDS:readonly PulseOwner[]=PULSE_OWNERS;
+export {PULSE_OPERATION_IDS};
+export function resolvePulseEngineId(id:string):PulseOperationAccess|undefined{return resolvePulseOperation(id);}
 export interface PulseEngineSubTask {
   /** Sub-module id; for unmerged engines this equals the engine id. */
   id: string;
@@ -94,9 +31,10 @@ export interface PulseEngineSubTask {
 }
 
 export interface PulseEngineInstruction {
-  /** Stable id: seg<index>:<engine>. */
+  /** Stable operation id: seg<index>:<operation>. */
   id: string;
   engine: PulseEngineId;
+  operation: PulseOperation;
   segmentIndex: number;
   /** primary = carries the segment visually; support = enhances; audio/caption = always-on tracks. */
   role: 'primary' | 'support' | 'track';
@@ -115,7 +53,7 @@ export interface PulseEngineInstruction {
 }
 
 export interface PulseEnginePlan {
-  version: 1;
+  version: 2;
   decisions: PulseSegmentDecision[];
   instructions: PulseEngineInstruction[];
   /** Most-advanced whole-script brain: energy/emotion journey, motifs,
@@ -126,6 +64,7 @@ export interface PulseEnginePlan {
 export interface PulseEngineReportEntry {
   instructionId: string;
   engine: PulseEngineId;
+  operation: PulseOperation;
   /** Sub-module that executed; one report entry per sub-task. */
   subModule: string;
   segmentIndex: number;
@@ -133,7 +72,7 @@ export interface PulseEngineReportEntry {
   detail: string;
   /** Smoke/preflight status is separate from actual scene assembly. */
   planningStatus?: 'done'|'skipped'|'failed';
-  stage?: 'scene-assembly';
+  stage?: 'planning'|'scene-assembly';
 }
 
 const NO_TEXT_IN_ART = 'no speech bubbles; no Bengali/Hindi/English text inside illustration';
@@ -152,60 +91,33 @@ function particleFor(decision: PulseSegmentDecision): string | null {
 
 /**
  * Stage 2 (PulseCut decides) feeding stage 1 (the contract): turn whole-
- * script decisions into typed instructions for every relevant engine.
+ * script decisions into typed PulseCut operations and producer requests.
  * Every segment always instructs the caption, colour, motion, camera
- * and audio tracks; the primary visual engine is chosen from the
+ * and audio tracks; the primary visual operation is chosen from the
  * script meaning (data, map, staged Vector Forge scene, typography,
  * documentary/editorial), never by template roulette.
  */
 export interface NativePrimaryRoute {
- engine:'evidence'|'scene-template'|'documentary-studio'|'vector-forge';
+ operation:'evidence'|'scene-composition'|'documentary'|'vector-illustration';
  sourceBound?:true;
  subModule?:'geo-motion'|'data-motion'|'vector-motion'|'scene-builder';
  graphicKind?:string;
 }
-export function planPulseEngineInstructions(
+export function planPulseOperations(
   captions: readonly string[],sourceClock?:readonly PulseSourceClock[],
   nativePrimary?:readonly (NativePrimaryRoute|undefined)[],
   sourceDirected=false,
 ): PulseEnginePlan {
-  const decisions = directPulseScript(captions,sourceClock,sourceDirected);
-  const brain = analyzePulseScript(decisions);
-  // Audio Engine decides its own mix autonomously from PulseCut's
-  // tone/arc/energy instruction (owner: autonomous professional
-  // level, manual override wins downstream).
-  const audioPlan = planAutonomousAudioMix(decisions, brain.segments);
-  const motionPlan = planAutonomousMotion(decisions, brain.segments, decisions.map(d => particleFor(d)));
-  const cameraPlan = planAutonomousCamera(decisions, brain.segments);
-  const captionPlan = planAutonomousCaptions(decisions, brain.segments);
-  const typePlan = planAutonomousType(decisions, brain.segments);
-  const evidencePlan = planAutonomousEvidence(decisions, brain.segments);
-  const documentaryPlan = planAutonomousDocumentary(decisions, brain.segments);
-  const sceneTemplatePlan = planAutonomousSceneTemplate(decisions, brain.segments);
-  const assetPlan = planAutonomousAssets(decisions, brain.segments);
-  // Style follows the script (owner 2026-12-22): a tech/news/product/
-  // launch/comparison/pricing/benchmark script is directed as vertical
-  // typographic motion graphics by ALL engines together, selected by
-  // script need — Type Motion headlines, Evidence figures, Scene
-  // Template cards/layouts, Caption Studio karaoke pill, MotionForge
-  // builds, Camera Motion locked, ChromaCraft colour, Audio Engine
-  // sync, Documentary Studio badges; Vector Forge only icons/shapes/
-  // pattern. This is the typographic-director sub-module under
-  // type-motion/scene-template, not a 12th engine: the contract keeps
-  // the same 11 engines and one primary per segment, and every
-  // instruction for such a script carries style:'typographic' plus
-  // the per-scene engine assignments so the direction is explicit.
-  const typoAnalysis = captions.length >= 3 ? analyzeTypographicScript(captions) : null;
-  const typoPlans = typoAnalysis?.enabled ? typographicEnginePlan(captions) : null;
+  const {decisions,brain,audioPlan,motionPlan,cameraPlan,captionPlan,typePlan,evidencePlan,documentaryPlan,sceneTemplatePlan,assetPlan,typoAnalysis,typoPlans}=planUnifiedPulseCut(captions,sourceClock,sourceDirected);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
-    d: PulseSegmentDecision, engine: PulseEngineId,
+    d: PulseSegmentDecision, operation: PulseOperation,
     role: PulseEngineInstruction['role'], priority: number,
     intent: string, payload: Record<string, unknown>,
     reason: string, constraints: string[] = [], dependsOn: string[] = [],
     subTasks?: PulseEngineSubTask[],
   ) => instructions.push({
-    id: `seg${d.index}:${engine}`, engine, segmentIndex: d.index, role, priority,
+    id: `seg${d.index}:${operation}`, engine:ownerOf(operation), operation, segmentIndex: d.index, role, priority,
     timing: { startSec: d.timing.startSec, endSec: d.timing.endSec, beatsSec: d.timing.visualBeatsSec },
     intent,
     payload: {
@@ -213,25 +125,26 @@ export function planPulseEngineInstructions(
       ...(typoPlans ? {
         style: 'typographic',
         typographic: {
-          director: 'typographic-director (type-motion/scene-template sub-module)',
+          director: 'typographic-director (PulseCut kinetic type/scene composition)',
           template: typoPlans[d.index]?.template,
           accent: typoAnalysis?.accent, subject: typoAnalysis?.subject,
           camera: 'locked', captionTemplate: 'karaoke-pill',
           engines: typoPlans[d.index]?.engines ?? [],
+          operations:typoPlans[d.index]?.operations??[],
         },
       } : {}),
     },
     constraints: [
       ...constraints,
       ...(typoPlans
-        ? ['typographic style: PulseCut directs all engines together for this scene; camera locked, karaoke caption pill clear at bottom, Vector Forge icons/shapes only']
+        ? ['typographic style: PulseCut owns all internal operations for this scene; camera locked, karaoke caption pill clear at bottom, Vector Forge icons/shapes only']
         : []),
       ...(brain.segments[d.index]?.clarifyNeeded
         ? ['ambiguous line: do not invent subjects/data; preserve existing or approved asset only']
         : []),
     ],
     dependsOn, fallback: 'preserve-existing', reason,
-    subTasks: subTasks ?? [{ id: engine, intent, payload, constraints }],
+    subTasks: subTasks ?? [{ id: PULSE_OPERATIONS[operation].modules[0], intent, payload, constraints }],
   });
 
   for (const d of decisions) {
@@ -241,21 +154,21 @@ export function planPulseEngineInstructions(
     const evidence = evidencePlan.segments[d.index];
     const comparison = evidence?.comparison;
     const native=nativePrimary?.[d.index];
-    const evidenceSubModule = native?.engine==='evidence' ? (native.subModule==='geo-motion'?'geo-motion':'data-motion') : isMap&&!comparison?'geo-motion':'data-motion';
-    const primary: PulseEngineId =
-      native?.engine ?? (comparison || d.mode === 'data-visual' ? 'evidence'
-      : d.mode === 'typography' ? 'type-motion'
-      : d.mode === 'scene' ? 'vector-forge'
-      : 'asset-vault');
+    const evidenceSubModule = native?.operation==='evidence' ? (native.subModule==='geo-motion'?'geo-motion':'data-motion') : isMap&&!comparison?'geo-motion':'data-motion';
+    const primary: PulseOperation =
+      native?.operation ?? (comparison || d.mode === 'data-visual' ? 'evidence'
+      : d.mode === 'typography' ? 'kinetic-type'
+      : d.mode === 'scene' ? 'vector-illustration'
+      : 'asset-selection');
 
-    // --- primary visual engine, chosen from script meaning ---
-    if (primary === 'vector-forge') {
-      add(d, 'vector-forge', 'primary', 100, 'draw staged layered scene',
+    // --- primary visual operation, chosen from script meaning ---
+    if (primary === 'vector-illustration') {
+      add(d, 'vector-illustration', 'primary', 100, 'draw staged layered scene',
         { subjects: d.subjects, staging: d.staging, presentation: d.presentation === 'speech-bubble' ? 'scene' : d.presentation, template: d.template, contrastDirection: d.contrastDirection, semanticTokens: d.semanticTokens, variant: d.variant, motion: d.motion },
         native?.sourceBound?'source-qualified native context composition':`${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
         [FLAT, NO_TEXT_IN_ART, 'layer by layer, every layer animatable']);
       const sceneTemplate = sceneTemplatePlan.segments[d.index];
-      add(d, 'scene-template', 'support', 40, 'template setting parts + beat accents',
+      add(d, 'scene-composition', 'support', 40, 'template setting parts + beat accents',
         { template: d.template, beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate, autonomous: true },
         'setting support and beat accents for the staged scene, not a second subject',
         [FLAT, NO_TEXT_IN_ART,
@@ -268,17 +181,17 @@ export function planPulseEngineInstructions(
             payload: { beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate },
             constraints: [FLAT, NO_TEXT_IN_ART] },
         ]);
-    } else if (primary === 'scene-template') {
+    } else if (primary === 'scene-composition') {
       const sceneTemplate=sceneTemplatePlan.segments[d.index];
       const subModule=native?.subModule==='scene-builder'?'scene-builder':'vector-motion';
-      add(d,'scene-template','primary',100,'render the selected native mechanism or modular setting',
+      add(d,'scene-composition','primary',100,'render the selected native mechanism or modular setting',
         {template:d.template,sceneTemplate,nativeGraphicKind:native?.graphicKind,autonomous:true},
         'source-matched native module already selected from the approved catalog',
         [FLAT,'autonomous template composition from literal process cues','do not replace the native renderer'],[],
         [{id:subModule,intent:'render the selected native template',payload:{sceneTemplate,nativeGraphicKind:native?.graphicKind,beatsSec:d.timing.visualBeatsSec},constraints:[FLAT]}]);
-    } else if (primary === 'documentary-studio') {
+    } else if (primary === 'documentary') {
       const documentary=documentaryPlan.segments[d.index];
-      add(d,'documentary-studio','primary',100,'render source-attributed documentary material',
+      add(d,'documentary','primary',100,'render source-attributed documentary material',
         {template:d.template,chapter:d.chapter,documentary,nativeGraphicKind:native?.graphicKind,autonomous:true},
         'literal documentary material selected from the approved catalog',
         ['autonomous documentary treatment from literal narration cues only','never invent facts, names, dates or sources'],
@@ -296,9 +209,9 @@ export function planPulseEngineInstructions(
             intent: evidenceSubModule === 'data-motion' ? 'visualise narrated statistic' : 'visualise narrated geography',
             payload: { caption: text, template: d.template, evidencePlan: evidence, ...comparisonPayload }, constraints: literal },
         ]);
-    } else if (primary === 'type-motion') {
+    } else if (primary === 'kinetic-type') {
       const type = typePlan.segments[d.index];
-      add(d, 'type-motion', 'primary', 100, 'kinetic typography moment',
+      add(d, 'kinetic-type', 'primary', 100, 'kinetic typography moment',
         { textTier: d.textTier, caption: text, typePlan: type, autonomous: true },
         `${d.arc} abstract/hook line: typography carries it`,
         ['typography is its own step, never burned into illustration',
@@ -306,7 +219,7 @@ export function planPulseEngineInstructions(
          'emphasis scale capped; manual type settings always win']);
     } else {
       const asset = assetPlan.segments[d.index];
-      add(d, 'asset-vault', 'primary', 100, 'select approved library asset',
+      add(d, 'asset-selection', 'primary', 100, 'select approved library asset',
         { caption: text, assetPlan: asset, autonomous: true }, 'no concrete subject: approved asset, never a substituted illustration',
         ['approved assets only',
          'autonomous asset selection from narration subjects with variety window',
@@ -323,8 +236,8 @@ export function planPulseEngineInstructions(
     if (isChapter || documentary.treatment === 'quote-card' || documentary.treatment === 'lower-third' || documentary.treatment === 'document-reveal') documentarySubTasks.push({
       id: 'documentary-studio', intent: documentary.treatment,
       payload: { chapter: d.chapter, documentary }, constraints: [] });
-    if (documentarySubTasks.length&&primary!=='documentary-studio') {
-      add(d, 'documentary-studio', 'support', isChapter ? 60 : 40,
+    if (documentarySubTasks.length&&primary!=='documentary') {
+      add(d, 'documentary', 'support', isChapter ? 60 : 40,
         documentarySubTasks.map(t => t.intent).join(' + '),
         { template: d.template, chapter: d.chapter, documentary, autonomous: true },
         primary === 'evidence' && isChapter
@@ -336,16 +249,16 @@ export function planPulseEngineInstructions(
          'manual documentary settings always win'], [`seg${d.index}:${primary}`], documentarySubTasks);
     }
 
-    // --- always-on tracks: PulseCut instructs, engines execute ---
+    // --- always-on tracks: PulseCut owns internal decisions ---
     const caption = captionPlan.segments[d.index];
-    add(d, 'caption-studio', 'track', 90, 'timed captions from narration window',
+    add(d, 'captions', 'track', 90, 'timed captions from narration window',
       { caption: text, captionPlan: caption, autonomous: true }, 'captions follow Whisper/narration timing exactly',
       ['never change narration timing',
        'autonomous captions decided from pacing, language and emphasis inside the fixed window',
        'reading-speed QC by chunking, never by retiming',
        'manual caption style always wins']);
-    // MotionForge: keyframes always; physics/particles sub-tasks only
-    // when the script cues them, exactly as the separate engines were.
+    // Layer motion: keyframes always; physics/particles sub-tasks only
+    // when the script cues them; existing native helpers remain reusable.
     const motion = motionPlan.segments[d.index];
     const motionSubTasks: PulseEngineSubTask[] = [{
       id: 'motion-composer', intent: 'entrance + emphasis motion',
@@ -359,20 +272,20 @@ export function planPulseEngineInstructions(
     if (justifiedPhysics) motionSubTasks.push({
       id: 'physics-motion', intent: 'physical emphasis motion',
       payload: { mode: justifiedPhysics, motion }, constraints: [] });
-    add(d, 'motion-forge', 'support', 50, 'entrance + emphasis motion',
+    add(d, 'layer-motion', 'support', 50, 'entrance + emphasis motion',
       { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec, motion, autonomous: true },
       `${d.rhythm} rhythm, ${d.transition} transition`,
-      ['autonomous motion decided by MotionForge from rhythm, arc and energy',
+      ['autonomous motion decided by PulseCut from rhythm, arc and energy',
        'motion-comfort caps: bounded overshoot and physics amplitude',
        'manual motion tracks always win'], [`seg${d.index}:${primary}`],
       motionSubTasks);
     const camera = cameraPlan.segments[d.index];
-    add(d, 'camera-motion', 'support', 45,
+    add(d, 'camera-framing', 'support', 45,
       `${camera.shotScale} ${camera.move}, subject stays framed`,
       { arc: d.arc, transition: d.transition, parallaxFactor: camera.parallaxFactor, camera, autonomous: true },
       `camera serves ${d.arc} beat; depth by layering, never 3D modelling`,
       ['flat layers only',
-       'autonomous camera decided from arc, energy and subject count',
+       'autonomous camera decided by PulseCut from arc, energy and subject count',
        'subject framed above caption band; zoom travel capped',
        'manual camera always wins'], [`seg${d.index}:${primary}`], [
         { id: 'camera-motion',
@@ -381,106 +294,133 @@ export function planPulseEngineInstructions(
         { id: 'depth-motion', intent: 'parallax depth from layer order',
           payload: { factor: camera.parallaxFactor, camera }, constraints: ['flat layers only'] },
       ]);
-    // ChromaCraft grades autonomously (owner: autonomous system,
-    // DaVinci-style professional grading, manual = override only).
-    // PulseCut instructs tone/arc; ChromaCraft itself decides the
-    // grade from scene analysis with shot-to-shot continuity.
-    add(d, 'chroma-craft', 'support', 55, 'autonomous colour grade',
+    // PulseCut owns the existing autonomous color-grade strategy,
+    // retaining shot-to-shot continuity and manual overrides.
+    add(d, 'color-grade', 'support', 55, 'autonomous colour grade',
       { look: gradeForTone(d.tone), tone: d.tone, arc: d.arc, autonomous: true, mode: 'autonomous' },
-      `${d.tone} tone, ${d.arc} arc: ChromaCraft decides the grade autonomously`,
-      ['autonomous grade decided by ChromaCraft from tone, arc and scene analysis',
+      `${d.tone} tone, ${d.arc} arc: PulseCut decides the grade autonomously`,
+      ['autonomous grade decided by PulseCut from tone, arc and scene analysis',
        'shot-to-shot colour continuity across segments',
        'manual grade override always wins',
        'captions stay readable'],
       [`seg${d.index}:${primary}`]);
-    // Audio engine: one instruction, sub-tasks in pipeline order —
-    // music and foley first, master mix last, as before. The engine
-    // decides the mix autonomously (ducking, loudness, EQ pocket,
-    // compression, ambience, transition) from tone/arc/energy;
-    // voice intelligibility is the hard constraint.
-    const mix = audioPlan.segments[d.index];
-    add(d, 'audio-engine', 'track', 80, 'music + foley + master mix',
-      { tone: d.tone, arc: d.arc, beatsSec: d.timing.visualBeatsSec, mix, master: audioPlan.master, autonomous: true },
-      `music follows ${d.tone} voice emotion; foley lands on directed beats; voice always intelligible`,
-      ['autonomous mix decided by Audio Engine from tone, arc, energy and speech density',
+    // PulseCut decides mix and opt-in metadata. Only the independent
+    // score/Foley source capabilities own their source operations; no
+    // sound is created by this plan or by scene assembly.
+    const mix=audioPlan.segments[d.index];
+    const audioPayload={tone:d.tone,arc:d.arc,beatsSec:d.timing.visualBeatsSec,mix,master:audioPlan.master,autonomous:true};
+    add(d,'music-source','track',82,'planned voice-reactive music bed',audioPayload,
+      'score source may run only under the existing user music policy',
+      ['directed silence is respected','manual selection and music opt-in win'],[],
+      [{id:'vox-score',intent:'voice-reactive music bed',payload:{tone:d.tone,arc:d.arc,mix},constraints:[]}]);
+    add(d,'foley-source','track',81,'planned scene foley on directed beats',audioPayload,
+      'Foley source may run only under the existing user sound policy',
+      ['directed silence is respected','manual settings and Foley opt-in win'],[],
+      [{id:'kineti-foley',intent:'scene foley on visual beats',payload:{beatsSec:d.timing.visualBeatsSec,mix},constraints:[]}]);
+    add(d,'audio-mix','track',80,'PulseCut master mix of narration, music and Foley',audioPayload,
+      'PulseCut owns mix direction; score/Foley source operations precede master',
+      ['autonomous mix decided by PulseCut from tone, arc, energy and speech density',
        'voice intelligibility first: ducking and EQ pocket protect narration',
-       'manual AudioMaster override always wins',
-       'directed silence is respected'], [], [
-        { id: 'vox-score', intent: 'voice-reactive music bed',
-          payload: { tone: d.tone, arc: d.arc, mix }, constraints: [] },
-        { id: 'kineti-foley', intent: 'scene foley on visual beats',
-          payload: { beatsSec: d.timing.visualBeatsSec, mix }, constraints: [] },
-        { id: 'audio-master', intent: 'mix voice/music/foley with ducking',
-          payload: { mix, master: audioPlan.master }, constraints: [] },
-      ]);
+       'manual AudioMaster override always wins','directed silence is respected'],
+      [`seg${d.index}:music-source`,`seg${d.index}:foley-source`],
+      [{id:'audio-master',intent:'mix voice/music/foley with ducking',payload:{mix,master:audioPlan.master},constraints:[]}]);
   }
   instructions.sort((a, b) =>
     a.segmentIndex - b.segmentIndex || b.priority - a.priority);
-  return { version: 1, decisions, instructions, brain };
+  return { version: 2, decisions, instructions, brain };
 }
 
+export type LegacyPulseEnginePlan=Omit<PulseEnginePlan,'version'|'instructions'>&{version:1;instructions:(Omit<PulseEngineInstruction,'engine'|'operation'>&{engine:string})[]};
+/** Previous stored/transport plans are translated at the boundary. Their
+ * IDs are not replayed as independent executable engines. */
+export function translateLegacyPulseEnginePlan(plan:LegacyPulseEnginePlan):PulseEnginePlan|undefined{
+ const resolved=plan.instructions.map(ins=>resolvePulseOperation(ins.engine));
+ if(resolved.some(x=>!x))return;
+ const ids=new Map(plan.instructions.map((ins,i)=>[ins.id,`seg${ins.segmentIndex}:${resolved[i]!.operation}`]));
+ if(ids.size!==plan.instructions.length)return;
+ const instructions:PulseEngineInstruction[]=[];
+ for(const [i,old] of plan.instructions.entries()){
+  const route=resolved[i]!,dependsOn=old.dependsOn.map(d=>ids.get(d)??d),id=ids.get(old.id)!;
+  if(old.engine==='audio-engine'){
+   const [score,foley,master]=old.subTasks;
+   if(old.subTasks.length!==3||score?.id!=='vox-score'||foley?.id!=='kineti-foley'||master?.id!=='audio-master')return;
+   const scoreId=`seg${old.segmentIndex}:music-source`,foleyId=`seg${old.segmentIndex}:foley-source`;
+   instructions.push({...old,id:scoreId,engine:'vox-score',operation:'music-source',priority:old.priority+2,subTasks:[score],dependsOn},
+    {...old,id:foleyId,engine:'kineti-foley',operation:'foley-source',priority:old.priority+1,subTasks:[foley],dependsOn},
+    {...old,id,engine:'pulsecut',operation:'audio-mix',subTasks:[master],dependsOn:[...dependsOn,scoreId,foleyId]});
+  }else instructions.push({...old,id,engine:route.engine,operation:route.operation,dependsOn});
+ }
+ instructions.sort((a,b)=>a.segmentIndex-b.segmentIndex||b.priority-a.priority);
+ return {version:2,decisions:plan.decisions,instructions,brain:plan.brain};
+}
 /** Validate a plan before any engine runs. Pure; returns every problem. */
-export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
+export function validatePulseEnginePlan(input: PulseEnginePlan|LegacyPulseEnginePlan): string[] {
+  const plan=input.version===1?translateLegacyPulseEnginePlan(input):input;
+  if(!plan||plan.version!==2)return ['unsupported legacy owner/operation plan'];
   const problems: string[] = [];
   const ids = new Set<string>();
   const primaries = new Map<number, number>();
+  const operations=new Set<string>();
   for (const ins of plan.instructions) {
     if (ids.has(ins.id)) problems.push(`duplicate instruction ${ins.id}`);
     ids.add(ins.id);
-    if (!PULSE_ENGINE_IDS.includes(ins.engine)) problems.push(`unknown engine ${ins.engine}`);
+    const opKey=ins.segmentIndex+":"+ins.operation;
+    if(operations.has(opKey))problems.push(`duplicate operation ${opKey}`);
+    operations.add(opKey);
+    if (!isPulseOperation(ins.operation)||!PULSE_ENGINE_IDS.includes(ins.engine)||ownerOf(ins.operation)!==ins.engine) problems.push(`unknown or mismatched owner/operation ${ins.engine}/${ins.operation}`);
     if (!ins.subTasks?.length) problems.push(`${ins.id}: no sub-tasks`);
     const seenSub = new Set<string>();
     for (const sub of ins.subTasks ?? []) {
       if (seenSub.has(sub.id)) problems.push(`${ins.id}: duplicate sub-module ${sub.id}`);
       seenSub.add(sub.id);
-      if (!(PULSE_ENGINE_SUB_MODULES[ins.engine] ?? []).includes(sub.id)) {
-        problems.push(`${ins.id}: ${sub.id} is not a sub-module of ${ins.engine}`);
+      if (!isPulseOperation(ins.operation)||!operationOwnsModule(ins.operation,sub.id)) {
+        problems.push(`${ins.id}: ${sub.id} is not a capability of ${ins.operation}`);
       }
       // Evidence guardrail stays on its sub-module, validator separate:
       // data and geo each must carry the literal-data constraints.
-      if (ins.engine === 'evidence' && !/no invented data/.test(sub.constraints.join(' '))) {
+      if (ins.operation === 'evidence' && !/no invented data/.test(sub.constraints.join(' '))) {
         problems.push(`${ins.id}: evidence sub-module ${sub.id} missing no-invented-data constraint`);
       }
     }
-    if (ins.engine === 'audio-engine') {
+    if (ins.operation === 'audio-mix') {
       const order = (ins.subTasks ?? []).map(t => t.id);
       const master = order.indexOf('audio-master');
-      if (master >= 0 && master !== order.length - 1) {
+      if (master !== order.length - 1 || master < 0 || !['music-source','foley-source'].every(op=>ins.dependsOn.includes(`seg${ins.segmentIndex}:${op}`))) {
         problems.push(`${ins.id}: audio-master sub-module must run after music and foley`);
       }
       if (!/autonomous mix/.test(ins.constraints.join(' '))) {
-        problems.push(`${ins.id}: audio-engine must carry the autonomous-mix constraint`);
+        problems.push(`${ins.id}: audio-mix must carry the autonomous-mix constraint`);
       }
       const mix = ins.payload.mix as AudioSegmentMix | undefined;
       if (!mix || !Number.isFinite(mix.duckDepthDb) || !Number.isFinite(mix.loudnessTargetLufs)) {
-        problems.push(`${ins.id}: audio-engine missing decided mix (ducking/loudness)`);
+        problems.push(`${ins.id}: audio-mix missing decided mix (ducking/loudness)`);
       }
     }
     if (!(ins.timing.endSec > ins.timing.startSec)) problems.push(`${ins.id}: empty timing window`);
     const actual=plan.decisions[ins.segmentIndex]?.timing;
     if(actual?.basis==='scene-clock'&&(ins.timing.startSec!==actual.startSec||ins.timing.endSec!==actual.endSec||JSON.stringify(ins.timing.beatsSec)!==JSON.stringify(actual.visualBeatsSec)))problems.push(`${ins.id}: instruction diverges from source scene clock`);
     if (ins.role === 'primary') primaries.set(ins.segmentIndex, (primaries.get(ins.segmentIndex) ?? 0) + 1);
-    if (ins.engine === 'motion-forge') {
+    if (ins.operation === 'layer-motion') {
       if (!/autonomous motion/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: motion-forge must carry the autonomous-motion constraint`);
       const m = ins.payload.motion as MotionSegmentPlan | undefined;
       if (!m || !Number.isFinite(m.entranceMs)) problems.push(`${ins.id}: motion-forge missing decided motion plan`);
     }
-    if (ins.engine === 'camera-motion') {
+    if (ins.operation === 'camera-framing') {
       if (!/autonomous camera/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: camera-motion must carry the autonomous-camera constraint`);
       const c = ins.payload.camera as CameraSegmentPlan | undefined;
       if (!c || !Number.isFinite(c.toZoom)) problems.push(`${ins.id}: camera-motion missing decided camera plan`);
     }
-    if (ins.engine === 'caption-studio') {
+    if (ins.operation === 'captions') {
       if (!/never change narration timing/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: caption-studio must never change narration timing`);
       const c = ins.payload.captionPlan as CaptionSegmentPlan | undefined;
       if (!c || !Number.isFinite(c.charsPerSecond)) problems.push(`${ins.id}: caption-studio missing decided caption plan`);
     }
-    if (ins.engine === 'type-motion') {
+    if (ins.operation === 'kinetic-type') {
       if (!/never burned into illustration/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: type-motion must stay out of illustration`);
       const t = ins.payload.typePlan as TypeSegmentPlan | undefined;
       if (!t || !Number.isFinite(t.durationMs)) problems.push(`${ins.id}: type-motion missing decided type plan`);
     }
-    if (ins.engine === 'evidence') {
+    if (ins.operation === 'evidence') {
       const e = ins.payload.evidencePlan as EvidenceSegmentPlan | undefined;
       if (!e) problems.push(`${ins.id}: evidence missing decided evidence plan`);
       const comparison = parseNarratedComparison(plan.decisions[ins.segmentIndex]?.caption ?? '');
@@ -493,25 +433,25 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
           problems.push(`${ins.id}: comparison data disagrees with the literal narration`);
       }
     }
-    if (ins.engine === 'documentary-studio') {
+    if (ins.operation === 'documentary') {
       if (!/never invent facts/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: documentary-studio must never invent facts`);
       const doc = ins.payload.documentary as DocumentarySegmentPlan | undefined;
       if (!doc) problems.push(`${ins.id}: documentary-studio missing decided documentary plan`);
     }
-    if (ins.engine === 'scene-template') {
+    if (ins.operation === 'scene-composition') {
       if (!/autonomous template/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: scene-template must carry the autonomous-template constraint`);
       const st = ins.payload.sceneTemplate as SceneTemplateSegmentPlan | undefined;
       if (!st || !Number.isFinite(st.partBudget)) problems.push(`${ins.id}: scene-template missing decided template plan`);
     }
-    if (ins.engine === 'asset-vault') {
+    if (ins.operation === 'asset-selection') {
       if (!/approved assets only/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: asset-vault must use approved assets only`);
       const a = ins.payload.assetPlan as AssetSegmentPlan | undefined;
       if (!a || a.requireApproved !== true) problems.push(`${ins.id}: asset-vault missing approved-only asset plan`);
     }
-    if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
+    if (ins.operation === 'color-grade' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
     }
-    if (ins.engine === 'vector-forge') {
+    if (ins.operation === 'vector-illustration') {
       const joined = ins.constraints.join(' ');
       if (!/no speech bubbles/.test(joined)) problems.push(`${ins.id}: missing no-speech-bubble constraint`);
       if (!/flat/.test(joined)) problems.push(`${ins.id}: missing flat-illustration constraint`);
@@ -528,146 +468,29 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
   }
   for (const d of plan.decisions) {
     if ((primaries.get(d.index) ?? 0) !== 1) {
-      problems.push(`segment ${d.index}: exactly one primary engine required`);
+      problems.push(`segment ${d.index}: exactly one primary operation required`);
     }
   }
   return problems;
 }
 
-export type PulseEngineExecutor = (
-  instruction: PulseEngineInstruction,
-  context: { scenes: readonly Scene[] },
-  /** Sub-module being executed; merged engines dispatch on subTask.id. */
-  subTask: PulseEngineSubTask,
-) => string; // human-readable detail of what the sub-module actually did
-
-/**
- * Stage 3: each engine independently executes its instruction with its
- * existing inbuilt implementation and reports back. Dependencies run
- * first; a failure is reported and contained (fallback preserve-
- * existing), never thrown into the video pipeline.
- */
-export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecutor> = {
-  'asset-vault': ins => `approved-asset selection armed for "${String(ins.payload.caption ?? '').slice(0, 40)}"`,
-  'vector-forge': ins => `staged scene directed: ${(ins.payload.subjects as string[]).join(', ')} (${String(ins.payload.staging)}/${String(ins.payload.template)})`,
-  'scene-template': (ins, _ctx, sub) => {
-    if (sub.id === 'vector-motion') {
-      return `${VECTOR_GRAPHICS.length} animated vector templates available; beat accents at ${(Array.isArray(sub.payload.beatsSec)?sub.payload.beatsSec:ins.timing.beatsSec).join(', ')}s`;
-    }
-    const kind = SCENE_GRAPHICS[0]?.[0];
-    const parts = kind ? defaultParts(kind) : [];
-    const st = (sub.payload.sceneTemplate ?? ins.payload.sceneTemplate) as SceneTemplateSegmentPlan | undefined;
-    return st ? `autonomous modular setting ready (${parts.length} parts, budget ${st.partBudget}, density ${st.density}) for template ${String(sub.payload.template)}` : `modular setting ready (${parts.length} parts) for template ${String(sub.payload.template)}`;
-  },
-  // Evidence: data and geo keep separate validators/parsers per
-  // sub-module; neither ever invents numbers or places.
-  'evidence': (ins, _ctx, sub) => {
-    const csv = (sub.payload.csv ?? ins.payload.csv) as string | undefined;
-    if (sub.id === 'geo-motion') {
-      if (!csv) return 'no literal country dataset in narration: nothing invented';
-      readGeo('gm-highlight', csv);
-      return 'narrated geography parsed and mapped';
-    }
-    if (!csv) return 'no literal dataset in narration: nothing invented, statistic typography carries the line';
-    readData('dm-compare', csv);
-    if (ins.payload.requiresApprovedComparisonRoute) {
-      const approved = _ctx.scenes[ins.segmentIndex]?.elements.filter(e=>!e.hidden&&e.graphicKind==='dm-compare'&&
-        e.dataMotion?.csv===csv&&e.dataMotion.unit===ins.payload.unit) ?? [];
-      return approved.length===1 ? 'literal comparison verified against existing chart'
-        : 'literal comparison verified; no unique matching chart, preserve existing or fallback';
-    }
-    return 'narrated dataset parsed and charted';
-  },
-  'motion-forge': (ins, _ctx, sub) => {
-    const motion = (sub.payload.motion ?? ins.payload.motion) as MotionSegmentPlan | undefined;
-    if (sub.id === 'physics-motion') {
-      const offset = physicsOffset({ ...DEFAULT_PHYSICS, mode: sub.payload.mode as never }, 0.5);
-      return `${String(sub.payload.mode)} offset evaluated (${JSON.stringify(offset)})`;
-    }
-    if (sub.id === 'particle-forge') {
-      const settings = normalizeParticles({ kind: sub.payload.preset, count: 80, speed: 1, size: 3, seed: 1, color: '#ffffff' } as never);
-      if (!settings) return `preset ${String(sub.payload.preset)} not available: skipped`;
-      const frame = particleFrame(settings, 1);
-      const count = Array.isArray(frame) ? frame.length : Object.keys(frame as object).length;
-      return `${String(sub.payload.preset)} particles evaluated (${count} in frame)`;
-    }
-    const pose = motionPose(
-      { motionTracks: { scale: [{ at: 0, value: 0.9, easing: 'ease-out' }, { at: 1, value: 1, easing: 'smooth' }] } } as never,
-      0.5, 1);
-    return motion ? `autonomous ${motion.entrance} entrance ${motion.entranceMs}ms, ${motion.emphasis} emphasis on beats ${motion.emphasisAtSec.join(', ') || 'none'}, stagger ${motion.staggerMs}ms ${motion.staggerDirection}, overshoot ${motion.overshoot} (mid-pose scale ${pose.scale.toFixed(2)})` : `${String(sub.payload.rhythm)} entrance evaluated (mid-pose scale ${pose.scale.toFixed(2)})`;
-  },
-  'camera-motion': (ins, _ctx, sub) => {
-    if (sub.id === 'depth-motion') {
-      const pose = depthCamera({ x: 50, y: 50, zoom: 1.2 }, Number(sub.payload.factor ?? 1));
-      return `parallax pose evaluated (zoom ${pose.zoom.toFixed(2)}), flat layers only`;
-    }
-    const camera = { ...defaultCamera(), enabled: true };
-    const pose = cameraAtTime(camera, 1, Math.max(1, ins.timing.endSec - ins.timing.startSec));
-    const cam = (sub.payload.camera ?? ins.payload.camera) as CameraSegmentPlan | undefined;
-    return cam ? `autonomous ${cam.shotScale} ${cam.move} zoom ${cam.fromZoom}->${cam.toZoom} target ${cam.targetX},${cam.targetY} (pose zoom ${pose.zoom.toFixed(2)})` : `camera pose evaluated (zoom ${pose.zoom.toFixed(2)}) for ${String(sub.payload.arc)} beat`;
-  },
-  'documentary-studio': (ins, _ctx, sub) => {
-    if (sub.id === 'editorial-studio') {
-      return `editorial framing ready for ${String(sub.payload.template)}`;
-    }
-const doc = defaultDocumentary('ds-chapter');
-    const plan = (sub.payload.documentary ?? ins.payload.documentary) as DocumentarySegmentPlan | undefined;
-    return plan ? `autonomous ${plan.treatment} ready (reveal ${plan.revealPacingSec}s): ${String(sub.payload.chapter ?? plan.chapterTitle ?? doc.title)}` : `chapter card ready: ${String(sub.payload.chapter ?? doc.title)}`;
-  },
-  'caption-studio': (ins, ctx) => {
-    const scene = ctx.scenes[ins.segmentIndex];
-    const at = scene ? captionAtSceneTime(scene, 0) : undefined;
-const cap = ins.payload.captionPlan as CaptionSegmentPlan | undefined;
-    const head = cap ? `autonomous ${cap.style} captions, ${cap.chunks} chunk(s), ${cap.charsPerSecond} cps, emphasis ${cap.emphasisWords.join('/') || 'none'}; ` : '';
-    return head + (at ? `caption frame at scene start: "${at.text.slice(0, 40)}"` : 'caption timing window locked to narration');
-  },
-  'type-motion': ins => {
-    const settings = normalizeTypeMotion(DEFAULT_TYPE_MOTION) ?? DEFAULT_TYPE_MOTION;
-    const t = ins.payload.typePlan as TypeSegmentPlan | undefined;
-    return t ? `autonomous ${t.effect} kinetic type (${t.split} split, ${t.durationMs}ms, stagger ${t.staggerMs}ms, emphasis x${t.emphasisScale})` : `kinetic type evaluated (word progress ${typeProgress(0.3, 0, 4, settings).toFixed(2)})`;
-  },
-  'chroma-craft': (ins, ctx) => {
-    const scene = ctx.scenes[ins.segmentIndex];
-    if (scene?.colorGrade) return 'manual grade override preserved; autonomous grade not applied';
-    const stats = scene
-      ? statsFromPalette(scene.backgroundColor, scene.elements.filter(e => !e.hidden).map(e => e.color))
-      : undefined;
-    const decision = decideAutonomousGrade({
-      tone: String(ins.payload.tone ?? 'neutral') as ChromaTone,
-      arc: String(ins.payload.arc ?? 'build'),
-      stats,
-    });
-    const g = decision.grade;
-    return `autonomous ${decision.look} grade decided (exposure ${g.exposure.toFixed(2)}, contrast ${Math.round(g.contrast)}, saturation ${Math.round(g.saturation)}, curve ${g.curve?.toFixed(2)}, rolloff ${g.rolloff?.toFixed(2)}); ${decision.reasons[1] ?? decision.reasons[0]}`;
-  },
-  'audio-engine': (ins, _ctx, sub) => {
-    const mix = (sub.payload.mix ?? ins.payload.mix) as AudioSegmentMix | undefined;
-    if (sub.id === 'vox-score') {
-      if (!mix) return `music bed directed for ${String(sub.payload.tone)} tone / ${String(sub.payload.arc)} arc`;
-      return mix.silence
-        ? 'directed silence: music bed stands down'
-        : `music bed ${mix.musicLevel} for ${String(sub.payload.tone)}/${String(sub.payload.arc)}, duck ${mix.duckDepthDb}dB (attack ${mix.duckAttackMs}ms, release ${mix.duckReleaseMs}ms, lookahead ${mix.duckLookaheadMs}ms), EQ pocket ${mix.eqPocket.gainDb}dB @ ${mix.eqPocket.freqHz}Hz`;
-    }
-    if (sub.id === 'kineti-foley') {
-      if (!mix) return `foley armed on beats ${(sub.payload.beatsSec as number[]).join(', ')}s`;
-      return `foley budget ${mix.foleyBudget} at level ${mix.foleyLevel} on beats ${(sub.payload.beatsSec as number[]).join(', ')}s, ambience ${mix.ambienceDb}dB, transition ${mix.transition}`;
-    }
-    const master = normalizeAudioMaster(
-      (sub.payload.master as never) ?? DEFAULT_AUDIO_MASTER);
-    if (!mix) return `mix normalised (voice ${master.voice}, music ${master.music}, duck ${master.musicDuck})`;
-    return `autonomous master (voice ${master.voice}, music ${master.music}, foley ${master.foley}, duck ${master.musicDuck}) loudness ${mix.loudnessTargetLufs} LUFS, ceiling ${mix.truePeakCeilingDbtp} dBTP, voice comp ${mix.voiceChain.compRatio}:1 @ ${mix.voiceChain.compThresholdDb}dB`;
-  },
-};
-
-export function executePulseEnginePlan(
-  plan: PulseEnginePlan,
+/** Optional validation hook for tests or specialized read-boundary checks.
+ * No dummy renderer, camera, physics, particle or grade is executed here.
+ * Real scene mutations occur exactly once inside PulseCut scene assembly. */
+export type PulseOperationValidator=(
+  instruction:PulseEngineInstruction,context:{scenes:readonly Scene[]},subTask:PulseEngineSubTask
+)=>string;
+export function validatePulseOperationSchedule(
+  input: PulseEnginePlan|LegacyPulseEnginePlan,
   context: { scenes: readonly Scene[] } = { scenes: [] },
-  executors: Record<PulseEngineId, PulseEngineExecutor> = defaultPulseEngineExecutors,
+  validators: Partial<Record<PulseOperation,PulseOperationValidator>>={},
 ): PulseEngineReportEntry[] {
+  const plan=input.version===1?translateLegacyPulseEnginePlan(input):input;
+  if(!plan)return []; // invalid legacy plan must not dispatch; validation provides reason
   const problems = validatePulseEnginePlan(plan);
   if (problems.length) {
     return plan.instructions.flatMap(ins => (ins.subTasks?.length ? ins.subTasks : [{ id: ins.engine }]).map(sub => ({
-      instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+      instructionId: ins.id, engine: ins.engine, operation:ins.operation, subModule: sub.id, segmentIndex: ins.segmentIndex,stage:'planning',
       status: 'failed' as const, detail: `plan invalid: ${problems[0]}`,
     })));
   }
@@ -678,7 +501,7 @@ export function executePulseEnginePlan(
     const index = pending.findIndex(ins => ins.dependsOn.every(dep => status.has(dep)));
     if (index < 0) { // dependency cycle: report, never hang
       for (const ins of pending) for (const sub of ins.subTasks) report.push({
-        instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+        instructionId: ins.id, engine: ins.engine, operation:ins.operation, subModule: sub.id, segmentIndex: ins.segmentIndex,stage:'planning',
         status: 'failed', detail: 'dependency cycle; preserved existing',
       });
       break;
@@ -688,7 +511,7 @@ export function executePulseEnginePlan(
     if (blockedBy) {
       status.set(ins.id, 'skipped');
       for (const sub of ins.subTasks) report.push({
-        instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+        instructionId: ins.id, engine: ins.engine, operation:ins.operation, subModule: sub.id, segmentIndex: ins.segmentIndex,stage:'planning',
         status: 'skipped', detail: `dependency ${blockedBy} failed; preserved existing`,
       });
       continue;
@@ -698,15 +521,15 @@ export function executePulseEnginePlan(
     let instructionFailed = false;
     for (const sub of ins.subTasks) {
       try {
-        const detail = executors[ins.engine](ins, context, sub);
+        const detail=validators[ins.operation]?.(ins,context,sub)??`Validated ${ins.operation}/${sub.id} plan: ${sub.intent}; actual output not yet applied`;
         report.push({
-          instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+          instructionId: ins.id, engine: ins.engine, operation:ins.operation, subModule: sub.id, segmentIndex: ins.segmentIndex,stage:'planning',
           status: 'done', detail,
         });
       } catch (error) {
         instructionFailed = true;
         report.push({
-          instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+          instructionId: ins.id, engine: ins.engine, operation:ins.operation, subModule: sub.id, segmentIndex: ins.segmentIndex,stage:'planning',
           status: 'failed',
           detail: `${error instanceof Error ? error.message : String(error)}; preserved existing`,
         });
@@ -716,3 +539,9 @@ export function executePulseEnginePlan(
   }
   return report;
 }
+
+/** Legacy method name for existing callers; only validates scheduling. */
+export const executePulseEnginePlan=validatePulseOperationSchedule;
+
+/** Compatibility export; actual ownership is the unified operation planner. */
+export const planPulseEngineInstructions=planPulseOperations;

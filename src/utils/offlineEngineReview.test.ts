@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CanvasElement, Scene } from '../types/studio';
-import {OFFLINE_ENGINE_IDS,reviewOfflineEngineDraft} from './offlineEngineReview';
+import {OFFLINE_OPERATION_IDS,reviewOfflineEngineDraft} from './offlineEngineReview';
 const layer=(over:Partial<CanvasElement>={}):CanvasElement=>({id:'visual',label:'PulseCut editable visual',type:'image',x:10,y:10,width:50,height:60,color:'#227755',fontSize:30,opacity:1,animation:'none',delay:0,zIndex:2, vectorForge:{viewBox:[0,0,100,100],paths:[{d:'M 1 2 L 40 8 L 5 90 Z',fill:'#227755',stroke:'none',strokeWidth:0,opacity:1}]},...over});
 const scene=(caption='A farmer carries a basket.',elements=[layer()]):Scene=>({id:'a',title:'test',caption,duration:4,captionWindow:{startSec:0,endSec:4},backgroundType:'solid',backgroundColor:'#123456',transition:'cut',elements});
 test('all eleven actual capability IDs share one fitted local model, no network; unsupported learned axes never mutate engine content',()=>{
  const old=globalThis.fetch;globalThis.fetch=()=>{throw Error('no external request')};
  try{
   const s=scene();const versions=new Set<string>();
-  for(const engine of OFFLINE_ENGINE_IDS){const r=reviewOfflineEngineDraft(engine,s,s);versions.add(r.report.modelVersion);assert.equal(r.report.engine,engine);assert.equal(r.report.modelUsedForMutation,false);assert.deepEqual(r.scene,s);}
-  assert.equal(versions.size,1);assert.ok(!versions.has('unavailable'));assert.equal(OFFLINE_ENGINE_IDS.length,11);
+  for(const engine of OFFLINE_OPERATION_IDS){const r=reviewOfflineEngineDraft(engine,s,s);versions.add(r.report.modelVersion);assert.equal(r.report.operation,engine);assert.equal(r.report.engine,engine==='vector-illustration'?'vector-forge':'pulsecut');assert.equal(r.report.modelUsedForMutation,false);assert.deepEqual(r.scene,s);}
+  assert.equal(versions.size,1);assert.ok(!versions.has('unavailable'));assert.equal(OFFLINE_OPERATION_IDS.length,11);
  }finally{globalThis.fetch=old;}
 });
 test('draft cannot move, hide, remove or override locked/manual layer or scene field',()=>{

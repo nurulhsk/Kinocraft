@@ -119,11 +119,11 @@ test('engine casting: each engine only when meaning needs it', () => {
     'The stone fell 300 meters into the deep water',
     'She read the letter quietly at home',
   ]);
-  const rain = engineCallsFor(brain.lines[0]).map(c => c.engine);
+  const rain = engineCallsFor(brain.lines[0]).map(c => c.capability);
   assert.ok(rain.includes('particle'));
-  const fall = engineCallsFor(brain.lines[1]).map(c => c.engine);
+  const fall = engineCallsFor(brain.lines[1]).map(c => c.capability);
   assert.ok(fall.includes('physics') && fall.includes('depth') && fall.includes('data-motion'));
-  const quiet = engineCallsFor(brain.lines[2]).map(c => c.engine);
+  const quiet = engineCallsFor(brain.lines[2]).map(c => c.capability);
   assert.ok(!quiet.includes('particle') && !quiet.includes('physics') && !quiet.includes('data-motion'));
 });
 

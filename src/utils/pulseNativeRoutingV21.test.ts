@@ -25,7 +25,7 @@ const source=[
  'The farmer walks through the village with a basket.',
 ];
 const expected=['mechanism','comparison','map','mechanism','documentary','typography','illustration','mechanism','illustration'];
-const primary=['scene-template','evidence','evidence','scene-template','documentary-studio','type-motion','vector-forge','scene-template','vector-forge'];
+const primary=['scene-composition','evidence','evidence','scene-composition','documentary','kinetic-type','vector-illustration','scene-composition','vector-illustration'];
 const catalog=getBuiltInAssetCatalog();
 const blueprint=(caption:string,index:number)=>({index,caption,durationSec:5,startSec:index*5,endSec:(index+1)*5,sceneSeed:index+1} as SceneSegmentBlueprint);
 test('actual script storyboard selects the native engine rather than forced VectorForge',()=>{
@@ -34,7 +34,7 @@ test('actual script storyboard selects the native engine rather than forced Vect
  const final=directOfflineEditorialScenes(r.scenes,'16:9');
  assert.equal(final.quality.ok,true,final.quality.issues.join(';'));
  assert.deepEqual(final.decisions.map(d=>d.route),expected);
- assert.deepEqual(r.enginePlan.instructions.filter(i=>i.role==='primary').map(i=>i.engine),primary);
+ assert.deepEqual(r.enginePlan.instructions.filter(i=>i.role==='primary').map(i=>i.operation),primary);
  for(let i=0;i<source.length;i++){
   const s=final.scenes[i];
   assert.equal(s.caption,source[i]);assert.equal(s.duration,5);
@@ -83,7 +83,7 @@ test('explicit attribution keeps a whole unverified documentary excerpt over inc
   const final=directOfflineEditorialScenes(r.scenes,'16:9');
   assert.equal(final.quality.ok,true,final.quality.issues.join(';'));
   assert.equal(final.decisions[0].route,'documentary');
-  assert.equal(r.enginePlan.instructions.find(i=>i.role==='primary')?.engine,'documentary-studio');
+  assert.equal(r.enginePlan.instructions.find(i=>i.role==='primary')?.operation,'documentary');
   const actual=final.scenes[0].elements.filter(e=>!e.hidden&&e.documentary);
   assert.equal(actual.length,1);assert.equal(actual[0].documentary?.body,body);
   assert.ok(final.scenes[0].elements.every(e=>e.hidden||!e.geoMotion&&!e.dataMotion));

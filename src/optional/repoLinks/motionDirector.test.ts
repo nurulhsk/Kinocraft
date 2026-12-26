@@ -347,7 +347,7 @@ test('direction is the verb, amplitude is the emotion', () => {
     Math.max(1, ...(p.subject.motionTracks.scale ?? []).map(k => k.value));
   assert.equal(peak(grief), 1, 'grief world does not swell');
   assert.equal(peak(joy), 1, 'joy world does not swell; the pop is at the object (owner evening verdict)');
-  assert.ok(journey.engines.some(e => e.engine.includes('direction')),
+  assert.ok(journey.operations.some(e => e.capability.includes('direction')),
     'direction engine called only when the verb earns it');
 });
 
@@ -525,7 +525,7 @@ test('60fps smoothness audit samples the rendering grid, spikes named', () => {
     subjectKind: 'sea', duration: 4, index: 0, seed: 7, accent: '#fff',
     hero: 'River', cueSec: 1, hasRelation: true,
   });
-  assert.ok(plan.engines.some(e => e.engine.includes('60fps audit')),
+  assert.ok(plan.operations.some(e => e.capability.includes('60fps audit')),
     'directed scene audited on the rendering grid');
 });
 
@@ -590,7 +590,7 @@ test('StoryMotion: whole-story arc restrains camera, tension scales travel', () 
     (pl.subject.motionTracks.x?.at(-1)?.value ?? 0));
   assert.ok(travel(climax) > travel(calm),
     `climax travels further: ${travel(climax)} > ${travel(calm)}`);
-  assert.ok(climax.engines.some(e => e.engine === 'StoryMotion'),
+  assert.ok(climax.operations.some(e => e.capability === 'StoryMotion'),
     'StoryMotion actually cast, not listed');
 });
 
@@ -605,7 +605,7 @@ test('move-hold-move: long still line rests after the cue, travelling line never
   const hold = xs.filter((k, i) => i > 0 && Math.abs(k.value - xs[i - 1].value) < 1e-9
     && k.at - xs[i - 1].at >= 0.25);
   assert.ok(hold.length, 'subject holds still for a real stretch after the cue');
-  assert.ok(plan.engines.some(e => e.engine === 'MotionComposer hold'), 'hold cast, not silent');
+  assert.ok(plan.operations.some(e => e.capability === 'MotionComposer hold'), 'hold cast, not silent');
   // A journey line keeps travelling: no long flat stretch.
   const journey = 'They crossed the desert and travelled toward the distant city';
   const jp = planSceneMotion({
@@ -622,7 +622,7 @@ test('move-hold-move: long still line rests after the cue, travelling line never
     duration: 2, index: 1, seed: 7, accent: '#FFB35C', hero: 'Lighthouse',
     cueSec: 0.6, hasRelation: false, total: 4,
   });
-  assert.ok(!short.engines.some(e => e.engine === 'MotionComposer hold'),
+  assert.ok(!short.operations.some(e => e.capability === 'MotionComposer hold'),
     'short scene does not hold');
 });
 
@@ -708,7 +708,7 @@ test('hold follows the voice pause: long pause rests long, no pause rests short'
   const short = planSceneMotion({ ...base, voicePause: null });
   assert.ok(holdSpan(long) > holdSpan(short) + 0.1,
     `pause hold ${holdSpan(long).toFixed(2)} > no-pause hold ${holdSpan(short).toFixed(2)}`);
-  assert.ok(long.engines.some(e => e.reason.includes('voice pause')),
+  assert.ok(long.operations.some(e => e.reason.includes('voice pause')),
     'hold reason names the voice pause, not silent');
 });
 
@@ -1240,7 +1240,7 @@ test('owner verdict: living motion restored, varied, no forced zoom (overcorrect
   assert.ok(neutral.subject.loopSpeed <= 0.6,
     `generic loop is a slow breath, got ${neutral.subject.loopSpeed}`);
   assert.ok(!neutral.subject.motionTracks.scale, 'living motion is never zoom');
-  assert.ok(neutral.engines.some(e => e.engine === 'MotionComposer living motion'),
+  assert.ok(neutral.operations.some(e => e.capability === 'MotionComposer living motion'),
     'living motion cast, not silent');
   // Living channel is kind-cast, not slot-rotated: the same
   // line at any scene index keeps its nature loop (paper
@@ -1278,7 +1278,7 @@ test('owner verdict: living motion restored, varied, no forced zoom (overcorrect
   // Grief stays still: living motion does not force the heavy lines.
   const grief = plan('She sat alone with her grief and tears in silence', 2);
   assert.equal(grief.subject.motionTracks.x?.at(-1)?.value ?? 0, 0, 'grief subject still');
-  assert.ok(!grief.engines.some(e => e.engine === 'MotionComposer living motion'),
+  assert.ok(!grief.operations.some(e => e.capability === 'MotionComposer living motion'),
     'no living drift on grief');
   // Entrance variety survives the breath underneath it.
   assert.equal(plan('The report was published on Tuesday morning', 0).subject.animation, 'rotate-in',
@@ -1796,13 +1796,13 @@ test('owner verdict: preset, return, stillness and cause enact only when asserte
   assert.equal(peak('Rice cost more than before in the market'), 1,
     'bare more is a comparison, not growth');
   assert.ok(peak('More and more boats came to the harbour') > 1.02);
-  const presetOf = (c: string) => plan(c).engines
-    .find(e => e.engine === 'MotionPresetLibrary')?.reason ?? '';
+  const presetOf = (c: string) => plan(c).operations
+    .find(e => e.capability === 'MotionPresetLibrary')?.reason ?? '';
   // Back and forth now carries its own swing tracks (see
   // assertedOscillation), so the rotation preset stands
   // down instead of stacking a second tilt on the swing.
   assert.match(plan('The swing went back and forth over the garden')
-    .engines.map(e => e.reason).join(' '), /back-forth swings/);
+    .operations.map(e => e.reason).join(' '), /back-forth swings/);
   assert.doesNotMatch(presetOf('The swing did not move, back and forth nothing went'), /gentle-oscillation/);
   assert.ok(plan('The swing went back and forth over the garden')
     .subject.motionTracks.rotation?.some(k => k.value !== 0),

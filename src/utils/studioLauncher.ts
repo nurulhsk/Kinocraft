@@ -1,18 +1,19 @@
-export const STUDIO_GROUPS = ['Direction & review', 'Graphics & design', 'Audio & narration', 'Assets'] as const;
-export const STUDIO_TOOLS = [
-  {id:'director',name:'KinoDirector™',group:'Direction & review',description:'Coordinate scene direction, transitions and Foley',keywords:'smart automatic pacing'},
-  {id:'design',name:'DesignSense™',group:'Direction & review',description:'Review composition and layout issues',keywords:'alignment overlap safe margins'},
-  {id:'vector',name:'VectorForge™',group:'Graphics & design',description:'Draw and edit vector graphics',keywords:'svg shapes paths'},
-  {id:'editorial',name:'Editorial Studio™',group:'Graphics & design',description:'Create documentary and news graphics',keywords:'evidence timeline newspaper'},
-  {id:'chroma',name:'ChromaCraft™',group:'Graphics & design',description:'Grade scenes and generate palettes',keywords:'color colour saturation'},
-  {id:'pulse',name:'PulseCut™',group:'Audio & narration',description:'Direct visuals from narration audio or script',keywords:'transcription script'},
-  {id:'vox',name:'VoxScore™',group:'Audio & narration',description:'Generate and manage background music',keywords:'soundtrack score'},
-  {id:'caption',name:'Voiceover Caption Studio',group:'Audio & narration',description:'Caption typography, custom fonts and LyricMotion',keywords:'subtitles text song lyrics'},
-  {id:'audio',name:'AudioMaster™',group:'Audio & narration',description:'Balance voice, music and sound effects',keywords:'mixer ducking gain'},
-  {id:'assets',name:'AssetVault™',group:'Assets',description:'Store and reuse creative assets',keywords:'library images audio saved layers'},
+export const STUDIO_GROUPS=['PulseCut tools','Independent engines'] as const;
+export const STUDIO_TOOLS=[
+ {id:'pulse',name:'PulseCut',group:'PulseCut tools',description:'Build scenes from narration audio or script',keywords:'transcription script'},
+ {id:'director',name:'Scene direction',group:'PulseCut tools',description:'Review scene direction, transitions and pacing',keywords:'KinoDirector smart automatic pacing'},
+ {id:'design',name:'Design review',group:'PulseCut tools',description:'Review composition and layout issues',keywords:'DesignSense alignment overlap safe margins'},
+ {id:'editorial',name:'Editorial graphics',group:'PulseCut tools',description:'Create documentary and news graphics',keywords:'Editorial Studio evidence timeline newspaper'},
+ {id:'chroma',name:'Color grading',group:'PulseCut tools',description:'Grade scenes and generate palettes',keywords:'ChromaCraft color colour saturation'},
+ {id:'caption',name:'Caption controls',group:'PulseCut tools',description:'Caption typography, custom fonts and LyricMotion',keywords:'Voiceover Caption Studio subtitles text song lyrics'},
+ {id:'audio',name:'Audio mix',group:'PulseCut tools',description:'Balance voice, music and sound effects',keywords:'AudioMaster mixer ducking gain'},
+ {id:'assets',name:'Asset library',group:'PulseCut tools',description:'Store and reuse creative assets',keywords:'AssetVault library images audio saved layers'},
+ {id:'vector',name:'VectorForge',group:'Independent engines',description:'Draw and edit vector graphics',keywords:'svg shapes paths'},
+ {id:'vox',name:'VoxScore',group:'Independent engines',description:'Generate and manage background music',keywords:'VoxCore soundtrack score'},
+ {id:'foley',name:'KinetiFoley',group:'Independent engines',description:'Open existing editable scene and layer sound effects',keywords:'KineticFoley SFX sound effects audio'},
 ] as const;
-export type StudioToolId = typeof STUDIO_TOOLS[number]['id'];
-export function findStudioTools(query: string) {
-  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return STUDIO_TOOLS.filter(t=>terms.every(term=>`${t.name} ${t.group} ${t.description} ${t.keywords}`.toLowerCase().includes(term)));
+export type StudioToolId=typeof STUDIO_TOOLS[number]['id'];
+export function findStudioTools(query:string){
+ const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+ return STUDIO_TOOLS.filter(t=>terms.every(term=>`${t.name} ${t.group} ${t.description} ${t.keywords}`.toLowerCase().includes(term)));
 }

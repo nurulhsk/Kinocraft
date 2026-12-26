@@ -29,7 +29,7 @@ test('real approved route and contract agree on one localized and spoken chart; 
  const plan=planPulseEngineInstructions(input.map(s=>s.caption));
  assert.deepEqual(validatePulseEnginePlan(plan),[]);
  for(let i=0;i<input.length;i++){
-  const [,csv,unit]=positive[i];const ins=plan.instructions.find(i2=>i2.engine==='evidence'&&i2.segmentIndex===i);
+  const [,csv,unit]=positive[i];const ins=plan.instructions.find(i2=>i2 .operation==='evidence'&&i2.segmentIndex===i);
   assert.equal(ins?.payload.csv,csv);assert.equal(ins?.payload.unit,unit);
  }
 });
@@ -40,7 +40,7 @@ test('ambiguous or wrong narrated data does not produce invented charts',()=>{
 });
 test('contract rejects conflicting chart values rather than validating invented evidence',()=>{
  const plan=planPulseEngineInstructions([positive[0][0]]);
- const ins=plan.instructions.find(i=>i.engine==='evidence')!;
+ const ins=plan.instructions.find(i=>i .operation==='evidence')!;
  assert.ok(ins);
  ins.payload.csv='label,value\nSolar,90\nWind,10';
  assert.ok(validatePulseEnginePlan(plan).some(p=>p.includes('comparison data disagrees')));

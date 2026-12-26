@@ -1,10 +1,10 @@
 import type {CanvasElement,LibraryAsset,Scene} from '../types/studio';
-import {routePulseEngines} from './pulseEngineRouting';
+import {routePulseOperations} from './pulseEngineRouting';
 import {validateTemplateSelection} from './pulseCommands';
 /** Independently validate generated route ownership against the actual approved
  * source catalog and literal route parser. A display label alone is not proof. */
 export function approvedStructuredRoutes(scene:Scene,caption:string,assets:readonly LibraryAsset[]):ReadonlySet<string>{
- const routes=routePulseEngines(caption,assets,scene.duration);
+ const routes=routePulseOperations(caption,assets,scene.duration);
  if(!validateTemplateSelection(scene.id,routes,assets))return new Set();
  const matches=(e:CanvasElement,a:LibraryAsset)=>{
   if(e.type!=='animated-graphic'||e.hidden||e.locked||!e.id.startsWith(scene.id+'-directed-')||

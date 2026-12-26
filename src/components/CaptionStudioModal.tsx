@@ -417,7 +417,7 @@ export function CaptionStudioModal({
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-base font-bold text-[#F4F6F8] truncate">
-                Voiceover Caption Studio
+                PulseCut · Caption controls
               </h2>
               <p className="text-xs text-[#9AA3B2] truncate">
                 {activeTemplateMeta.name} · {draftStyle.wordsPerChunk >= 12 ? 'Full sentence' : `${draftStyle.wordsPerChunk} words / chunk`} · {scenes.length} scenes

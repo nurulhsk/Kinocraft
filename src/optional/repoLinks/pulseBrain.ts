@@ -6860,15 +6860,12 @@ export function isNegated(caption: string): boolean {
   return editorialIsNegated(caption);
 }
 
-/** Which engine, for what — the brain's casting decision. Each
- * engine is called only when the line's meaning needs its job;
- * never forced, never panel-only. The motion track executes these
- * calls; PulseCut decides them. */
-export interface EngineCall { engine: string; job: string; reason: string }
-export function engineCallsFor(line: BrainLine): EngineCall[] {
-  const calls: EngineCall[] = [];
+/** PulseCut planning hints only, not independent engine calls. */
+export interface PulseOperationHint {owner:'pulsecut';capability:string;job:string;reason:string}
+export function pulseOperationHintsFor(line:BrainLine):PulseOperationHint[]{
+ const calls:PulseOperationHint[]=[];
   const c = line.caption;
-  const add = (engine: string, job: string, reason: string) => calls.push({ engine, job, reason });
+  const add=(capability:string,job:string,reason:string)=>calls.push({owner:'pulsecut',capability,job,reason});
   add('typography', 'eyebrow + hero on their words', 'every line needs its meaning set, few words only');
   if (line.comparison) add('data-motion', 'both sides sized by the claim', 'comparison must show both');
   if (line.meaning.numbers.length) add('data-motion', 'count/measure the number', 'line carries a measurement');
@@ -6887,6 +6884,7 @@ export function engineCallsFor(line: BrainLine): EngineCall[] {
   if (line.concept) add('concept-art', line.concept.grammar, 'abstract line pictured honestly');
   return calls;
 }
+export const engineCallsFor=pulseOperationHintsFor; // legacy helper name only
 
 /** --- Round: BGM sections actually applied, readable type,
  * invisible scrim, metaphor coverage, deeper reading. --- */

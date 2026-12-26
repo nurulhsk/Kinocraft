@@ -140,8 +140,8 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProje
         <div className="sticky top-0 z-10 border-b border-[#303746] bg-[#171B23] p-5 space-y-4">
           <div className="flex justify-between items-start gap-3">
             <div>
-              <h2 id="studio-launcher-title" className="text-lg font-semibold">Creative Studios</h2>
-              <p className="mt-1 text-xs text-[#9AA3B2]">Open the right production tool for the current scene, asset or workflow.</p>
+              <h2 id="studio-launcher-title" className="text-lg font-semibold">PulseCut tools & independent engines</h2>
+              <p className="mt-1 text-xs text-[#9AA3B2]">PulseCut owns the scene and editing tools. VectorForge, VoxScore and KinetiFoley remain independent producers.</p>
             </div>
             <button type="button" aria-label="Close studios" onClick={close} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm hover:bg-white/10">×</button>
           </div>

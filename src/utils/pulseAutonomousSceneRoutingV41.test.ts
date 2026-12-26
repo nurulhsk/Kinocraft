@@ -51,12 +51,12 @@ for(const ratio of ['16:9','9:16'] as const)test('source-grounded routing, edita
  assert.ok(actor(3,'bicycle').motionTracks?.x?.length);
  assert.ok(actor(4,'boat').motionTracks?.y?.length);
  for(let i=0;i<5;i++)assert.ok(live(final[i]).filter(e=>e.semanticVisualAnchor?.role==='context').every(e=>!e.motionTracks?.x&&!e.motionTracks?.y));
- assert.deepEqual(r.enginePlan.instructions.filter(i=>i.role==='primary').slice(5,9).map(i=>i.engine),['scene-template','evidence','evidence','documentary-studio']);
+ assert.deepEqual(r.enginePlan.instructions.filter(i=>i.role==='primary').slice(5,9).map(i=>i.operation),['scene-composition','evidence','evidence','documentary']);
  for(const [i,k] of [[5,'vm-water-treatment'],[6,'dm-compare'],[7,'gm-highlight'],[8,'ds-excerpt']] as const){
   assert.ok(live(final[i]).some(e=>e.graphicKind===k));
   assert.ok(!live(final[i]).some(e=>e.label==='PulseCut documentary card'&&e.graphicKind==='ds-document'));
  }
- assert.ok(!r.offlineEngineReviews.some(report=>report.engine==='vector-forge'&&report.corrections.some(c=>c.includes('not enough'))));
+ assert.ok(!r.offlineEngineReviews.some(report=>report .operation==='vector-illustration'&&report.corrections.some(c=>c.includes('not enough'))));
 });
 test('explicit source detail frames a complete native object, not its background; relations remain untouched',()=>{
  const r=executePulsePlan([[scene('A bicycle stands alone.')],catalog,[],[],'16:9'],false,undefined,true);
@@ -76,7 +76,7 @@ test('explicit source detail frames a complete native object, not its background
  assert.equal(applyPulseSourceShotFraming(relation),relation);
  const hand={...detail,elements:detail.elements.map((e,i)=>e.semanticVisualObject&&i===detail.elements.findIndex(x=>x.semanticVisualObject)?{...e,locked:true}:e)};
  assert.equal(applyPulseSourceShotFraming(hand),hand);
- assert.ok(r.offlineEngineReviews.filter(e=>e.engine==='vector-forge').length<=1,'complete native object does not trigger a second guarantee');
+ assert.ok(r.offlineEngineReviews.filter(e=>e .operation==='vector-illustration').length<=1,'complete native object does not trigger a second guarantee');
 });
 test('source-grounded depth scene does not override independently approved non-ocean native engine',()=>{
  const text=['How deep does the ocean go?','At 30 meters, red light fades.','At 300 meters, a diver holds a tank.','How blood circulates','At 1,000 meters, sunlight is gone.','The abyss is deep.','A bicycle waits beside the road.'];
@@ -144,12 +144,12 @@ test('actual native template report uses source clock and distinguishes plan pre
  const r=executePulsePlan([initial,catalog,beats,[],'16:9',sourceCues],false,undefined,true);
  const native=r.engineReport.find(x=>x.segmentIndex===0&&x.subModule==='vector-motion')!;
  assert.equal(native.planningStatus,'done');assert.equal(native.status,'done');assert.equal(native.stage,'scene-assembly');
- const ins=r.enginePlan.instructions.find(x=>x.segmentIndex===0&&x.engine==='scene-template')!;
+ const ins=r.enginePlan.instructions.find(x=>x.segmentIndex===0&&x .operation==='scene-composition')!;
  assert.deepEqual(ins.subTasks[0].payload.beatsSec,ins.timing.beatsSec);
  assert.ok(live(r.scenes[0]).some(e=>e.graphicKind==='vm-blood-circulation'));
  assert.equal(r.engineReport.find(x=>x.segmentIndex===1&&x.subModule==='physics-motion')?.status,'skipped','pre-clock assembly may not claim actual physics from preflight samples');
- assert.equal(r.engineReport.find(x=>x.segmentIndex===0&&x.engine==='camera-motion')?.status,'skipped','fixed background is intentional');
- assert.ok(r.engineReport.some(x=>x.engine==='chroma-craft'&&x.status==='done'));
+ assert.equal(r.engineReport.find(x=>x.segmentIndex===0&&x .operation==='camera-framing')?.status,'skipped','fixed background is intentional');
+ assert.ok(r.engineReport.some(x=>x .operation==='color-grade'&&x.status==='done'));
  const edited=directOfflineEditorialScenes(r.scenes,'16:9');
  const final=applyPulseFinalPhysics(finalizeSemanticVoiceover(edited.scenes,sourceCues));
  assert.ok(final.animated>=1);

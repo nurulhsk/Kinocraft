@@ -1,36 +1,40 @@
-import {listEngineCapabilities,resolveEngineId} from './engineCapabilityRegistry';
+import {PULSE_OPERATIONS,PULSE_OPERATION_IDS,PULSE_OWNERS,resolvePulseOperation,type PulseOperationAccess} from './pulseOperationOwnership';
 export type RouteMode='asset'|'template'|'motion'|'foley'|'contract';
-// Every engine is reachable: legacy direct routes keep their mode, the
-// rest are instructed through the PulseCut engine contract
-// (pulseEngineContract.ts), which validates payloads before execution.
-// Engine merge (2026-12-22): stage 1 19 -> 15, stage 2 15 -> 11
-// PulseCut-facing engines. Pre-merge ids remain valid aliases
-// resolving to their merged engine (editorial-studio ->
-// documentary-studio, depth-motion -> camera-motion,
-// vector-motion/scene-builder -> scene-template, data-motion/
-// geo-motion -> evidence, motion-composer/physics-motion/
-// particle-forge -> motion-forge, vox-score/kineti-foley/
-// audio-master -> audio-engine), so saved plans keep working.
-const routes:Readonly<Record<string,RouteMode>>=Object.freeze({'asset-vault':'asset','scene-template':'template','evidence':'template','documentary-studio':'template','motion-forge':'motion','camera-motion':'motion','vector-forge':'contract','caption-studio':'contract','type-motion':'contract','chroma-craft':'contract','audio-engine':'contract'});
-// Alias routes keep the mode the old engine had, for saved plans.
-const aliasRoutes:Readonly<Record<string,RouteMode>>=Object.freeze({'vector-motion':'template','scene-builder':'template','data-motion':'template','geo-motion':'template','depth-motion':'contract','editorial-studio':'contract','motion-composer':'motion','physics-motion':'contract','particle-forge':'contract','vox-score':'contract','kineti-foley':'foley','audio-master':'contract'});
-export function listIntegrationContracts(){return listEngineCapabilities().map(e=>({...e,route:routes[e.id]??null,fallback:'preserve-existing' as const}));}
+// Former per-capability access modes survive as compatibility validation,
+// never as separate engine owners. Budget counts operations, not PulseCut.
+// Only the historically different access modes need a compatibility
+// exception; every other mode is defined once by the canonical operation.
+const legacyModes:Readonly<Record<string,RouteMode>>=Object.freeze({
+ 'depth-motion':'contract','editorial-studio':'contract','physics-motion':'contract','particle-forge':'contract'
+});
+export function listIntegrationContracts(){return PULSE_OPERATION_IDS.map(id=>({id,engine:PULSE_OPERATIONS[id].owner,subModules:[...PULSE_OPERATIONS[id].modules],route:PULSE_OPERATIONS[id].mode,fallback:'preserve-existing' as const}));}
+export function resolveOperationAccess(item:unknown):{access:PulseOperationAccess;mode:RouteMode}|undefined{
+ if(!item||typeof item!=='object')return;
+ const r=item as Record<string,unknown>;
+ if(typeof r.engine!=='string'||typeof r.mode!=='string')return;
+ const explicit=typeof r.capability==='string'?r.capability:typeof r.operation==='string'&&r.operation!=='select-template'?r.operation:undefined;
+ const owner=PULSE_OWNERS.some(x=>x===r.engine);
+ const key=explicit??r.engine;
+ const access=resolvePulseOperation(key);
+ if(!access||explicit&&(!owner||access.engine!==r.engine)||!explicit&&r.engine==='pulsecut')return;
+ if(!explicit&&!owner&&!PULSE_OPERATION_IDS.some(op=>PULSE_OPERATIONS[op].legacy===key||PULSE_OPERATIONS[op].modules.some(m=>m===key))&&!['vox-core','voxcore','VoxCore'].includes(key))return;
+ // Legacy direct callers may name only the exact approved compatibility
+ // capability. Canonical callers explicitly name a capability/operation.
+ const mode=Object.prototype.hasOwnProperty.call(legacyModes,key)?legacyModes[key]:PULSE_OPERATIONS[access.operation].mode;
+ if(mode!==r.mode)return;
+ return {access,mode};
+}
 export function validateEnginePlan(input:unknown):{ok:boolean;reason?:string}{
- // Up to 19 entries: a saved pre-merge plan may list sub-modules.
  if(!Array.isArray(input)||input.length>19)return {ok:false,reason:'invalid plan size'};
- const seen=new Set<string>();
- const templateEngines=new Set<string>();
+ const seen=new Set<string>(),templates=new Set<string>();
  for(const item of input){
-  if(!item||typeof item!=='object'||typeof item.engine!=='string'||typeof item.mode!=='string')return {ok:false,reason:'unsupported engine access'};
-  const route=Object.prototype.hasOwnProperty.call(routes,item.engine)?routes[item.engine]
-    :Object.prototype.hasOwnProperty.call(aliasRoutes,item.engine)?aliasRoutes[item.engine]:undefined;
-  if(route===undefined||route!==item.mode)return {ok:false,reason:'unsupported engine access'};
-  if(seen.has(item.engine))return {ok:false,reason:'duplicate engine'};
-  seen.add(item.engine);
-  // Template budget counts merged engines, so data+geo (evidence)
-  // together no longer consume two template slots.
-  if(item.mode==='template')templateEngines.add(resolveEngineId(item.engine)?.engine??item.engine);
+  const result=resolveOperationAccess(item);
+  if(!result)return {ok:false,reason:'unsupported operation access'};
+  const {access,mode}=result,key=access.operation+':'+access.subModule;
+  if(seen.has(key))return {ok:false,reason:'duplicate operation'};
+  seen.add(key);
+  if(mode==='template')templates.add(access.operation);
  }
- if(templateEngines.size>2)return {ok:false,reason:'template budget exceeded'};
+ if(templates.size>2)return {ok:false,reason:'template budget exceeded'};
  return {ok:true};
 }

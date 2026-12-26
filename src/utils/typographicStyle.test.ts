@@ -233,31 +233,31 @@ test('engine plan: PulseCut directs all engines, Evidence and Documentary where 
   const plan = typographicEnginePlan(LAUNCH_SCRIPT);
   assert.equal(plan.length, LAUNCH_SCRIPT.length);
   for (const scene of plan) {
-    const names = scene.engines.map(e => e.engine);
-    for (const required of ['PulseCut', 'Type Motion', 'Scene Template', 'Caption Studio',
-      'MotionForge', 'Camera Motion', 'ChromaCraft', 'Audio Engine', 'Vector Forge']) {
+    const names:string[] = scene.operations.map(e=>e.operation);
+    assert.deepEqual(scene.engines.map(e=>e.engine),['PulseCut','VectorForge','VoxScore','KinetiFoley']);
+    for (const required of ['kinetic-type','scene-composition','captions','layer-motion','camera-framing','color-grade','audio-mix','vector-illustration','music-source','foley-source']) {
       assert.ok(names.includes(required), `${scene.template} missing ${required}`);
     }
-    const vectorForge = scene.engines.find(e => e.engine === 'Vector Forge');
+    const vectorForge = scene.operations.find(e=>e.operation==='vector-illustration');
     assert.match(vectorForge!.role, /only/);
-    const camera = scene.engines.find(e => e.engine === 'Camera Motion');
+    const camera = scene.operations.find(e=>e.operation==='camera-framing');
     assert.match(camera!.role, /locked|restraint/);
   }
   const chart = plan.find(s => s.template === 'chart-bars');
-  assert.ok(chart?.engines.some(e => e.engine === 'Evidence'));
+  assert.ok(chart?.operations.some(e=>e.operation==='evidence'));
   const pricing = plan.find(s => s.template === 'pricing-cards');
-  assert.ok(pricing?.engines.some(e => e.engine === 'Evidence'));
+  assert.ok(pricing?.operations.some(e=>e.operation==='evidence'));
   const launch = plan[0];
-  assert.ok(launch.engines.some(e => e.engine === 'Documentary Studio'));
+  assert.ok(launch.operations.some(e=>e.operation==='documentary'));
   const cta = plan[plan.length - 1];
   assert.equal(cta.template, 'cta-comment');
-  assert.ok(!cta.engines.some(e => e.engine === 'Evidence'));
+  assert.ok(!cta.operations.some(e=>e.operation==='evidence'));
 });
 
 test('elements carry owning-engine labels and the scene engine plan', () => {
   const result = build('Benchmark results: 92 points against 88 points, 30% faster');
   assert.equal(result.enginePlan.template, 'chart-bars');
-  assert.ok(result.enginePlan.engines.some(e => e.engine === 'Evidence'));
+  assert.ok(result.enginePlan.operations.some(e=>e.operation==='evidence'));
   const prefixes = new Set(result.elements.map(e => e.label.split(' / ')[0]));
   for (const prefix of ['Type Motion', 'Evidence', 'Scene Template', 'Vector Forge']) {
     assert.ok(prefixes.has(prefix), prefix);
@@ -278,16 +278,14 @@ test('deterministic: same input builds the same scene', () => {
   assert.equal(a.accent, b.accent);
 });
 
-test('engine plan considers all 11 engines per scene, selected by need', () => {
+test('operation plan considers all 13 operations per scene, selected by need', () => {
   const plan = typographicEnginePlan(LAUNCH_SCRIPT);
-  const slugs = ['asset-vault', 'vector-forge', 'scene-template', 'evidence',
-    'motion-forge', 'camera-motion', 'documentary-studio', 'caption-studio',
-    'type-motion', 'chroma-craft', 'audio-engine'];
+  const slugs=['asset-selection','vector-illustration','scene-composition','evidence','layer-motion','camera-framing','documentary','captions','kinetic-type','color-grade','audio-mix','music-source','foley-source'];
   for (const scene of plan) {
     assert.deepEqual(scene.considered.map(c => c.slug), slugs);
     for (const entry of scene.considered) assert.ok(entry.reason.length > 8);
-    const selected = scene.considered.filter(c => c.selected).map(c => c.engine);
-    assert.deepEqual(scene.engines.slice(1).map(e => e.engine), selected);
+    const selected=scene.considered.filter(c=>c.selected).map(c=>c.slug);
+    assert.deepEqual(scene.operations.map(e=>e.operation),selected);
     assert.equal(scene.engines[0].engine, 'PulseCut');
     assert.match(scene.subModule, /typographic-director/);
     assert.match(scene.subModule, /sub-module/);
@@ -296,9 +294,9 @@ test('engine plan considers all 11 engines per scene, selected by need', () => {
     'You get a gift, a calendar invite, and laptop access',
   ])[0];
   assert.equal(iconScene.template, 'icon-grid');
-  assert.equal(iconScene?.considered.find(c => c.slug === 'asset-vault')?.selected, true);
+  assert.equal(iconScene?.considered.find(c => c.slug === 'asset-selection')?.selected, true);
   const chartScene = plan.find(s => s.template === 'chart-bars');
-  assert.equal(chartScene?.considered.find(c => c.slug === 'asset-vault')?.selected, false);
+  assert.equal(chartScene?.considered.find(c => c.slug === 'asset-selection')?.selected, false);
   assert.equal(chartScene?.considered.find(c => c.slug === 'evidence')?.selected, true);
   const ctaScene = plan[plan.length - 1];
   assert.equal(ctaScene.considered.find(c => c.slug === 'evidence')?.selected, false);

@@ -33,7 +33,7 @@ test('ParticleForge is gated to actually affirmed concrete atmosphere; separate 
  const a=particleFrame(layer.particleForge,.5),b=particleFrame(layer.particleForge,.5),c=particleFrame(layer.particleForge,1);assert.deepEqual(a,b);assert.notDeepEqual(a,c);assert.ok(a.length<=48);assert.equal(scene.elements.length,1);
  }
  const planned=planPulseEngineInstructions(['A moment of wonder.','No rain falls.','Rain falls gently.']);
- const particles=planned.instructions.filter(i=>i.engine==='motion-forge').flatMap(i=>i.subTasks.filter(x=>x.id==='particle-forge'));assert.equal(particles.length,1);assert.equal(particles[0].payload.preset,'rain');
+ const particles=planned.instructions.filter(i=>i .operation==='layer-motion').flatMap(i=>i.subTasks.filter(x=>x.id==='particle-forge'));assert.equal(particles.length,1);assert.equal(particles[0].payload.preset,'rain');
 });
 const typePlan:TypeSegmentPlan={segmentIndex:0,effect:'rise',split:'character',durationMs:600,staggerMs:80,emphasisScale:1.1,hierarchy:'headline',reasons:[]};
 const textLayer=(text:string,patch:Partial<CanvasElement>={}):CanvasElement=>({id:'t',label:'PulseCut kinetic headline',type:'heading',x:10,y:10,width:80,height:20,fontSize:40,color:'#ffffff',opacity:1,animation:'fade',delay:0,zIndex:2,text,...patch});

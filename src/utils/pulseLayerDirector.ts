@@ -16,7 +16,7 @@ import { preferredPulseEntrance, type PulsePreferences } from './pulsePreference
 import { planPulseChapters, recentVisualPenalty } from './pulseLongForm';
 import { pulseStoryMotifs } from './pulseStorytelling';
 import { contextualConcept } from './pulseSemanticContext';
-import { routePulseEngines } from './pulseEngineRouting';
+import { routePulseOperations } from './pulseEngineRouting';
 import { validateTemplateSelection } from './pulseCommands';
 import {canonicalTerms,exactAsset} from './pulseAssetNames';
 import {isRealPulsePhoto,isCompiledPulseIllustration,hasVisiblePulsePhoto} from './pulseVisualRetention';
@@ -132,7 +132,7 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  const remember=(a:LibraryAsset,entry:number)=>{assets.push(a);entries.push(entry);used.add(visualKey(a));terms(a.name).forEach(w=>covered.add(w));};
  const context=narrative[sceneIndex];
  const reference=pulseStoryReference(text,previousAssets,sceneIndex>0&&chapters[sceneIndex]===chapters[sceneIndex-1]);
- const proposedRoutes=routePulseEngines(text,catalog,d-timing.start);
+ const proposedRoutes=routePulseOperations(text,catalog,d-timing.start);
  const routes=validateTemplateSelection(scene.id,proposedRoutes,catalog)?proposedRoutes:[];
  const routed=routes.length>0;
  for(const route of routes)remember(route,timing.start);

@@ -1,3 +1,4 @@
+import {ownerOf,type PulseOperation,type PulseOperationDispatch} from './pulseOperationOwnership';
 import {isFixedPulseScenicPart} from './pulseVisualObjectIdentity';
 import {planPulseSourceContract,discoverPulseSourceCandidates,composePulseSourceCandidates,applyPulseSourceGraphLayout,pulseSourceSpatialRelation} from './pulseSourceContract';
 import {requestsOpenVectorComposition,planOpenVectorComposition} from './vectorOpenComposition';
@@ -5,7 +6,7 @@ import {literalGeneralSettingMatch} from './sentenceGeneral';
 import {applyPulseSourceShotFraming} from './pulseSourceShotFraming';
 import type { AspectRatio, CanvasElement, EntranceAnimation, MotionEasing, Scene, DetectedBeat, LibraryAsset } from '../types/studio';
 import {
-  executePulseEnginePlan, planPulseEngineInstructions,
+  validatePulseOperationSchedule, planPulseOperations,
   type PulseEngineInstruction, type PulseEnginePlan, type PulseEngineReportEntry, type NativePrimaryRoute,
 } from './pulseEngineContract';
 import { decideAutonomousSequence, statsFromPalette } from './chromaAutonomous';
@@ -39,16 +40,10 @@ import {approvedStructuredRoutes} from './pulseApprovedRoute';
 import {hasVisiblePulsePhoto,isRealPulsePhoto} from './pulseVisualRetention';
 
 /**
- * PulseCut scene application: the missing half of the engine contract.
- *
- * planPulseEngineInstructions decides and executePulseEnginePlan reports,
- * but neither ever touched a scene, so PulseCut "created nothing new"
- * when building scenes from a script. This module closes the loop:
- * plan from the captions, execute the report, then ACTUALLY apply each
- * engine decision to cloned scenes — camera move, entrance motion and
- * particles, kinetic type, caption emphasis, ChromaCraft grade, a newly
- * generated flat Vector Forge layer stack, and literal evidence /
- * documentary elements.
+ * PulseCut scene application. A single operation schedule is validated,
+ * then the actual internal operations and distinct vector producer write
+ * editable cloned scenes. The final stage reports surviving actual scene
+ * output, not a synthetic renderer smoke call.
  *
  * Guarantees: input scenes are never mutated (deep clone first); scene
  * id, duration, caption and captionWindow are preserved; manual
@@ -66,6 +61,8 @@ export interface PulseSceneApplyResult {
   /** Human-readable per-scene changes actually applied. */
   applied: string[];
   offlineReviews?: OfflineEngineReviewReport[];
+  colorDecisions:ReturnType<typeof decideAutonomousSequence>;
+  dispatchTrace:PulseOperationDispatch[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -772,32 +769,33 @@ function actualOfflineEngineReport(preflight:readonly PulseEngineReportEntry[],s
   const notes=applied.filter(x=>x.startsWith('scene '+(entry.segmentIndex+1)+' ')||x.startsWith('scene '+(entry.segmentIndex+1)+':'));
   let n=0,detail='No independently applied output at this stage';
   const count=(predicate:(e:CanvasElement)=>boolean)=>visible.filter(predicate).length;
-  switch(entry.engine){
-   case 'asset-vault': n=count(e=>e.label.startsWith('AssetVault · ')||isRealPulsePhoto(e));detail=n+' visible approved asset/source media layer(s)';break;
-   case 'vector-forge': n=count(e=>!!(e.vectorGraphic||e.vectorForge)&&/^(?:Vector Forge \/|PulseCut ocean ·|PulseCut context ·|PulseCut documentary ·|Sentence illustration \/)/.test(e.label));detail=n+' visible native illustration layer(s), semantic completeness not inferred';break;
-   case 'scene-template':
-    n=entry.subModule==='vector-motion'?count(e=>!!e.graphicKind?.startsWith('vm-')):count(e=>!!e.graphicKind?.startsWith('sb-')||!!e.sceneParts?.length);
+  switch(entry.operation){
+   case 'asset-selection': n=count(e=>e.label.startsWith('AssetVault · ')||isRealPulsePhoto(e));detail=n+' visible approved asset/source media layer(s)';break;
+   case 'vector-illustration': n=count(e=>!!(e.vectorGraphic||e.vectorForge)&&(/^(?:Vector Forge \/|Sentence illustration \/)/.test(e.label)||e.label.startsWith('PulseCut context ·')&&e.id.includes('-source-object-')));detail=n+' visible native illustration layer(s), semantic completeness not inferred';break;
+   case 'scene-composition':
+    n=entry.subModule==='vector-motion'?count(e=>!!e.graphicKind?.startsWith('vm-')):count(e=>!!e.graphicKind?.startsWith('sb-')||!!e.sceneParts?.length||/^(?:PulseCut context ·|PulseCut ocean ·)/.test(e.label));
     detail=n+' visible native '+entry.subModule+' layer(s)';break;
    case 'evidence':
     n=count(e=>(entry.subModule==='geo-motion'?!!e.geoMotion:!!e.dataMotion)&&offlineLayerEvidenceMatches(e,s));detail=n+' literal source-matched evidence layer(s)';break;
-   case 'motion-forge':
+   case 'layer-motion':
     if(entry.subModule==='physics-motion'){
       n=notes.some(x=>x.includes('PhysicsMotion'))?count(e=>!!e.physicsMotion||(e.motionTracks?.y?.length??0)>20):0;detail=n+' surviving native physics layer(s); final source clock may resolve other eligible actions';
     }else if(entry.subModule==='particle-forge'){n=count(e=>!!e.particleForge);detail=n+' visible native atmospheric layer(s)';}
     else {n=count(e=>Object.values(e.motionTracks??{}).some(k=>!!k?.length)||e.animation!=='none');detail=n+' editable entrance/motion layer(s) at assembly';}break;
-   case 'camera-motion': n=Number(!!s.cameraMotion?.enabled&&!!s.cameraMotion.manual);detail=n?'Authored camera preserved':'Automatic camera intentionally held; fixed background policy';break;
-   case 'documentary-studio': n=count(e=>!!e.documentary);detail=n+' visible source documentary layer(s)';break;
-   case 'caption-studio': n=Number(!!s.captionWindow||!!s.captionRows?.length);detail=n?'Actual source caption window retained':'No source caption window';break;
-   case 'type-motion': n=count(e=>!!e.typeMotion);detail=n+' visible native type-motion layer(s); static literal text may be held';break;
-   case 'chroma-craft': n=Number(!!s.colorGrade&&notes.some(x=>x.includes('chroma-craft autonomous')));detail=n?'Actual autonomous color grade attached':'No new automatic grade; existing choices retained';break;
-   case 'audio-engine': n=Number(!!s.pulseAudioMix);detail=n?'Validated scene mix metadata attached (not a sound source)':'No automatic mix attached at assembly; source audio policy applied later';break;
+   case 'camera-framing': n=Number(!!s.cameraMotion?.enabled&&!!s.cameraMotion.manual);detail=n?'Authored camera preserved':'Automatic camera intentionally held; fixed background policy';break;
+   case 'documentary': n=count(e=>!!e.documentary);detail=n+' visible source documentary layer(s)';break;
+   case 'captions': n=Number(!!s.captionWindow||!!s.captionRows?.length);detail=n?'Actual source caption window retained':'No source caption window';break;
+   case 'kinetic-type': n=count(e=>!!e.typeMotion);detail=n+' visible native type-motion layer(s); static literal text may be held';break;
+   case 'color-grade': n=Number(!!s.colorGrade&&notes.some(x=>x.includes('chroma-craft autonomous')));detail=n?'Actual autonomous color grade attached':'No new automatic grade; existing choices retained';break;
+   case 'music-source':case 'foley-source': detail='Source producer runs only at the existing authorized playback/audio direction boundary';break;
+   case 'audio-mix': n=Number(!!s.pulseAudioMix);detail=n?'Validated scene mix metadata attached (not a sound source)':'No automatic mix attached at assembly; source audio policy applied later';break;
   }
-  return {...entry,planningStatus:entry.status,stage:'scene-assembly',status:n?'done':entry.status==='failed'?'failed':'skipped',detail};
+  return {...entry,planningStatus:entry.status,stage:'scene-assembly',status:entry.status==='failed'?'failed':entry.status==='skipped'?'skipped':n?'done':'skipped',detail};
  });
 }
 /* ---------------- entry point ---------------- */
 
-export function applyPulseEngineDecisions(
+export function applyPulseOperations(
   scenes: Scene[],
   captions?: readonly string[],
   aspectRatio?: AspectRatio,
@@ -852,14 +850,16 @@ export function applyPulseEngineDecisions(
   const nativePrimary=offlineReview?scenes.map((scene,i):NativePrimaryRoute|undefined=>{
     const approved=approvedStructuredRoutes(scene,allCaptions[i],actualAssetCatalog);
     const e=scene.elements.find(e=>approved.has(e.id)&&!e.hidden&&e.opacity>.01);
-    if(!e)return contextRoutes[i]||structuralSources[i]||sourceCandidates[i]?.length?{engine:'vector-forge',sourceBound:true}:undefined;
-    if(e.dataMotion||e.geoMotion)return {engine:'evidence',subModule:e.geoMotion?'geo-motion':'data-motion',graphicKind:e.graphicKind!};
-    if(e.documentary)return {engine:'documentary-studio',graphicKind:e.graphicKind!};
-    if(e.graphicKind?.startsWith('vm-')||e.graphicKind?.startsWith('sb-'))return {engine:'scene-template',subModule:e.graphicKind.startsWith('vm-')?'vector-motion':'scene-builder',graphicKind:e.graphicKind};
+    if(!e)return contextRoutes[i]||structuralSources[i]||sourceCandidates[i]?.length?{operation:'vector-illustration',sourceBound:true}:undefined;
+    if(e.dataMotion||e.geoMotion)return {operation:'evidence',subModule:e.geoMotion?'geo-motion':'data-motion',graphicKind:e.graphicKind!};
+    if(e.documentary)return {operation:'documentary',graphicKind:e.graphicKind!};
+    if(e.graphicKind?.startsWith('vm-')||e.graphicKind?.startsWith('sb-'))return {operation:'scene-composition',subModule:e.graphicKind.startsWith('vm-')?'vector-motion':'scene-builder',graphicKind:e.graphicKind};
   }):undefined;
-  const plan = planPulseEngineInstructions(allCaptions,sourceClock,nativePrimary,!!offlineReview);
-  const report = executePulseEnginePlan(plan, { scenes });
+  const plan = planPulseOperations(allCaptions,sourceClock,nativePrimary,!!offlineReview);
+  const report=validatePulseOperationSchedule(plan,{scenes});
   const applied: string[] = [];
+  const dispatchTrace:PulseOperationDispatch[]=[];
+  const entered=(operation:PulseOperation,segmentIndex:number,phase:PulseOperationDispatch['phase'])=>dispatchTrace.push({engine:ownerOf(operation),operation,segmentIndex,phase});
   const offlineReviews: OfflineEngineReviewReport[] = [];
   const out: Scene[] = structuredClone(scenes);
 
@@ -880,25 +880,32 @@ export function applyPulseEngineDecisions(
   const manualCameras = out.map(scene => scene.cameraMotion?.enabled && scene.cameraMotion.manual ? structuredClone(scene.cameraMotion) : undefined);
   const storyCameraScenes = new Set<number>();
 
+  // Invalid plans never become actual native calls. Each validated
+  // operation enters the single assembly dispatcher only once.
+  if(report.length&&report.every(r=>r.status==='failed'))return {scenes:out,plan,report,applied,dispatchTrace,colorDecisions:chromaDecisions,...(offlineReview?{offlineReviews}:{})};
+  const blocked=new Set(report.filter(r=>r.status!=='done').map(r=>r.instructionId));
+  const ready=new Set(report.filter(r=>r.status==='done'&&!blocked.has(r.instructionId)).map(r=>r.instructionId));
   for (const ins of plan.instructions) {
+    if(!ready.has(ins.id))continue;
     const scene = out[ins.segmentIndex];
     if (!scene) continue;
     const tag = `scene ${ins.segmentIndex + 1} (${scene.id})`;
     const caption = captions?.[ins.segmentIndex] ?? scene.caption;
-    if(ins.engine==='vector-forge'&&contextRoutes[ins.segmentIndex]){deferredVector.set(ins.segmentIndex,ins);continue;}
+    if(ins.operation==='vector-illustration'&&contextRoutes[ins.segmentIndex]){deferredVector.set(ins.segmentIndex,ins);continue;}
     const prior=offlineReview?structuredClone(scene):undefined;
-    switch (ins.engine) {
-      case 'camera-motion':
+    if(!['asset-selection','music-source','foley-source'].includes(ins.operation)&&!(ins.operation==='vector-illustration'&&oceanRoutes[ins.segmentIndex]))entered(ins.operation,ins.segmentIndex,'assembly');
+    switch (ins.operation) {
+      case 'camera-framing':
         applyCamera(scene, ins, applied, tag);
         break;
-      case 'motion-forge':
+      case 'layer-motion':
         if(offlineReview){
           const physics=compilePhysicsBeat(scene,allCaptions[ins.segmentIndex-1]);
           if(physics){scene.elements=scene.elements.map(e=>e.id===physics.element.id?physics.element:e);applied.push(`${tag}: PhysicsMotion ${physics.mode} compiled ${physics.keyCount} editable 60fps keys; physics pace ${physics.pace} (rule; model pace advisory), action intent ${physics.actionAccepted?'qualified':'explicit evidence'}`);}
           const atmosphere=createAtmosphereLayer(scene);if(atmosphere){scene.elements.push(atmosphere);applied.push(`${tag}: ParticleForge affirmed atmosphere on separate editable layer ${atmosphere.label}`);}
         }else applyMotion(scene, ins, preExisting[ins.segmentIndex], applied, tag);
         break;
-      case 'type-motion':
+      case 'kinetic-type':
         if(offlineReview){
           const type=ins.payload.typePlan as TypeSegmentPlan|undefined;
           if(type){const actual=scene.elements.map(e=>fitNativeTypeBeat(e,scene,type,allCaptions[ins.segmentIndex-1])??e);const n=actual.filter((e,i)=>e!==scene.elements[i]).length;scene.elements=actual;if(n)applied.push(`${tag}: TypeMotion fit ${n} literal editable text layer(s) to visible clip and reading hold`);
@@ -908,10 +915,10 @@ export function applyPulseEngineDecisions(
             }}
         }else applyType(scene, ins, preExisting[ins.segmentIndex], applied, tag);
         break;
-      case 'caption-studio':
+      case 'captions':
         applyCaption(scene, ins, applied, tag);
         break;
-      case 'vector-forge':
+      case 'vector-illustration':
         if(oceanRoutes[ins.segmentIndex])break;
         const structural=offlineReview?structuralSources[ins.segmentIndex]:undefined;
         if(structural&&!hasNativeVisualAlternative(scene,false)&&!hasVisiblePulsePhoto(scene)&&!scene.manualAdded&&!scene.manualFields?.length&&!scene.elements.some(e=>!e.hidden&&(e.manualAdded||e.manualEdit||e.locked||e.agentEdited||e.manualFields?.length))){
@@ -934,16 +941,16 @@ export function applyPulseEngineDecisions(
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
         break;
-      case 'documentary-studio':
+      case 'documentary':
         // A change in topic is not a source document. The old default
         // document-reveal painted full-frame text over literal subjects.
         if(offlineReview&&(ins.payload.documentary as DocumentarySegmentPlan|undefined)?.treatment==='document-reveal'&&!/\b(?:document|report|archive|record|source|article|study|letter|manuscript|according to)\b|নথি|প্রতিবেদন|দলিল|সূত্র|গবেষণা|दस्तावेज|रिपोर्ट|अभिलेख|स्रोत|अध्ययन/iu.test(caption))break;
         documentaryElement(scene, ins, applied, tag);
         break;
-      case 'scene-template':
+      case 'scene-composition':
         applySceneTemplate(scene, ins, applied, tag);
         break;
-      case 'chroma-craft': {
+      case 'color-grade': {
         const decision = chromaDecisions[ins.segmentIndex];
         if (!scene.colorGrade && decision) {
           scene.colorGrade = structuredClone(decision.grade);
@@ -951,7 +958,7 @@ export function applyPulseEngineDecisions(
         }
         break;
       }
-      case 'audio-engine': {
+      case 'audio-mix': {
         // The decided mix must LAND on the scene: preview/export
         // read scene.pulseAudioMix (audioMaster/pulseAudioRuntime),
         // and for rounds the plan existed only in the report —
@@ -970,13 +977,13 @@ export function applyPulseEngineDecisions(
         break;
     }
     // Review the real engine output at its use boundary. This same learned
-    // route model is available to each engine; unsupported learned axes
+    // route model is available to each operation; unsupported learned axes
     // do not override safe engine-specific native decisions.
-    if(prior&&offlineReview){
-      const review=reviewOfflineEngineDraft(ins.engine,prior,scene,{...offlineReview,previous:allCaptions[ins.segmentIndex-1],next:allCaptions[ins.segmentIndex+1]});
+    if(prior&&offlineReview&&ins.operation!=='music-source'&&ins.operation!=='foley-source'){
+      const review=reviewOfflineEngineDraft(ins.operation,prior,scene,{...offlineReview,previous:allCaptions[ins.segmentIndex-1],next:allCaptions[ins.segmentIndex+1]});
       out[ins.segmentIndex]=review.scene;
       offlineReviews.push(review.report);
-      applied.push(...review.report.corrections.map(c=>`${tag}: ${ins.engine} review — ${c}`));
+      applied.push(...review.report.corrections.map(c=>`${tag}: ${ins.operation} review — ${c}`));
     }
   }
 
@@ -987,18 +994,19 @@ export function applyPulseEngineDecisions(
     if(hasVisiblePulsePhoto(scene))return;
     // A verified native evidence/mechanism/document route can interrupt a
     // depth journey. Never replace it with a generic water illustration.
-    if(offlineReview&&nativePrimary?.[segmentIndex]&&nativePrimary[segmentIndex]?.engine!=='vector-forge'&&hasNativeVisualAlternative(scene)){
+    if(offlineReview&&nativePrimary?.[segmentIndex]&&nativePrimary[segmentIndex]?.operation!=='vector-illustration'&&hasNativeVisualAlternative(scene)){
       applied.push(`scene ${segmentIndex+1}: source-qualified native primary already fulfills this beat; fallback skipped`);return;
     }
     const oceanBeat=oceanRoutes[segmentIndex];
-    if(oceanBeat){out[segmentIndex]=directOceanDepthScene(scene,oceanBeat,aspectRatio??'16:9',segmentIndex);applied.push(`scene ${segmentIndex+1}: source-bound ocean depth ${oceanBeat.kind}; actual caption unchanged`);return;}
+    if(oceanBeat){entered('scene-composition',segmentIndex,'context');out[segmentIndex]=directOceanDepthScene(scene,oceanBeat,aspectRatio??'16:9',segmentIndex);applied.push(`scene ${segmentIndex+1}: source-bound ocean depth ${oceanBeat.kind}; actual caption unchanged`);return;}
     if(offlineReview&&hasNativeVisualAlternative(scene)){
       applied.push(`scene ${segmentIndex+1}: native non-VectorForge visual already fulfills this beat; fallback skipped`);return;
     }
     if(offlineReview&&contextRoutes[segmentIndex]){
+      entered('scene-composition',segmentIndex,'context');
       const contextual=composeSourceBoundContext(scene,aspectRatio??'16:9',segmentIndex);
       if(contextual){
-        const review=reviewOfflineEngineDraft('vector-forge',scene,contextual,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});
+        const review=reviewOfflineEngineDraft('vector-illustration',scene,contextual,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});
         out[segmentIndex]=review.scene;offlineReviews.push(review.report);
         applied.push(`scene ${segmentIndex+1}: source-bound contextual composition; independent source objects and environmental layers`);
         applied.push(...review.report.corrections.map(c=>`scene ${segmentIndex+1}: vector-forge review — ${c}`));
@@ -1007,8 +1015,9 @@ export function applyPulseEngineDecisions(
       const deferred=deferredVector.get(segmentIndex);
       if(deferred){
         const prior=structuredClone(scene);
+        entered('vector-illustration',segmentIndex,'fallback');
         applyVectorForge(scene,deferred,captions?.[segmentIndex]??scene.caption,plan.decisions[segmentIndex],applied,`scene ${segmentIndex+1} (${scene.id})`,aspectRatio,allCaptions,manualCameras[segmentIndex],storyCameraScenes,effectiveDirection?.[segmentIndex],directionSource,true);
-        const review=reviewOfflineEngineDraft('vector-forge',prior,scene,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});
+        const review=reviewOfflineEngineDraft('vector-illustration',prior,scene,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});
         out[segmentIndex]=review.scene;offlineReviews.push(review.report);return;
       }
     }
@@ -1026,9 +1035,10 @@ export function applyPulseEngineDecisions(
         !e.hidden && (e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')));
     if (hasIllustration) return;
     const prior=offlineReview?structuredClone(scene):undefined;
+    entered('vector-illustration',segmentIndex,'fallback');
     applyVectorForge(scene, {
       id: `seg${segmentIndex}:vector-forge-guarantee`,
-      engine: 'vector-forge', segmentIndex, role: 'support', priority: 30,
+      engine: 'vector-forge', operation:'vector-illustration', segmentIndex, role: 'support', priority: 30,
       timing: { startSec: 0, endSec: scene.duration, beatsSec: [] },
       intent: 'designed setting illustration for every built scene',
       payload: { subjects: [] }, constraints: [], dependsOn: [],
@@ -1039,7 +1049,7 @@ export function applyPulseEngineDecisions(
     plan.decisions[segmentIndex], applied,
     `scene ${segmentIndex + 1} (${scene.id})`, aspectRatio,
     captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, effectiveDirection?.[segmentIndex], directionSource, Boolean(offlineReview));
-    if(prior&&offlineReview){const review=reviewOfflineEngineDraft('vector-forge',prior,scene,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});out[segmentIndex]=review.scene;offlineReviews.push(review.report);}
+    if(prior&&offlineReview){const review=reviewOfflineEngineDraft('vector-illustration',prior,scene,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});out[segmentIndex]=review.scene;offlineReviews.push(review.report);}
   });
 
   if(offlineReview)out.forEach((scene,i)=>{
@@ -1076,5 +1086,8 @@ export function applyPulseEngineDecisions(
     }
   });
 
-  return { scenes: out, plan, report:offlineReview?actualOfflineEngineReport(report,out,applied):report, applied, ...(offlineReview?{offlineReviews}: {}) };
+  return { scenes: out, plan, report:actualOfflineEngineReport(report,out,applied), applied,dispatchTrace,colorDecisions:chromaDecisions, ...(offlineReview?{offlineReviews}: {}) };
 }
+
+/** Compatibility export; one actual PulseCut assembly dispatcher. */
+export const applyPulseEngineDecisions=applyPulseOperations;

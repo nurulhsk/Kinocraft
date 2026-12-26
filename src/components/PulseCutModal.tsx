@@ -736,7 +736,7 @@ export function PulseCutModal({
     } else {
       const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,generationAnalysis.visualSceneSpans?.map(s=>s.cue)??subtitleCues,readPulsePreferences()],legacy&&enableAutoFoley,undefined,!legacy);
       scenes=execution.scenes;
-      if(!legacy)plannedAudioMix=scenes.map((s,i)=>({sceneId:s.id,caption:s.caption,durationSec:s.duration,mix:execution.enginePlan.instructions.find(ins=>ins.engine==='audio-engine'&&ins.segmentIndex===i)?.payload.mix as AudioSegmentMix|undefined}));
+      if(!legacy)plannedAudioMix=scenes.map((s,i)=>({sceneId:s.id,caption:s.caption,durationSec:s.duration,mix:execution.enginePlan.instructions.find(ins=>ins.operation==='audio-mix'&&ins.segmentIndex===i)?.payload.mix as AudioSegmentMix|undefined}));
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();
       if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));

@@ -12,7 +12,7 @@ import {hasPulseAudioMix,pulseDirectedMusicOffAt,pulseDirectedSilenceAt} from '.
 import {requestsPulseMusicOff,requestsPulseAccompanimentSilence,entirelySilentDirection} from './pulseSilence';
 const scenes=(...caps:string[]):Scene[]=>caps.map((caption,i)=>({id:'s'+i,title:caption,caption,duration:5,elements:[],backgroundType:'solid',backgroundColor:'#223344',transition:'cut'}));
 const project=(s:Scene[]):VideoProject=>({...createBlankProject('audit'),scenes:s,voiceover:{name:'narration',audioUrl:'voice',durationSec:s.length*5,waveform:[1,1,1,1,1],beatTimes:[],pauseTimes:[],cutMode:'hybrid',visualStyle:'documentary'}});
-const plans=(s:Scene[])=>{const p=planPulseEngineInstructions(s.map(x=>x.caption),s.map(x=>({durationSec:x.duration,visualBeatsSec:[]})));return s.map((x,i)=>({sceneId:x.id,caption:x.caption,durationSec:x.duration,mix:p.instructions.find(x=>x.engine==='audio-engine'&&x.segmentIndex===i)?.payload.mix as AudioSegmentMix|undefined}));};
+const plans=(s:Scene[])=>{const p=planPulseEngineInstructions(s.map(x=>x.caption),s.map(x=>({durationSec:x.duration,visualBeatsSec:[]})));return s.map((x,i)=>({sceneId:x.id,caption:x.caption,durationSec:x.duration,mix:p.instructions.find(x=>x .operation==='audio-mix'&&x.segmentIndex===i)?.payload.mix as AudioSegmentMix|undefined}));};
 const commit=(p:VideoProject,r:ReturnType<typeof finishOfflineAudioDirection>)=>applyGeneratedProjectCommit(p,{scenes:r.scenes,...(r.music?{backgroundMusic:r.music,audioTrackId:r.music.trackId}:{})});
 const reaction=(timeSec:number)=>({timeSec,targetGain:.4,duckReductionDb:-2} as VoxScoreReactionState);
 test('ordinary blank and previous automatic beds disabled by explicit music opt-out, no new mix/effects',()=>{

@@ -1,20 +1,12 @@
-import {applyPulseFinalPhysics} from './utils/offlineMotionEngine';
-import {finishOfflineAudioDirection,type PlannedOfflineAudioMix} from './utils/pulseOfflineAudioPolicy';
-import {applyPulseFilmStyle,filmStyleSourceStatus,normalizePulseFilmStyle,type PulseFilmStyle} from './utils/pulseFilmStyle';
-import {applySemanticMotion,applyPulseGroupSourceMotion} from './utils/semanticObjectMotion';
-import {applyPulseContextActionMotion} from './utils/pulseContextActionMotion';
-import {applyPulseWheelRig} from './utils/pulseWheelRig';
-import {applyPulseSequentialScriptShots,applyPulseSequentialVoiceoverShots,applyPulseSourceRoleReveals} from './utils/pulseSequentialShot';
-import {applyPulseGroupComparisons} from './utils/pulseGroupComparison';
-import {applyPulseApproachMotion} from './utils/pulseApproachMotion';
-import {applyPulseHumanReachMotion} from './utils/pulseHumanReachMotion';
-import {finalizeSemanticVoiceover,type SemanticTimingInput} from './utils/semanticVisualBeats';
+import {applyPulseFinalOperations} from './utils/pulseFinalOperations';
+import {type PlannedOfflineAudioMix} from './utils/pulseOfflineAudioPolicy';
+import {type PulseFilmStyle} from './utils/pulseFilmStyle';
+import {type SemanticTimingInput} from './utils/semanticVisualBeats';
 import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directOfflineEditorialScenes} from './utils/offlineIntelligence';
 import {assertGeneratedScenes} from './utils/pulseGenerationSafety';
 import {directPulseMusic} from './utils/pulseMusicDirection';
 import {enforcePulseFoleyPolicy,finalizePulseFoley} from './utils/pulseFoleyPolicy';
-import {applyOfflineNarratedFoley} from './utils/pulseOfflineNarratedFoley';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
@@ -270,6 +262,7 @@ export default function App() {
   const [isKinoDirectorOpen, setIsKinoDirectorOpen] = useState(false);
   const [liveMusicGain, setLiveMusicGain] = useState(0.66);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'assets' | 'inspector'>('none');
+  const [foleyFocusTick,setFoleyFocusTick]=useState(0);
   const [mobileLayers, setMobileLayers] = useState(false);
   const [mobileFocus, setMobileFocus] = useState(false);
   const mobileLayerRef = useRef<HTMLDivElement>(null);
@@ -1445,70 +1438,11 @@ export default function App() {
           JSON.stringify(scene.captionWindow)!==JSON.stringify(scenes[i].captionWindow)))){
         throw Error('Offline direction changed scene identity or authored timing. Existing timeline was preserved.');
       }
-      // Final timing uses the actual engine layers, not the discarded preliminary artwork.
-      if(options.mode==='offline'&&options.voiceover&&!options.processScene&&replace){
-        directedScenes=finalizeSemanticVoiceover(directedScenes,cues,options.semanticTiming);
-      }
-      // Existing MotionForge tracks on independently supported actors, with
-      // final source clock established first (also applies to script-only).
-      if(options.mode==='offline'&&!options.processScene){
-        const physical=applyPulseFinalPhysics(directedScenes);
-        directedScenes=physical.scenes;
-        if(physical.animated)summary+=' · '+physical.animated+' source-bound physical actions';
-        const contextMotion=applyPulseContextActionMotion(directedScenes);
-        directedScenes=contextMotion.scenes;
-        const wheelRig=applyPulseWheelRig(directedScenes,current.aspectRatio);
-        directedScenes=wheelRig.scenes;
-        if(wheelRig.articulatedWheels)summary+=' · '+wheelRig.articulatedWheels+' linked rolling wheels';
-        if(contextMotion.animatedActors)summary+=' · '+contextMotion.animatedActors+' source-bound actors animated';
-        if(options.voiceover&&replace)directedScenes=applySemanticMotion(directedScenes,options.semanticTiming);
-        if(!options.voiceover||replace){
-          const ordered=options.voiceover?applyPulseSequentialVoiceoverShots(directedScenes,options.semanticTiming):applyPulseSequentialScriptShots(directedScenes);
-          directedScenes=ordered.scenes;
-          if(ordered.reveals)summary+=' · '+ordered.reveals+' source-timed editorial reveals';
-          const comparison=applyPulseGroupComparisons(directedScenes);
-          directedScenes=comparison.scenes;
-          if(comparison.comparisons)summary+=' · '+comparison.comparisons+' paired group comparisons';
-          const approach=applyPulseApproachMotion(directedScenes);
-          directedScenes=approach.scenes;
-          if(approach.approaches)summary+=' · '+approach.approaches+' source-bound approach motions';
-          if(approach.departures)summary+=' · '+approach.departures+' source-bound departure motions';
-          const reach=applyPulseHumanReachMotion(directedScenes,current.aspectRatio);
-          directedScenes=reach.scenes;
-          if(reach.reaches)summary+=' · '+reach.reaches+' articulated reach motions';
-          const groupAction=applyPulseGroupSourceMotion(directedScenes,options.voiceover?options.semanticTiming:undefined);
-          directedScenes=groupAction.scenes;
-          if(groupAction.animated)summary+=' · '+groupAction.animated+' source-owned whole-object actions';
-          const arrivals=applyPulseSourceRoleReveals(directedScenes,options.voiceover?options.semanticTiming:undefined);
-          directedScenes=arrivals.scenes;
-          if(arrivals.reveals)summary+=' · '+arrivals.reveals+' source-role arrivals on narration clock';
-        }
-      }
-      // Optional film styling happens AFTER source-grounded direction and
-      // timing. Original PulseCut and all other engines remain unchanged.
-      if(!options.processScene){
-        const requestedFilm=normalizePulseFilmStyle(options.voiceover?.filmStyle??options.filmStyle??'auto');
-        const film=applyPulseFilmStyle(directedScenes,requestedFilm);
-        directedScenes=film.scenes;
-        if(requestedFilm==='auto'){
-          const appliedLooks=new Set(directedScenes.filter(s=>!!s.filmStyle).map(s=>s.filmStyle));
-          summary+=' · '+film.decision.reason+' ('+film.styledLayers+' editable layers'+(appliedLooks.size>1?', '+appliedLooks.size+' scene treatments':'')+')';
-        }else if(film.styledLayers)summary+=' · '+film.decision.look+' ('+film.styledLayers+' editable layers)';
-        const source=filmStyleSourceStatus(directedScenes,film.decision.look);
-        if(!source.ready)summary+=' · native treatment only; '+source.reason;
-      }
-      // Finish the existing audio plan independently of the earlier Foley
-      // mutation guard. Explicit sound/music opt-outs, source silence and
-      // user-selected music remain distinct; narration stays unprocessed.
-      if(options.mode==='offline'&&options.voiceover&&!options.processScene){
-        const audio=finishOfflineAudioDirection(directedScenes,options.plannedAudioMix,current,options.autoMusic===true,options.enableAutoFoley===true,music);
-        directedScenes=audio.scenes;music=audio.music;
-      }
-      if(options.mode==='offline'&&options.voiceover&&!options.processScene&&options.enableAutoFoley===true){
-        const foley=applyOfflineNarratedFoley(directedScenes,true);
-        directedScenes=foley.scenes;
-        if(foley.cues)summary+=' · '+foley.cues+' local narrated sound cues';
-      }
+      const final=applyPulseFinalOperations(directedScenes,summary,music,current,cues,replace,{
+        mode:options.mode,voiceover:!!options.voiceover,filmStyle:options.voiceover?.filmStyle??options.filmStyle,
+        processScene:options.processScene,autoMusic:options.autoMusic,enableAutoFoley:options.enableAutoFoley,
+        semanticTiming:options.semanticTiming,plannedAudioMix:options.plannedAudioMix});
+      directedScenes=final.scenes;summary=final.summary;music=final.music;
       // Explicit voiceover Build Scenes replaces the timeline and narration atomically.
       // Script-only generation keeps its existing manual-edit preservation policy.
       assertGeneratedScenes(directedScenes,expectedDuration,cues);
@@ -1659,6 +1593,7 @@ export default function App() {
               case 'pulse':setIsPulseCutOpen(true);break;
               case 'vox':setIsVoxScoreOpen(true);break;
               case 'caption':setIsCaptionStudioOpen(true);break;
+              case 'foley':setFoleyFocusTick(n=>n+1);if(window.matchMedia('(max-width:1023px)').matches)setMobileSheet('inspector');break;
             }
   }, []);
   // Inline arrows here defeated TopBar/StudioLauncher memo on every
@@ -1959,6 +1894,7 @@ export default function App() {
                 selectedElement={selectedElement}
                 focusedBridgeToIndex={focusedBridgeToIndex}
                 bridgeFocusTick={bridgeFocusTick}
+                foleyFocusTick={foleyFocusTick}
                 onSelectBridge={handleSelectBridge}
                 onSelectElement={setSelectedElementId}
                 onUpdateElement={handleUpdateElement}
@@ -2125,6 +2061,7 @@ export default function App() {
                   selectedElement={selectedElement}
                   focusedBridgeToIndex={focusedBridgeToIndex}
                   bridgeFocusTick={bridgeFocusTick}
+                foleyFocusTick={foleyFocusTick}
                   onSelectBridge={handleSelectBridge}
                   onSelectElement={setSelectedElementId}
                   onUpdateElement={handleUpdateElement}

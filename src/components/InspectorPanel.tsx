@@ -75,6 +75,7 @@ interface InspectorPanelProps {
   onSeekSceneTime: (time:number)=>void;
   focusedBridgeToIndex: number | null;
   bridgeFocusTick?: number;
+  foleyFocusTick?:number;
   onSelectBridge: (toSceneIndex: number) => void;
   onSelectElement: (id: string | null) => void;
   onUpdateElement: (id: string, patch: Partial<CanvasElement>, commitHistory?: boolean) => void;
@@ -483,6 +484,7 @@ function InspectorPanelImpl({
   onSeekSceneTime,
   focusedBridgeToIndex,
   bridgeFocusTick,
+  foleyFocusTick,
   onSelectBridge,
   onSelectElement,
   onUpdateElement,
@@ -515,6 +517,8 @@ function InspectorPanelImpl({
       setPanelTab('properties');
     }
   }, [bridgeFocusTick]);
+
+  useEffect(()=>{if(foleyFocusTick)setPanelTab('sfx');},[foleyFocusTick]);
 
   const sortedLayers = useMemo(
     () => panelOrder(scene.elements),

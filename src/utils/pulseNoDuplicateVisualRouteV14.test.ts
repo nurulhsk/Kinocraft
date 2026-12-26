@@ -8,7 +8,7 @@ test('one authoritative contextual scene route does not render and hide a duplic
   assert.ok(r.scenes[0].elements.some(e=>!e.hidden&&e.label.startsWith('PulseCut context · ')),caption);
   assert.ok(!r.scenes[0].elements.some(e=>e.id.startsWith('x-pulse-vf-')),caption);
   assert.equal(r.applied.filter(x=>x.includes('source-bound contextual composition')).length,1,caption);
-  const reviews=r.offlineReviews?.filter(x=>x.engine==='vector-forge')??[];
+  const reviews=r.offlineReviews?.filter(x=>x .operation==='vector-illustration')??[];
   assert.equal(reviews.length,1,caption);
  }
 });

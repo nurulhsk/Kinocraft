@@ -60,8 +60,8 @@ import type { SubjectKind } from './subjectVisual';
  * capped for a Ryzen 5 / Vega 8 / 8 GB machine.
  */
 export interface SceneMotionPlan {
-  /** Engines PulseCut actually calls for this scene, with reason. */
-  engines: { engine: string; reason: string }[];
+  /** PulseCut internal operation trace, not separate engine calls. */
+  operations:{owner:'pulsecut';capability:string;reason:string}[];
   subject: {
     animation: EntranceAnimation; easing: MotionEasing;
     /** Entrance window budgeted against scene length + exit:
@@ -9834,7 +9834,7 @@ export function planSceneMotion(input: {
 }): SceneMotionPlan {
   const { caption, meaning, subjectKind, duration, index, seed, accent } = input;
   const pace = PACE[meaning.emotion];
-  const engines: SceneMotionPlan['engines'] = [];
+  const operations:SceneMotionPlan['operations']=[];
   // The subject's cast hears its own clause, strictly (see
   // subjectClauseCaption): probe 2026-12-25, children who
   // sank/rose/came back/headed north sat/rolled in the
@@ -9846,7 +9846,7 @@ export function planSceneMotion(input: {
   const subjectClause = subjectClauseCaption(caption,
     input.subjectText);
   const ent = entranceFor(subjectClause, meaning, index, subjectKind);
-  engines.push({ engine: 'entrance/exit/loop + easing', reason: ent.reason });
+  operations.push({owner:'pulsecut',capability: 'entrance/exit/loop + easing', reason: ent.reason });
 
   // In-scene life via MotionComposer: anticipation (slight pull
   // back), settle, then a gentle emphasis exactly on the spoken
@@ -9868,9 +9868,9 @@ export function planSceneMotion(input: {
     ? voiceDrift * (0.65 + input.story.tension * 0.7) * Math.min(1.25, Math.max(0.7, input.story.tempo))
     : voiceDrift).toFixed(2);
   if (input.story)
-    engines.push({ engine: 'StoryMotion', reason: `${input.story.arc} arc read whole first; tension ${input.story.tension.toFixed(2)}, depth ${input.story.depthStart.toFixed(2)}→${input.story.depthEnd.toFixed(2)} scale travel and camera restraint` });
+    operations.push({owner:'pulsecut',capability: 'StoryMotion', reason: `${input.story.arc} arc read whole first; tension ${input.story.tension.toFixed(2)}, depth ${input.story.depthStart.toFixed(2)}→${input.story.depthEnd.toFixed(2)} scale travel and camera restraint` });
   if (input.voiceEnergy != null)
-    engines.push({ engine: 'Waveform voice timing', reason: `voice energy ${input.voiceEnergy} from waveform peaks scales motion amplitude; cue lands on the real voice` });
+    operations.push({owner:'pulsecut',capability: 'Waveform voice timing', reason: `voice energy ${input.voiceEnergy} from waveform peaks scales motion amplitude; cue lands on the real voice` });
   // Direction is the verb: a journey travels sideways, a return
   // travels back, rising lifts, sinking descends. The world
   // moves the way the line says it moves — never a generic
@@ -10115,7 +10115,7 @@ export function planSceneMotion(input: {
       x: keys(s.x, dist), y: keys(s.y, 1),
       rotation: keys(s.r, 1),
     });
-    engines.push({ engine: 'MotionComposer arc',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer arc',
       reason: `${arc} curves through the scene as one carrying move, landing where the line says` });
   }
   // A posture is one carrying move into a held pose (see
@@ -10160,7 +10160,7 @@ export function planSceneMotion(input: {
     tracks = normalizeTracks({
       x: keys(s.x), y: keys(s.y), rotation: keys(s.r),
     });
-    engines.push({ engine: 'MotionComposer posture',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer posture',
       reason: `${posture} moves into its held pose as one carrying move, staying where the line puts it` });
   }
   // Ground travel is one carrying move with its own shape
@@ -10217,7 +10217,7 @@ export function planSceneMotion(input: {
         ground.dir * (ground.kind === 'roll' && !ground.round
           ? 0.25 : 1)),
     });
-    engines.push({ engine: 'MotionComposer ground travel',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer ground travel',
       reason: `${ground.kind} travels the ground in its own shape as one carrying move, entrance track exit one direction` });
   }
   // In-place trembling is one carrying move where the
@@ -10273,7 +10273,7 @@ export function planSceneMotion(input: {
         value: +(1 + (value - 1) * amp).toFixed(4),
         easing: 'smooth' as const })) } : {}),
     });
-    engines.push({ engine: 'MotionComposer tremble',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer tremble',
       reason: `${tremble} moves in place as one carrying move, returning near its start, never travelling` });
   }
   // Liquid flow is one carrying move downward in its own
@@ -10334,7 +10334,7 @@ export function planSceneMotion(input: {
         value: +(1 + Math.min(0.04, (value - 1) * amp)).toFixed(4),
         easing: 'smooth' as const })) } : {}),
     });
-    engines.push({ engine: 'MotionComposer flow',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer flow',
       reason: `${flow} flows downward as one carrying move in its own shape, never returning to its start` });
   }
   // Gathering/scattering is one carrying move inward or
@@ -10386,7 +10386,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer gather',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer gather',
       reason: `${gather} ${gather === 'scatter' || gather === 'disperse' ? 'spreads apart' : 'comes together'} as one carrying move in its own shape` });
   }
   // A size/shape change is one carrying move in place
@@ -10462,7 +10462,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer resize',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer resize',
       reason: `${resize} changes size in place as one carrying move, ending changed where it stands` });
   }
   // A hinge is one carrying move in place (see
@@ -10519,7 +10519,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer hinge',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer hinge',
       reason: `${hinge} changes in place as one carrying move, ending ${hinge === 'open' || hinge === 'bloom' ? 'open' : hinge === 'close' ? 'shut' : 'mended'} where it stands` });
   }
   // Breaking is one carrying move in place (see
@@ -10582,7 +10582,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer break',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer break',
       reason: `${fracture} breaks in place as one carrying move, ending broken where it stands` });
   }
   // A level change is one carrying move in place (see
@@ -10631,7 +10631,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer level',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer level',
       reason: `${level} changes level in place as one carrying move, ending ${level === 'fill' ? 'full' : 'low'} where it stands` });
   }
   // Settling/clearing is one carrying move in place (see
@@ -10675,7 +10675,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer settle',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer settle',
       reason: `${settle} ${settle === 'settle' ? 'sinks to rest' : 'opens up'} in place as one carrying move, ending ${settle === 'settle' ? 'settled' : 'clear'} where it hangs` });
   }
   // A tension change is one carrying move in place
@@ -10725,7 +10725,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer tension',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer tension',
       reason: `${tension} changes tension in place as one carrying move, ending ${tension === 'stretch' ? 'stretched' : tension === 'tighten' ? 'tight' : 'slack'} where it stands` });
   }
   // A consistency change is one carrying move in place
@@ -10779,7 +10779,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer texture',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer texture',
       reason: `${texture} changes consistency in place as one carrying move, ending ${texture === 'harden' ? 'firm' : texture === 'soften' ? 'soft' : texture === 'thicken' ? 'dense' : 'thin'} where it stands` });
   }
   // A light change is one carrying move in place
@@ -10830,7 +10830,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer light',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer light',
       reason: `${light} changes light in place as one carrying move, ending ${light === 'brighten' ? 'bright' : light === 'darken' ? 'dark' : 'dim'} where it stands` });
   }
   // A temperature change is one carrying move in place
@@ -10891,7 +10891,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer temperature',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer temperature',
       reason: `${temperature} changes temperature in place as one carrying move, ending ${temperature === 'warm' ? 'warm' : temperature === 'heat' ? 'hot' : temperature === 'boil' ? 'at the boil' : temperature === 'cool' ? 'cool' : 'chilled'} where it stands` });
   }
   // A moisture change is one carrying move in place
@@ -10953,7 +10953,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer moisture',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer moisture',
       reason: `${moisture} changes moisture in place as one carrying move, ending ${moisture === 'dry' ? 'dry' : moisture === 'wet' ? 'wet' : moisture === 'dampen' ? 'damp' : moisture === 'moisten' ? 'moist' : 'soaked'} where it stands` });
   }
   // An ageing change is one carrying move in place
@@ -11020,7 +11020,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer ageing',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer ageing',
       reason: `${ageing} changes with age in place as one carrying move, ending ${ageing === 'ripen' ? 'ripe' : ageing === 'wilt' ? 'wilted' : ageing === 'decay' ? 'decayed' : ageing === 'age' ? 'aged' : ageing === 'redden' ? 'reddened' : 'pale'} where it stands` });
   }
   // A flame change is one carrying move in place
@@ -11073,7 +11073,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer flame',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer flame',
       reason: `${flame} changes flame in place as one carrying move, ending ${flame === 'ignite' ? 'lit' : flame === 'extinguish' ? 'out' : 'dead'} where it stands` });
   }
   // A strength change is one carrying move in place
@@ -11132,7 +11132,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer strength',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer strength',
       reason: `${strength} changes strength in place as one carrying move, ending ${strength === 'weaken' ? 'weak' : 'strong'} where it stands` });
   }
   // A cleanliness change is one carrying move in
@@ -11197,7 +11197,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer cleanliness',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer cleanliness',
       reason: `${cleanliness} changes cleanliness in place as one carrying move, ending ${cleanliness === 'dirty' ? 'dirty' : cleanliness === 'stain' ? 'stained' : 'clean'} where it stands` });
   }
   // A charge change is one carrying move in place
@@ -11252,7 +11252,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer charge',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer charge',
       reason: `${charge} changes charge in place as one carrying move, ending ${charge === 'discharge' ? 'empty' : 'charged'} where it stands` });
   }
 
@@ -11308,7 +11308,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer inflation',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer inflation',
       reason: `${inflation} changes inflation in place as one carrying move, ending ${inflation === 'inflate' ? 'full' : inflation === 'flat' ? 'flat' : 'soft'} where it stands` });
   }
 
@@ -11369,7 +11369,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer edge',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer edge',
       reason: `${edge} changes the edge in place as one carrying move, ending ${edge === 'sharpen' || edge === 'hone' ? 'keen' : edge === 'dull' ? 'dull' : 'blunt'} where it stands` });
   }
   // A solution change is one carrying move in place
@@ -11426,7 +11426,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer solution',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer solution',
       reason: `${solution} changes solution in place as one carrying move, ending ${solution === 'dissolve' ? 'dissolved' : solution === 'crystallize' ? 'crystalline' : 'settled out'} where it stands` });
   }
   // A colour change is one carrying move in place
@@ -11488,7 +11488,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer colour',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer colour',
       reason: `${colour} changes colour in place as one carrying move, ending ${colour === 'paint' ? 'painted' : colour === 'dye' ? 'dyed' : colour === 'coat' ? 'coated' : 'the new colour'} where it stands` });
   }
   // A wake/sleep change is one carrying move in
@@ -11546,7 +11546,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer wake-sleep',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer wake-sleep',
       reason: `${wakeSleep} changes wakefulness in place as one carrying move, ending ${wakeSleep === 'wake' ? 'awake' : wakeSleep === 'doze' ? 'drowsy' : 'asleep'} where it lies` });
   }
   // A works change is one carrying move in place
@@ -11604,7 +11604,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer works',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer works',
       reason: `${works} changes in place as one carrying move, ending ${works === 'repair' ? 'mended' : works === 'install' ? 'installed' : 'paved level'} where it stands` });
   }
   // A shape change is one carrying move in place
@@ -11678,7 +11678,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer shape',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer shape',
       reason: `${shape} changes shape in place as one carrying move, ending ${shape === 'straighten' ? 'straight' : shape === 'bend' ? 'bent' : shape === 'curl' ? 'curled' : shape === 'tangle' ? 'tangled' : shape === 'untangle' ? 'loose' : 'twisted'} where it stands` });
   }
   // A ferment change is one carrying move in
@@ -11738,7 +11738,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer ferment',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer ferment',
       reason: `${ferment} changes in place as one carrying move, ending ${ferment === 'ferment' ? 'risen' : ferment === 'curdle' ? 'curdled' : 'sour'} where it stands` });
   }
   // An order change is one carrying move in
@@ -11798,7 +11798,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer tidy',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer tidy',
       reason: `${tidy} changes in place as one carrying move, ending ${tidy === 'tidy' ? 'tidy' : tidy === 'declutter' ? 'clear' : 'cluttered'} where it stands` });
   }
   // An appearance is one carrying move in
@@ -11859,7 +11859,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer appear',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer appear',
       reason: `${appear} comes into view in place as one carrying move, ending present where it stands` });
   }
   // A vanishing is one carrying move in
@@ -11920,7 +11920,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer vanish',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer vanish',
       reason: `${vanish} goes out of view in place as one carrying move, ending gone where it stands` });
   }
   // A support change is one carrying move in
@@ -11988,7 +11988,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer support',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer support',
       reason: `${support} is held up in place as one carrying move, ending ${support === 'bolster' ? 'bolstered' : support === 'prop' ? 'propped' : support === 'brace' ? 'braced' : 'held'} where it stands` });
   }
   // A lift change is one carrying move in
@@ -12049,7 +12049,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer lift',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer lift',
       reason: `${lift} is ${lift === 'lower' ? 'let down' : 'taken up'} in place as one carrying move, ending ${lift === 'raise' ? 'raised' : lift === 'hoist' ? 'hoisted' : 'lowered'} where it stands` });
   }
   // A sag change is one carrying move in
@@ -12107,7 +12107,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer sag',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer sag',
       reason: `${sag} sinks in place as one carrying move, ending ${sag === 'sag' ? 'sagged' : 'drooped'} where it stands` });
   }
   // A crumple change is one carrying move
@@ -12171,7 +12171,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer crumple',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer crumple',
       reason: `${crumple} changes in place as one carrying move, ending ${crumple === 'crumple' ? 'crumpled' : crumple === 'wrinkle' ? 'lined' : 'creased'} where it stands` });
   }
   // A coil change is one carrying move in
@@ -12235,7 +12235,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer coil',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer coil',
       reason: `${coil} turns in place as one carrying move, ending ${coil === 'coil' ? 'coiled' : coil === 'wind' ? 'wound' : 'loose'} where it stands` });
   }
   // A merge change is one carrying move in
@@ -12323,7 +12323,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer merge',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer merge',
       reason: `${merge} joins or parts in place as one carrying move, ending ${merge === 'merge' || merge === 'unite' ? 'one' : merge === 'combine' ? 'combined' : merge === 'separate' ? 'apart' : merge === 'divide' ? 'divided' : merge === 'part' ? 'parted' : 'forked'} where it stands` });
   }
   // A gradual change is one carrying move in
@@ -12388,7 +12388,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer gradual',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer gradual',
       reason: `${gradual} changes in place as one carrying move, ending ${gradual === 'accumulate' ? 'piled' : gradual === 'erode' ? 'worn away' : 'mature'} where it stands` });
   }
   // A kitchen change is one carrying move in
@@ -12453,7 +12453,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer kitchen',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer kitchen',
       reason: `${kitchen} changes in place as one carrying move, ending ${kitchen === 'brew' ? 'brewed' : kitchen === 'steep' ? 'steeped' : 'simmering'} where it stands` });
   }
   // A blast change is one carrying move in
@@ -12519,7 +12519,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer blast',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer blast',
       reason: `${blast} bursts in place as one carrying move, ending ${blast === 'explode' ? 'exploded' : blast === 'erupt' ? 'erupted' : 'detonated'} where it stands` });
   }
   // A sorting change is one carrying move in
@@ -12581,7 +12581,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer sorting',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer sorting',
       reason: `${sorting} changes in place as one carrying move, ending ${sorting === 'sort' ? 'sorted' : 'arranged'} where it stands` });
   }
   // A rebuild change is one carrying move in
@@ -12655,7 +12655,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer rebuild',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer rebuild',
       reason: `${rebuild} changes in place as one carrying move, ending ${rebuild === 'overhaul' ? 'put right' : rebuild === 'remodel' ? 'in its new shape' : 'whole again'} where it stands` });
   }
   // A trimming change is one carrying move
@@ -12723,7 +12723,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer trimming',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer trimming',
       reason: `${trimming} changes in place as one carrying move, ending cut back to shape where it stands` });
   }
   // A mixing change is one carrying move
@@ -12794,7 +12794,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer mixing',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer mixing',
       reason: `${mixing} changes in place as one carrying move, ending ${mixing === 'stir' ? 'mixed' : mixing === 'whisk' ? 'airy' : mixing === 'churn' ? 'compact' : 'pressed out'} where it stands` });
   }
   // An ordering change is one carrying move
@@ -12873,7 +12873,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer ordering',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer ordering',
       reason: `${ordering} changes in place as one carrying move, ending ${ordering === 'stack' ? 'stacked' : ordering === 'pile' ? 'piled' : ordering === 'align' ? 'aligned' : ordering === 'order' ? 'in sequence' : 'in its row'} where it stands` });
   }
   // A magnitude change is one carrying move
@@ -12951,7 +12951,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer magnitude',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer magnitude',
       reason: `${magnitude} changes in place as one carrying move, ending ${magnitude === 'double' ? 'doubled' : magnitude === 'triple' ? 'threefold' : magnitude === 'multiply' ? 'multiplied' : magnitude === 'halve' ? 'halved' : 'diminished'} where it stands` });
   }
   // A farm-cycle change is one carrying move
@@ -13037,7 +13037,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer farm',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer farm',
       reason: `${farm} changes in place as one carrying move, ending ${farm === 'plant' ? 'planted' : farm === 'sow' ? 'sown' : farm === 'transplant' ? 'resettled in its new bed' : farm === 'harvest' ? 'gathered' : farm === 'thresh' ? 'threshed' : 'winnowed'} where it stands` });
   }
   // A craft change is one carrying move in
@@ -13133,7 +13133,7 @@ export function planSceneMotion(input: {
           Math.min(0.04, (value - 1) * amp))).toFixed(4),
         easing: 'smooth' as const })),
     });
-    engines.push({ engine: 'MotionComposer craft',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer craft',
       reason: `${craft} changes in place as one carrying move, ending ${craft === 'weave' ? 'woven' : craft === 'knit' ? 'knitted' : craft === 'sew' ? 'sewn' : craft === 'stitch' ? 'stitched' : craft === 'embroider' ? 'worked' : craft === 'carve' ? 'carved' : craft === 'sculpt' ? 'sculpted' : 'moulded'} where it stands` });
   }
   // Paired-direction oscillation is one carrying move on
@@ -13174,22 +13174,22 @@ export function planSceneMotion(input: {
       x: keys(s.x), y: keys(s.y),
       ...(s.r.some(v => v !== 0) ? { rotation: keys(s.r) } : {}),
     });
-    engines.push({ engine: 'MotionComposer oscillation',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer oscillation',
       reason: `${oscillation} swings on its own axis as one carrying move, returning near its start` });
   }
   if (holds)
-    engines.push({ engine: 'MotionComposer hold', reason: input.voicePause
+    operations.push({owner:'pulsecut',capability: 'MotionComposer hold', reason: input.voicePause
       ? `settles on the cue, rests through the voice pause ${input.voicePause.startSec}s-${input.voicePause.endSec}s, resumes as the voice resumes`
       : input.voicePause === null
         ? 'voice never pauses, so the rest stays short — holding against continuous speech reads frozen'
         : `settles on the cue then holds still ${(holdEnd - cueFrac).toFixed(2)} of the scene while the eye reads; no forced drift` });
   if (journey || returning || descend || ascend || vertical)
-    engines.push({ engine: 'MotionComposer direction', reason: vertical ? `asserted vertical direction travels ${vertical} through the scene, entrance track exit one move`
+    operations.push({owner:'pulsecut',capability: 'MotionComposer direction', reason: vertical ? `asserted vertical direction travels ${vertical} through the scene, entrance track exit one move`
       : returning ? 'return travels back against the journey direction'
       : journey ? 'journey travels sideways through the scene'
       : descend ? 'descent keeps sinking through the scene' : 'rising line keeps lifting through the scene' });
   else if (living)
-    engines.push({ engine: 'MotionComposer living motion', reason: 'one carrying move: the slow living loop alone, no drift/bob tracks stacked under it, no zoom' });
+    operations.push({owner:'pulsecut',capability: 'MotionComposer living motion', reason: 'one carrying move: the slow living loop alone, no drift/bob tracks stacked under it, no zoom' });
   // Owner verdict 2026-12-24: forcibly animated, too much zoom.
   // The subject is the full-frame world, yet EVERY scene used to
   // swell it +4% (urgent +6%) on the cue word whatever the line
@@ -13207,9 +13207,9 @@ export function planSceneMotion(input: {
     tracks = emphasisTracks(tracks, input.cueSec, duration,
       emphasisAmp
       * (input.voiceEnergy == null ? 1 : 0.6 + input.voiceEnergy * 0.8));
-    engines.push({ engine: 'MotionComposer', reason: `anticipation, settle, earned emphasis +${(emphasisAmp * 100).toFixed(1)}% on the spoken cue word at the line's urgency strength (${meaning.emotion}/${meaning.intent})` });
+    operations.push({owner:'pulsecut',capability: 'MotionComposer', reason: `anticipation, settle, earned emphasis +${(emphasisAmp * 100).toFixed(1)}% on the spoken cue word at the line's urgency strength (${meaning.emotion}/${meaning.intent})` });
   } else {
-    engines.push({ engine: 'MotionComposer', reason: meaning.emotion === 'urgent'
+    operations.push({owner:'pulsecut',capability: 'MotionComposer', reason: meaning.emotion === 'urgent'
       ? 'anticipation and settle only — the line denies its urgency, so the world does not swell'
       : `anticipation and settle only — no emphasis pulse, a ${meaning.emotion} line does not swell the world` });
   }
@@ -13300,7 +13300,7 @@ export function planSceneMotion(input: {
         ...k, value: +(1 + (k.value - 1) * damp).toFixed(4),
       }));
       tracks = normalizeTracks({ ...tracks, scale: damped });
-      engines.push({ engine: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning at the line's intensity (x${magFactor}), amplitude damped for the full-frame world` });
+      operations.push({owner:'pulsecut',capability: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning at the line's intensity (x${magFactor}), amplitude damped for the full-frame world` });
     } else if (fitted?.rotation && !tracks.rotation) {
       // Gentle oscillation is a rotation preset; only scale
       // used to be applied, so a swing/alternation line cast
@@ -13312,7 +13312,7 @@ export function planSceneMotion(input: {
         ...k, value: +(k.value * damp).toFixed(3),
       }));
       tracks = normalizeTracks({ ...tracks, rotation: damped });
-      engines.push({ engine: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning at the line's intensity (x${magFactor}), amplitude damped for the full-frame world` });
+      operations.push({owner:'pulsecut',capability: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning at the line's intensity (x${magFactor}), amplitude damped for the full-frame world` });
     }
   }
   // MotionChoreographyLibrary: cause then response when a
@@ -13325,7 +13325,7 @@ export function planSceneMotion(input: {
     const cause = roles?.find(r => r.role === 'cause');
     if (cause?.tracks.scale && !tracks.scale) {
       tracks = normalizeTracks({ ...tracks, scale: cause.tracks.scale });
-      engines.push({ engine: 'MotionChoreographyLibrary', reason: 'cause-response: subject accents, relation answers' });
+      operations.push({owner:'pulsecut',capability: 'MotionChoreographyLibrary', reason: 'cause-response: subject accents, relation answers' });
     }
   }
   // Joy's pop entrance is the gesture; a second spring scale
@@ -13334,10 +13334,10 @@ export function planSceneMotion(input: {
   // MotionValidation: no invalid track ever reaches the stage.
   if (validateMotionTracks(tracks).length) {
     tracks = normalizeTracks({ x: tracks.x, y: tracks.y });
-    engines.push({ engine: 'MotionValidation', reason: 'invalid tracks repaired before the stage' });
+    operations.push({owner:'pulsecut',capability: 'MotionValidation', reason: 'invalid tracks repaired before the stage' });
   }
-  engines.push({ engine: 'DepthMotion', reason: 'parallax planes: pattern behind, subject mid, text front' });
-  engines.push({ engine: 'CameraMotion', reason: 'framing move executed from the CameraIntelligence cast' });
+  operations.push({owner:'pulsecut',capability: 'DepthMotion', reason: 'parallax planes: pattern behind, subject mid, text front' });
+  operations.push({owner:'pulsecut',capability: 'CameraMotion', reason: 'framing move executed from the CameraIntelligence cast' });
 
   const loop = earnedLoop(subjectClause, subjectKind);
   // Owner verdict 2026-12-24 evening: "no motion in the object"
@@ -13428,12 +13428,12 @@ export function planSceneMotion(input: {
       // strolling one, never a jiggle (cap above).
       * (travelSpeed > 1 ? 1.15 : travelSpeed < 1 ? 0.85 : 1)).toFixed(2);
   if (subjectLoop !== 'none')
-    engines.push({ engine: 'entrance/exit/loop + easing',
+    operations.push({owner:'pulsecut',capability: 'entrance/exit/loop + easing',
       reason: `subject object lives in the hold (${subjectLoop}), offset from the relation loop — primary object never frozen` });
 
   const phys = physicsFor(caption, meaning);
   if (phys.physics && input.hasRelation)
-    engines.push({ engine: 'PhysicsMotion', reason: phys.reason! });
+    operations.push({owner:'pulsecut',capability: 'PhysicsMotion', reason: phys.reason! });
 
   const part = particlesFor(caption, subjectKind, seed + index * 131, accent);
   if (part.particles) {
@@ -13442,8 +13442,8 @@ export function planSceneMotion(input: {
     const budget = decidePerformanceBudget({ canvasWidth: 1280, canvasHeight: 720, deviceTier: 'low', requestedCount: part.particles.count });
     part.particles = { ...part.particles, count: Math.min(part.particles.count, budget.recommendedCount),
       speed: +(part.particles.speed * (input.story ? Math.min(1.6, Math.max(0.4, input.story.particleSpeed)) : 1)).toFixed(2) };
-    engines.push({ engine: 'ParticleForge', reason: part.reason! });
-    engines.push({ engine: 'ParticleEmission', reason: 'low-tier performance budget caps the count' });
+    operations.push({owner:'pulsecut',capability: 'ParticleForge', reason: part.reason! });
+    operations.push({owner:'pulsecut',capability: 'ParticleEmission', reason: 'low-tier performance budget caps the count' });
   }
 
   // Data/Geo graphics carry the line's own numbers/places, so
@@ -13453,8 +13453,8 @@ export function planSceneMotion(input: {
   const graphic = rawGraphic && input.hasRelation
     && !rawGraphic.kind.startsWith('dm-') && !rawGraphic.kind.startsWith('gm-')
     ? undefined : rawGraphic;
-  if (graphic) engines.push({
-    engine: graphic.kind.startsWith('gm-') ? 'GeoMotion' : graphic.kind.startsWith('dm-') ? 'DataMotion' : 'AnimatedGraphics',
+  if (graphic) operations.push({
+    owner:'pulsecut',capability: graphic.kind.startsWith('gm-') ? 'GeoMotion' : graphic.kind.startsWith('dm-') ? 'DataMotion' : 'AnimatedGraphics',
     reason: graphic.reason,
   });
 
@@ -13530,12 +13530,12 @@ export function planSceneMotion(input: {
   // what the timing engine earns for this travel/energy.
   decideDuration({ distancePx: 60, energy: meaning.emotion === 'urgent' ? 0.9 : 0.5 });
   scheduleStagger({ count: Math.max(1, segmentGraphemes(input.hero).length), itemDurationSec: 0.5 });
-  engines.push({ engine: 'TypeKinetic + MotionTiming', reason: `reveal budgeted ${heroTiming.revealSec}s, lands ${heroTiming.landSec}s on the spoken word, then holds` });
-  engines.push({ engine: 'TypeMotion', reason: `headline "${headlineType.effect}" by ${typeNature} nature inside the ${meaning.emotion} family, eyebrow "${eyebrowType.effect}" first` });
+  operations.push({owner:'pulsecut',capability: 'TypeKinetic + MotionTiming', reason: `reveal budgeted ${heroTiming.revealSec}s, lands ${heroTiming.landSec}s on the spoken word, then holds` });
+  operations.push({owner:'pulsecut',capability: 'TypeMotion', reason: `headline "${headlineType.effect}" by ${typeNature} nature inside the ${meaning.emotion} family, eyebrow "${eyebrowType.effect}" first` });
 
   // MotionGraph: velocity shapes cast on every track segment.
   tracks = snapTrackTimes(castGraphCurves(tracks, cueFrac, meaning), duration);
-  engines.push({ engine: 'MotionGraph', reason: 'bezier velocity cast per segment: anticipate into the cue, cinematic settle out; keyframes snapped to the 60fps rendering grid' });
+  operations.push({owner:'pulsecut',capability: 'MotionGraph', reason: 'bezier velocity cast per segment: anticipate into the cue, cinematic settle out; keyframes snapped to the 60fps rendering grid' });
 
   // CameraIntelligence cast (comfort-capped in castCamera).
   const camera = castCamera({
@@ -13544,14 +13544,14 @@ export function planSceneMotion(input: {
     hasGraphic: !!graphic, song: !!input.song, previous: input.previousCameraPlan,
     previousPanSign: input.previousPanSign, story: input.story,
   });
-  engines.push({ engine: 'CameraIntelligence', reason: camera.reason });
+  operations.push({owner:'pulsecut',capability: 'CameraIntelligence', reason: camera.reason });
 
   // One screen speed: camera + subject balanced together, then
   // audited on the 60fps grid the render will actually use.
   const capped = capAutoSubjectScale(tracks);
   if (capped.capped) {
     tracks = capped.tracks;
-    engines.push({ engine: 'MotionComposer scale budget',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer scale budget',
       reason: `auto subject scale peaked at ${(capped.peakBefore * 100).toFixed(0)}% — capped to 4% so the full-frame world never swells (owner: too much zoom)` });
   }
   const balanced = balanceCombinedMotion(tracks, camera.motion);
@@ -13560,21 +13560,21 @@ export function planSceneMotion(input: {
     // The budget may damp the camera tilt itself (descent/rise
     // verb reversal) — the balanced camera is what ships.
     camera.motion = balanced.camera;
-    engines.push({ engine: 'MotionComposer combined-motion budget', reason: balanced.reason! });
+    operations.push({owner:'pulsecut',capability: 'MotionComposer combined-motion budget', reason: balanced.reason! });
   }
   const spikeRepair = repairMotionSpikes(tracks, duration);
   if (spikeRepair.repaired) {
     tracks = spikeRepair.tracks;
-    engines.push({ engine: 'MotionValidation spike repair',
+    operations.push({owner:'pulsecut',capability: 'MotionValidation spike repair',
       reason: `velocity spike re-timed toward constant screen speed; max step ${spikeRepair.before.maxStepPct}% -> ${spikeRepair.after.maxStepPct}%/frame, endpoints and cue kept` });
   }
   const smoothness = auditMotionSmoothness(tracks, duration);
-  engines.push({ engine: 'MotionValidation 60fps audit',
+  operations.push({owner:'pulsecut',capability: 'MotionValidation 60fps audit',
     reason: `${smoothness.frames} rendered frames sampled; max step ${smoothness.maxStepPct}%/frame, ${smoothness.spikes} velocity spikes` });
 
-  engines.push({ engine: 'entrance/exit/loop + easing', reason: exitTiming.reason });
+  operations.push({owner:'pulsecut',capability: 'entrance/exit/loop + easing', reason: exitTiming.reason });
   const entranceTiming = entranceTimingFor(meaning, duration, exitTiming);
-  engines.push({ engine: 'entrance/exit/loop + easing', reason: entranceTiming.reason });
+  operations.push({owner:'pulsecut',capability: 'entrance/exit/loop + easing', reason: entranceTiming.reason });
   // Per-line timing shade: every calm scene used to arrive in
   // exactly 0.9s and leave in exactly 0.383s — same tempo,
   // scene after scene. Durations shade a few percent by line
@@ -13747,7 +13747,7 @@ export function planSceneMotion(input: {
     ? { animation: freeEntrance, easing: 'ease-out' as const }
     : { animation: ent.animation, easing: ent.easing };
   if (subjectEntrance.animation !== ent.animation)
-    engines.push({ engine: 'MotionComposer one carrying move',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer one carrying move',
       reason: `subject tracks already move in the ${ent.animation} channel during the entrance window (scale ${(winScaleDev * 100).toFixed(1)}%, rotation ${winRotDev.toFixed(1)}deg, travel ${winDx.toFixed(1)}/${winDy.toFixed(1)}); entrance arrives on the free ${freeEntrance} channel instead of stacking or fading` });
 
   // LyricMotion: song flow only — explainer captions never get it.
@@ -13755,7 +13755,7 @@ export function planSceneMotion(input: {
     caption, meaning, index, base: input.lyricBase, accent,
     previousLayout: input.previousLyricLayout, repeatOf: input.lyricRepeatOf,
   }) : undefined;
-  if (lyric) engines.push({ engine: 'LyricMotion', reason: lyric.reason });
+  if (lyric) operations.push({owner:'pulsecut',capability: 'LyricMotion', reason: lyric.reason });
 
   // Follow-through: the answering layers keep moving after they
   // land (lag, overshoot, damped settle), unless PhysicsMotion
@@ -13825,9 +13825,9 @@ export function planSceneMotion(input: {
   // is not a carrying move, so the entrance cast carries it.
   const relationTracks = hasKeys(relationRaw) ? relationRaw : undefined;
   if (relationTracks)
-    engines.push({ engine: 'MotionComposer follow-through', reason: 'relation object answers the cue in the verb\u2019s own move (grow/shrink/turn/tilt), never the same zoom pulse' });
+    operations.push({owner:'pulsecut',capability: 'MotionComposer follow-through', reason: 'relation object answers the cue in the verb\u2019s own move (grow/shrink/turn/tilt), never the same zoom pulse' });
   else if (relationLoop !== 'none')
-    engines.push({ engine: 'MotionComposer one carrying move', reason: `relation object lives on its own ${relationLoop} loop, offset from the subject loop; no follow-through stacked on it` });
+    operations.push({owner:'pulsecut',capability: 'MotionComposer one carrying move', reason: `relation object lives on its own ${relationLoop} loop, offset from the subject loop; no follow-through stacked on it` });
   // The mechanism answers at its own family weight too, and
   // no longer shares the relation layer's exact shade in the
   // same scene (same caption seed, strength 0.7 only).
@@ -13864,7 +13864,7 @@ export function planSceneMotion(input: {
   // still plays from its own side and lands before it lives.
   const relationCarried = !!(input.hasRelation && phys.physics);
   if (relationCarried)
-    engines.push({ engine: 'MotionComposer one carrying move',
+    operations.push({owner:'pulsecut',capability: 'MotionComposer one carrying move',
       reason: 'PhysicsMotion carries the relation object; fade entrance, no slide fighting the physics' });
   // Composed layers must not arrive in lockstep (owner verdict
   // live 9638a16: same animation on every object). The relation
@@ -13909,7 +13909,7 @@ export function planSceneMotion(input: {
     exit: { typeSec: exitTiming.typeSec, subjectSec: subjectExitSec,
       relationSec: relationExitSec, subjectAnimation: subjectExitAnimation,
       relationAnimation: relationExitAnimation, reason: exitTiming.reason },
-    engines,
+    operations,
     // Left side anticipates the claim; right side answers it
     // when its word lands — each by its own clause's verb,
     // never both sides copying one whole-caption move

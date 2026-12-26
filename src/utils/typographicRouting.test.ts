@@ -68,9 +68,9 @@ test('launch/pricing/benchmark script routes every scene to typographic motion g
 test('typographic scenes surface the all-engines plan; other styles do not', () => {
   for (const r of build(LAUNCH)) {
     assert.ok(r.enginePlan, 'typographic scene should carry an enginePlan');
-    const engines = r.enginePlan.engines.map(e => e.engine);
-    for (const expected of ['PulseCut', 'Type Motion', 'Scene Template', 'Caption Studio',
-      'MotionForge', 'Camera Motion', 'ChromaCraft', 'Audio Engine', 'Vector Forge']) {
+    const engines:string[]=r.enginePlan.operations.map(e=>e.operation);
+    assert.deepEqual(r.enginePlan.engines.map(e=>e.engine),['PulseCut','VectorForge','VoxScore','KinetiFoley']);
+    for (const expected of ['kinetic-type','scene-composition','captions','layer-motion','camera-framing','color-grade','audio-mix','vector-illustration','music-source','foley-source']) {
       assert.ok(engines.includes(expected), `enginePlan should include ${expected} (got ${engines})`);
     }
     assert.ok(r.enginePlan.engines.every(e => e.role.length > 0), 'every engine states its role');
@@ -121,23 +121,22 @@ test('contract: typographic script tags every engine instruction, still 11 engin
     assert.equal(ins.payload.style, 'typographic', `${ins.id} should carry the typographic style`);
     const typo = ins.payload.typographic as {
       template: string; camera: string; captionTemplate: string;
-      engines: { engine: string; role: string }[];
+      engines: { engine: string; role: string }[];operations:{operation:string;engine:string;role:string}[];
     };
     assert.ok(typo.template.length > 0, `${ins.id} template`);
     assert.equal(typo.camera, 'locked');
     assert.equal(typo.captionTemplate, 'karaoke-pill');
-    assert.ok(typo.engines.length >= 9, `${ins.id} should list the selected engines`);
+    assert.equal(typo.engines.length,4);assert.ok(typo.operations.length>=10,`${ins.id} should list selected operations`);
   }
   // Selection by script need, not a fixed subset: evidence joins only
   // where figures carry the scene, documentary only on news/launch.
   const engineSets = LAUNCH.map((_, i) => {
     const ins = plan.instructions.find(x => x.segmentIndex === i)!;
-    return (ins.payload.typographic as { engines: { engine: string }[] })
-      .engines.map(e => e.engine);
+    return (ins.payload.typographic as {operations:{operation:string}[]}).operations.map(e=>e.operation);
   });
-  assert.ok(engineSets.some(s => s.includes('Evidence')));
-  assert.ok(engineSets.some(s => !s.includes('Evidence')));
-  assert.ok(engineSets.some(s => s.includes('Documentary Studio')));
+  assert.ok(engineSets.some(s => s.includes('evidence')));
+  assert.ok(engineSets.some(s => !s.includes('evidence')));
+  assert.ok(engineSets.some(s => s.includes('documentary')));
   // No 12th engine: typographic-director is a sub-module direction.
   assert.ok(plan.instructions.every(i => i.engine !== ('typographic-director' as never)));
 });

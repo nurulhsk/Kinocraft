@@ -19,7 +19,7 @@ test('pre-production recovers existing manual native canonical geometry, counts 
  for(const [caption,subjects] of [['A farmer watches a bird.',['farmer','bird']],['Two birds sit.',['bird','bird']],['The old man carries a basket.',['elderly','basket']],['দুটি পাখি বসে।',['bird','bird']],['दो पक्षी बैठे हैं।',['bird','bird']]] as const){
   const a=actual(caption),s=a.timed[0];
   assert.deepEqual(primary(s).map(e=>e.semanticVisualObject!.subject),subjects,caption);
-  assert.equal(a.r.enginePlan.instructions.find(i=>i.role==='primary')?.engine,'vector-forge');
+  assert.equal(a.r.enginePlan.instructions.find(i=>i.role==='primary')?.operation,'vector-illustration');
   assert.deepEqual(a.edited.decisions[0].sourceCoverage?.unresolved,[]);
   assert.equal(new Set(primary(s).map(e=>e.semanticVisualObject!.groupId)).size,subjects.length);
   for(const e of primary(s)){const o=e.semanticVisualObject!;assert.equal(caption.slice(o.sourceIndex,o.sourceIndex+o.sourceText.length),o.sourceText);assert.ok(e.vectorGraphic?.paths.length);}

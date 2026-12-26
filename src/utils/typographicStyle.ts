@@ -1,3 +1,4 @@
+import {ownerOf,ownerTitle,type PulseOperation,type PulseOwner} from './pulseOperationOwnership';
 import type { CanvasElement } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 
@@ -588,29 +589,23 @@ export function typographicTemplateFor(
 // ---------------------------------------------------------------------
 
 export interface TypographicEngineAssignment { engine: string; role: string }
-
+export interface TypographicOperationAssignment { operation:PulseOperation; engine:string; role:string }
 export interface TypographicEngineConsideration {
-  /** One of the 11 merged engines, by slug. */
-  slug: string;
-  engine: string;
-  selected: boolean;
-  /** Role when selected; why it is not needed when not. */
-  reason: string;
+  /** Canonical operation, never an independent engine identity. */
+  slug:PulseOperation;
+  engine:string;
+  selected:boolean;
+  reason:string;
 }
-
 export interface TypographicSceneEnginePlan {
-  index: number;
-  template: TypographicTemplate;
-  /** Selected engines with roles (PulseCut directing, plus the 11 as needed). */
-  engines: TypographicEngineAssignment[];
-  /** All 11 engines considered for this scene, selected or not, with reasons. */
-  considered: TypographicEngineConsideration[];
-  /** New capability this style needs, as a sub-module — not a 12th engine:
-   * it is coordination logic inside Type Motion + Scene Template, directed
-   * by PulseCut, so the 11-engine merge stays intact. */
-  subModule: string;
+  index:number;
+  template:TypographicTemplate;
+  /** Distinct actual owners only, with selected internal operation roles. */
+  engines:TypographicEngineAssignment[];
+  operations:TypographicOperationAssignment[];
+  considered:TypographicEngineConsideration[];
+  subModule:string;
 }
-
 const EVIDENCE_TEMPLATES: ReadonlySet<TypographicTemplate> = new Set([
   'chart-bars', 'pricing-cards', 'gauge', 'number-badge', 'split-comparison',
 ]);
@@ -632,25 +627,25 @@ function enginePlanForScene(
   const evidence = EVIDENCE_TEMPLATES.has(template);
   const icons = ICON_TEMPLATES.has(template);
 
-  // Every one of the 11 engines is considered per scene; selection follows
+  // All 13 canonical operations are considered per scene; selection follows
   // what this scene actually needs, never a fixed subset.
   const considered: TypographicEngineConsideration[] = [
     {
-      slug: 'asset-vault', engine: 'Asset Vault', selected: icons,
+      slug: 'asset-selection', engine: ownerTitle(ownerOf('asset-selection')), selected: icons,
       reason: icons
         ? 'selects the lucide icons placed in this scene'
         : 'no icon or stock asset in this scene — figures and type carry it',
     },
     {
-      slug: 'vector-forge', engine: 'Vector Forge', selected: true,
+      slug: 'vector-illustration', engine: ownerTitle(ownerOf('vector-illustration')), selected: true,
       reason: 'icons, pill/card shapes and pattern ground only',
     },
     {
-      slug: 'scene-template', engine: 'Scene Template', selected: true,
+      slug: 'scene-composition', engine: ownerTitle(ownerOf('scene-composition')), selected: true,
       reason: 'colour-block layout, cards and pill badges',
     },
     {
-      slug: 'evidence', engine: 'Evidence', selected: evidence,
+      slug: 'evidence', engine: ownerTitle(ownerOf('evidence')), selected: evidence,
       reason: evidence
         ? (template === 'chart-bars' ? 'literal figures as counting bars with chart data'
           : template === 'pricing-cards' ? 'literal prices and plans as pricing cards'
@@ -660,47 +655,52 @@ function enginePlanForScene(
         : 'no literal figure, price or comparison to evidence in this scene',
     },
     {
-      slug: 'motion-forge', engine: 'MotionForge', selected: true,
+      slug: 'layer-motion', engine: ownerTitle(ownerOf('layer-motion')), selected: true,
       reason: 'staggered pop / slide builds for cards, bars and badges',
     },
     {
-      slug: 'camera-motion', engine: 'Camera Motion', selected: true,
+      slug: 'camera-framing', engine: ownerTitle(ownerOf('camera-framing')), selected: true,
       reason: 'locked frame, restraint — type moves, camera does not',
     },
     {
-      slug: 'documentary-studio', engine: 'Documentary Studio', selected: newsOrLaunch,
+      slug: 'documentary', engine: ownerTitle(ownerOf('documentary')), selected: newsOrLaunch,
       reason: newsOrLaunch
         ? 'news / launch subject badge, lower-third style'
         : 'not a news or launch moment — no lower-third badge needed',
     },
     {
-      slug: 'caption-studio', engine: 'Caption Studio', selected: true,
+      slug: 'captions', engine: ownerTitle(ownerOf('captions')), selected: true,
       reason: 'karaoke caption pill in the bottom safe area',
     },
     {
-      slug: 'type-motion', engine: 'Type Motion', selected: true,
+      slug: 'kinetic-type', engine: ownerTitle(ownerOf('kinetic-type')), selected: true,
       reason: 'kinetic headline reveal, word-staggered',
     },
     {
-      slug: 'chroma-craft', engine: 'ChromaCraft', selected: true,
+      slug: 'color-grade', engine: ownerTitle(ownerOf('color-grade')), selected: true,
       reason: 'subject accent colour and block grading',
     },
     {
-      slug: 'audio-engine', engine: 'Audio Engine', selected: true,
-      reason: 'build ticks synced to item entrances, ducked under narration',
+      slug: 'audio-mix', engine: ownerTitle(ownerOf('audio-mix')), selected: true,
+      reason: 'PulseCut mix protects narration and manual audio controls',
     },
+    {slug:'music-source',engine:ownerTitle('vox-score'),selected:true,
+      reason:'source score considered; existing user music opt-in controls actual soundtrack'},
+    {slug:'foley-source',engine:ownerTitle('kineti-foley'),selected:true,
+      reason:'existing Foley source may place build ticks on actual entrances only when authorized'},
+
   ];
 
-  const engines: TypographicEngineAssignment[] = [
-    {
-      engine: 'PulseCut',
-      role: 'directs the typographic style via the typographic-director sub-module, chooses the template and syncs builds to narration',
-    },
-    ...considered.filter(c => c.selected).map(c => ({ engine: c.engine, role: c.reason })),
-  ];
+  const operations=considered.filter(c=>c.selected).map(c=>({operation:c.slug,engine:c.engine,role:c.reason}));
+  const engines:TypographicEngineAssignment[]=[{engine:'PulseCut',role:'owns scene layout, type, captions, pacing, evidence and all internal operation decisions'}];
+  for(const op of operations){
+    const existing=engines.find(e=>e.engine===op.engine);
+    if(existing)existing.role+='; '+op.role;else engines.push({engine:op.engine,role:op.role});
+  }
+
   return {
-    index, template, engines, considered,
-    subModule: 'typographic-director (sub-module of type-motion + scene-template, directed by PulseCut)',
+    index, template, engines, operations, considered,
+    subModule: 'typographic-director (PulseCut internal sub-module for kinetic type and scene composition)',
   };
 }
 
