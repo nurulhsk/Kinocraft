@@ -19,6 +19,17 @@ const AUX=new Set('am is are was were be been being do does did have has had wil
 const ADV=new Set('slowly quickly suddenly gently quietly steadily silently sharply softly smoothly rapidly now then again just still always almost very really not never'.split(' '));
 const DIRECTIONS=new Set('left right leftward leftwards rightward rightwards upward upwards downward downwards forward backward backwards away back up down here there inside outside around'.split(' '));
 const state=new Set(['be','seem','appear','become','remain','stay']);
+const attachmentVerb=(text:string):string|null=>{
+ const roots:[RegExp,string][]=[
+ [/^attach(?:es|ed|ing)?$/,'attach'],[/^mount(?:s|ed|ing)?$/,'mount'],[/^fix(?:es|ed|ing)?$/,'fix'],
+ [/^fasten(?:s|ed|ing)?$/,'fasten'],[/^affix(?:es|ed|ing)?$/,'affix'],[/^pin(?:s|ned|ning)?$/,'pin'],
+ [/^tap(?:e|es|ed|ing)$/,'tape'],[/^secur(?:e|es|ed|ing)$/,'secure'],
+ [/^(?:stick(?:s|ing)?|stuck)$/,'stick'],[/^nail(?:s|ed|ing)?$/,'nail'],[/^(?:hangs?|hanging|hung)$/,'hang']
+ ];
+ return roots.find(([rx])=>rx.test(text))?.[1]??null;
+};
+const isAttachmentLemma=(text:string|null)=>!!text&&/^(?:attach|mount|fix|fasten|affix|pin|tape|secure|stick|nail|hang)$/u.test(text);
+
 const resultState=/^(?:open|closed|shut|empty|full|loose|tight|free|visible|dark|bright|still|silent|awake|asleep|broken|clean|dry|wet)$/u;
 const conjunction=/^(?:and|or|but|while|then|because|therefore|whereas|however)$/iu;
 const countWord=/^\d+$/u;
@@ -29,7 +40,7 @@ const spatialEnglish:[string[],SourceRelation,SourceGraphRole][]=[
  [['towards'],'toward','destination'],[['toward'],'toward','destination'],[['above'],'above','context'],[['over'],'above','context'],
  [['below'],'below','context'],[['under'],'below','context'],[['beneath'],'below','context'],
  [['beside'],'beside','context'],[['near'],'beside','context'],[['alongside'],'beside','context'],
- [['inside'],'inside','context'],[['within'],'inside','context'],[['into'],'inside','destination'],[['on','top','of'],'on','context'],[['atop'],'on','context'],[['on'],'on','context'],
+ [['inside'],'inside','context'],[['within'],'inside','context'],[['into'],'inside','destination'],[['on','top','of'],'on','context'],[['atop'],'on','context'],[['onto'],'on','context'],[['on'],'on','context'],
  [['through'],'through','context'],[['across'],'through','context'],[['along'],'through','context'],
  [['using'],'using','instrument'],[['with'],'with','instrument'],[['by'],'with','context'],
  [['to'],'toward','destination'],[['from'],'from','context'],[['in'],'inside','context'],[['at'],'at','context'],
@@ -78,8 +89,10 @@ function graphForClause(caption:string,clause:string,offset:number,language:Puls
   if(vi<0){vi=ts.findIndex((t,i)=>i>0&&/^(?:am|is|are|was|were|be)$/u.test(t.lower));if(vi>=0)lemma='be';}
   // Passive attachment is a spatial state, not the copula or motion
   // toward a destination: "is attached to / is mounted on".
-  const attachedAt=ts.findIndex((t,i)=>i>0&&AUX.has(ts[i-1].lower)&&/^(?:attached|mounted|fixed|fastened|nailed|hung)$/u.test(t.lower)&&/^(?:to|on)$/u.test(ts[i+1]?.lower??''));
-  if(attachedAt>0){vi=attachedAt;lemma=({attached:'attach',mounted:'mount',fixed:'fix',fastened:'fasten',nailed:'nail',hung:'hang'} as Record<string,string>)[ts[vi].lower];}
+  const attachedAt=ts.findIndex((t,i)=>i>0&&!DET.has(ts[i-1].lower)&&!!attachmentVerb(t.lower)&&
+   !noNoun(ts.slice(0,i))&&ts.slice(i+1).some(x=>/^(?:to|on|onto)$/u.test(x.lower))&&
+   (AUX.has(ts[i-1].lower)||/^(?:to|on|onto)$/u.test(ts[i+1]?.lower??'')||i===vi||vi<0||lemma==='be'));
+  if(attachedAt>0){vi=attachedAt;lemma=attachmentVerb(ts[vi].lower);}
   const initialLink=ts.findIndex((_,i)=>!!findLink(ts,i));
   // A bare word in an explicit environment list is not a finite verb
   // ('farmer ... river, house, land and tree'). Do not cast land action.
@@ -108,12 +121,12 @@ function graphForClause(caption:string,clause:string,offset:number,language:Puls
   for(let cursor=firstLink;cursor>=0&&cursor<ts.length;){
    const link=findLink(ts,cursor);if(!link){cursor++;continue;}
    const [words,rawRelation,rawRole]=link,end=cursor+words.length;
-   const attachment=rawRelation==='toward'&&words.length===1&&words[0]==='to'&&/^(?:attach|mount|fix|fasten|nail)$/u.test(lemma??'');
+   const attachment=rawRelation==='toward'&&words.length===1&&words[0]==='to'&&isAttachmentLemma(lemma)&&lemma!=='hang';
    const relation=attachment?'on':rawRelation,role=attachment?'context':rawRole;
    let next=end;while(next<ts.length&&!findLink(ts,next)&&!conjunction.test(ts[next].lower))next++;
    const roleKind=relation==='with'&&(!patient||stateOnly)?'context':role;
    const target=add(ts.slice(end,next),roleKind);
-   const source=(patient&&lemma&&!state.has(lemma)&&/^(?:put|place|set|lay|rest|hang|mount|position|drop|keep|leave|carry|take|bring)$/u.test(lemma)&&roleKind!=='instrument')?patient:actor;
+   const source=(patient&&lemma&&!state.has(lemma)&&/^(?:put|place|set|lay|rest|hang|mount|attach|fix|fasten|affix|pin|tape|secure|stick|nail|position|drop|keep|leave|carry|take|bring)$/u.test(lemma)&&roleKind!=='instrument')?patient:actor;
    if(target&&source){const start=ts[cursor].start,stop=ts[end-1].end;edges.push({from:source.id,to:target.id,relation,sourceText:caption.slice(start,stop),start,end:stop,asserted});}
    cursor=next;
   }
