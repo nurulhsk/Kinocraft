@@ -2,6 +2,7 @@ import type {CanvasElement,DetectedBeat,DetectedPause,Scene,SceneCaptionRow} fro
 import {validateCues,type SubtitleCue} from './subtitles';
 import {editorialQuantities,editorialIsNegated} from './editorialLanguage';
 import {synchronizePulseVisualObjectTiming} from './pulseVisualObjectIdentity';
+import {establishPulseStaticDependencyTiming} from './pulseSourceContract';
 
 export interface SemanticVisualAnchor {
  sourceText:string;
@@ -294,7 +295,7 @@ export function finalizeSemanticVoiceover(scenes:readonly Scene[],cues:readonly 
     if(anchor.role==='action'&&matches.length>1)return e;
     return timeLayer(e,s,matches[0]??merged,at,input,anchor);
    });
-   return pruneObsoleteDrafts({...s,elements:synchronizePulseVisualObjectTiming(elements,s.duration)});
+   return establishPulseStaticDependencyTiming(pruneObsoleteDrafts({...s,elements:synchronizePulseVisualObjectTiming(elements,s.duration)}));
   });
  }
  let elapsed=0;
@@ -305,7 +306,7 @@ export function finalizeSemanticVoiceover(scenes:readonly Scene[],cues:readonly 
   if(!s.caption.trim()||s.manualAdded||s.manualFields?.includes('elements'))return s;
   return {...s,elements:synchronizePulseVisualObjectTiming(s.elements.map(e=>timeLayer(e,s,c,at,input)),s.duration),...(source?{captionRows:[localRow(c,at)]}:{})};
  });
- if(cues.length!==timed.length||!cues.length)return timed.map(pruneObsoleteDrafts);
+ if(cues.length!==timed.length||!cues.length)return timed.map(s=>establishPulseStaticDependencyTiming(pruneObsoleteDrafts(s)));
  const result:Scene[]=[];
  for(let i=0;i<timed.length;i++){
   const s=timed[i],a=result[result.length-1];
@@ -313,5 +314,5 @@ export function finalizeSemanticVoiceover(scenes:readonly Scene[],cues:readonly 
    result[result.length-1]=mergeScenes(a,s);
   }else result.push(s);
  }
- return result.map(pruneObsoleteDrafts);
+ return result.map(s=>establishPulseStaticDependencyTiming(pruneObsoleteDrafts(s)));
 }

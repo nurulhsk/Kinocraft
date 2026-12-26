@@ -5,7 +5,7 @@ import { normalizeTracks, type MotionTracks } from './motionComposer';
 import { resolveSemanticLayerWindow } from './semanticVisualBeats';
 import { planPulseSourceContract,pulseSourceSpatialRelation } from './pulseSourceContract';
 import {sourceGraphMotionOwners} from './pulseSourceGraph';
-import {literalPhysicalActionSpan,literalScopedDirection} from './offlineMotionExecution';
+import {literalPhysicalActionSpan,literalScopedDirection,literalActionIsStopped} from './offlineMotionExecution';
 
 /** Native editable animation over an existing, source-timed scene graph.
  * No geometry, words, audio, subject or scene duration is manufactured here.
@@ -155,6 +155,26 @@ export function applyPulseGroupSourceMotion(scenes:readonly Scene[],signals:Sign
   const primary=(parts:CanvasElement[])=>parts.find(e=>e.semanticVisualObject?.role==='primary');
   const allPrimaries=[...groups.values()].map(primary).filter((e):e is CanvasElement=>!!e);
   const contract=planPulseSourceContract(s.caption),sourceRelation=pulseSourceSpatialRelation(contract);
+  // A one-clause explicit stop can otherwise retain native decorative
+  // loop/slide or an abstract fallback's precomputed position drift.
+  // Hold only its generated actor/fallback; never alter an authored rig,
+  // unrelated actor, or a preceding affirmative movement clause.
+  const stopped=contract.graph.actions.length===1&&contract.graph.actions[0].lemma==='stop'&&editorialClauses(s.caption).length===1&&literalActionIsStopped(s.caption);
+  if(stopped){
+   const actor=contract.graph.nodes.find(n=>n.id===contract.graph.actions[0].actorId);
+   const elements=s.elements.map(e=>{
+    const id=e.semanticVisualObject;
+    const sourceOwner=!!actor&&!!id&&id.sourceIndex>=actor.start&&id.sourceIndex+id.sourceText.length<=actor.end;
+    const fallback=!id&&/^Sentence illustration \/ .+ \/ Hero /u.test(e.label);
+    if(e.hidden||(!sourceOwner&&!fallback)||e.locked||e.manualAdded||e.manualEdit||e.agentEdited||e.manualFields?.length||e.layerLink||e.depthMotion||e.physicsMotion||e.particleForge||e.typeMotion||e.dataMotion||e.geoMotion||e.documentary||e.sceneParts?.length||e.graphicKind)return e;
+    const transform=Object.entries(e.motionTracks??{}).some(([k,v])=>k!=='opacity'&&v?.length);
+    const entrance=e.animation==='none'||e.animation==='fade'?e.animation:'fade' as const;
+    if(!transform&&entrance===e.animation&&(!e.loopAnimation||e.loopAnimation==='none'))return e;
+    return {...e,animation:entrance,loopAnimation:'none' as const,...(transform?{motionTracks:e.motionTracks?.opacity?.length?{opacity:e.motionTracks.opacity}:undefined}:{})};
+   });
+   if(elements.some((e,i)=>e!==s.elements[i]))return {...s,elements};
+   return s;
+  }
   const rows=s.captionRows?.length?s.captionRows.map(r=>({text:r.text,startSec:r.startSec,endSec:r.endSec,...(r.wordTimes?{wordTimes:[...r.wordTimes]}:{})})):[{text:s.caption,startSec:sceneStart,endSec:sceneStart+s.duration}];
   const updated=new Map<string,CanvasElement>();
   for(const parts of groups.values()){
@@ -177,7 +197,7 @@ export function applyPulseGroupSourceMotion(scenes:readonly Scene[],signals:Sign
    const relationActor=sourceRelation&&sourceRelation.actor.mention.sourceIndex===id.sourceIndex;
    const relationTarget=relationActor&&otherPrimaries.length===1&&otherPrimaries[0].semanticVisualObject?.sourceIndex===sourceRelation.target.mention.sourceIndex?otherPrimaries[0]:undefined;
    const relative=relationTarget&&sourceRelation&&['above','below','toward','away'].includes(sourceRelation.kind)&&( /\b(?:flies|fly|moves?|floats?|drifts?|sails?|approaches?)\b/u.test(c)||(/[\p{Script=Bengali}\p{Script=Devanagari}]/u.test(c)&&!!literalPhysicalActionSpan(c)&&/উড়ে|উড়ে|ভেসে|ভাসে|সরে|उड़|बह|सरक/u.test(c)))?sourceRelation.kind:undefined;
-   if(/\b(?:to\s+the\s+)?(?:left|right)\s+of\b/u.test(c)||editorialIsNegated(c)||stationary.test(c)||row.text.includes('?')||/\b(?:might|may|could|would|should|if|imagines?|suppose)\b|হয়তো|হয়তো|যদি|शायद|अगर/u.test(c)||otherPrimaries.length&&!relative&&!explicitGraphOwner)continue;
+   if(/\b(?:to\s+the\s+)?(?:left|right)\s+of\b/u.test(c)||literalActionIsStopped(c)||editorialIsNegated(c)||stationary.test(c)||row.text.includes('?')||/\b(?:might|may|could|would|should|if|imagines?|suppose)\b|হয়তো|হয়তো|যদি|शायद|अगर/u.test(c)||otherPrimaries.length&&!relative&&!explicitGraphOwner)continue;
    // A positional description is not motion: right/left requires a
    // physical action verb, not “stands to the right”.
    const active=/\b(?:moves?|rolls?|travels?|flies|fly|slides?|runs?|walks?|drifts?|flows?|swims?|approaches?|sinks?|descends?|dives?|falls?|rises?|ascends?)\b|চলে|গড়ায়|গড়ায়|ওড়ে|উড়ে|উড়ে|নামে|ওঠে|ভাসে|সরে|चलती|चलता|लुढ़क|उड़|बहती|बहता|गिर|उतर|उठ|सरक/u;

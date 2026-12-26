@@ -1,6 +1,6 @@
 import {editorialIsNegated,editorialWords} from './editorialLanguage';
 import {analyzeSemantics,verbLemma} from './scriptSemantics';
-import {literalPhysicalActionSpan,literalScopedDirection} from './offlineMotionExecution';
+import {literalPhysicalActionSpan,literalScopedDirection,literalActionIsStopped} from './offlineMotionExecution';
 
 // Source-first syntax contract. No dependency on the object/asset catalog.
 // A concrete or unknown noun phrase exists independently of whether an
@@ -17,7 +17,7 @@ const DET=new Set('a an the this that these those my your his her our their its 
 const PRONOUN=new Set('i you we he she it they me him her us them who what which someone something nothing everything there'.split(' '));
 const AUX=new Set('am is are was were be been being do does did have has had will would can could shall should may might must'.split(' '));
 const ADV=new Set('slowly quickly suddenly gently quietly steadily silently sharply softly smoothly rapidly now then again just still always almost very really not never'.split(' '));
-const DIRECTIONS=new Set('left right upward upwards downward downwards forward backward backwards away back up down here there inside outside around'.split(' '));
+const DIRECTIONS=new Set('left right leftward leftwards rightward rightwards upward upwards downward downwards forward backward backwards away back up down here there inside outside around'.split(' '));
 const state=new Set(['be','seem','appear','become','remain','stay']);
 const resultState=/^(?:open|closed|shut|empty|full|loose|tight|free|visible|dark|bright|still|silent|awake|asleep|broken|clean|dry|wet)$/u;
 const conjunction=/^(?:and|or|but|while|then|because|therefore|whereas|however)$/iu;
@@ -29,7 +29,7 @@ const spatialEnglish:[string[],SourceRelation,SourceGraphRole][]=[
  [['towards'],'toward','destination'],[['toward'],'toward','destination'],[['above'],'above','context'],[['over'],'above','context'],
  [['below'],'below','context'],[['under'],'below','context'],[['beneath'],'below','context'],
  [['beside'],'beside','context'],[['near'],'beside','context'],[['alongside'],'beside','context'],
- [['inside'],'inside','context'],[['into'],'inside','destination'],[['on','top','of'],'on','context'],[['atop'],'on','context'],[['on'],'on','context'],
+ [['inside'],'inside','context'],[['within'],'inside','context'],[['into'],'inside','destination'],[['on','top','of'],'on','context'],[['atop'],'on','context'],[['on'],'on','context'],
  [['through'],'through','context'],[['across'],'through','context'],[['along'],'through','context'],
  [['using'],'using','instrument'],[['with'],'with','instrument'],[['by'],'with','context'],
  [['to'],'toward','destination'],[['from'],'from','context'],[['in'],'inside','context'],[['at'],'at','context'],
@@ -76,6 +76,10 @@ function graphForClause(caption:string,clause:string,offset:number,language:Puls
    }
   }
   if(vi<0){vi=ts.findIndex((t,i)=>i>0&&/^(?:am|is|are|was|were|be)$/u.test(t.lower));if(vi>=0)lemma='be';}
+  // Passive attachment is a spatial state, not the copula or motion
+  // toward a destination: "is attached to / is mounted on".
+  const attachedAt=ts.findIndex((t,i)=>i>0&&AUX.has(ts[i-1].lower)&&/^(?:attached|mounted|fixed|fastened|nailed|hung)$/u.test(t.lower)&&/^(?:to|on)$/u.test(ts[i+1]?.lower??''));
+  if(attachedAt>0){vi=attachedAt;lemma=({attached:'attach',mounted:'mount',fixed:'fix',fastened:'fasten',nailed:'nail',hung:'hang'} as Record<string,string>)[ts[vi].lower];}
   const initialLink=ts.findIndex((_,i)=>!!findLink(ts,i));
   // A bare word in an explicit environment list is not a finite verb
   // ('farmer ... river, house, land and tree'). Do not cast land action.
@@ -85,8 +89,13 @@ function graphForClause(caption:string,clause:string,offset:number,language:Puls
   // Imperative without stated actor: no imagined person.
   const imperative=vi<0&&!!verbLemma(ts[0].lower)&&!DET.has(ts[0].lower);
   const actor=!imperative?add(ts.slice(0,actorEnd),vi>=0?'actor':'subject',vi>=0||initialLink>0?'syntax':'tentative'):undefined;
-  const actionToken=vi>=0?ts[vi]:imperative?ts[0]:undefined;
+  let actionToken=vi>=0?ts[vi]:imperative?ts[0]:undefined;
   if(imperative){vi=0;lemma=verbLemma(ts[0].lower);}
+  const stopped=literalActionIsStopped(clause);
+  if(stopped){
+   const stopIndex=ts.findIndex((t,j)=>j>=actorEnd&&/^(?:stop(?:s|ped|ping)?|ceas(?:e|es|ed|ing)|halt(?:s|ed|ing)?)$/u.test(t.lower));
+   if(stopIndex>=0){vi=stopIndex;lemma='stop';actionToken=ts[stopIndex];}
+  }
   const from=vi>=0?vi+1:actorEnd;
   let i=from;
   while(i<ts.length&&!findLink(ts,i)&&(ADV.has(ts[i].lower)||DIRECTIONS.has(ts[i].lower)||AUX.has(ts[i].lower)))i++;
@@ -94,11 +103,13 @@ function graphForClause(caption:string,clause:string,offset:number,language:Puls
   const until=firstLink<0?ts.length:firstLink;
   // A state predicate adjective is not a new person/object.
   const stateOnly=lemma&&state.has(lemma);
-  const object=ts.slice(i,until);const patient=!stateOnly&&i<until&&!(object.length===1&&resultState.test(object[0].lower))?add(object,'patient'):undefined;
+  const object=ts.slice(i,until);const patient=!stopped&&!stateOnly&&i<until&&!(object.length===1&&resultState.test(object[0].lower))?add(object,'patient'):undefined;
   if(actionToken)actions.push({text:actionToken.text,start:actionToken.start,end:actionToken.end,lemma,actorId:actor?.id??null,patientId:patient?.id??null,asserted});
   for(let cursor=firstLink;cursor>=0&&cursor<ts.length;){
    const link=findLink(ts,cursor);if(!link){cursor++;continue;}
-   const [words,relation,role]=link,end=cursor+words.length;
+   const [words,rawRelation,rawRole]=link,end=cursor+words.length;
+   const attachment=rawRelation==='toward'&&words.length===1&&words[0]==='to'&&/^(?:attach|mount|fix|fasten|nail)$/u.test(lemma??'');
+   const relation=attachment?'on':rawRelation,role=attachment?'context':rawRole;
    let next=end;while(next<ts.length&&!findLink(ts,next)&&!conjunction.test(ts[next].lower))next++;
    const roleKind=relation==='with'&&(!patient||stateOnly)?'context':role;
    const target=add(ts.slice(end,next),roleKind);
@@ -187,7 +198,7 @@ export function buildPulseSourceGraph(caption:string):PulseSourceGraph{
  * the box is the grammatical actor. Carrying/throwing/complex joint
  * actions need dedicated existing rigs; do not translate props alone. */
 export function sourceGraphMotionOwners(graph:PulseSourceGraph){
- return graph.actions.filter(a=>a.asserted&&a.actorId).flatMap(a=>{
+ return graph.actions.filter(a=>a.asserted&&a.actorId&&a.lemma!=='stop').flatMap(a=>{
   const explicit=literalScopedDirection(graph.caption);
   const transitive=!!a.patientId&&!!explicit&&/^(?:move|push|pull|drag|roll|slide|lift|lower|drop)$/u.test(a.lemma??'');
   const id=transitive?a.patientId:a.actorId;

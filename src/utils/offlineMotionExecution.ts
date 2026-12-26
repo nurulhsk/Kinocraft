@@ -23,15 +23,21 @@ const DIRS=[
  {axis:'y' as const,sign:1,words:/\b(?:downward|downwards|moves down|falls down|slides down)\b|নিচে|নীচে|नीचे/u},
 ];
 const ACTION=/\b(?:moves?|rolls?|slides?|glides?|drifts?|travels?|fly|flies|rises?|falls?|floats?|walks?|runs?|pushes?|pulls?)\b|গড়িয়ে|গড়িয়ে|চলে|সরে|যায়|যায়|ভেসে|উড়ে|ওঠে|নামে|गुड़|लुढ़क|खिसक|चल|सरक|जाती|जाता|उड़|बह|गिर/u;
+/** An action explicitly stopped/ceased is not affirmative ongoing motion.
+ * Avoid noun phrases such as 'bus stop' and unrelated prior clauses. */
+export function literalActionIsStopped(text:string):boolean{
+ const n=text.normalize('NFC').toLowerCase();
+ return /\b(?:stop(?:s|ped|ping)?|ceas(?:e|es|ed|ing)|halt(?:s|ed|ing)?)\s+(?:to\s+)?(?:mov\w*|roll\w*|slid\w*|glid\w*|drift\w*|travel\w*|fl(?:y|ies|ying)|ris\w*|fall\w*|float\w*|walk\w*|run\w*|grow\w*|shrink\w*)\b|\b(?:comes?|came)\s+to\s+(?:a\s+)?(?:stop|halt)\b/u.test(n);
+}
 const STATIONARY=/\b(?:stationary|motionless|still|does not move|never moves)\b|স্থির|নড়ে না|নড়ে না|স্থিরভাবে|स्थिर|हिलती नहीं|हिलता नहीं/u;
 /** Existing multilingual explicit-motion grammar, exposed to the native
  * whole-object adapter so local direction words are not defined twice. */
 export function literalPhysicalActionSpan(text:string){
- if(editorialIsNegated(text)||STATIONARY.test(text))return;
+ if(editorialIsNegated(text)||STATIONARY.test(text)||literalActionIsStopped(text))return;
  const hit=text.match(ACTION);return hit?.index===undefined?undefined:{text:hit[0],index:hit.index};
 }
 export function literalScopedDirection(text:string){
- if(editorialIsNegated(text)||STATIONARY.test(text)||!ACTION.test(text))return;
+ if(editorialIsNegated(text)||STATIONARY.test(text)||literalActionIsStopped(text)||!ACTION.test(text))return;
  const dirs=DIRS.filter(d=>d.words.test(text));return dirs.length===1?{axis:dirs[0].axis,sign:dirs[0].sign,pattern:dirs[0].words}:undefined;
 }
 
@@ -45,7 +51,7 @@ function actionMatch(e:CanvasElement,s:Scene){
  const label=e.label.normalize('NFC').toLowerCase();
  const aliases=TARGETS.filter(t=>t.words.test(label));if(aliases.length!==1)return;
  const clauses=editorialClauses(s.caption);
- const affirmative=clauses.filter(c=>!editorialIsNegated(c)&&aliases[0].words.test(c)&&ACTION.test(c));
+ const affirmative=clauses.filter(c=>!editorialIsNegated(c)&&!literalActionIsStopped(c)&&aliases[0].words.test(c)&&ACTION.test(c));
  // Multiple named subjects in one clause or repeated contrary cues are
  // ambiguous; do not assign one object's direction to another.
  if(affirmative.length!==1)return;
@@ -55,7 +61,7 @@ function actionMatch(e:CanvasElement,s:Scene){
  // English 'right' in a correction is not enough; phrase and motion
  // verb required. Negated or stationary cue anywhere for this target
  // prevents an invented translation.
- if(clauses.some(c=>aliases[0].words.test(c)&&(editorialIsNegated(c)||STATIONARY.test(c))))return;
+ if(clauses.some(c=>aliases[0].words.test(c)&&(editorialIsNegated(c)||STATIONARY.test(c)||literalActionIsStopped(c))))return;
  return {dir:dirs[0],clause,object:aliases[0].name};
 }
 export function directionTarget(e:CanvasElement,s:Scene){

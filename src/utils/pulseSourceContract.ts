@@ -1,7 +1,7 @@
 import {literalPersonClass} from './scriptDiscourse';
 import {buildPulseSourceGraph,type PulseSourceGraph,type SourceGraphNode} from './pulseSourceGraph';
 import {generatedArtworkFootprint} from './vectorComposition';
-import {literalPhysicalActionSpan} from './offlineMotionExecution';
+import {literalPhysicalActionSpan,literalActionIsStopped} from './offlineMotionExecution';
 import {collectExistingPainterRoles} from './pulseExistingPainterRoles';
 import type {CanvasElement,Scene,AspectRatio} from '../types/studio';
 import type {PulseVisualSourceMention} from './pulseVisualObjectIdentity';
@@ -123,10 +123,10 @@ export function planPulseSourceContract(caption:string):PulseSourceContract{
  return {claims,caption,action:asserted?graph.actions[0]?.lemma??graph.actions[0]?.text??sem?.action??physical?.text??null:null,asserted,graph};
 }
 
-export type PulseSpatialRelation='above'|'below'|'left'|'right'|'beside'|'toward'|'away'|'on';
+export type PulseSpatialRelation='above'|'below'|'left'|'right'|'beside'|'toward'|'away'|'on'|'inside';
 export function pulseSourceSpatialRelation(plan:PulseSourceContract){
  if(!plan.asserted)return;
- for(const edge of plan.graph.edges.filter(e=>e.asserted&&['above','below','left','right','beside','toward','away','on'].includes(e.relation))){
+ for(const edge of plan.graph.edges.filter(e=>e.asserted&&['above','below','left','right','beside','toward','away','on','inside'].includes(e.relation))){
   const actor=plan.claims.find(c=>c.graphNodeId===edge.from&&!!c.subject),target=plan.claims.find(c=>c.graphNodeId===edge.to&&!!c.subject);
   if(actor&&target&&actor!==target&&actor.count===1&&target.count===1)return {actor,target,kind:edge.relation as PulseSpatialRelation};
  }
@@ -182,7 +182,7 @@ export function discoverPulseSourceCandidates(plan:PulseSourceContract,durationS
   }
   // Source action owns a recovered object. An automatic decorative
   // sway/float loop would otherwise block the real physical action adapter.
-  if(literalPhysicalActionSpan(plan.caption)){
+  if(literalPhysicalActionSpan(plan.caption)||literalActionIsStopped(plan.caption)){
    const clear=<T extends {animation?:{loop?:unknown}}>(part:T):T=>part.animation?{...part,animation:{...part.animation,loop:'none'}}:part;
    production={...production,manifest:production.manifest.map(clear),direction:{...production.direction,parts:production.direction.parts?.map(clear)}};
   }
@@ -197,7 +197,16 @@ export function pulseSourceCoverage(scene:Scene,plan=planPulseSourceContract(sce
  const visuallyOwned=plan.claims.filter(c=>groups.filter(e=>e.semanticVisualObject&&same(e.semanticVisualObject,c.mention)&&(!c.subject||e.semanticVisualObject.subject===c.subject)).length>=c.count||scene.elements.some(e=>!e.hidden&&e.opacity>.01&&hasGeometry(e)&&e.semanticVisualAnchor&&/^PulseCut (?:context|setting|object) · /u.test(e.label)&&e.semanticVisualAnchor.sourceText&&scene.caption.includes(e.semanticVisualAnchor.sourceText)&&exactSpan(scene.caption,e.semanticVisualAnchor.sourceText)&&overlaps(exactSpan(scene.caption,e.semanticVisualAnchor.sourceText)!,c.mention)));
  const approximated=visuallyOwned.filter(c=>c.provider==='human-class'&&!c.classExact);
  const covered=visuallyOwned.filter(c=>!approximated.includes(c));
- return {required:plan.claims.map(c=>c.mention.sourceText),covered:covered.map(c=>c.mention.sourceText),approximated:approximated.map(c=>c.mention.sourceText),unresolved:plan.claims.filter(c=>!covered.includes(c)).map(c=>c.mention.sourceText),action:plan.action,asserted:plan.asserted};
+ const relation=pulseSourceSpatialRelation(plan);
+ const a=relation?groupsFor(scene,relation.actor):[],b=relation?groupsFor(scene,relation.target):[];
+ const concealed=!!relation&&relation.kind==='inside'&&!a.length&&b.length>0&&/\b(?:closed|sealed|taped)\s+(?:wooden\s+|cardboard\s+)?(?:box|carton)\b/iu.test(plan.caption)&&scene.elements.some(e=>e.hidden&&e.semanticVisualObject?.role==='primary'&&same(e.semanticVisualObject,relation.actor.mention));
+ const relationAssessment=relation&&b.length&&(a.length||concealed)&&['inside','on','above','below','left','right','beside'].includes(relation.kind)?{
+  actor:relation.actor.mention.sourceText,target:relation.target.mention.sourceText,kind:relation.kind,
+  ...(relation.kind==='on'?{mode:mountAction.test(plan.action??'')?'attachment':'support'}:{}),
+  ...(concealed?{concealed:true}:{}),
+  represented:relation.kind==='inside'?a.length>0&&visiblyContained(a,b):relation.kind==='on'&&mountAction.test(plan.action??'')?false:relation.kind==='on'&&!actualSupportSurface(b,plan)?false:spatiallySatisfied(boxOf(a,true),relation.kind==='on'?actualSupportSurface(b,plan)??boxOf(b,true):boxOf(b,true),relation.kind)
+ }:undefined;
+ return {...(relationAssessment?{relationAssessment}:{}),required:plan.claims.map(c=>c.mention.sourceText),covered:covered.map(c=>c.mention.sourceText),approximated:approximated.map(c=>c.mention.sourceText),unresolved:plan.claims.filter(c=>!covered.includes(c)).map(c=>c.mention.sourceText),action:plan.action,asserted:plan.asserted};
 }
 /** Independent source role candidate recovery. Only replace non-authored
  * automatic visuals when this actually adds source ownership. Do not
@@ -292,7 +301,37 @@ const groupsFor=(scene:Scene,claim:PulseClaim)=>{
  const id=p?.semanticVisualObject?.groupId;
  return id?scene.elements.filter(e=>!e.hidden&&e.semanticVisualObject?.groupId===id):[];
 };
+/** Find actual open rim and occluding front of an existing editable
+ * container. A mere closed box/cap or generic outer bounding rectangle
+ * cannot certify containment. */
+function nativeContainerOpening(parts:CanvasElement[]){
+ const rims=parts.flatMap(e=>e.vectorGraphic?.paths.filter(p=>/^(?:Accent \/ rim|Body \/ rim|Rim)$/iu.test(p.name)&&p.closed&&p.fill!=='none').flatMap(p=>{
+  const f=generatedArtworkFootprint({title:e.label,paths:[p]});
+  return f?[{left:e.x+f.minX*e.width/1000,right:e.x+f.maxX*e.width/1000,top:e.y+f.minY*e.height/1000,bottom:e.y+f.maxY*e.height/1000}]:[];
+ })??[]);
+ const front=parts.filter(e=>e.vectorGraphic?.paths.some(p=>/^(?:Body|Body \/ front|Container body \/ front)$/iu.test(p.name)&&p.closed&&p.fill!=='none'));
+ if(rims.length!==1||!front.length||parts.some(e=>e.vectorGraphic?.paths.some(p=>/\b(?:lid|cap|tape seam|closed top)\b/iu.test(p.name))))return;
+ const rim=rims[0],face=boxOf(front,true);
+ if(rim.right-rim.left<2||face.bottom-face.top<3||rim.top>face.top+2||rim.bottom<face.top-2)return;
+ return {rim,face,frontZ:Math.min(...front.map(e=>e.zIndex))};
+}
+function visiblyContained(actor:CanvasElement[],container:CanvasElement[]){
+ const opening=nativeContainerOpening(container);if(!opening)return false;
+ const a=boxOf(actor,true),r=opening.rim,h=a.bottom-a.top;
+ return h>1&&a.left>=r.left-.5&&a.right<=r.right+.5&&a.top<r.top-.5&&a.bottom>r.top+.5&&
+   a.bottom<=opening.face.bottom+.5&&Math.min(...actor.map(e=>e.zIndex))<opening.frontZ&&
+   Math.max(...actor.map(e=>e.zIndex))<opening.frontZ;
+}
+const mountAction=/^(?:hang|mount|attach|fix|nail|fasten)$/u;
+function actualSupportSurface(target:CanvasElement[],plan:PulseSourceContract){
+ const open=nativeContainerOpening(target);
+ // An arched handle is not a horizontal supporting surface. Only the
+ // literal rim, when stated, authorizes rim contact; otherwise abstain.
+ if(open)return /\bon (?:the )?rim of\b/iu.test(plan.caption)?open.rim:undefined;
+ return boxOf(target,true);
+}
 function spatiallySatisfied(a:GraphBox,b:GraphBox,kind:PulseSpatialRelation){
+ if(kind==='inside')return false;
  if(kind==='on')return a.bottom>=b.top-3&&a.bottom<=b.top+3&&(a.left+a.right)/2>=b.left&&(a.left+a.right)/2<=b.right;
  if(kind==='above')return a.bottom<b.top-.5;
  if(kind==='below')return b.bottom<a.top-.5;
@@ -307,12 +346,16 @@ const collides=(a:GraphBox,b:GraphBox)=>a.left<b.right&&a.right>b.left&&a.top<b.
  * placement, preserving all original part IDs, paint and cue windows. */
 export function applyPulseSourceGraphLayout(scene:Scene,plan:PulseSourceContract):Scene{
  const relation=pulseSourceSpatialRelation(plan);if(!relation||scene.manualAdded||scene.manualFields?.length)return scene;
+ const mount=relation.kind==='on'&&mountAction.test(plan.action??'');
+ if(mount)return scene; // no generic top-support for a hanging/mounted object
  if(scene.elements.some(e=>!e.hidden&&(/^(?:Vector Forge \/ Environment|PulseCut context ·|PulseCut ocean|PulseCut setting ·)/u.test(e.label)||e.fullBleed&&e.semanticVisualAnchor?.role==='context')&&e.opacity>.01))return scene;
  const a=groupsFor(scene,relation.actor),b=groupsFor(scene,relation.target);
  if(!a.length||!b.length||a===b||a[0].semanticVisualObject?.groupId===b[0].semanticVisualObject?.groupId)return scene;
  const protectedGroup=(e:CanvasElement)=>hand(e)||e.motionTracks&&Object.values(e.motionTracks).some(v=>v?.length)||e.layerLink||e.physicsMotion||e.depthMotion||e.graphicKind||e.exitAnimation&&e.exitAnimation!=='none';
  if([...a,...b].some(protectedGroup))return scene;
- const av=boxOf(a,true),bv=boxOf(b,true);if(spatiallySatisfied(av,bv,relation.kind))return scene;
+ const av=boxOf(a,true),bv=boxOf(b,true),support=relation.kind==='on'&&!mount?actualSupportSurface(b,plan):undefined;
+ if(relation.kind==='on'&&!mount&&!support)return scene;
+ if(relation.kind==='inside'?visiblyContained(a,b):spatiallySatisfied(av,support??bv,relation.kind))return scene;
  type Slot={x:number;y:number;width:number;height:number};
  function fit(items:CanvasElement[],slot:Slot){
   const old=boxOf(items,false),w=old.right-old.left,h=old.bottom-old.top;
@@ -321,13 +364,41 @@ export function applyPulseSourceGraphLayout(scene:Scene,plan:PulseSourceContract
   return items.map(e=>({...e,x:e.x*scale+dx,y:e.y*scale+dy,width:e.width*scale,height:e.height*scale}));
  }
  let aa:CanvasElement[],bb:CanvasElement[];
- if(relation.kind==='on'){
+ if(relation.kind==='inside'){
+  // Only actual source-owned open-vessel geometry can represent a
+  // visible contained object. Align its center to the opening and
+  // paint the container front above the lower portion: real occlusion,
+  // not an arbitrary overlay or a fake closed-box cutaway.
+  if(!/^(?:be|sit|stand|rest|lie|remain|stay)$/u.test(plan.action??''))return scene;
+  if(!nativeContainerOpening(b)){
+   // A closed opaque carton is the only truthful visible object if
+   // the source explicitly says its contents are inside it. Leave
+   // manual or imported layers untouched, and never fabricate cutaway.
+   const explicitClosure=/\b(?:closed|sealed|taped)\s+(?:wooden\s+|cardboard\s+)?(?:box|carton)\b/iu.test(plan.caption);
+   const closedTop=b.some(e=>e.vectorGraphic?.paths.some(p=>/^Box shell \/ Box top$/iu.test(p.name)));
+   if(explicitClosure&&closedTop){
+    const ids=new Set(a.map(e=>e.id));
+    const centerSafe=nativeGroups(scene).length===2&&!scene.elements.some(e=>!e.hidden&&hand(e));
+    const centered=centerSafe?fit(b,{x:12,y:10,width:76,height:70}):b,replacements=new Map(centered.map(e=>[e.id,e]));
+    return {...scene,elements:scene.elements.map(e=>ids.has(e.id)?{...e,hidden:true}:replacements.get(e.id)??e)};
+   }
+   return scene;
+  }
+  bb=fit(b,{x:21,y:11,width:58,height:68});
+  const opening=nativeContainerOpening(bb);if(!opening)return scene;
+  const r=opening.rim,w=r.right-r.left,h=opening.face.bottom-opening.face.top;
+  const scale=Math.min(1,w*.68/Math.max(.01,av.right-av.left),h*.9/Math.max(.01,av.bottom-av.top));
+  const dx=(r.left+r.right)/2-(av.left+av.right)/2*scale,dy=r.top+(av.bottom-av.top)*scale*.38-av.bottom*scale;
+  const topZ=Math.max(...a.map(e=>e.zIndex));
+  aa=a.map(e=>({...e,x:e.x*scale+dx,y:e.y*scale+dy,width:e.width*scale,height:e.height*scale,zIndex:opening.frontZ-1-(topZ-e.zIndex)}));
+ }else if(relation.kind==='on'){
   // Actual painted support and subject footprint, not their transparent
   // crop padding. Use only a safe static contact arrangement. Do not
   // imply a physical simulation or fabricated contact animation.
   bb=b;
-  const scale=Math.min(1,(bv.right-bv.left)*.87/Math.max(.01,av.right-av.left));
-  const dx=(bv.left+bv.right)/2-(av.left+av.right)/2*scale,dy=bv.top+.7-av.bottom*scale;
+  const support=actualSupportSurface(b,plan);if(!support)return scene;
+  const scale=Math.min(1,(support.right-support.left)*.87/Math.max(.01,av.right-av.left));
+  const dx=(support.left+support.right)/2-(av.left+av.right)/2*scale,dy=support.top+.7-av.bottom*scale;
   aa=a.map(e=>({...e,x:e.x*scale+dx,y:e.y*scale+dy,width:e.width*scale,height:e.height*scale}));
  }else if(relation.kind==='above'||relation.kind==='below'){
   const top={x:15,y:7,width:70,height:30},bottom={x:13,y:43,width:74,height:37};
@@ -338,10 +409,58 @@ export function applyPulseSourceGraphLayout(scene:Scene,plan:PulseSourceContract
  }
  if([...aa,...bb].some(e=>e.x<-.01||e.y<-.01||e.x+e.width>100.01||e.y+e.height>100.01))return scene;
  const anew=boxOf(aa,true),bnew=boxOf(bb,true);
- if(!spatiallySatisfied(anew,bnew,relation.kind))return scene;
+ const newSupport=relation.kind==='on'&&!mount?actualSupportSurface(bb,plan):undefined;
+ if(relation.kind==='inside'?!visiblyContained(aa,bb):relation.kind==='on'&&!newSupport||!spatiallySatisfied(anew,newSupport??bnew,relation.kind))return scene;
  const ids=new Set([...a,...b].map(e=>e.id));
  const others=nativeGroups(scene).filter(e=>!ids.has(e.id)).map(e=>boxOf(scene.elements.filter(x=>!x.hidden&&x.semanticVisualObject?.groupId===e.semanticVisualObject?.groupId),true));
  if(others.some(o=>(!collides(av,o)&&collides(anew,o))||(!collides(bv,o)&&collides(bnew,o))))return scene;
  const replacements=new Map([...aa,...bb].map(e=>[e.id,e]));
  return {...scene,elements:scene.elements.map(e=>replacements.get(e.id)??e)};
+}
+
+/** A verified static support/containment is a visual dependency, not two
+ * unrelated role arrivals. Establish the actual native support no later
+ * than its dependent object inside the SAME original cue. The original
+ * source timing evidence and caption/audio clocks are kept verbatim;
+ * only automatic visual clip/entrance handles may change. */
+export function establishPulseStaticDependencyTiming(scene:Scene):Scene{
+ if(scene.manualAdded||scene.manualFields?.length||!scene.captionRows?.length)return scene;
+ const plan=planPulseSourceContract(scene.caption),relation=pulseSourceSpatialRelation(plan);
+ if(!relation||!['on','inside'].includes(relation.kind)||!plan.asserted||
+    !/^(?:be|sit|stand|rest|lie|remain|stay)$/u.test(plan.action??''))return scene;
+ const assessment=pulseSourceCoverage(scene,plan).relationAssessment;
+ if(!assessment||!assessment.represented&&!assessment.concealed)return scene;
+ const countPhrase=(text:string,phrase:string)=>{const all=editorialWords(text),needle=editorialWords(phrase);return needle.length?all.reduce((n,_,i)=>n+Number(needle.every((word,j)=>all[i+j]===word)),0):0;};
+ const actorRows=scene.captionRows.filter(row=>countPhrase(row.text,relation.actor.mention.sourceText)===1);
+ const targetRows=scene.captionRows.filter(row=>countPhrase(row.text,relation.target.mention.sourceText)===1);
+ if(actorRows.length!==1||targetRows.length!==1||actorRows[0]!==targetRows[0])return scene;
+ const row=actorRows[0];
+ if(!Number.isFinite(row.startSec)||!Number.isFinite(row.endSec)||row.startSec<-.001||row.endSec>scene.duration+.001||row.endSec<=row.startSec)return scene;
+ const a=groupsFor(scene,relation.actor),b=groupsFor(scene,relation.target);
+ const primary=(parts:CanvasElement[])=>parts.find(e=>e.semanticVisualObject?.role==='primary');
+ const actor=primary(a),target=primary(b);
+ if(!target?.clipWindow||!target.semanticVisualTiming||!assessment.concealed&&(!actor?.clipWindow||!actor.semanticVisualTiming))return scene;
+ const unsafe=(e:CanvasElement)=>hand(e)||!e.clipWindow||!e.semanticVisualTiming||
+  !!e.motionTracks&&Object.values(e.motionTracks).some(v=>v?.length)||e.layerLink||e.physicsMotion||e.depthMotion||e.particleForge||e.typeMotion||e.dataMotion||e.geoMotion||e.documentary||e.graphicKind||e.fullBleed||e.sceneParts?.length||e.exitAnimation&&e.exitAnimation!=='none';
+ if([...a,...b].some(unsafe))return scene;
+ const onset=assessment.concealed?Math.max(0,row.startSec):actor!.clipWindow!.start;
+ if(onset<row.startSec-.003||onset>row.endSec-.06||target.clipWindow.end<=onset+.06||
+    b.some(e=>e.clipWindow!.end<=onset+.06))return scene;
+ const latestVisible=Math.max(...b.map(e=>e.clipWindow!.start+Math.max(0,e.delay)+(e.animation==='none'?0:e.animDuration??.3)));
+ const establish=latestVisible>onset+.001;
+ const replacements=new Map<string,CanvasElement>();
+ if(establish){
+  for(const e of b)replacements.set(e.id,{...e,clipWindow:{start:Math.min(e.clipWindow!.start,onset),end:e.clipWindow!.end},
+   // Establish a static, fully visible supporting scene before the
+   // object; do not present native slide/scale as moving its surface.
+   animation:'none',delay:0,animDuration:0,loopAnimation:'none'});
+ }
+ // A fade is non-spatial; native slide/zoom can move a dependent away
+ // from its actual support during entrance. Preserve the actor's
+ // original onset, source timing and part geometry, but reveal together.
+ if(a.length&&!assessment.concealed&&a.some(e=>e.animation!=='none'&&e.animation!=='fade'||e.delay>.001||e.loopAnimation&&e.loopAnimation!=='none')){
+  const fade=a.some(e=>e.animation!=='none');
+  for(const e of a)replacements.set(e.id,{...e,animation:fade?'fade':'none',delay:0,animDuration:fade?Math.min(.25,(e.clipWindow!.end-e.clipWindow!.start)*.4):0,loopAnimation:'none'});
+ }
+ return replacements.size?{...scene,elements:scene.elements.map(e=>replacements.get(e.id)??e)}:scene;
 }

@@ -228,6 +228,7 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
   const available=[...new Set(candidates.map(c=>c.route))];
   const review:string[]=[];
   if(sourceCoverage.unresolved.length)review.push('Unresolved literal source roles: '+sourceCoverage.unresolved.join(', '));
+  if(sourceCoverage.relationAssessment&&!sourceCoverage.relationAssessment.represented)review.push('Unresolved physical relationship: '+sourceCoverage.relationAssessment.actor+' '+sourceCoverage.relationAssessment.kind+' '+sourceCoverage.relationAssessment.target);
   // Structured existing evidence takes precedence; the learned policy may
   // never discard an already verified literal route in favor of decoration.
   const evidence=candidates.filter(c=>evidenceRoute(c.route));
