@@ -6,11 +6,11 @@
   "rewrites": [
     {
       "source": "/motion-compose",
-      "destination": "/api/pulse_motion"
+      "destination": "/api/pulse_motion.py"
     },
     {
       "source": "/api/((?!pulse-motion|pulse_motion).*)",
-      "destination": "/api/cloud-status"
+      "destination": "/api/cloud-status.js"
     }
   ],
   "git": {
