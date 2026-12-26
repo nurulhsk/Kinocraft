@@ -6,10 +6,10 @@
   "rewrites": [
     {
       "source": "/motion-compose",
-      "destination": "/api/pulse-motion"
+      "destination": "/api/pulse_motion"
     },
     {
-      "source": "/api/((?!pulse-motion).*)",
+      "source": "/api/((?!pulse-motion|pulse_motion).*)",
       "destination": "/api/cloud-status"
     }
   ],
@@ -47,12 +47,20 @@
       }
     },
     {
-      "src": "api/pulse-motion.py",
-      "use": "@vercel/python"
+      "src": "api/pulse_motion.py",
+      "use": "@vercel/python",
+      "config": {
+        "includeFiles": "api/pulse-motion.py"
+      }
     },
     {
       "src": "api/cloud-status.js",
       "use": "@vercel/node"
     }
-  ]
+  ],
+  "build": {
+    "env": {
+      "VITE_KINOCRAFT_BROWSER_ONLY": "true"
+    }
+  }
 }
