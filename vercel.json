@@ -9,7 +9,7 @@
       "destination": "/api/pulse-motion"
     },
     {
-      "source": "/api/:path*",
+      "source": "/api/((?!pulse-motion).*)",
       "destination": "/api/cloud-status"
     }
   ],
