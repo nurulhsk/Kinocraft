@@ -18,6 +18,8 @@ import { pulseStoryMotifs } from './pulseStorytelling';
 import { contextualConcept } from './pulseSemanticContext';
 import { routePulseEngines } from './pulseEngineRouting';
 import { validateTemplateSelection } from './pulseCommands';
+import {canonicalTerms,exactAsset} from './pulseAssetNames';
+import {isRealPulsePhoto,isCompiledPulseIllustration,hasVisiblePulsePhoto} from './pulseVisualRetention';
 import { pulseEntranceOrder, pulseMeaningTracks, canCarryPulseVisual } from './pulseMotionDirection';
 import { refinePulseHierarchy, emphasizePulseSubject } from './pulseVisualHierarchy';
 import { choosePulseCandidate } from './pulseCandidateEvaluation';
@@ -66,7 +68,7 @@ function visualIntents(text:string, focusFrom:number) {
 const expand = (s:string) => [...new Set(terms(s).flatMap(w=>{const root=aliases[w]??w;const singular=root.replace(/s$/,'');return [w,root,singular,...(concepts[root]??concepts[singular]??[])];}))];
 const safeAsset = (a:LibraryAsset) => {const t=a.elementTemplate;return !t.hidden && !t.layerLink && (t.type==='vector-icon'&&!!t.lucideIconName || t.type==='image'&&!!(t.imageUrl||t.vectorForge) || t.type==='pattern-visual'&&!!t.patternKind || t.type==='graphic-shape'&&!!t.graphicShapeKind) && !t.chartValues && !t.dataMotion && !t.geoMotion && !t.documentary;};
 export function buildPulseAssetIndex(catalog:readonly LibraryAsset[]) {
- return catalog.filter(safeAsset).map(asset=>({asset,name:new Set(terms(asset.name)),tags:new Set(terms(asset.tags.join(' '))), description:new Set(terms(asset.description)), curated:curatedAssetPhrases(asset).map(p=>words(p))}));
+ return catalog.filter(safeAsset).map(asset=>({asset,name:new Set(terms(asset.name)),canonicalName:new Set(canonicalTerms(asset.name)),tags:new Set(terms(asset.tags.join(' '))), description:new Set(terms(asset.description)), curated:curatedAssetPhrases(asset).map(p=>words(p))}));
 }
 type Index = ReturnType<typeof buildPulseAssetIndex>;
 function visualKey(a:LibraryAsset){const t=a.elementTemplate;return t.lucideIconName?`icon:${t.lucideIconName}`:t.imageUrl?`image:${t.imageUrl}`:t.patternKind?`pattern:${t.patternKind}`:t.graphicShapeKind?`shape:${t.graphicShapeKind}`:a.id;}
@@ -94,6 +96,9 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  return scenes.map((scene,sceneIndex)=>{
  if(sceneIndex>0&&chapters[sceneIndex]!==chapters[sceneIndex-1]){recurringAssets.clear();}
  const d=sceneDurationSec(scene), text=scene.caption.trim(), used=new Set<string>(), covered=new Set<string>(), elements:CanvasElement[]=[];
+ // Actual already-selected media is not an empty compiler draft. Preserve
+ // it here instead of replacing it with a generic AssetVault icon.
+ if(hasVisiblePulsePhoto(scene)){start+=d;previousScene=scene;previous=new Set();previousAssets=[];return scene;}
  const accents=selectPulseAccents(beats,pauses,start,d); const portrait=ratio!=='16:9';
  const add=(props:Partial<CanvasElement>&Pick<CanvasElement,'type'|'label'|'x'|'y'|'width'|'height'>)=>{elements.push({id:`${scene.id}-directed-${elements.length}`,color:'#F4F6F8',fontSize:32,opacity:1,animation:'none',delay:0,zIndex:elements.length,...props});};
  const fallback = (kind: 'pattern-visual'|'graphic-shape') => {
@@ -157,8 +162,11 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
   if(lastSelected&&candidates.some(target=>target.at>=intent.at&&isPulseRestatement(lastSelected!.query,target.query,tokens.slice(lastSelected!.at+1,target.at))))continue;
  }
  const entry=Math.min(onsets[intent.at]??timing.start,Math.max(timing.start,d-(aligned?.001:.08)));
- let match:LibraryAsset|undefined;
- if(intent.explicit){
+ // A whole, exactly named raster asset in any supported script outranks
+ // a symbolic representation. Never infer that a loose tag is a photo
+ // match, and keep contextual/negation checks before the lookup.
+ let match:LibraryAsset|undefined=exactAsset(index,intent.query,used,visualKey,true);
+ if(!match&&intent.explicit){
   // Match complete phrases before individual aliases; never select a generic modifier.
   for(const phrase of [intent.query,...intent.alternatives]){
    const q=terms(phrase);
@@ -181,6 +189,14 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  remember(match,entry);lastSelected=intent;seenConcepts.add(intent.key);selectedSides.add(side);
  if(context.recurring.has(intent.query))recurringAssets.set(intent.key,match);
  if(!causalPair&&!listLike&&!explicit.length&&!relational)break;
+ }
+ const compiled=scene.elements.filter(e=>!e.hidden&&isCompiledPulseIllustration(e));
+ const chosenRealPhoto=assets.some(a=>isRealPulsePhoto(a.elementTemplate));
+ if(compiled.length&&!routed&&!chosenRealPhoto){
+  // Keep the source compiler's intentional composition, not a replacement
+  // generic icon. The downstream engine may still replace an unsupported
+  // draft with verified source-grounded independent artwork.
+  start+=d;previousScene=scene;previous=used;previousAssets=assets;return scene;
  }
  if(!assets.length){const abstract=fallback('pattern-visual')??fallback('graphic-shape');if(abstract)remember(abstract,0);}
  const usedEntrances:CanvasElement['animation'][]=[];
@@ -243,7 +259,10 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
   for(const e of elements){if(e.type==='heading'||e.type==='animated-graphic')continue;const old=previousScene.elements.find(p=>p.label===e.label);if(canCarryPulseVisual(old,e,sceneDurationSec(previousScene),sameBackground))e.animation='none';}
  }
  for(const key of used)recent.set(key,sceneIndex); previous=used;start+=d;
- const result:Scene={...styledScene,elements,cameraMotion,...pulseDraftTransition(scene)};
+ // A matched photo supersedes compiled artwork visually, but its existing
+ // editable layers remain in the draft, hidden rather than discarded.
+ const priorCompiled=chosenRealPhoto?scene.elements.filter(isCompiledPulseIllustration).map(e=>({...e,hidden:true})):[];
+ const result:Scene={...styledScene,elements:[...priorCompiled,...elements],cameraMotion,...pulseDraftTransition(scene)};
  previousAssets=assets;previousScene=result;return result;
  });
 }

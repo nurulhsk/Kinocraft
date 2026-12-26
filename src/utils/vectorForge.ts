@@ -1,6 +1,6 @@
 import {validateVectorPointTexts,vectorPointTextSvg,type VectorPointText} from './vectorPointTextModel';
 import {checkLiveCompoundPath,type VectorLiveCompound} from './vectorLiveCompound';
-import {MAX_VECTOR_PATHS} from './vectorLimits';
+import {MAX_VECTOR_PATHS,MAX_VECTOR_PATH_NODES} from './vectorLimits';
 import {validateVectorArtboards,type VectorNamedArtboard} from './vectorNamedArtboards';
 import {vectorSvgPortableGradient} from './vectorSvgNativeGradient';
 import {encodeNativeSvgGroups} from './vectorSvgGroups';
@@ -73,7 +73,7 @@ function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
   const paths=doc.paths.map((raw,index):VectorPath=>{
     try{
       const p=record(raw);
-      if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>320) throw new Error('Invalid path length.');
+      if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>MAX_VECTOR_PATH_NODES) throw new Error('Invalid path length.');
       const paintStack=p.paintStack===undefined?undefined:validateVectorPaintStack(p.paintStack);
       const gradient=!paintStack&&p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
       const strokeStyle=paintStack||p.strokeStyle===undefined?undefined:validateVectorStroke(p.strokeStyle);
@@ -90,7 +90,7 @@ function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
         throw new Error('A compound path needs 2–8 closed contours.');
        let total=p.nodes.length;
        contours=p.contours.map(nodes=>{
-        if(!Array.isArray(nodes)||nodes.length<3||nodes.length>320)throw new Error('Invalid closed contour length.');
+        if(!Array.isArray(nodes)||nodes.length<3||nodes.length>MAX_VECTOR_PATH_NODES)throw new Error('Invalid closed contour length.');
         total+=nodes.length;
         return nodes.map(readNode);
        });

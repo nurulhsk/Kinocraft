@@ -34,12 +34,18 @@ test('attached PulseCut mix keeps BGM and Foley audible under speech (owner 2026
  const music=masterMusic(proj,{timeSec:5,targetGain:.18,duckReductionDb:-9} as VoxScoreReactionState);
  assert.ok(music.targetGain>=.07,`music final ${music.targetGain}`);
 });
-test('deep profile duck cannot bury royalty bed under speech (owner 2026-12-24)',()=>{
+test('deep speech duck preserves a nonzero bed without raising its requested gain (narration-priority contract)',()=>{
  const mix={segmentIndex:0,musicLevel:.55,duckDepthDb:9,duckAttackMs:60,duckHoldMs:200,duckReleaseMs:500,duckLookaheadMs:90,foleyLevel:.65,foleyBudget:1,ambienceDb:-26,ambienceBed:'none',loudnessTargetLufs:-16,truePeakCeilingDbtp:-1,eqPocket:{freqHz:2200,gainDb:-5,q:1.4},voiceChain:{highPassHz:80,presenceGainDb:2.5,deEssDb:2,compThresholdDb:-18,compRatio:3,compAttackMs:10,compReleaseMs:220},transition:'none',transitionLevelDb:0,speechDensity:.6,silence:false,reasons:[]};
  const proj={...p,audioVolume:1,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:mix}]} as unknown as VideoProject;
  // baseVolume .55 x duckFactor .22 = .12 from VoxScore, then master scaling.
  const music=masterMusic(proj,{timeSec:5,targetGain:.12,duckReductionDb:-13,phase:'speech-duck'} as VoxScoreReactionState);
- assert.ok(music.targetGain>=.1,`bed gain ${music.targetGain}`);
+ // The former .10 floor conflicts with the later narration-priority ceiling.
+ // A bed already quiet must remain nonzero, but never be boosted.
+ assert.ok(music.targetGain>0&&music.targetGain<=.12*.9*.55+1e-9,`bed gain ${music.targetGain}`);
+ const selected={...proj,audioTrackId:'track-minimal-beat'} as VideoProject;
+ const speech=masterMusic(selected,{timeSec:5,targetGain:.12,duckReductionDb:-13,phase:'speech-duck'} as VoxScoreReactionState);
+ assert.ok(speech.targetGain>0&&speech.targetGain<=masterGains(selected,5).voice*.66*.018+1e-9,`actual bed speech ceiling ${speech.targetGain}`);
+ assert.equal(masterMusic(selected,{timeSec:5,targetGain:0,duckReductionDb:-13,phase:'speech-duck'} as VoxScoreReactionState).targetGain,0);
  // Fade boundaries and intentional silence stay untouched.
  assert.ok(masterMusic(proj,{timeSec:5,targetGain:.02,duckReductionDb:-13,phase:'fade'} as VoxScoreReactionState).targetGain<.1);
  const silent={...proj,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:{...mix,silence:true}}]} as unknown as VideoProject;

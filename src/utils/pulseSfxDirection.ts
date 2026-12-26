@@ -299,7 +299,7 @@ const RULES: EventRule[] = [
   { preset: 'pro-balance-shift', subject: 'fish', subjects: ['fish', 'rice', 'vegetables', 'mango', 'mangoes', 'potatoes', 'onions', 'grain', 'flour', 'sugar', 'scales', 'stall'], pattern: /\b(weighed|weighs|weighing)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:fish|rice|vegetables?|mangos?|mangoes|potatoes?|onions?|grain|flour|sugar)\b[^.]*\b(?:stall|market|shop|counter|scales?|balance)\b/i },
   { preset: 'pro-water-flow', subject: 'bucket', subjects: ['bucket', 'buckets', 'well', 'water'], pattern: /\b(drew|draws|drawing|hauled|hauls|hauling|lifted|lifts|lifting|raised|raises|raising)\s+(?:up\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?buckets?\b[^.]*\bwell\b/i },
   { preset: 'pro-wood-creak', subject: 'rope', subjects: ['rope', 'ropes', 'well', 'pulley'], pattern: /\b(?:well\s+)?ropes?\s+(?:\w+ly\s+)?(creaked|creaks|creaking|groaned|groans|groaning)\b/i },
-  { preset: 'pro-steam-iron', subject: 'steam', subjects: ['steam', 'pot', 'pots', 'kettle', 'rice', 'cooker'], pattern: /\bsteam\s+(?:\w+ly\s+)?(hissed|hisses|hissing)\b[^.]*\b(?:pots?|kettles?|rice|cookers?|pans?)\b/i },
+  { preset: 'pro-cooking-steam', subject: 'steam', subjects: ['steam', 'pot', 'pots', 'kettle', 'rice', 'cooker'], pattern: /\bsteam\s+(?:\w+ly\s+)?(hissed|hisses|hissing)\b[^.]*\b(?:pots?|kettles?|rice|cookers?|pans?)\b/i },
   // Everyday transport/school/kitchen/market/river tellings
   // stayed silent (probe 2026-12-24: the bus doors hissed,
   // pressed the lift button, the ferry ramp clanged, the
@@ -577,7 +577,7 @@ const RULES: EventRule[] = [
   { preset: 'pro-cardboard-hit', subject: 'sack', subjects: ['sack', 'sacks', 'bag', 'bags', 'crate', 'crates', 'box', 'boxes'], pattern: /\b(lifted|lifts|lifting|heaved|heaves|heaving|hoisted|hoists|hoisting)\s+(?:up\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:sacks?|bags?|crates?|boxes?)\b/i },
   { preset: 'pro-sewing-machine', subject: 'sewing', subjects: ['sewing', 'machine'], pattern: /\b(ran|runs|running|operated|operates|operating)\s+(?:the\s+|a\s+|her\s+|his\s+)?sewing\s+machine\b/i },
   { preset: 'pro-doorbell', subject: 'doorbell', subjects: ['doorbell', 'doorbells'], pattern: /\b(pressed|presses|pressing|pushed|pushes|pushing)\s+(?:the\s+|a\s+)?(?:\w+\s+)?doorbells?\b/i },
-  { preset: 'pro-steam-iron', subject: 'cooker', subjects: ['cooker', 'cookers', 'steam', 'pot', 'pots'], pattern: /\b(opened|opens|opening)\s+(?:the\s+|a\s+|her\s+|his\s+)?pressure\s+cookers?\b/i },
+  { preset: 'pro-cooking-steam', subject: 'cooker', subjects: ['cooker', 'cookers', 'steam', 'pot', 'pots'], pattern: /\b(opened|opens|opening)\s+(?:the\s+|a\s+|her\s+|his\s+)?pressure\s+cookers?\b/i },
   { preset: 'pro-leaf-rustle', subject: 'mat', subjects: ['mat', 'mats', 'carpet', 'carpets', 'bedsheet', 'blanket', 'blankets', 'pillow', 'pillows'], pattern: /\b(rolled|rolls|rolling|unrolled|unrolls|unrolling)\s+(?:up\s+|out\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:mats?|carpets?|rugs?)\b|\b(spread|spreads|spreading)\s+(?:out\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:bedsheets?|sheets?|blankets?|quilts?)\b|\b(tucked|tucks|tucking)\s+(?:in\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:blankets?|sheets?|quilts?)\b|\b(fluffed|fluffs|fluffing)\s+(?:up\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?pillows?\b/i },
   { preset: 'pro-soft-slide', subject: 'fan', subjects: ['fan', 'fans', 'blind', 'blinds', 'cloth'], pattern: /\b(dusted|dusts|dusting)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+){0,2}?(?:fans?|blinds?|lampshades?)\b/i },
   // Own-made presets no rule ever called (probe 2026-12-24):
@@ -808,7 +808,7 @@ const RULES: EventRule[] = [
   { preset: 'pro-toaster-pop', subject: 'toaster', subjects: ['toaster', 'toasters', 'toast'], pattern: /\btoasters?\s+(?:\w+ly\s+)?(popped|pops|popping|clicked|clicks|sprang|springs)\b|\btoast\s+(?:\w+ly\s+)?(popped|pops|popping|sprang|springs|jumped|jumps)\b/i },
   { preset: 'pro-coffee-percolator', subject: 'coffee', subjects: ['coffee', 'percolator', 'percolators'], pattern: /\bcoffee(?:\s+maker)?\s+(?:\w+ly\s+)?(percolated|percolates|percolating|bubbled|bubbles|brewed|brews|dripped|drips|gurgled|gurgles)\b|\bpercolators?\s+(?:\w+ly\s+)?(percolated|percolates|bubbled|bubbles|gurgled|gurgles)\b/i },
   { preset: 'pro-hair-dryer', subject: 'dryer', subjects: ['dryer', 'dryers'], pattern: /\b(?:hair\s+)?dryers?\s+(?:\w+ly\s+)?(roared|roars|roaring|whirred|whirs|whirring|hummed|hums|blew|blows|screamed|screams)\b/i },
-  { preset: 'pro-printer', subject: 'printer', subjects: ['printer', 'printers'], pattern: /\bprinters?\s+(?:\w+ly\s+)?(printed|prints|printing|whirred|whirs|clicked|clicks|clattered|clatters|churned|churns|fed|feeds|hummed|hums)\b/i },
+  { preset: 'pro-printer', subject: 'printer', subjects: ['printer', 'printers'], pattern: /\bprinters?\s+(?:\w+ly\s+)?(printed|prints|printing|whirred|whirs|clicked|clicks|clacked|clacks|clattered|clatters|churned|churns|fed|feeds|hummed|hums)\b/i },
   // Kitchen/house events stayed silent for lack of a believable
   // preset; each is now an own-made procedural recipe — a
   // microwave drones under its cooling fan (its ding and beep
@@ -1640,7 +1640,7 @@ const RULES: EventRule[] = [
   { preset: 'pro-charge-up', subject: 'phone', subjects: ['phone', 'phones', 'laptop', 'laptops', 'tablet', 'tablets', 'battery', 'batteries'], pattern: /\b(charged|charges|charging)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:phones?|laptops?|tablets?)\b/i },
   { preset: 'pro-ui-toggle', subject: 'laptop', subjects: ['laptop', 'laptops', 'tablet', 'tablets', 'computer', 'computers', 'plug'], pattern: /\b(plugged|plugs|plugging)\s+(?:in\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:laptops?|tablets?|computers?)\b/i },
   { preset: 'pro-ui-toggle', subject: 'fan', subjects: ['fan', 'fans', 'television', 'televisions', 'tv', 'radio', 'radios', 'switch'], pattern: /\b(switched|switches|switching|turned|turns|turning|flicked|flicks|flipped|flips)\s+(?:on|off)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:fans?|televisions?|tv|radios?)\b|\b(switched|switches|switching|turned|turns|turning|flicked|flicks|flipped|flips)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:fans?|televisions?|tv|radios?)\s+(?:on|off)\b/i },
-  { preset: 'pro-steam-iron', subject: 'rice', subjects: ['rice', 'vegetable', 'vegetables', 'dumpling', 'dumplings', 'idli', 'steam', 'pot', 'pots'], pattern: /\b(steamed|steams|steaming)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:rice|vegetables?|dumplings?|idlis?|momos?)\b/i },
+  { preset: 'pro-cooking-steam', subject: 'rice', subjects: ['rice', 'vegetable', 'vegetables', 'dumpling', 'dumplings', 'idli', 'steam', 'pot', 'pots'], pattern: /\b(steamed|steams|steaming)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:rice|vegetables?|dumplings?|idlis?|momos?)\b/i },
   { preset: 'pro-oil-sizzle', subject: 'fish', subjects: ['fish', 'egg', 'eggs', 'potato', 'potatoes', 'onion', 'onions', 'chicken', 'pan', 'oil'], pattern: /\b(fried|fries|frying)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+){0,2}?(?:fish|eggs?|potatoes?|onions?|chicken|meat|food)\b/i },
   { preset: 'pro-oil-sizzle', subject: 'peanuts', subjects: ['peanut', 'peanuts', 'seed', 'seeds', 'corn', 'spice', 'spices', 'pan'], pattern: /\b(roasted|roasts|roasting|toasted|toasts|toasting)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:peanuts?|seeds?|corn|spices?)\b/i },
   { preset: 'pro-soft-slide', subject: 'plates', subjects: ['plate', 'plates', 'cup', 'cups', 'dish', 'dishes', 'bowl', 'bowls', 'towel', 'cloth'], pattern: /\b(dried|dries|drying|wiped|wipes|wiping)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:plates?|cups?|dishes|bowls?)\b/i },
@@ -2262,7 +2262,7 @@ const RULES: EventRule[] = [
   { preset: 'pro-brake-squeal', subject: 'brake', subjects: ['brake', 'brakes', 'car', 'cars', 'bus', 'buses', 'scooter', 'scooters'], pattern: /\b(braked|braking|brakes)\s+(?:hard|sharply|suddenly|quickly)\b|\b(braked|braking)\s+(?:for|at)\s+(?:the|a|an)\b|\b(braked|braking)\s+to\s+a\s+(?:halt|stop)\b/i },
   { preset: 'pro-water-flow', subject: 'field', subjects: ['field', 'fields', 'crop', 'crops', 'paddy', 'water', 'stream', 'garden', 'plot', 'plots'], pattern: /\b(irrigated|irrigates|irrigating|watered|waters|watering)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:fields?|crops?|paddy|plots?)\b|\b(flooded|floods|flooding)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:paddy|fields?|plots?)\b|\b(channelled|channeled|channelling|channeling|diverted|diverts|diverting|directed|directs|directing)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:water|stream|river)\b[^.]*\b(?:fields?|paddy|crops?|channels?|plots?)\b/i },
   { preset: 'pro-leaf-rustle', subject: 'weeds', subjects: ['weed', 'weeds', 'garden', 'gardens', 'patch', 'field', 'fields', 'bed', 'beds'], pattern: /\b(weeded|weeds|weeding)\s+(?!out\b)(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:gardens?|patch|fields?|beds?|plots?)\b|\b(cleared|clears|clearing|pulled|pulls|pulling|removed|removes|removing)\s+(?:the\s+|a\s+)?(?:\w+\s+)?weeds\b/i },
-  { preset: 'pro-steam-iron', subject: 'fish', subjects: ['fish', 'chicken', 'prawn', 'prawns', 'shrimp', 'shrimps', 'crab', 'crabs', 'steam', 'pot', 'pots'], pattern: /\b(steamed|steams|steaming)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:fish|chicken|prawns?|shrimps?|crabs?)\b/i },
+  { preset: 'pro-cooking-steam', subject: 'fish', subjects: ['fish', 'chicken', 'prawn', 'prawns', 'shrimp', 'shrimps', 'crab', 'crabs', 'steam', 'pot', 'pots'], pattern: /\b(steamed|steams|steaming)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:fish|chicken|prawns?|shrimps?|crabs?)\b/i },
   { preset: 'pro-sand-drop', subject: 'chicken', subjects: ['chicken', 'fish', 'meat', 'vegetable', 'vegetables', 'potato', 'potatoes', 'salt', 'spice', 'spices'], pattern: /\b(seasoned|seasons|seasoning)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:chicken|fish|meat|vegetables?|potatoes?)\b/i },
   { preset: 'pro-water-flow', subject: 'cloth', subjects: ['cloth', 'towel', 'towels', 'clothes', 'shirt', 'shirts', 'sari', 'sponge', 'sponges', 'water', 'sink'], pattern: /\b(squeezed|squeezes|squeezing)\s+(?:out\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:cloth|towels?|clothes|shirts?|saris?|sponges?)\b/i },
   // Near-object tellings again (probe 2026-12-25, ~190 everyday
@@ -2626,7 +2626,7 @@ const RULES: EventRule[] = [
   { preset: 'pro-oil-sizzle', subject: 'okra', subjects: ['okra', 'yam', 'yams', 'cauliflower', 'cauliflowers', 'cabbage', 'cabbages', 'bean', 'beans', 'plantain', 'plantains', 'chestnut', 'chestnuts', 'walnut', 'walnuts', 'papad', 'papads', 'samosa', 'samosas', 'cutlet', 'cutlets', 'pancake', 'pancakes', 'idli', 'idlis', 'momos', 'vegetable', 'vegetables', 'mutton', 'prawn', 'prawns', 'crab', 'crabs', 'peanut', 'peanuts', 'corn', 'pan', 'pans', 'tawa', 'oil'], pattern: /\b(roasted|roasts|roasting|grilled|grills|grilling|fried|fries|frying)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:sweet\s+potato(?:es)?|yams?|cauliflowers?|cabbages?|beans|okra|plantains?|chestnuts?|walnuts?|papads?|samosas?|cutlets?|pancakes?|idlis?|momos|vegetables|mutton|prawns?|crabs?|peanuts|corn)\b/i },
   { preset: 'pro-oven-tick', subject: 'chicken', subjects: ['chicken', 'mutton', 'yam', 'yams', 'cauliflower', 'cauliflowers', 'cabbage', 'cabbages', 'bean', 'beans', 'okra', 'plantain', 'plantains', 'prawn', 'prawns', 'crab', 'crabs', 'corn', 'chestnut', 'chestnuts', 'walnut', 'walnuts', 'oven', 'ovens', 'tray', 'trays'], pattern: /\b(baked|bakes|baking)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:sweet\s+potato(?:es)?|yams?|cauliflowers?|cabbages?|beans|okra|plantains?|chickens?|mutton|prawns?|crabs?|corn|chestnuts?|walnuts?)\b(?!\s+in\s+the\s+sun\b)/i },
   { preset: 'pro-water-boil', subject: 'corn', subjects: ['corn', 'yam', 'yams', 'cauliflower', 'cauliflowers', 'cabbage', 'cabbages', 'okra', 'plantain', 'plantains', 'chicken', 'mutton', 'prawn', 'prawns', 'crab', 'crabs', 'fish', 'peanut', 'peanuts', 'pot', 'pots', 'water'], pattern: /\b(boiled|boils|boiling)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:corn|sweet\s+potato(?:es)?|yams?|cauliflowers?|cabbages?|okra|plantains?|chickens?|mutton|prawns?|crabs?|fish|peanuts)\b/i },
-  { preset: 'pro-steam-iron', subject: 'corn', subjects: ['corn', 'yam', 'yams', 'cauliflower', 'cauliflowers', 'cabbage', 'cabbages', 'bean', 'beans', 'okra', 'plantain', 'plantains', 'potato', 'potatoes', 'steam', 'pot', 'pots'], pattern: /\b(steamed|steams|steaming)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:corn|sweet\s+potato(?:es)?|yams?|cauliflowers?|cabbages?|beans|okra|plantains?|potatoes)\b/i },
+  { preset: 'pro-cooking-steam', subject: 'corn', subjects: ['corn', 'yam', 'yams', 'cauliflower', 'cauliflowers', 'cabbage', 'cabbages', 'bean', 'beans', 'okra', 'plantain', 'plantains', 'potato', 'potatoes', 'steam', 'pot', 'pots'], pattern: /\b(steamed|steams|steaming)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:corn|sweet\s+potato(?:es)?|yams?|cauliflowers?|cabbages?|beans|okra|plantains?|potatoes)\b/i },
   { preset: 'pro-wood-knock', subject: 'knife', subjects: ['knife', 'knives', 'bean', 'beans', 'okra', 'radish', 'radishes', 'beetroot', 'beetroots', 'spinach', 'coriander', 'mint', 'coconut', 'coconuts', 'banana', 'bananas', 'yam', 'yams', 'potato', 'potatoes', 'cabbage', 'cabbages', 'cauliflower', 'cauliflowers', 'board'], pattern: /\b(chopped|chops|chopping|sliced|slices|slicing|diced|dices|dicing|minced|minces|mincing)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:beans|okra|radish(?:es)?|beetroots?|spinach|coriander|mint|coconuts?|bananas?|yams?|sweet\s+potato(?:es)?|potato(?:es)?|cabbages?|cauliflowers?)\b/i },
   { preset: 'pro-wood-knock', subject: 'mortar', subjects: ['mortar', 'peanut', 'peanuts', 'coconut', 'coconuts', 'stone'], pattern: /\b(crushed|crushes|crushing|pounded|pounds|pounding)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:peanuts|coconuts?)\b/i },
   { preset: 'pro-gristmill', subject: 'peanuts', subjects: ['peanut', 'peanuts', 'sesame', 'stone', 'mortar'], pattern: /\b(ground|grinds|grinding)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:peanuts|sesame)\b/i },
@@ -3038,17 +3038,26 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   // verb and occurs once — a second, asserted use still fires.
   if (labelCacheText !== text) {
     labelCacheText = text;
-    const label = text.match(/\b(?:the|a|an|this|that|these|those|her|his|their|my|your|our)\s+([a-z]+(?:ed|en)|wound|swept)\s+[a-z]+\b/i);
+    const label = text.match(/\b(?:the|a|an|this|that|these|those|her|his|their|my|your|our)\s+([a-z]+(?:ed|en)|wound|swept)\s+([a-z]+)\b/i);
     // Nouns ending in -en are not participles: "the children
     // clapped", "the women sang", "the garden gate" name people
     // and places, and the label guard silenced their real events.
-    if (label && !['children', 'women', 'men', 'garden', 'kitchen', 'chicken', 'oven', 'dozen', 'wooden', 'golden', 'woollen', 'woolen'].includes(label[1].toLowerCase())) {
+    if (label && !['the','a','an','this','that','these','those'].includes(label[2].toLowerCase()) && !['children', 'women', 'men', 'garden', 'kitchen', 'chicken', 'oven', 'dozen', 'wooden', 'golden', 'woollen', 'woolen'].includes(label[1].toLowerCase())) {
       const participle = label[1].toLowerCase();
       labelCache = text.toLowerCase().split(participle).length - 1 === 1
         ? new RegExp(`\\b${participle}\\b`) : null;
     } else labelCache = null;
   }
-  if (labelCache && labelCache.test(rule.pattern.source)) return true;
+  if (labelCache && labelCache.test(rule.pattern.source) && !(rule.preset==='pro-heated-blanket'&&/\bheated\s+blankets?\b/i.test(text))) return true;
+  // A metaphorical internal alarm must not borrow a bicycle-bell
+  // sound; physical bells on the wall still remain eligible.
+  if(rule.subjects.includes('bell')&&/\balarm bells?\s+(?:\w+ly\s+)?(?:rang|ring|rings|ringing)\s+(?:in|inside)\s+(?:his|her|their|my|your|our|someone's)\s+(?:head|mind)\b/i.test(text))return true;
+  // A named steam locomotive is not an iron. An explicit iron in
+  // the same caption still gets its own asserted event.
+  if(rule.preset==='pro-steam-iron'&&(/\bsteam\s+(?:engines?|locomotives?)\b/i.test(text)||/\bsteam\b[^.]*\b(?:pots?|kettles?|cookers?|pans?)\b/i.test(text))&&!/\birons?\b/i.test(text))return true;
+  if(rule.preset==='pro-stand-mixer'&&/\b(?:grinders?|juicers?|blenders?)\b/i.test(text)&&!/\bmixers?\b/i.test(text))return true;
+  if(rule.preset==='pro-shredder'&&/\bby hand\b/i.test(text)&&!/\bshredders?\b/i.test(text))return true;
+  if(rule.preset==='pro-butter-churn'&&/\bby hand\b/i.test(text)&&!/\bbutter\s+churns?\b/i.test(text))return true;
   // Sweeping a room with her gaze is looking, not broom work:
   // the transitive scan (swept + room) would otherwise claim
   // it, as the veranda rule's gaze lookahead already judges.
@@ -3118,7 +3127,7 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   // Steaming rice is the steam hiss only when no appliance is
   // named: "steamed the rice in the rice cooker" is the cooker
   // working, not an iron, and both rules cue the same verb.
-  if (rule.preset === 'pro-steam-iron' && /\b(?:steamed|steams|steaming)\b[^.]*\brice\s+cookers?\b/i.test(text) && !/\birons?\b/i.test(text)) return true;
+  if ((rule.preset === 'pro-steam-iron'||rule.preset === 'pro-cooking-steam') && /\b(?:steamed|steams|steaming)\b[^.]*\brice\s+cookers?\b/i.test(text) && !/\birons?\b/i.test(text)) return true;
   // The steam whistle belongs to kettle and pressure cooker:
   // a rice/slow cooker named as whistling earns none of it,
   // unless a kettle or pressure cooker is also named.
@@ -3439,6 +3448,8 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   // ship horn and car horn return a steam engine and a
   // foghorn to their own sounds.
   if (rule.preset === 'pro-printing-press' && /\bpress(?:es)?\b/i.test(text) && !/\bprinting\s+press(?:es)?\b/i.test(text)) return true;
+  // Steam is a locomotive modifier here, not a cooking-vapor source.
+  if (rule.preset === 'pro-cooking-steam' && /\bsteam\s+(?:engines?|locomotives?)\b/i.test(text) && !/\b(?:pots?|pans?|kettles?|cookers?|rice|vegetables?|dumplings?)\b/i.test(text)) return true;
   if (rule.preset === 'pro-steam-engine' && /\bengines?\b/i.test(text) && !/\bsteam\s+engines?\b/i.test(text)) return true;
   if (rule.preset === 'pro-motor-start' && /\bsteam\s+(?:engines?|locomotives?)\b/i.test(text)) return true;
   if (rule.preset === 'pro-foghorn' && /\bhorns?\b/i.test(text) && !/\bfog\s+horns?\b/i.test(text)) return true;
@@ -3528,7 +3539,7 @@ const SWITCH_FORMS = new Set(['switch', 'switched', 'switches', 'switching']);
  * not rung), or another subject's verb ("rain stopped and snow
  * fell" — the falling is the snow's, not the rain's).
  */
-function scanFrom(rule: EventRule, tokens: string[], i: number, stems: string[] = tokens.map(stem)): number {
+function scanFrom(rule: EventRule, tokens: string[], i: number, stems: string[] = tokens.map(stem), verifiedPronounHead=false): number {
   const verbs = ruleVerbs(rule);
   {
     // Negation/hypothetical hugging the subject silences it.
@@ -3558,7 +3569,7 @@ function scanFrom(rule: EventRule, tokens: string[], i: number, stems: string[] 
         // it on" must not claim the pressure washer through
         // its fence subject. Switch/turn scan claims need the
         // machine's own head noun as the subject token.
-        if ((TURN_FORMS.has(tok) || SWITCH_FORMS.has(tok)) && tokens[i] !== rule.subject && tokens[i] !== `${rule.subject.replace(/s$/, '')}s`) continue;
+        if (!verifiedPronounHead && (TURN_FORMS.has(tok) || SWITCH_FORMS.has(tok)) && tokens[i] !== rule.subject && tokens[i] !== `${rule.subject.replace(/s$/, '')}s`) continue;
         return j;
       }
       // Cessation: "the bell stopped ringing", "water stopped
@@ -4462,6 +4473,9 @@ function invertedEvent(rule: EventRule, tokens: string[], words: string[], stems
     if (before.some(t => forms.has(t))) continue;
     for (let j = v + verbLen; j < Math.min(tokens.length, v + verbLen + 4); j++) {
       if (/[,;—]$/.test(words[j - 1])) break;
+      const compound=rule.preset.replace(/^pro-/,'').split('-');
+      const literal=compound.length>1&&j+compound.length<=tokens.length&&compound.every((part,k)=>tokens[j+k]===part||k===compound.length-1&&tokens[j+k]===part+'s');
+      if(literal)return v;
       if (forms.has(tokens[j])) {
         if (COMPOUND_HEAD.has(tokens[j + 1] ?? '')) break;
         return v;
@@ -4489,8 +4503,11 @@ const pluralOf = (s: string) => s.endsWith('s') ? s : `${s}s`;
  * ("rolled": train/thunder), the most recently named one owns it.
  */
 interface ContextSegment { text: string; tokens: string[] }
+// Preserve the literal 3D printer modifier in both current and prior
+// narration. Other digits keep the existing word-token behavior.
+const soundToken=(w:string)=>/^3-?d[.,;!?]?$/i.test(w)?'3d':w.toLowerCase().replace(/[^a-z']/g,'');
 const contextSegments = (context: string[]): ContextSegment[] =>
-  context.map(c => ({ text: c, tokens: c.toLowerCase().split(/\s+/).map(w => w.replace(/[^a-z']/g, '')).filter(Boolean) }));
+  context.map(c => ({ text: c, tokens: c.split(/\s+/).map(soundToken).filter(Boolean) }));
 
 /** Recency score of a named mention of this rule's subject, or -1:
  *  same caption before the pronoun beats context, later context
@@ -4647,6 +4664,7 @@ function mentionScore(rule: EventRule, plural: boolean, tokens: string[], before
       if (rule.preset === 'pro-blender' && list[i - 1] === 'industrial') continue;
       if (rule.preset === 'pro-ribbon-mixer' && list[i - 1] !== 'ribbon') continue;
       if (rule.preset === 'pro-paddle-mixer' && list[i - 1] !== 'paddle') continue;
+      if (rule.preset === 'pro-stand-mixer' && !['mixer','mixers'].includes(list[i]) && !(['grinder','grinders'].includes(list[i])&&list[i-1]==='mixer')) continue;
       if (rule.preset === 'pro-stand-mixer' && ['ribbon', 'paddle'].includes(list[i - 1] ?? '')) continue;
       if (rule.preset === 'pro-colloid-mill' && list[i - 1] !== 'colloid') continue;
       if (rule.preset === 'pro-bead-mill' && list[i - 1] !== 'bead') continue;
@@ -4713,8 +4731,21 @@ function mentionScore(rule: EventRule, plural: boolean, tokens: string[], before
     // A figurative mention ("train of thought") in one caption
     // does not poison a literal mention in another.
     if (figurativeSubject(rule, segments[seg].text)) continue;
-    const at = search(segments[seg].tokens, segments[seg].tokens.length, (seg + 1) * 1000);
-    if (at >= 0) return at;
+    const list=segments[seg].tokens,base=(seg+1)*1000;
+    const at = search(list,list.length,base);
+    if(at>=0){
+      // An expressly named compound at the head of a simple preceding
+      // sentence owns a following singular pronoun over the room,
+      // window, counter or other incidental location. Keep the recency
+      // of the caption itself, and never override an explicit newer
+      // subject in the current caption.
+      const compound=rule.preset.replace(/^pro-/,'').split('-');
+      const head=DETERMINER.has(list[0])?1:0;
+      if(!plural&&compound.length>=2&&compound.every((w,j)=>list[head+j]===w)&&
+        ['stood','sat','waited','rested','lay','was','remained'].includes(list[head+compound.length])&&
+        !list.slice(head+compound.length+1).some(t=>['and','then','but','while','whereas','because'].includes(t)))return base+900;
+      return at;
+    }
   }
   return -1;
 }
@@ -4733,8 +4764,17 @@ function pronounEvents(text: string, tokens: string[], words: string[], context:
     if (!plural && !SINGULAR_PRONOUN.has(tok)) return;
     for (const rule of RULES) {
       if (explicit.has(rule.preset)) continue;
-      const at = scanFrom(rule, tokens, p, stems);
+      // Pronoun turn/switch may use the actual canonical named
+      // machine in preceding context, not an incidental worked surface.
+      const head=[rule.subject,pluralOf(rule.subject)];
+      const explicitHead=tokens.slice(0,p).some(t=>head.includes(t))||segments.some(seg=>seg.tokens.some(t=>head.includes(t)));
+      const at = scanFrom(rule, tokens, p, stems,explicitHead);
       if (at < 0) continue;
+      // A bare grinder in preceding context is not a gristmill or a
+      // named ingredient. The literal coffee/meat/bench grinder rules
+      // retain their independent specific pronoun resolution.
+      if(rule.preset==='pro-gristmill'&&segments.some(seg=>seg.tokens.some(t=>/^grinders?$/.test(t)))&&
+        !segments.some(seg=>seg.tokens.some(t=>/^(?:gristmills?|millstones?|spices?|turmeric|pepper|rice|grain|wheat|masala|chillies|garlic|ginger|coconut|mortar|stone)$/.test(t))))continue;
       // Figurative guard only judges a rule that actually claimed
       // a verb; asking it of every rule on every caption was the
       // largest single scanning cost. Same suppression, later.
@@ -4846,16 +4886,92 @@ function ruleKeywords(rule: EventRule): Set<string> {
   return keywords;
 }
 
+/** Match only literal source identities, never an unspoken synonym from
+ * the broad sound-recipe vocabulary. Multiword machine names remain whole. */
+const sourceName=(value:string)=>value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+const sourceWords=(value:string)=>sourceName(value).split(/\s+/u).filter(Boolean);
+const sameSourceWord=(a:string,b:string)=>a===b||a===b+'s'||b===a+'s'||a===b+'es'||b===a+'es'||
+  [['leaf','leaves'],['wolf','wolves'],['child','children'],['man','men'],['woman','women'],['person','people']].some(([one,many])=>(a===one&&b===many)||(b===one&&a===many))||
+  (/\p{Script=Bengali}/u.test(a)&&[b+'টি',b+'টা'].includes(a));
+export function sourceFoleyMatches(value:string,owner:string):boolean{
+ const words=sourceWords(value),wanted=sourceWords(owner);
+ return !!wanted.length&&words.some((_,i)=>wanted.every((part,j)=>sameSourceWord(words[i+j]??'',part)));
+}
+/** A physical sound recipe may list many aliases, but only the actually
+ * asserted participant may own it. Prefer a named compound over its bare
+ * head; otherwise prefer the grammatical subject before the verb, or the
+ * transitive/inverted object after it. Pronouns can recover a recent named
+ * source, never an incidental late place reference. Empty means unknown. */
+export function narratedFoleySourceOwners(caption:string,event:SfxEvent,previousCaption:string|string[]=''):string[]{
+ const aliases=[...new Set([event.subject,...(event.subjects??[])].map(sourceName).filter(Boolean))];
+ const compound=sourceName(event.preset.replace(/^pro-/,''));
+ if(compound.includes(' '))aliases.push(compound);
+ type Hit={name:string;start:number;end:number;size:number};
+ const hits=(raw:string[],lo:number,hi:number):Hit[]=>{
+  const words=raw.map(sourceName),result:Hit[]=[];
+  for(let i=lo;i<hi;i++)for(const alias of aliases){
+   const parts=sourceWords(alias);if(!parts.length||i+parts.length>hi)continue;
+   if(parts.every((part,j)=>sameSourceWord(words[i+j]??'',part)))result.push({name:words.slice(i,i+parts.length).join(' '),start:i,end:i+parts.length,size:parts.length});
+  }
+  // Remove names that are only the interior of a more precise compound.
+  return result.filter(h=>!result.some(m=>m.size>h.size&&m.start<=h.start&&m.end>=h.end));
+ };
+ const rankBefore=(a:Hit,b:Hit)=>b.end-a.end||b.size-a.size;
+ const rankAfter=(a:Hit,b:Hit)=>a.start-b.start||b.size-a.size;
+ const contextual=()=>{
+  const prior=(Array.isArray(previousCaption)?previousCaption:[previousCaption]).filter(Boolean).slice(-2);
+  for(const line of [...prior].reverse()){
+   const raw=line.trim().split(/\s+/u),c=hits(raw,0,raw.length).sort(rankBefore);
+   if(c.length){
+    // Pronoun ownership is ambiguous when two differently named
+    // interchangeable participants were coordinated in one source clause.
+    if(c.some(h=>h.name!==c[0].name&&raw.slice(Math.min(h.end,c[0].end),Math.max(h.start,c[0].start)).some(w=>/^(?:and|or)$/i.test(sourceName(w)))))return [];
+    return [c[0].name];
+   }
+  }
+  return [];
+ };
+ const raw=caption.trim().split(/\s+/u),v=event.wordIndex;
+ if(v<0||v>=raw.length)return [];
+ let lo=Math.max(0,v-8),hi=Math.min(raw.length,v+9);
+ for(let j=v-1;j>=lo;j--)if(/[;.!?—]$/.test(raw[j])||
+   (/^(?:while|then|but|because|when|as|and)$/i.test(sourceName(raw[j]))&&
+    /^(?:the|a|an|she|he|they|it|we|i|you|her|his|their)$/i.test(sourceName(raw[j+1]??'')))){lo=j+1;break;}
+ for(let j=v;j<hi-1;j++)if(/[;.!?—]$/.test(raw[j])){hi=j+1;break;}
+ const before=hits(raw,lo,v).sort(rankBefore),after=hits(raw,v+1,hi).sort(rankAfter);
+ const priorWords=raw.slice(lo,v).map(sourceName),nextWords=raw.slice(v+1,hi).map(sourceName);
+ const isPronoun=priorWords.some(w=>/^(?:it|its|they|their|them)$/i.test(w));
+ const atPronoun=nextWords[0]&&/^(?:it|them|this|that|these|those)$/i.test(nextWords[0]);
+ // Vessel/vehicle horn belongs to its explicitly named vehicle, or
+ // the recent possessive source. A horn subcomponent may also carry it.
+ if(event.preset==='pro-ship-horn'||event.preset==='pro-car-horn'){
+  const vehicle=(h:Hit)=>!/^horns?$/.test(h.name);
+  const candidates=[...before.filter(vehicle),...after.filter(vehicle).filter(h=>!raw.slice(v+1,h.start).some(w=>/^(?:near|beside|behind|inside|at|by|along|toward|towards)$/i.test(sourceName(w))))];
+  if(isPronoun&&!before.some(vehicle)){const c=contextual();return c.length?[...c,'horn']:[];}
+  if(candidates.length){const h=candidates[0];return [h.name,...(sourceFoleyMatches(h.name,'horn')?[]:['horn'])];}
+ }
+ if(isPronoun&&!before.length){const c=contextual();if(c.length||after.some(h=>raw.slice(v+1,h.start).some(w=>/^(?:near|beside|behind|inside|at|by|along|toward|towards)$/i.test(sourceName(w)))))return c;}
+ if(atPronoun&&!before.length)return contextual();
+ if(before.length){
+  // “Engine of the train” keeps the head, not its modifier.
+  const head=before.find(h=>h!==before[0]&&raw.slice(h.end,before[0].start).some(w=>sourceName(w)==='of'));
+  return [head?.name??before[0].name];
+ }
+ if(after.length)return [after[0].name];
+ return contextual();
+}
+
 /** Real narrated events in a caption, in spoken order, max 2. */
 export function detectSfxEvents(caption: string, previousCaption: string | string[] = ''): SfxEvent[] {
   const context = (Array.isArray(previousCaption) ? previousCaption : [previousCaption]).filter(Boolean).slice(-2);
   const text = caption.trim();
   if (!text || text.endsWith('?')) return [];
   const words = text.split(/\s+/);
-  const tokens = words.map(w => w.toLowerCase().replace(/[^a-z']/g, ''));
+  const tokens = words.map(soundToken);
   const stems = tokens.map(stem);
   const spoken = new Set([...tokens, ...stems]);
   const events: SfxEvent[] = [];
+  const invertedClaims=new Set<SfxEvent>();
   for (const rule of RULES) {
     let candidate = false;
     for (const keyword of ruleKeywords(rule)) if (spoken.has(keyword)) { candidate = true; break; }
@@ -4900,10 +5016,46 @@ export function detectSfxEvents(caption: string, previousCaption: string | strin
     if (at >= 0 && rule.preset !== 'pro-motor-stop' && rule.preset !== 'pro-kettle-click' && rule.preset !== 'pro-rice-cooker' && rule.preset !== 'pro-ui-toggle' && (TURN_FORMS.has(tokens[at]) || SWITCH_FORMS.has(tokens[at])) && (tokens[at + 1] === 'off' || (OBJECT_PRONOUN.has(tokens[at + 1] ?? '') && tokens[at + 2] === 'off'))) at = -1;
     // Figurative guard only judges a candidate event (see
     // pronounEvents): a rule that claimed nothing needs no guard.
+    // Bare 'dock' after a locative determiner is a noun, not
+    // the finite event in 'the boat waited by the dock'.
+    if(at>=0&&rule.preset==='pro-water-flow'&&tokens[at]==='dock'&&
+      DETERMINER.has(tokens[at-1]??'')&&['by','near','at','beside','on','in','toward','towards'].includes(tokens[at-2]??''))at=-1;
+    // In named compounds, the head noun ('butter churn',
+    // 'hydraulic press') is not a second spoken action.
+    if(at>=0&&rule.preset==='pro-butter-churn'&&tokens[at]==='churn'&&tokens[at-1]==='butter')at=-1;
+    if(at>=0&&rule.preset==='pro-hydraulic'&&tokens[at]==='press'&&tokens[at-1]==='hydraulic')at=-1;
+    if(at>=0&&rule.preset==='pro-paper-shuffle'&&tokens[at]==='hand'&&tokens[at-1]==='by')at=-1;
     if (at >= 0 && figurativeSubject(rule, text)) at = -1;
+    // Old industrial-family rules intentionally required their distinctive
+    // head. Later generic run aliases must not turn an unspecified mixer,
+    // dryer or oven into an invented stand mixer, hair dryer or oven tick.
+    // Keep the named appliance and explicit sounded/started verb controls.
+    if(at>=0&&RUN_FORMS.has(tokens[at])){
+      const following=tokens.slice(at+1,Math.min(tokens.length,at+7));
+      if(rule.preset==='pro-stand-mixer'&&following.some(t=>/^mixers?$/.test(t))&&!following.some((t,i)=>/^mixers?$/.test(t)&&(following[i-1]==='stand'||following[i+1]==='grinder')))at=-1;
+      if(rule.preset==='pro-hair-dryer'&&following.some(t=>/^dryers?$/.test(t))&&!following.some((t,i)=>/^dryers?$/.test(t)&&following[i-1]==='hair'))at=-1;
+      if(rule.preset==='pro-oven-tick'&&following.some(t=>/^ovens?$/.test(t))&&!following.some((t,i)=>/^ovens?$/.test(t)&&['kitchen','household'].includes(following[i-1])))at=-1;
+    }
+    if(at>=0&&rule.preset==='pro-motor-stop'&&(TURN_FORMS.has(tokens[at])||SWITCH_FORMS.has(tokens[at]))){
+      const following=tokens.slice(at+1,Math.min(tokens.length,at+7));
+      // Switching an unnamed machine off does not specify a motor or a
+      // particular audible stopping mechanism. Explicit engines/motors
+      // and actual stopped/shut-down machine verbs keep their own cues.
+      if(following.some(t=>/^machines?$/.test(t))&&!following.some(t=>/^(?:engines?|motors?|turbines?|conveyors?)$/.test(t)))at=-1;
+    }
+    if(at>=0&&rule.preset==='pro-spinning-wheel'&&/^(?:spun|spins?|spinning)$/.test(tokens[at])&&tokens[at+1]==='a'&&tokens[at+2]==='yarn'){
+      let end=at+3;while(end<tokens.length&&!/[,;.!?—]$/.test(words[end-1])&&tokens[end]!=='and'&&tokens[end]!=='but')end++;
+      if(!tokens.slice(at+3,end).some(t=>/^(?:wheels?|wool|cotton|threads?|spindles?|fibres?|fibers?|looms?)$/.test(t)))at=-1;
+    }
+    if(at>=0&&rule.preset==='pro-wood-creak'&&rule.subject==='ladder'&&/^(?:climbed|climbs?|climbing)$/.test(tokens[at])){
+      const following=tokens.slice(at+1,Math.min(tokens.length,at+6));
+      if(following.some(t=>/^(?:stairs|staircase|steps)$/.test(t))&&!following.some(t=>/^(?:wooden|wood|timber)$/.test(t)))at=-1;
+    }
     if (at >= 0) {
       const subjects = rule.preset === 'pro-ship-horn' ? [...rule.subjects, 'horn'] : rule.subjects;
-      events.push({ preset: rule.preset, subject: rule.subject, subjects, wordIndex: at, cueWord: words[at] });
+      const event={ preset: rule.preset, subject: rule.subject, subjects, wordIndex: at, cueWord: words[at] };
+      events.push(event);
+      if(invertedAt===at)invertedClaims.add(event);
     }
   }
   // A context-named subject owns its pronoun verb over a generic
@@ -4927,8 +5079,47 @@ export function detectSfxEvents(caption: string, previousCaption: string | strin
     const at = tokens.findIndex(t => names.has(t));
     return at < 0 ? e.wordIndex : at;
   };
+  // A specific named compound beats a generic alias of the SAME
+  // subject, never the earlier head of a different subject. For example
+  // pressure washer, ice maker, and coffee grinder are not a cooker,
+  // clinking ice, or a general mixer. Derive the compound from the
+  // existing preset/subject vocabulary rather than adding sound guesses.
+  const claims = new Map<SfxEvent,{at:number,specificity:number,locatedHead:boolean}>();
+  const sameWord=(a:string,b:string)=>a===b||a===b+'s'||b===a+'s';
+  for(const event of events){
+    const fallback=subjectAt(event);
+    let best={at:fallback,specificity:0,locatedHead:false};
+    const lo=Math.max(0,event.wordIndex-8),hi=Math.min(tokens.length,event.wordIndex+9);
+    const span=(at:number,end:number)=>!words.slice(Math.min(at,event.wordIndex),Math.max(end-1,event.wordIndex)).some(w=>/[,;.!?—]$/.test(w));
+    const preset=event.preset.replace(/^pro-/,'').split('-');
+    const joined=[] as string[][];
+    if(preset.length===1){for(let i=lo;i+1<hi;i++){if(sameWord(tokens[i]+tokens[i+1],preset[0]))joined.push([tokens[i],tokens[i+1]]);}}
+    // Rank a literal preset name only at the
+    // same earliest alias position, or when it contains that position.
+    // This keeps "engine of the train" owned by the head engine.
+    for(const phrase of [preset,...joined]){
+      for(let i=lo;i+phrase.length<=hi;i++){
+        if(i<=event.wordIndex&&event.wordIndex<i+phrase.length)continue;
+        if(!span(i,i+phrase.length)||!phrase.every((part,j)=>sameWord(tokens[i+j],part)))continue;
+        // A leading location can contain a misleading alias (laundry
+        // room -> dryer). Only prefer the actual named grammatical head
+        // when the locative phrase is explicitly closed by a determiner
+        // and the exact compound immediately precedes the event verb.
+        // Never reinterpret a real earlier head such as engine of a train.
+        const locatedHead=phrase.length>=2&&i>=3&&
+          ['in','inside','at','near','beside','within','outside','behind','under','on'].includes(tokens[0])&&
+          ['the','a','an','this','that'].includes(tokens[i-1])&&
+          i+phrase.length===event.wordIndex&&
+          !tokens.slice(1,i-1).some(t=>['and','or','but','of','while','then','because','when','if'].includes(t));
+        if(!locatedHead&&(i>fallback||fallback>=i+phrase.length))continue;
+        const specificity=3+phrase.length*2;
+        if(locatedHead&&!best.locatedHead||locatedHead===best.locatedHead&&(i<best.at||i===best.at&&specificity>best.specificity))best={at:i,specificity,locatedHead};
+      }
+    }
+    claims.set(event,best);
+  }
   return events
-    .sort((a, b) => a.wordIndex - b.wordIndex || Number(contextualSet.has(b)) - Number(contextualSet.has(a)) || subjectAt(a) - subjectAt(b))
+    .sort((a, b) => a.wordIndex - b.wordIndex || Number(contextualSet.has(b)) - Number(contextualSet.has(a)) || Number(invertedClaims.has(b))-Number(invertedClaims.has(a)) || Number(claims.get(b)!.locatedHead)-Number(claims.get(a)!.locatedHead) || claims.get(a)!.at-claims.get(b)!.at || claims.get(b)!.specificity-claims.get(a)!.specificity)
     .filter((e, i, all) => all.findIndex(x => x.preset === e.preset || x.wordIndex === e.wordIndex) === i)
     // A line can name three physical events (bell, dog, rain);
     // capping detection at two silently dropped the third telling

@@ -51,8 +51,10 @@ describe('Phase 5 trilingual held-out prompts (written before building)', () => 
       }
     });
   it('still-unsupported subjects decline honestly in all languages', () => {
-    expect(directPulseVectorScene({caption: 'astronaut and telescope under the stars', durationSec: 6})).toBeNull();
-    expect(directPulseVectorScene({caption: 'পাহাড়ের উপরে মন্দির আর দুটি পাখি', durationSec: 6})).toBeNull();
+    const unsupported=directPulseVectorScene({caption: 'astronaut and telescope under the stars', durationSec: 6});
+    assert.ok(unsupported===null, 'unsupported astronaut must decline instead of substituting an unrelated subject');
+    const partial=directPulseVectorScene({caption: 'পাহাড়ের উপরে মন্দির আর দুটি পাখি', durationSec: 6});
+    assert.ok(partial===null, 'unrepresented bird subjects must decline rather than silently disappear');
   });
 });
 

@@ -283,10 +283,16 @@ test('detailed prompt is staged by depth and position hint, not an icon grid',()
  const prompt='A detailed vector landscape illustration at sunset. A turquoise river flows toward the foreground. A suspension bridge crosses the middle-left. Cottages with crimson roofs stand to the right among pine trees. A huge cream sun dominates the upper-left sky. Turquoise cumulus clouds rise across the upper-right background. Mountain silhouettes create depth. Coral-red wild grasses and reeds frame the foreground, with reflections in the water.';
  const g=generateOfflineVectorFromPrompt(prompt).graphic;
  const names=g.paths.map(p=>p.name).join('|');
- assert.match(names,/Staged background/);assert.match(names,/Staged sky: Sun/);
- assert.match(names,/Staged foreground \/ Pine/);assert.doesNotMatch(names,/coral reef/i);
- const sun=g.paths.find(p=>/Sun disc/.test(p.name))!;
- assert.ok(Math.min(...sun.nodes.map(n=>n.x))<450);
+ assert.match(names,/Background Sky \/ sky plane/);assert.match(names,/Mountain \d+ \/ atmospheric ridge/);
+ assert.match(names,/Land \d+ \/ left foreground rock bank/);assert.doesNotMatch(names,/coral reef/i);
+ const sun=g.paths.find(p=>/Sun \d+ \/ circular sun/.test(p.name))!;
+ const centre=(p:typeof sun,axis:'x'|'y')=>(Math.min(...p.nodes.map(n=>n[axis]))+Math.max(...p.nodes.map(n=>n[axis])))/2;
+ assert.ok(centre(sun,'x')<450&&centre(sun,'y')<450);
+ const roof=g.paths.find(p=>/front pitched roof$/.test(p.name))!;
+ const grass=g.paths.find(p=>/wild grass tuft blade 1$/.test(p.name))!;
+ assert.ok(centre(roof,'x')>550&&centre(grass,'y')>centre(roof,'y'));
+ const bridge=g.paths.find(p=>/bridge span \/ pedestrian deck$/.test(p.name))!;
+ assert.ok(centre(bridge,'x')<550);
 });
 
 test('prompt aspect ratio composes staged scene inside that frame band',()=>{
@@ -309,7 +315,7 @@ test('model plan preserves cluster offsets and anchorage critique passes',()=>{
  const prompt='A detailed vector landscape illustration at sunset, aspect ratio 3:2. A turquoise river flows toward the foreground. A suspension bridge crosses the middle-left. Cottages with crimson roofs stand to the right among pine trees. A huge cream sun dominates the upper-left sky. Turquoise cumulus clouds rise across the upper-right background. Mountain silhouettes create depth. Coral-red wild grasses and reeds frame the foreground, with reflections in the water.';
  const plan=parseVectorCompositionPlan({subjects:[{subject:'house',x:0.75,y:0.55,scale:1,depth:'mid'}]});
  const g=generateOfflineVectorFromPrompt(prompt,plan).graphic;
- const roofs=g.paths.filter(p=>/House cluster.*Roof \/ roof$/i.test(p.name));
+ const roofs=g.paths.filter(p=>/^House \d+ \/ cottage \/ front pitched roof$/i.test(p.name));
  assert.ok(roofs.length>=3,'cluster roofs '+roofs.length);
  const centres=new Set(roofs.map(p=>Math.round(p.nodes.reduce((a,n)=>a+n.x,0)/p.nodes.length/20)));
  assert.ok(centres.size>=3,'cluster instances must not stack on planned centre');
@@ -331,8 +337,12 @@ test('quality gate guards richness floor, not only excess',()=>{
  const issues=critiqueVectorScene(g).issues.join(',');
  assert.doesNotMatch(issues,/sparse foreground|no dark framing|detail too sparse|cluster too small/,issues);
  // A thinned scene (foreground/detail stripped) must fail the gate.
- const thin={paths:g.paths.filter(p=>!/foreground|coral|reeds|pine/i.test(p.name))};
- assert.match(critiqueVectorScene(thin as any).issues.join(','),/sparse|thin|framing/);
+ const thin={paths:g.paths.filter(p=>!/foreground|^Plant \d+ \//i.test(p.name))};
+ assert.match(critiqueVectorScene(thin).issues.join(','),/sparse|thin|framing/);
+ const noFrame={paths:g.paths.filter(p=>!/foreground rock bank$/i.test(p.name))};
+ assert.match(critiqueVectorScene(noFrame).issues.join(','),/no dark framing/);
+ const distorted={paths:g.paths.map(p=>/circular sun$/.test(p.name)?{...p,nodes:p.nodes.map(n=>({...n,x:n.x*1.4}))}:p)};
+ assert.match(critiqueVectorScene(distorted).issues.join(','),/sun not circular/);
 });
 
 test('round 5: multi-word 105 subject names accept their own words',()=>{

@@ -378,8 +378,11 @@ test('owner verdict: still setting plane gets no constant zoom, band tracks stri
     }),
     el({
       id: 'hero', label: 'Sentence illustration / ocean-wave / Hero ocean-wave',
-      y: 13, height: 87, zIndex: 9, motionTracks: drift,
+      x: 14, width: 72, y: 13, height: 70, zIndex: 9,
+      motionTracks: {...drift,x:[{at:0,value:14,easing:'smooth'},{at:1,value:16,easing:'smooth'}]},
     }),
+    el({id:'wide-hero',label:'Sentence illustration / ocean-wave / Hero wide wave',
+      y:13,height:70,zIndex:10,motionTracks:drift,loopAnimation:'float'}),
   ], story.scenes[1]);
   const river = out.find((e) => e.id === 'river')!;
   assert.equal(river.animation, 'fade', 'setting band entrance is a still fade');
@@ -388,5 +391,10 @@ test('owner verdict: still setting plane gets no constant zoom, band tracks stri
   assert.equal(river.motionTracks?.scale, undefined, 'setting band zoom stripped');
   assert.equal(river.loopAnimation, 'none', 'setting band loop stripped');
   const hero = out.find((e) => e.id === 'hero')!;
-  assert.ok(hero.motionTracks?.x, 'hero subject keeps its travel');
+  assert.ok(hero.motionTracks?.x, 'independently boxed hero subject keeps its travel');
+  const wide=out.find(e=>e.id==='wide-hero')!;
+  assert.equal(wide.motionTracks?.x,undefined,'cropped full-width hero cannot travel horizontally');
+  assert.ok(wide.motionTracks?.y,'free vertical axis keeps motion');
+  assert.equal(wide.motionTracks?.scale,undefined);
+  assert.equal(wide.loopAnimation,'none','float would reintroduce x motion');
 });

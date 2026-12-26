@@ -31,6 +31,7 @@ import { editorialContext, offlineLayerHasVisibleGeometry, offlineLayerRoute, of
 import {analyzeOceanDepthJourney,directOceanDepthScene} from './oceanDepthDirector';
 import {composeSourceBoundContext,planSourceBoundContext} from './sourceBoundContextComposition';
 import {approvedStructuredRoutes} from './pulseApprovedRoute';
+import {hasVisiblePulsePhoto,isRealPulsePhoto} from './pulseVisualRetention';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -274,6 +275,7 @@ function applyCaption(scene: Scene, ins: PulseEngineInstruction, applied: string
 
 // An actual, useful native output is the authority here, not a plan label.
 function hasNativeVisualAlternative(scene:Scene):boolean {
+ if(hasVisiblePulsePhoto(scene))return true;
  return scene.elements.some(e=>{
   const w=e.clipWindow??{start:0,end:scene.duration};
   if(e.hidden||e.opacity<=.01||e.width<=0||e.height<=0||e.x+e.width<=0||e.y+e.height<=0||e.x>=100||e.y>=100||w.end<=w.start||w.start+e.delay>=Math.min(w.end,scene.duration))return false;
@@ -298,6 +300,9 @@ function applyVectorForge(
   directionSource: 'rule-director' = 'rule-director',
   useOfflineReview = false,
 ): void {
+  // A visible imported/selected photo is the actual scene material; never
+  // hide it under a generic generated illustration (offline or legacy).
+  if(hasVisiblePulsePhoto(scene))return;
   const subjects = stringList(ins.payload.subjects);
   // No detected subject (generic narration, unsupported named subject,
   // empty Whisper segment) must not leave the audio scene as a lone
@@ -778,7 +783,7 @@ export function applyPulseEngineDecisions(
           if(type){const actual=scene.elements.map(e=>fitNativeTypeBeat(e,scene,type,allCaptions[ins.segmentIndex-1])??e);const n=actual.filter((e,i)=>e!==scene.elements[i]).length;scene.elements=actual;if(n)applied.push(`${tag}: TypeMotion fit ${n} literal editable text layer(s) to visible clip and reading hold`);
             else if(ins.role==='primary'&&!scene.manualAdded&&!scene.manualFields?.includes('elements')&&!scene.elements.some(e=>TEXT_TYPES.has(e.type)&&e.text?.trim())&&scene.caption.trim()){
               const headline:CanvasElement={id:uniqueId(scene,`${scene.id}-pulse-type-heading`),type:'heading',label:'PulseCut kinetic headline',x:7,y:24,width:86,height:36,text:scene.caption,color:'#F4F6F8',fontSize:scene.caption.length<=36?84:scene.caption.length<=80?62:44,opacity:1,animation:'none',delay:0,zIndex:maxZ(scene)+1};
-              const fit=fitNativeTypeBeat(headline,scene,type,allCaptions[ins.segmentIndex-1]);scene.elements.push(fit??headline);if(fit)scene.elements.forEach(e=>{if(e.id!==headline.id&&!e.locked&&!e.manualEdit&&!e.manualAdded&&!e.manualFields?.length&&!e.agentEdited&&e.label.startsWith('AssetVault · ')&& !['comparison','data','map','mechanism','documentary'].includes(offlineLayerRoute(e)??''))e.hidden=true;});applied.push(`${tag}: TypeMotion literal headline ${fit?'fitted to reading hold':'held static'}`);
+              const fit=fitNativeTypeBeat(headline,scene,type,allCaptions[ins.segmentIndex-1]);scene.elements.push(fit??headline);if(fit)scene.elements.forEach(e=>{if(e.id!==headline.id&&!e.locked&&!e.manualEdit&&!e.manualAdded&&!e.manualFields?.length&&!e.agentEdited&&e.label.startsWith('AssetVault · ')&&!isRealPulsePhoto(e)&& !['comparison','data','map','mechanism','documentary'].includes(offlineLayerRoute(e)??''))e.hidden=true;});applied.push(`${tag}: TypeMotion literal headline ${fit?'fitted to reading hold':'held static'}`);
             }}
         }else applyType(scene, ins, preExisting[ins.segmentIndex], applied, tag);
         break;
@@ -839,6 +844,7 @@ export function applyPulseEngineDecisions(
   // Documentary, TypeMotion or approved imported media wins. Illustrate
   // only where the scene genuinely still lacks meaningful visual output.
   out.forEach((scene, segmentIndex) => {
+    if(hasVisiblePulsePhoto(scene))return;
     if(oceanJourney){out[segmentIndex]=directOceanDepthScene(scene,oceanJourney[segmentIndex],aspectRatio??'16:9',segmentIndex);applied.push(`scene ${segmentIndex+1}: source-bound ocean depth ${oceanJourney[segmentIndex].kind}; actual caption unchanged`);return;}
     if(offlineReview&&hasNativeVisualAlternative(scene)){
       applied.push(`scene ${segmentIndex+1}: native non-VectorForge visual already fulfills this beat; fallback skipped`);return;

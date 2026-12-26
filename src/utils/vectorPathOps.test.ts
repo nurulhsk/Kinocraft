@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pathData, validateVectorGraphic, type VectorPath } from './vectorForge';
 import { closeVectorPathAt, joinVectorPaths, moveVectorHandle, openVectorPathAt } from './vectorPathOps';
+import {MAX_VECTOR_PATH_NODES} from './vectorLimits';
 
 const loop: VectorPath = {
   name:'Loop', closed:true, fill:'#000000', stroke:'#ffffff', width:2, nodes:[
@@ -60,7 +61,17 @@ test('corner, smooth and symmetric are exact distinct behaviors',()=>{
   assert.deepEqual(loop.nodes[1].out,[30,10]);
 });
 test('path limits, wrong path kinds and outbound handles fail closed',()=>{
-  assert.throws(()=>openVectorPathAt({...loop,nodes:Array(48).fill(loop.nodes[0])},0),/limits/);
+  // The validator permits 320 anchors; opening a 319-anchor closed
+  // contour adds exactly one seam anchor and must still validate.
+  const ring=(count:number)=>Array.from({length:count},(_,i)=>({x:500+200*Math.cos(i*2*Math.PI/count),y:500+200*Math.sin(i*2*Math.PI/count)}));
+  const near={...loop,nodes:ring(MAX_VECTOR_PATH_NODES-1)};
+  const opened=openVectorPathAt(near,0);
+  assert.equal(opened.nodes.length,MAX_VECTOR_PATH_NODES);
+  assert.equal(validateVectorGraphic({title:'Opened detailed ring',paths:[opened]}).paths[0].nodes.length,MAX_VECTOR_PATH_NODES);
+  const full={...loop,nodes:ring(MAX_VECTOR_PATH_NODES)},snapshot=JSON.stringify(full);
+  assert.equal(validateVectorGraphic({title:'Full ring',paths:[full]}).paths[0].nodes.length,MAX_VECTOR_PATH_NODES);
+  assert.throws(()=>openVectorPathAt(full,0),/limits/);
+  assert.equal(JSON.stringify(full),snapshot);
   assert.throws(()=>joinVectorPaths(a,'end',a,'start'),/distinct/);
   assert.throws(()=>closeVectorPathAt(a,'end'),/limits/);
   assert.throws(()=>moveVectorHandle(a,0,'in',[0,0],'corner'),/adjacent/);

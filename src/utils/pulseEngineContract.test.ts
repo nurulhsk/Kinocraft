@@ -117,8 +117,13 @@ test('merge stage 2: MotionForge and audio engine, 11 engines total', () => {
     const motion = plan.instructions.find(i => i.segmentIndex === d.index && i.engine === 'motion-forge');
     assert.equal(motion!.subTasks[0].id, 'motion-composer');
   }
-  // rain cue adds the particle sub-task; conflict/comparison adds physics
-  const rain = plan.instructions.find(i => i.segmentIndex === 0 && i.engine === 'motion-forge');
+  // Imagined/past rain is not evidence of visible precipitation. Only an
+  // actually falling rain cue should call the native particle engine.
+  const pastRain = plan.instructions.find(i => i.segmentIndex === 0 && i.engine === 'motion-forge');
+  assert.ok(!pastRain!.subTasks.some(t => t.id === 'particle-forge'));
+  const activeRain = planPulseEngineInstructions(['Rain is falling over the village.']);
+  assert.deepEqual(validatePulseEnginePlan(activeRain), []);
+  const rain = activeRain.instructions.find(i => i.segmentIndex === 0 && i.engine === 'motion-forge');
   assert.ok(rain!.subTasks.some(t => t.id === 'particle-forge'));
   assert.deepEqual(resolvePulseEngineId('particle-forge'),
     { engine: 'motion-forge', subModule: 'particle-forge' });
@@ -126,7 +131,8 @@ test('merge stage 2: MotionForge and audio engine, 11 engines total', () => {
     { engine: 'audio-engine', subModule: 'audio-master' });
   const report = executePulseEnginePlan(plan);
   assert.ok(report.every(r => r.status === 'done'), JSON.stringify(report.filter(r => r.status !== 'done')));
-  assert.ok(report.some(r => r.engine === 'motion-forge' && r.subModule === 'particle-forge'));
+  assert.ok(executePulseEnginePlan(activeRain).some(r => r.engine === 'motion-forge' && r.subModule === 'particle-forge' && r.status === 'done'));
+  assert.ok(!report.some(r => r.engine === 'motion-forge' && r.subModule === 'particle-forge'));
   assert.ok(report.some(r => r.engine === 'audio-engine' && r.subModule === 'audio-master'));
   // master not last is rejected
   const broken = structuredClone(plan);

@@ -64,3 +64,24 @@ test('actual PulseCut long natural prompt uses independent native scene path wit
    assert.ok(native.some(e=>e.label.includes('lighthouse')));
  }finally{globalThis.fetch=old;}
 });
+
+test('crowded cottage-and-pine bank finds all requested grounded independent trees without weakening contact or side constraints',()=>{
+ const text='A detailed vector landscape illustration at sunset, aspect ratio 3:2. A turquoise river flows toward the foreground. A suspension bridge crosses the middle-left. Cottages with crimson roofs stand to the right among pine trees. A huge cream sun dominates the upper-left sky. Turquoise cumulus clouds rise across the upper-right background. Mountain silhouettes create depth. Coral-red wild grasses and reeds frame the foreground, with reflections in the water.';
+ for(const aspect of [1,1.5,16/9]){
+  const r=planNaturalLandscape(text,aspect)!;
+  assert.equal(r.fidelity.status,'grounded',JSON.stringify(r.fidelity.issues));
+  assert.equal(r.fidelity.actual.tree,4);assert.equal(r.fidelity.actual.house,3);
+  const trees=r.layers.filter(l=>l.role==='tree');assert.equal(trees.length,4);
+  assert.equal(new Set(trees.map(l=>l.id)).size,4);
+  const positions=r.fidelity.placements!.filter(p=>p.role==='tree');
+  assert.equal(positions.length,4);
+  assert.ok(positions.every(p=>p.support===1&&p.contactPoints.length===17&&p.chosen.x+p.chosen.width/2>.5));
+  assert.equal(new Set(positions.map(p=>JSON.stringify(p.chosen))).size,4);
+  assert.ok(r.fidelity.physical!.every(p=>p.pass));
+ }
+ const graphic=generateOfflineVectorFromPrompt(text);assert.equal(graphic.graphic.title,'Natural landscape');
+ const sun=graphic.graphic.paths.find(p=>/circular sun/.test(p.name))!;
+ const xs=sun.nodes.map(n=>n.x),ys=sun.nodes.map(n=>n.y);
+ assert.ok(Math.abs((Math.max(...xs)-Math.min(...xs))/(Math.max(...ys)-Math.min(...ys))-1)<.01);
+ const y=graphic.graphic.paths.flatMap(p=>p.nodes.map(n=>n.y));assert.ok(Math.min(...y)>=166&&Math.max(...y)<=834);
+});

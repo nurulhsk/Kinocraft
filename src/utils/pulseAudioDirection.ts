@@ -1,7 +1,7 @@
 import {suppressNewPulseEffects} from './pulseSilence';
 import type { Scene, CanvasElement } from '../types/studio';
 import { autoScoreSceneFoley, createDefaultLayerSoundFx, sceneFoleyReservations, type FoleyReservation } from './kinetiFoley';
-import { exitSfx, movementSfx, spokenWordTime, transitionSfx, type SfxEvent } from './pulseSfxDirection';
+import { exitSfx, movementSfx, spokenWordTime, transitionSfx, narratedFoleySourceOwners, sourceFoleyMatches, type SfxEvent } from './pulseSfxDirection';
 import { clipWindow } from './layerClips';
 import {detectAssertedPulseEffects as detectSfxEvents,hasOnlyDeniedLocalNamedEffect} from './pulseAssertedEffects';
 
@@ -13,7 +13,7 @@ export const authoredPulseFoley=(e:CanvasElement):boolean =>
 /** Require a matching narrated physical event, not merely an animated graphic. */
 export function pulseFoleyNecessary(text:string, element:CanvasElement, preset:string, previousCaption:string|string[]=''):boolean {
  if (element.hidden || element.locked || element.opacity===0 || element.soundFx) return false;
- return detectSfxEvents(text,previousCaption).some(e=>e.preset===preset);
+ return detectSfxEvents(text,previousCaption).some(e=>e.preset===preset&&subjectVisible(element,e,narratedFoleySourceOwners(text,e,previousCaption)));
 }
 /** Conservative narrative budget; never mute existing cues or change music/mix settings. */
 export function pulseFoleyBudget(scene: Pick<Scene,'caption'|'duration'>, previousCaption: string|string[]='', namedCount?: number): number {
@@ -84,6 +84,18 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    events.push(e);
   }
   if(!maxNew){reservations.push(...sceneFoleyReservations(scene,offset));offset+=scene.duration;previousCaptions=[...previousCaptions,scene.caption].slice(-2);return scene;}
+  // A named physical event with no visible source host must not turn
+  // into an unrelated entrance/transition cue. Preserve existing hand
+  // choices and never substitute a different animated subject.
+  const sourceOwners=new Map(events.map(e=>[e,narratedFoleySourceOwners(scene.caption,e,previousCaptions)]));
+  const sourceHost=(element:CanvasElement,event:SfxEvent)=>!element.hidden&&!element.locked&&element.opacity!==0&&
+   !(/backdrop|background/i.test(element.label??'')||(element.width>=90&&element.height>=90))&&subjectVisible(element,event,sourceOwners.get(event));
+  const onStage=(element:CanvasElement,event:SfxEvent)=>sourceHost(element,event)&&visibleAt(element,scene.duration,spokenWordTime(scene,event.wordIndex));
+  // A later true source layer may still earn its separate (actual) entrance
+  // gesture, but it must not play the physical event before it is visible.
+  if(events.length&&!events.some(event=>scene.elements.some(e=>sourceHost(e,event)))){
+   reservations.push(...sceneFoleyReservations(scene,offset));offset+=scene.duration;previousCaptions=[...previousCaptions,scene.caption].slice(-2);return scene;
+  }
   const reserved=reservations.map(r=>({start:r.start-offset,end:r.end-offset}));
   // Audibility floor (Alisha 2026-12-24: no SFX heard at layer
   // in/out or transitions): the bridge headline whoosh sat at
@@ -215,7 +227,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   });
   const baseScene=raised.some((e,i)=>e!==scene.elements[i])?{...scene,elements:raised}:scene;
   const cueFor=(preset:string)=>{const e=events.find(x=>x.preset===preset);return e?spokenWordTime(scene,e.wordIndex):undefined;};
-  let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>events.some(x=>x.preset===preset)&&!element.hidden&&!element.locked&&element.opacity!==0&&!element.soundFx&&!isBackgroundLayer(element)&&!herSoundChoice(element),cueTime:cueFor});
+  let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>events.some(x=>x.preset===preset&&onStage(element,x))&&!element.hidden&&!element.locked&&element.opacity!==0&&!element.soundFx&&!isBackgroundLayer(element)&&!herSoundChoice(element),cueTime:cueFor});
   // Scorer-assigned narrated cues were capped at .35 while speaking
   // (autoScoreSceneFoley), then playback scales by master foley and
   // a .7 phase factor — peak near .2 under voice, effectively
@@ -242,7 +254,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    // matched the narrated subject and stole the rain cue from
    // the rain object itself — probe 2026-12-24. The event sounds
    // from its object layer, never from the still background.
-   const host=elements.find(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&!herSoundChoice(e)&&subjectVisible(e,event)&&visibleAt(e,scene.duration,at));
+   const host=elements.find(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&!herSoundChoice(e)&&subjectVisible(e,event,sourceOwners.get(event))&&visibleAt(e,scene.duration,at));
    if(!host)continue;
    const fx=createDefaultLayerSoundFx(event.preset as never,'on-enter');
    fx.narrationCueSec=at;
@@ -416,15 +428,12 @@ function visibleAt(element:CanvasElement,duration:number,t:number,carrierOnly=fa
  if(t<w.start||t>=w.end)return false;
  return carrierOnly||t>=entranceAt(element,duration)-.001;
 }
-function subjectVisible(element:CanvasElement,event:SfxEvent):boolean{
- const text=`${element.label??''} ${element.text??''} ${element.graphicKind??''}`.toLowerCase();
- // Word-boundary stem match: "Waves"/"Coins" hero type hosts its
- // event, but "training" must not host a train. Any synonym the
- // narration used may host it — a Ferry on stage hosts the ship
- // horn it sounded, a Gate hosts its own creak; requiring the
- // rule's canonical subject left those events silent on paper.
- return (event.subjects??[event.subject]).some(subject=>{
-  const stem=subject.replace(/s$/,'');
-  return new RegExp(`\\b${stem}s?\\b`).test(text);
- });
+function subjectVisible(element:CanvasElement,event:SfxEvent,owners?:readonly string[]):boolean{
+ // The legacy score still supports a visible vector/icon/image subject;
+ // a narration text label alone is not the physical source.
+ if(element.type==='heading'||element.type==='body'||element.type==='callout')return false;
+ const text=element.semanticVisualObject?.role==='primary'
+  ? [element.semanticVisualObject.subject,element.semanticVisualObject.sourceText].join(' ')
+  : [element.label,element.graphicKind].join(' ');
+ return (owners??[event.subject,...(event.subjects??[])]).some(owner=>sourceFoleyMatches(text,owner));
 }

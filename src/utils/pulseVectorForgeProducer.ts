@@ -1,4 +1,5 @@
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
+import {literalHumanPoseSuffix} from './vectorHumanPose';
 import { generatedArtworkFootprint } from './vectorComposition';
 import { choosePulseObjectRepresentative, isDuplicatePulseScenicProp, pulseVisualSourceMention, type PulseVisualSourceMention } from './pulseVisualObjectIdentity';
 import {
@@ -520,7 +521,7 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'rocket', rx: /\b(rocket|spaceship|spacecraft|launch|space)\b|রকেট|মহাকাশ|रॉकेट|अंतरिक्ष/iu },
   { subject: 'tree', rx: /\b(tree|trees|forest|forests|deforestation|jungle)\b|গাছ|বন|জঙ্গল|जंगल|पेड़|\bped\b/iu },
   { subject: 'mountain', rx: /\b(mountain|mountains|peak|peaks|hill|hills|himalaya\w*)\b|পাহাড়|পর্বত|पहाड़|पर्वत/iu },
-  { subject: 'river', rx: /\b(river|rivers|stream|waterfall)\b|নদী|নদ|नदी/iu },
+  { subject: 'river', rx: /\b(river|rivers|stream|waterfall)\b|(?<![\p{L}\p{M}])(?:নদী(?:র|তে|টা|টির|গুলো|গুলোর|গুলি|গুলির)?|নদ(?:ে|র)?)(?![\p{L}\p{M}])|नदी/iu },
   { subject: 'ocean wave', rx: /\b(ocean|sea|wave|waves|tide|coast|beach)\b|সমুদ্র|ঢেউ|समुद्र|लहर/iu },
   { subject: 'sun', rx: /\b(sun|sunlight|solar|sunrise|sunset|daylight)\b|সূর্য|রোদ|सूर्य|धूप/iu },
   { subject: 'rain cloud', rx: /\b(rain|raining|cloud|clouds|storm|monsoon|weather)\b|বৃষ্টি|মেঘ|ঝড়|बारिश|बादल|तूफान/iu },
@@ -549,7 +550,7 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'magnifying glass', rx: /\b(search|searching|research|study|studies|discover\w*|investigat\w*)\b|গবেষণা|খোঁজ|शोध|खोज/iu },
   { subject: 'key', rx: /\b(key|keys|unlock\w*|access|password)\b|চাবি|चाबी/iu },
   { subject: 'trophy', rx: /\b(trophy|win|wins|winning|champion|award|success|victory)\b|জয়|সাফল্য|जीत|सफलता/iu },
-  { subject: 'person', rx: /\b(person|people|human|humans|man|woman|men|women|worker|workers|community|communities|child|children|doctor|teacher|farmer|farmers|student|students)\b|মানুষ|লোক|সমাজ|কৃষক|শিশু|ডাক্তার|শিক্ষক|लोग|समाज|इंसान|किसान|बच्चे|डॉक्टर/iu },
+  { subject: 'person', rx: /\b(person|people|human|humans|man|woman|men|women|worker|workers|community|communities|child|children|doctor|teacher|farmer|farmers|student|students)\b|মানুষ|লোক|সমাজ|কৃষক|শিশু|ডাক্তার|শিক্ষক|लोग|समाज|इंसान|व्यक्ति|आदमी|किसान|बच्चे|डॉक्टर/iu },
 ];
 
 const hex = /^#[\da-f]{6}$/i;
@@ -1047,6 +1048,14 @@ function nearestColorWord(before: string): string | undefined {
   return bestAt >= 0 ? best : undefined;
 }
 function captionDirection(caption: string, subject: string, all: { subject: string; index: number }[] = []): string {
+  // Person is a curated joint-based rig, not a generic brain
+  // subject. Keep its literal single-actor action/facing through the
+  // same production path, otherwise every action becomes standing.
+  if(subject==='person'){
+    const humans=all.filter(d=>d.subject==='person');
+    if(humans.length>1||humans.some(d=>(d as {count?:number}).count!==undefined&&(d as {count?:number}).count!==1))return '';
+    return literalHumanPoseSuffix(caption);
+  }
   if (!BRAIN_SUBJECT_SET.has(subject)) return '';
   // Round 7: a pose/accessory belongs to the subject it stands
   // nearest to. "The gorilla wore a red scarf and the toucan sat"
@@ -1472,6 +1481,11 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
   if (!caption || !(request.durationSec > 0)) return null;
   if (UNSUPPORTED_SUBJECTS.test(caption)) return null;
+  // The scene producer has species-specific entries but no generic bird
+  // scene route. Reject any uncovered explicit bird mention rather than
+  // claiming a complete scene after dropping it.
+  const namedBirdSpans = SUBJECTS.flatMap(entry => [...caption.matchAll(new RegExp(entry.rx.source, entry.rx.flags.includes('g') ? entry.rx.flags : entry.rx.flags + 'g'))].map(m => [m.index!, m.index! + m[0].length]));
+  if ([...caption.matchAll(/\bbirds?\b|পাখি|पक्षी|चिड़िया/giu)].some(m => !namedBirdSpans.some(([a,b]) => a <= m.index! && b >= m.index!+m[0].length))) return null;
   if (requestsOpenVectorComposition(caption)) return null;
   const rich=planEnvironmentalScene(caption);
   if(rich?.fidelity){

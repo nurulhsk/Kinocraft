@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { MAX_VECTOR_PATHS } from './vectorLimits';
 import {
   assessPaletteHarmony, assessVectorForgeScene, flattenVectorGraphic, isFlatVectorGraphic, planVectorForgeScene,
   repairSlotsForCaption, sceneSignature,
@@ -7,7 +8,7 @@ import {
 import { directPulseVectorScene } from './pulseVectorForgeProducer';
 import { generateOfflineVectorFromPrompt } from './vectorPromptPlanner';
 
-test('composition plan layers foreground/mid/background and budgets detail within 128', () => {
+test('composition plan layers foreground/mid/background and budgets detail within shared editable limit', () => {
   const plan = planVectorForgeScene({
     caption: 'A farmer and a boat under rain clouds by the sea',
     subjects: [{ subject: 'farmer' }, { subject: 'boat' }, { subject: 'rain cloud' }],
@@ -16,7 +17,7 @@ test('composition plan layers foreground/mid/background and budgets detail withi
   assert.equal(plan.layers.find(l => l.subject === 'farmer')?.layer, 'foreground');
   assert.equal(plan.layers.find(l => l.subject === 'boat')?.layer, 'midground');
   assert.equal(plan.layers.find(l => l.subject === 'rain cloud')?.layer, 'background');
-  assert.ok(plan.detailBudget.every(b => b.maxPaths <= 128 && b.maxPaths >= 24));
+  assert.ok(plan.detailBudget.every(b => b.maxPaths <= MAX_VECTOR_PATHS && b.maxPaths >= 24));
   assert.ok(plan.detailBudget[0].maxPaths >= plan.detailBudget[2].maxPaths, 'hero richest');
   assert.match(plan.palette.gradeNote, /cinema/);
   assert.ok(plan.consistency.some(c => c.subject === 'farmer' && /motif/.test(c.hook)));

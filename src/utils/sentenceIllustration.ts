@@ -2021,7 +2021,21 @@ export function sentenceIllustrationElements(
   // Each composed plane splits into its named objects (see
   // splitGroupedPlane): background keeps only sky/backdrop,
   // towers/executives/turbines each own a layer and box.
-  const subPlanes = composition.layers.flatMap((layer, i) =>
+  // Legacy painter chunks a large multi-object plane to keep transport
+  // paths bounded. Rejoin only consecutive chunks of that same plane before
+  // semantic object splitting, otherwise a person may be cut into body parts.
+  const semanticLayers: typeof composition.layers = [];
+  for (const layer of composition.layers) {
+    const match = layer.name.match(/^(.*) (\d+)$/);
+    const previous = semanticLayers.at(-1);
+    if (match && Number(match[2])>1 && previous?.name === match[1]) {
+      previous.paths = [...previous.paths, ...layer.paths];
+    } else {
+      const isFirstChunk = match && match[2]==='1' && composition.layers.some(next=>next.name===match[1]+' 2');
+      semanticLayers.push({...layer,name:isFirstChunk?match[1]:layer.name});
+    }
+  }
+  const subPlanes = semanticLayers.flatMap((layer, i) =>
     splitGroupedPlane(layer, i === 0).map((plane, g) => ({ plane, layerIndex: i, groupIndex: g })));
   const elements: CanvasElement[] = subPlanes.map(({ plane: layer, layerIndex: i, groupIndex }, order) => {
     const depth = i / layerCount;
@@ -2076,7 +2090,9 @@ export function sentenceIllustrationElements(
     const driftSign = layer.driftSign ?? (order % 2 === 0 ? 1 : -1);
     const driftX = driftSign * (0.6 + depth * 0.35);
     const driftY = -driftSign * (0.4 + depth * 0.2);
-    const motionTracks = isBackgroundPlane || environmentBand || (spansX && spansY) ? undefined : {
+    // Split relation/reveal devices have separately editable parts but form one graphic.
+    // A per-part depth drift would tear that graphic apart. Keep the device coherent.
+    const motionTracks = isBackgroundPlane || environmentBand || layer.driftSign !== undefined || (spansX && spansY) ? undefined : {
       ...(spansX ? {} : { x: [
         { at: 0, value: bx + driftX, easing: 'smooth' as const },
         { at: 1, value: bx - driftX, easing: 'smooth' as const },

@@ -26,8 +26,10 @@ function coords(s: HeroDetailShape): [number, number][] {
 }
 
 test('every hero family in sets A/B/C has a curated detail recipe', () => {
-  assert.equal(ALL.length, 55);
-  assert.deepEqual([...HERO_DETAIL_FAMILIES].sort(), [...ALL].sort());
+  assert.deepEqual(ALL.filter(f => !HERO_DETAIL_FAMILIES.includes(f)), []);
+  // Keep the legacy diver recipe for existing compositions; the current generic planner uses native ocean subjects.
+  assert.deepEqual(HERO_DETAIL_FAMILIES.filter(f => !ALL.includes(f)), ['diver']);
+  assert.ok(enrichHero('diver', PALETTE).length >= 6);
 });
 
 test('standard density raises detail without clutter, for every family and variant', () => {

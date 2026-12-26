@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Scene, TransitionType, VideoProject } from '../types/studio';
 import { drawProjectFrame, exportCoverPng } from './videoExporter';
+import {particleFrame} from './particleForge';
+import {computeElementAnimationState} from './timeline';
 
 // Recording fake canvas: caption words drawn with fillText are logged
 // with the alpha/filter/clip state in force, and which canvas (main
@@ -235,9 +237,16 @@ test('particle clock starts at the cue in export like preview, burst not pre-rol
   assert.equal(atZero.length, 40, 'burst particles missing at delay 0');
   assert.equal(atCue.length, 40, 'burst particles missing at a 3s cue');
   const meanAlpha = atCue.reduce((s, a) => s + a.alpha, 0) / atCue.length;
-  // Fade-in still ramping at cue+0.2s, so mean alpha is ~0.086;
-  // pre-rolled it was exactly 0.
-  assert.ok(meanAlpha > 0.05, `burst pre-rolled dead in export (mean alpha ${meanAlpha})`);
+  // Preview uses the shared smooth ignition envelope and applies the
+  // outer layer opacity separately. The earlier fixed .05 threshold
+  // predates that intentional envelope (which limits 60fps flashes).
+  // Compare every exported alpha to the actual preview clock instead:
+  // this rejects both a dead pre-rolled burst AND an overbright one.
+  const settings={kind:'burst' as const,count:40,speed:1,size:3,seed:7,color:'#ffffff'};
+  const previewLayerAlpha=computeElementAnimationState({id:'fx',animation:'fade',easing:'ease-out',animDuration:1.1,delay:3,opacity:.85},3.2,6).opacity;
+  const expected=particleFrame(settings,.2).map(p=>p.alpha*previewLayerAlpha);
+  assert.ok(meanAlpha>0 && expected.some(a=>a>0),'burst must ignite');
+  assert.ok(atCue.every((a,i)=>Math.abs(a.alpha-expected[i])<1e-6), 'export alpha differs from the live preview clock');
   const rounded = (arcs: ArcCall[]) => arcs.map(a => [a.x, a.y, a.r, a.alpha].map(v => Math.round(v * 1e6) / 1e6));
   assert.deepEqual(rounded(atCue), rounded(atZero), 'export particle frame depends on delay, preview does not');
 });

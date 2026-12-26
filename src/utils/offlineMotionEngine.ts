@@ -29,7 +29,7 @@ export function literalPhysicsCue(text:string):'gravity'|'bounce'|undefined{
 /** Only affirmed concrete atmospheric occurrences, not mood metaphors,
  * weather absence, or mere topic mentions. */
 const ATMOS:readonly {kind:ParticleKind;occurrence:RegExp;mention:RegExp}[]=[
- {kind:'rain',occurrence:/\b(?:rain (?:falls|begins|starts|pours)|raining|raindrops (?:fall|drip))\b|বৃষ্টি (?:পড়ছে|পড়ছে|হচ্ছে|নামল|পড়ল|পড়ল)|बारिश (?:हो रही|होने लगी|शुरू हुई)|बारिश बरस/u,mention:/\brain\b|rainfall|raining|বৃষ্টি|बारिश/u},
+ {kind:'rain',occurrence:/\b(?:rain (?:falls|begins|starts|pours|is (?:falling|pouring))|raining|raindrops (?:fall|drip|are falling))\b|বৃষ্টি (?:পড়ছে|পড়ছে|হচ্ছে|নামল|পড়ল|পড়ল)|बारिश (?:हो रही|होने लगी|शुरू हुई)|बारिश बरस/u,mention:/\brain\b|rainfall|raining|বৃষ্টি|बारिश/u},
  {kind:'snow',occurrence:/\b(?:snow falls|snowing|snowflakes fall)\b|তুষার পড়ছে|তুষারপাত হচ্ছে|बर्फ गिर रही|बर्फबारी हो रही/u,mention:/\bsnow\b|snowing|তুষার|बर्फ/u},
  {kind:'dust',occurrence:/\b(?:dust rises|dust swirls|dust blows)\b|ধুলো উড়ছে|ধুলো উড়ছে|धूल उड़ रही/u,mention:/\bdust\b|ধুলো|धूल/u},
 ];

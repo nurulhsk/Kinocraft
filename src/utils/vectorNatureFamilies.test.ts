@@ -159,7 +159,10 @@ describe('sun and moon families', () => {
     assert.ok(Math.max(...longs) - Math.min(...longs) < 0.01);
     assert.ok(Math.max(...shorts) - Math.min(...shorts) < 0.01);
     const unit = Math.min(BOX.w, BOX.h);
-    const inner = unit * 0.345;
+    const bases = rays.map(p => Math.hypot((p.nodes[0]!.x+p.nodes[2]!.x)/2-cx,(p.nodes[0]!.y+p.nodes[2]!.y)/2-cy));
+    const inner = bases[0]!;
+    assert.ok(bases.every(b=>Math.abs(b-inner)<.01));
+    assert.ok(inner > unit*.365, 'separate ray bases and disc');
     const ratio = (shorts[0]! - inner) / (longs[0]! - inner);
     assert.ok(Math.abs(ratio - SUN_RAY_RHYTHM.short) < 0.01);
     const disc = bounds(byName(paths, 'Sun / disc'));

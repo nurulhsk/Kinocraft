@@ -2,12 +2,17 @@ import {applyPulseFilmStyle,filmStyleSourceStatus,normalizePulseFilmStyle,type P
 import {applySemanticMotion} from './utils/semanticObjectMotion';
 import {applyPulseContextActionMotion} from './utils/pulseContextActionMotion';
 import {applyPulseWheelRig} from './utils/pulseWheelRig';
+import {applyPulseSequentialScriptShots,applyPulseSequentialVoiceoverShots} from './utils/pulseSequentialShot';
+import {applyPulseGroupComparisons} from './utils/pulseGroupComparison';
+import {applyPulseApproachMotion} from './utils/pulseApproachMotion';
+import {applyPulseHumanReachMotion} from './utils/pulseHumanReachMotion';
 import {finalizeSemanticVoiceover,type SemanticTimingInput} from './utils/semanticVisualBeats';
 import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directOfflineEditorialScenes} from './utils/offlineIntelligence';
 import {assertGeneratedScenes} from './utils/pulseGenerationSafety';
 import {directPulseMusic} from './utils/pulseMusicDirection';
 import {enforcePulseFoleyPolicy,finalizePulseFoley} from './utils/pulseFoleyPolicy';
+import {applyOfflineNarratedFoley} from './utils/pulseOfflineNarratedFoley';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
@@ -1452,6 +1457,21 @@ export default function App() {
         if(wheelRig.articulatedWheels)summary+=' · '+wheelRig.articulatedWheels+' linked rolling wheels';
         if(contextMotion.animatedActors)summary+=' · '+contextMotion.animatedActors+' source-bound actors animated';
         if(options.voiceover&&replace)directedScenes=applySemanticMotion(directedScenes,options.semanticTiming);
+        if(!options.voiceover||replace){
+          const ordered=options.voiceover?applyPulseSequentialVoiceoverShots(directedScenes,options.semanticTiming):applyPulseSequentialScriptShots(directedScenes);
+          directedScenes=ordered.scenes;
+          if(ordered.reveals)summary+=' · '+ordered.reveals+' source-timed editorial reveals';
+          const comparison=applyPulseGroupComparisons(directedScenes);
+          directedScenes=comparison.scenes;
+          if(comparison.comparisons)summary+=' · '+comparison.comparisons+' paired group comparisons';
+          const approach=applyPulseApproachMotion(directedScenes);
+          directedScenes=approach.scenes;
+          if(approach.approaches)summary+=' · '+approach.approaches+' source-bound approach motions';
+          if(approach.departures)summary+=' · '+approach.departures+' source-bound departure motions';
+          const reach=applyPulseHumanReachMotion(directedScenes,current.aspectRatio);
+          directedScenes=reach.scenes;
+          if(reach.reaches)summary+=' · '+reach.reaches+' articulated reach motions';
+        }
       }
       // Optional film styling happens AFTER source-grounded direction and
       // timing. Original PulseCut and all other engines remain unchanged.
@@ -1465,6 +1485,11 @@ export default function App() {
         }else if(film.styledLayers)summary+=' · '+film.decision.look+' ('+film.styledLayers+' editable layers)';
         const source=filmStyleSourceStatus(directedScenes,film.decision.look);
         if(!source.ready)summary+=' · native treatment only; '+source.reason;
+      }
+      if(options.mode==='offline'&&options.voiceover&&!options.processScene&&options.enableAutoFoley===true){
+        const foley=applyOfflineNarratedFoley(directedScenes,true);
+        directedScenes=foley.scenes;
+        if(foley.cues)summary+=' · '+foley.cues+' local narrated sound cues';
       }
       // Explicit voiceover Build Scenes replaces the timeline and narration atomically.
       // Script-only generation keeps its existing manual-edit preservation policy.

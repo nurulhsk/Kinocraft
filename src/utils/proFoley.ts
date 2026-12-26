@@ -1872,6 +1872,17 @@ export const PRO_FOLEY = [
     "count": 1
   },
   {
+    "id": "pro-cooking-steam",
+    "label": "Gentle steam escaping from cookware",
+    "category": "Nature & Water",
+    "mode": "cookingsteam",
+    "f0": 135,
+    "f1": 158,
+    "noise": 3400,
+    "duration": 1.5,
+    "count": 1
+  },
+  {
     "id": "pro-steam-iron",
     "label": "Steam iron hissing",
     "category": "Mechanical",
@@ -5462,6 +5473,9 @@ export function renderProFoley(r:ProFoleyRecipe, sampleRate:number, duration:num
  // Steam iron: three steam bursts hissing out as the soleplate
  // glides, a faint thermostat tick under the last burst — wet
  // heat on cloth, not a snake hissing or oil sizzling in a pan.
+ // Cookware: continuous irregular vapor, faint trapped-water bubbling.
+ // No appliance motor rhythm, iron's three jets, or metallic switch click.
+ case 'cookingsteam':{const breath=.72+.17*Math.sin(tau*3.7*t)+.09*Math.sin(tau*10.9*t+.7);const bubbles=Math.max(0,Math.sin(tau*5.3*t+1.2))**8;v=swell*(.76*noise*breath+.09*low+.09*bubbles*Math.sin(phase+1.4*Math.sin(tau*8*t)));break;}
  case 'steamiron':{const burst=(Math.sin(Math.PI*q)**1.6)*(.62*noise+.12*Math.sin(phase))*(.74+.26*Math.sin(tau*57*t)*Math.sin(tau*19*t+.9));const tick=step===2?Math.min(1,q*70)*Math.exp(-q*12)*(.30*noise+.20*Math.sin(phase*1.4)):0;v=burst+tick;break;}
  // Air conditioner: a compressor hum under a broad fan wash,
  // slow cycle breathing as the unit settles — room cooling,

@@ -4,24 +4,18 @@ import {
   sentenceIllustrationElements, sentenceIllustrationFamily,
 } from './sentenceIllustration';
 import { splitTranscriptIntoSceneUnits, ATTACHED_STUDIO_VOICEOVER } from './voiceoverEngine';
+import {motionPose} from './motionComposer';
+import {computeElementAnimationState} from './timeline';
 
-test('transcript splits sentence-by-sentence with list and transformation sub-scenes', () => {
+test('transcript preserves source clauses and never cuts solely on punctuation', () => {
   const units = splitTranscriptIntoSceneUnits(ATTACHED_STUDIO_VOICEOVER.transcript);
   assert.deepEqual(units, [
     "There's a beautiful word that corporations have become particularly fond of.",
-    'Clean.',
-    'Clean energy',
-    'clean technology',
-    'clean transportation',
-    'a clean future.',
-    'Put that word beside a product',
-    'paint the advertisement green',
-    'show a few mountains in the background',
-    'and suddenly an industrial corporation',
-    'a guardian of nature.',
-    'But I have a question.',
-    'Clean where?',
+    'Clean.', 'Clean energy,', 'clean technology,', 'clean transportation,', 'a clean future.',
+    'Put that word beside a product, paint the advertisement green, show a few mountains in the background, and suddenly an industrial corporation becomes a guardian of nature.',
+    'But I have a question.', 'Clean where?',
   ]);
+  assert.equal(units.join(' '), ATTACHED_STUDIO_VOICEOVER.transcript);
 });
 
 test('illustration family matches sentence meaning, not a single generic keyword', () => {
@@ -396,7 +390,7 @@ test('owner verdict: a person is one object layer, thin objects own their box', 
   // thin object owns a small box.
   const lines = [
     "There's a beautiful word that corporations have invented for this",
-    'They call it greenwashing',
+    'A worker repairs a machine in the workshop.',
     'Clean energy powers the village',
   ];
   for (const aspect of ['16:9', '9:16'] as const) {
@@ -427,6 +421,21 @@ test('owner verdict: a person is one object layer, thin objects own their box', 
     // Background still full-frame and still.
     assert.deepEqual([imgs[0].x, imgs[0].y, imgs[0].width, imgs[0].height], [0, 0, 100, 100]);
     assert.equal(imgs[0].motionTracks?.x, undefined);
+  }
+});
+
+test('semantic person planes remain whole after legacy path-budget chunking', () => {
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const singular = sentenceIllustrationElements('A worker repairs a machine in the workshop.', 1, 'one', 0, aspect);
+    assert.equal(singular.elements.filter(e => /\/ Witness( two)?$/.test(e.label)).length, 1);
+    const plural = sentenceIllustrationElements('They repair machines in the workshop.', 1, 'group', 0, aspect);
+    const figures = plural.elements.filter(e => /\/ Witness( two)?$/.test(e.label));
+    assert.equal(figures.length, 2);
+    for (const figure of figures) {
+      const names = figure.vectorGraphic?.paths.map(p => p.name) ?? [];
+      assert.ok(names.some(n => /head$/.test(n)) && names.some(n => /foot left$/.test(n)) && names.some(n => /arm right$/.test(n)), figure.label);
+      assert.ok(figure.width < 99 && figure.height < 99);
+    }
   }
 });
 
@@ -593,10 +602,10 @@ test('owner verdict: surface-mounted object is one layer, not baked into the wal
       `${aspect} chart and its mark one object`);
 
     const office = sentenceIllustrationElements(
-      mixed[5], 5, 'o5', 0, aspect, { captions: mixed, index: 5 });
+      'In the office, the window wall and wall clock are visible.', 5, 'o5', 0, aspect);
     const oImgs = office.elements.filter((e) => e.type === 'image');
     const oBg = (oImgs[0].vectorGraphic?.paths ?? []).map((p) => p.name);
-    assert.ok(oBg.includes('Office window wall'), `${aspect} window wall stays background`);
+    assert.ok(oBg.includes('Office wall with window band'), `${aspect} window wall stays background`);
     assert.ok(!oBg.some((n) => /clock/.test(n)), `${aspect} office clock not baked`);
     const oClock = oImgs.find((e) => e.label.endsWith('/ Office clock'));
     assert.deepEqual(
@@ -607,7 +616,7 @@ test('owner verdict: surface-mounted object is one layer, not baked into the wal
     // The lamp is the lamp, not the floor; cable and sawdust
     // are two objects, not one floor layer.
     const home = sentenceIllustrationElements(
-      mixed[11], 11, 'h11', 0, aspect, { captions: mixed, index: 11 });
+      mixed[16], 16, 'h16', 0, aspect);
     const lamp = home.elements.find((e) => e.label.endsWith('/ Home lamp'));
     assert.ok(lamp, `${aspect} home lamp layer`);
     assert.deepEqual(
@@ -720,12 +729,11 @@ test('owner verdict: intention and relation overlays split into separate object 
     // slash are ONE badge layer (generic grouping split them
     // into opposite-drifting layers), conclusion sun and step
     // stay two separate things.
+    // An abstract warning/negation without a literal drawable target must
+    // not invent a stand-alone negation icon. The device-split checks above
+    // still exercise actual rendered relation overlays.
     const negation = sentenceIllustrationElements(lines[6], 6, 'on', 0, aspect, { captions: lines, index: 6 });
-    const negBadge = negation.elements.filter((e) => e.label.endsWith('/ Negation badge'));
-    assert.equal(negBadge.length, 1, `${aspect} negation badge one layer`);
-    assert.deepEqual((negBadge[0].vectorGraphic?.paths ?? []).map((p) => p.name),
-      ['Negation ring', 'Negation slash'], `${aspect} ring and slash together`);
-    assert.ok(negBadge[0].width < 99 && negBadge[0].height < 99, `${aspect} negation badge own box`);
+    assert.ok(!negation.elements.some(e => e.label.endsWith('/ Negation badge')));
     const conclusion = sentenceIllustrationElements(lines[5], 5, 'oe', 0, aspect, { captions: lines, index: 5 });
     for (const want of ['Conclusion sun', 'Conclusion step']) {
       const el = conclusion.elements.find((e) => e.label.endsWith(`/ ${want}`));
@@ -821,4 +829,44 @@ test('owner verdict: split setting subparts stay still, atmosphere and midground
     assert.ok(livingSetting >= 1, `${aspect} atmosphere/midground life still moves (${livingSetting})`);
     assert.ok(heroMoves >= 1, `${aspect} hero subject still moves (${heroMoves})`);
   }
+});
+
+
+test('portrait cropped scene heroes stay on their constrained axis at every 60fps frame while free axis moves',()=>{
+ const lines=['Clean energy powers the village','The boat sank beside the lighthouse','Rain fell over the dry fields','Children carried water from the well'];
+ for(const i of [1,2]){
+  const r=sentenceIllustrationElements(lines[i],i,'scene'+i,0,'9:16',{captions:lines,index:i});
+  const hero=r.elements.find(e=>e.width>=99&&/Hero/.test(e.label));
+  assert.ok(hero,lines[i]);const positions:number[]=[];
+  for(let f=0;f<=360;f++){
+   const t=f/60,p=motionPose(hero,t,6),a=computeElementAnimationState({...hero,opacity:p.opacity},t,6);
+   assert.equal(p.x,hero.x);assert.equal(a.translateX,0);assert.equal(p.rotation,hero.rotation??0);assert.equal(a.rotationDelta,0);
+   assert.equal(p.scale,1);assert.equal(a.scale,1);
+   assert.ok(p.y>=-1e-6&&p.y+hero.height<=100+1e-6);
+   positions.push(p.y);
+  }
+  assert.ok(Math.max(...positions)-Math.min(...positions)>.2,'free vertical movement must remain visible');
+ }
+});
+
+test('literal indoor and outdoor settings outrank random hero-compatible settings',async()=>{
+ const {planGeneral,literalGeneralSetting}=await import('./sentenceGeneral');
+ const cases=[
+  ['The worker repaired the machine in the workshop.','workshop','Workshop'],
+  ['An office wall clock hangs on the window wall.','office','Office'],
+  ['The doctor checked the patient in the hospital room.','hospital-room','Hospital'],
+  ['The lamp glowed beside the bed in the small home.','home-interior','Home'],
+  ['She cooked rice in the kitchen.','kitchen','Kitchen'],
+ ] as const;
+ for(const [caption,setting,prefix] of cases){
+  assert.equal(literalGeneralSetting(caption),setting);
+  for(const aspect of ['16:9','9:16'] as const){
+   for(let i=0;i<4;i++)assert.equal(planGeneral(caption,i).setting,setting,caption);
+   const r=sentenceIllustrationElements(caption,0,'literal-setting',0,aspect);
+   assert.ok(r.elements.some(e=>e.vectorGraphic?.paths.some(p=>p.name.startsWith(prefix))),caption+' '+aspect);
+  }
+ }
+ assert.equal(literalGeneralSetting('Bank interest rates increased.'),undefined);
+ assert.equal(literalGeneralSetting('The office and the workshop are discussed.'),undefined);
+ assert.equal(literalGeneralSetting('She went from the office to the workshop.'),undefined);
 });

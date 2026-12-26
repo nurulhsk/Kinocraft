@@ -183,7 +183,9 @@ export function planNaturalLandscape(prompt:string,aspect=1):NaturalLandscape|nu
  const place=(role:NaturalRole,x:number,y:number,w:number,h:number,side:Side)=>{
    const candidates:RelationCandidate<NaturalPlacementCandidate>[]=[];
    const ground=role==='house'||role==='lighthouse'||role==='tree',waterRole=role==='boat';
-   for(const [dx,dy,k] of [[0,0,1],[-.055,.025,.92],[.055,.025,.92],[0,.06,1.06],[-.085,-.025,.82],[.085,-.025,.82],[0,-.045,.84],[0,.09,.92],[.11,.03,.85],[-.11,.03,.85],[0,-.08,.82],[.16,.08,.82],[-.16,.08,.82],[.10,.15,.82],[-.10,.15,.82],[0,.16,.75],[.16,-.03,.7],[-.16,-.03,.7],[0,.17,.65],[.07,.16,.65],[-.07,.16,.65],[0,.23,.65],[.10,.20,.65],[-.1,.20,.65]]){
+   const localOffsets=[[0,0,1],[-.055,.025,.92],[.055,.025,.92],[0,.06,1.06],[-.085,-.025,.82],[.085,-.025,.82],[0,-.045,.84],[0,.09,.92],[.11,.03,.85],[-.11,.03,.85],[0,-.08,.82],[.16,.08,.82],[-.16,.08,.82],[.10,.15,.82],[-.10,.15,.82],[0,.16,.75],[.16,-.03,.7],[-.16,-.03,.7],[0,.17,.65],[.07,.16,.65],[-.07,.16,.65],[0,.23,.65],[.10,.20,.65],[-.1,.20,.65]];
+   const consider=(offsets:number[][])=>{
+   for(const [dx,dy,k] of offsets){
      const xx=x+dx,yy=y+dy,ww=w*k,hh=h*k,cx=xx+ww/2;
      if(xx<.005||yy<.005||xx+ww>.995||yy+hh>.995)continue;
      const cue=side==='left'?Math.max(0,1-cx/.5):side==='right'?Math.max(0,(cx-.5)/.5):1;
@@ -205,7 +207,25 @@ export function planNaturalLandscape(prompt:string,aspect=1):NaturalLandscape|nu
      const targets=ground||waterRole?[...new Set(contactPoints(role,xx,yy,ww,hh).map(([px,py])=>surfaceLayer(px,py)?.id).filter((id):id is string=>!!id))]:['natural-sky-1'];
      candidates.push({value,evidence:{subject:'natural-'+role+'-'+((actual[role]??0)+1),targets,kind:ground?'supported-by':waterRole?'on-water':'inside',features:[support,1,1,depthScale,Math.min(clearance,.75+.25*margin),cue]}});
    }
-   const ranked=rankPhysicalRelations(candidates);
+   };
+   consider(localOffsets);
+   // Crowded banks need a second, bounded search. Keep the original
+   // requested side, full footing support and overlap/clearance rules;
+   // search actual available land rather than dropping a named tree.
+   // Run only if the normal local candidate set has no eligible winner.
+   let ranked=rankPhysicalRelations(candidates);
+   if(!ranked&&role==='tree'){
+     const alternatives:number[][]=[];
+     for(const k of [.85,.75,.65,.55,.45]){
+       for(let cx=.06;cx<=.94;cx+=.035){
+         for(let foot=.57;foot<=.94;foot+=.035){
+           alternatives.push([cx-w*k/2-x,foot-h*k-y,k]);
+         }
+       }
+     }
+     consider(alternatives);
+     ranked=rankPhysicalRelations(candidates);
+   }
    if(!ranked){issues.push('No grounded, separated placement for '+role);return null;}
    const chosen=ranked.selected.value; relationGraph.push(ranked.selected.evidence);
    const rect=(v:NaturalPlacementCandidate)=>({x:v.x,y:v.y,width:v.width,height:v.height});

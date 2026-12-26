@@ -156,6 +156,17 @@ export function buildHumanPose(d:DrawingLike,pose:HumanPose):Parts{
  * action from nearby words ("running water"), profession, metaphor, other
  * actor species or an ambiguous multi-person action. */
 export function literalHumanPoseSuffix(caption:string):string{
+ // Local narration needs the same literal action routing as English.
+ // Accept only explicit singular person clauses and direction words,
+ // not isolated walk/run vocabulary from water, trains, or metaphors.
+ const bn=[...caption.matchAll(/(?:^|[^\p{L}\p{M}])(?:একজন\s+)?(?:মানুষ|লোকটি|লোক)\s+(?:(বাঁদিকে|বামদিকে|ডানদিকে)\s+)?(হাঁটছে|হাঁটছেন|দৌড়াচ্ছে|দৌড়াচ্ছেন|হাত\s+উঁচু\s+করছে)(?![\p{L}\p{M}])(?=\s*(?:[।.,;!?]|$|(?:পাশে|কাছে|দিয়ে)(?![\p{L}\p{M}])))/gu)];
+ const hi=[...caption.matchAll(/(?:^|[^\p{L}\p{M}])(?:एक\s+)?(?:इंसान|व्यक्ति|आदमी)\s+(?:(बाईं\s+ओर|बाएं|दाईं\s+ओर|दाएं)\s+)?(चल\s+रहा\s+है|दौड़\s+रहा\s+है|हाथ\s+ऊपर\s+उठा\s+रहा\s+है)(?![\p{L}\p{M}])(?=\s*(?:[।.,;!?]|$))/gu)];
+ if(bn.length||hi.length){
+  if(bn.length+hi.length!==1||/(?:^|[^\p{L}\p{M}])(?:না|নয়|নেই|नहीं|मत)(?![\p{L}\p{M}])/u.test(caption))return '';
+  const row=bn[0]??hi[0],verb=row[2],direction=row[1]??'';
+  const action=/হাঁট|चल/.test(verb)?'walking':/দৌড়|दौड़/.test(verb)?'running':'reaching upward';
+  return ' '+action+' '+(/বাঁ|বাম|बां|बाई|बाएं/.test(direction)?'left':'right');
+ }
  const matches=[...caption.matchAll(/\b(?:person|human figure|human|man)\s+(?:is\s+)?(walking|walks|running|runs|reaching upward|reaches upward)(?:\s+(left|right))?\b(?=\s*(?:[.,;!?]|$|\b(?:beside|near|past|along|toward|towards|through|across|around|in|on|outside|at)\b))/gi)];
  if(matches.length!==1 || /\b(?:not|never|without)\s+(?:walking|running|reaching)\b/i.test(caption))return '';
  const [,verb,direction]=matches[0];

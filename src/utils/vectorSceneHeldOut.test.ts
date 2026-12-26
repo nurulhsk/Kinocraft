@@ -49,7 +49,10 @@ for (const entry of heldOut) {
     const elements = pulseVectorSceneElements(scene, { x: 5, y: 8, width: 90, height: 84 }, 'heldout', 1);
     assert.ok(elements.length >= scene.subjects.length + 2);
     assert.ok(elements.every(e => e.vectorGraphic && e.imageUrl && e.diagram));
-    assert.ok(new Set(elements.map(e => e.delay)).size > 1, 'entrances are staggered');
+    if (scene.environment && scene.subjects.every(s => ['tree','house','river'].includes(s.subject))) {
+      assert.ok(elements.every(e => e.delay === 0 && e.animation === 'none' && !e.motionTracks), 'Source-described static landscape must not acquire arbitrary entrances');
+      assert.equal(new Set(elements.map(e => e.id)).size, elements.length);
+    } else assert.ok(new Set(elements.map(e => e.delay)).size > 1, 'entrances are staggered');
     assert.ok(elements.every(e => e.delay >= 0 && e.delay < 6));
     // Deterministic: same prompt, same scene, no human in the loop.
     assert.deepEqual(directPulseVectorScene({ caption: entry.prompt, durationSec: 6, accentColor: '#B6DCA0' }), scene);

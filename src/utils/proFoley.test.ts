@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { PRO_FOLEY, renderProFoley } from './proFoley';
-test('471 new sound recipes produce unique, finite, bounded, non-silent deterministic PCM',()=>{
- const hashes=new Set<string>();assert.equal(PRO_FOLEY.length,471);
+test('472 sound recipes produce unique, finite, bounded, non-silent deterministic PCM',()=>{
+ const hashes=new Set<string>();assert.equal(PRO_FOLEY.length,472);
  for(const recipe of PRO_FOLEY){
   const pcm=renderProFoley(recipe,24000,recipe.duration,1,8000,1);
   assert.equal(pcm.length,Math.round(24000*recipe.duration));
@@ -12,5 +12,5 @@ test('471 new sound recipes produce unique, finite, bounded, non-silent determin
   const hash=createHash('sha256').update(Buffer.from(pcm.buffer)).digest('hex');hashes.add(hash);
   assert.deepEqual(pcm,renderProFoley(recipe,24000,recipe.duration,1,8000,1));
  }
- assert.equal(hashes.size,471);
+ assert.equal(hashes.size,472);
 });

@@ -1,4 +1,5 @@
 import type { VectorNode, VectorPath } from './vectorForge';
+import {MAX_VECTOR_PATH_NODES} from './vectorLimits';
 
 type Point = [number, number];
 export type VectorPathEndpoint = 'start' | 'end';
@@ -20,7 +21,7 @@ const weld = (incoming: VectorNode, outgoing: VectorNode): VectorNode => ({
   ...(outgoing.out && { out: copyPoint(outgoing.out) }),
 });
 const validSize = (nodes: VectorNode[], closed: boolean) => {
-  if (nodes.length < (closed ? 3 : 2) || nodes.length > 160) throw Error('Result exceeds Vector Forge path limits.');
+  if (nodes.length < (closed ? 3 : 2) || nodes.length > MAX_VECTOR_PATH_NODES) throw Error('Result exceeds Vector Forge path limits.');
 };
 const indexOf = (path: VectorPath, index: number) => {
   if (!Number.isInteger(index) || index < 0 || index >= path.nodes.length) throw Error('Invalid anchor index.');

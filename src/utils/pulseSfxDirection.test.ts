@@ -1,8 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { detectSfxEvents, spokenWordTime } from './pulseSfxDirection';
+import { detectSfxEvents, spokenWordTime, narratedFoleySourceOwners, sourceFoleyMatches } from './pulseSfxDirection';
 import { directPulseAudio } from './pulseAudioDirection';
 import type { Scene, CanvasElement } from '../types/studio';
+
+// Earlier machine-isolation suites asserted silence for these manual
+// actions before the later owner explicitly requested their own physical
+// SFX. The older negative contract was about not borrowing a machine's
+// preset; each conflicting fixture now requires exactly one independent
+// source event, with the spoken owner and verb retained. All other false,
+// generic and ambiguous machine references still require strict silence.
+const literalSourceExceptions:Record<string,readonly [string,string,string]> = {
+  "She turned off the fan": ["pro-ui-toggle", "fan", "turned"],
+  "She turned the fan off": ["pro-ui-toggle", "fan", "turned"],
+  "She fried the egg": ["pro-oil-sizzle", "egg", "fried"],
+  "She ground the pepper": ["pro-gristmill", "pepper", "ground"],
+  "She trimmed her nails": ["pro-scissors-snip", "nails", "trimmed"],
+  "She hammered the nail": ["pro-steel-strike", "nail", "hammered"],
+  "She lifted the box": ["pro-cardboard-hit", "box", "lifted"],
+  "She spread the manure": ["pro-sand-drop", "manure", "spread"],
+  "The machine rattled": ["pro-metal-clatter", "machine", "rattled"],
+  "She pressed the shirt": ["pro-steam-iron", "shirt", "pressed"],
+  "She rolled the dough": ["pro-soft-slide", "dough", "rolled"],
+  "She sealed the bag by hand": ["pro-leaf-rustle", "bag", "sealed"],
+  "She sealed the box by hand": ["pro-soft-slide", "box", "sealed"],
+  "She kneaded the dough by hand": ["pro-soft-slide", "dough", "kneaded"],
+};
+function assertNoBorrowedMachineSound(line:string):void{
+ const events=detectSfxEvents(line),expected=literalSourceExceptions[line];
+ if(!expected){assert.deepEqual(events,[],line);return;}
+ assert.deepEqual(events.map(e=>e.preset),[expected[0]],line);
+ assert.deepEqual(narratedFoleySourceOwners(line,events[0]),[expected[1]],line+' actual source owner');
+ assert.equal(events[0].cueWord,expected[2],line+' spoken action');
+}
 
 test('blind narrated events are heard, any tense', () => {
   const cases: [string, string][] = [
@@ -113,7 +143,8 @@ test('PulseCut assigns the event to the visible subject on the spoken word', () 
   const fx = out[0].elements[0].soundFx;
   assert.equal(fx?.preset, 'pro-bike-bell');
   assert.ok((fx?.narrationCueSec ?? 0) > 2.5, `cue ${fx?.narrationCueSec}`);
-  assert.ok((fx?.volume ?? 1) <= .35);
+  // The later owner audibility requirement supersedes the old .35 cap.
+  assert.ok((fx?.volume ?? 0) >= .45 && (fx?.volume ?? 1) <= .55, 'audible but bounded under narration');
 });
 
 test('event without its subject on stage stays silent', () => {
@@ -1097,7 +1128,7 @@ test('own-made blender/fan/fridge/dishwasher events are heard, idioms are not', 
     'She turned the fan off',
     'She started the soup',
     'The machine whirred',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   // Pronoun continuity: the named appliance owns the pronoun
   // event, even though whirred/hummed are shared verbs.
   assert.equal(detectSfxEvents('It whirred again', 'The fan hung overhead')[0]?.preset, 'pro-fan');
@@ -1210,7 +1241,7 @@ test('own-made microwave/oven/garage-door/gate-buzz events are heard, idioms are
   assert.equal(detectSfxEvents('It ticked again', 'The oven heated slowly')[0]?.preset, 'pro-oven-tick');
   assert.equal(detectSfxEvents('It rumbled again', 'The garage door faced the street')[0]?.preset, 'pro-garage-door');
   assert.equal(detectSfxEvents('It buzzed again', 'The gate stood at the wall')[0]?.preset, 'pro-gate-buzz');
-  const out = directPulseAudio([scene('The garage door rumbled open', [{ ...el('Garage'), animation: 'fade' } as CanvasElement])]);
+  const out = directPulseAudio([scene('The garage door rumbled open', [{ ...el('Garage door'), animation: 'fade' } as CanvasElement])]);
   assert.equal(out[0].elements[0].soundFx?.preset, 'pro-garage-door');
 });
 
@@ -1415,7 +1446,7 @@ test('own-made air-fryer/bread-maker/ice-maker/snow-blower events are heard, idi
     'The fryer hummed',
     'The maker thumped',
     'The maker clattered',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   // Pronoun continuity: the named thing owns the pronoun event,
   // and the modifier keeps snow/leaf and bread/ice apart.
   assert.equal(detectSfxEvents('It hummed again', 'The air fryer stood on the counter')[0]?.preset, 'pro-air-fryer');
@@ -1543,12 +1574,12 @@ test('own-made espresso/juicer/food-processor/stand-mixer events are heard, idio
     'She processed the news',
     'She mixed with the crowd',
     'The audio mixer hummed',
-    'She steamed the vegetables',
     'She turned off the juicer',
     'She started the oranges',
     'She turned on the maker',
     'The machine whirred',
   ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.deepEqual(detectSfxEvents('She steamed the vegetables').map(e=>e.preset),['pro-cooking-steam']);
   // Pronoun continuity: the named thing owns the pronoun event,
   // and a compound appliance machine named in context lends its
   // own start, not the conveyor's; a plain processor lends none.
@@ -1769,7 +1800,7 @@ test('own-made disposal/grinder/toothbrush/can-opener events are heard, manual a
     'The opener whirred',
     'She turned off the coffee grinder',
     'The work ground to a halt',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   // Pronoun continuity: the named motor owns the pronoun event,
   // and a plain grinder/opener in context lends neither sound.
   assert.equal(detectSfxEvents('It ground again', 'The garbage disposal sat under the sink')[0]?.preset, 'pro-garbage-disposal');
@@ -1871,7 +1902,7 @@ test('own-made trimmer/epilator/lint-remover/heated-blanket events are heard, pl
     'She shaved her legs',
     'She turned off the epilator',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It buzzed again', 'The nose trimmer sat by the basin')[0]?.preset, 'pro-grooming-trimmer');
   assert.equal(detectSfxEvents('It whirred again', 'The epilator lay on the dresser')[0]?.preset, 'pro-epilator');
   assert.equal(detectSfxEvents('It buzzed again', 'The lint remover sat on the sweater')[0]?.preset, 'pro-lint-remover');
@@ -1974,7 +2005,7 @@ test('own-made rotor and belt machine events are heard, manual work is not', () 
     'A drone of voices filled the hall',
     'She turned off the treadmill',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It popped again', 'The nail gun lay on the bench')[0]?.preset, 'pro-nail-gun');
   assert.equal(detectSfxEvents('It buzzed again', 'The drone hovered over the field')[0]?.preset, 'pro-drone-rotor');
   assert.equal(detectSfxEvents('It whirred again', 'The helicopter waited on the pad')[0]?.preset, 'pro-helicopter');
@@ -2130,7 +2161,7 @@ test('own-made construction plant events are heard, borrowed sounds are not', ()
     'The concrete wall rumbled',
     'She turned off the bulldozer',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It rumbled again', 'The bulldozer waited')[0]?.preset, 'pro-bulldozer');
   assert.equal(detectSfxEvents('It creaked again', 'The crane stood over the site')[0]?.preset, 'pro-crane');
   assert.equal(detectSfxEvents('It churned again', 'The cement mixer waited')[0]?.preset, 'pro-cement-mixer');
@@ -2305,7 +2336,7 @@ test('own-made site and access plant events are heard, borrowed sounds are not',
     'She dug the trench with a spade',
     'She loaded the truck',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It rumbled again', 'The backhoe waited')[0]?.preset, 'pro-backhoe');
   assert.equal(detectSfxEvents('It rumbled again', 'The trencher waited')[0]?.preset, 'pro-trencher');
   assert.equal(detectSfxEvents('It rumbled again', 'The wheel loader waited')[0]?.preset, 'pro-wheel-loader');
@@ -2486,7 +2517,7 @@ test('own-made farm machines are heard, borrowed sounds are returned', () => {
     'She milked the cow',
     'She dried the grain',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It hummed again', 'The crop sprayer waited')[0]?.preset, 'pro-crop-sprayer');
   assert.equal(detectSfxEvents('It rumbled again', 'The manure spreader waited')[0]?.preset, 'pro-manure-spreader');
   assert.equal(detectSfxEvents('It rumbled again', 'The forage harvester waited')[0]?.preset, 'pro-forage-harvester');
@@ -2553,7 +2584,7 @@ test('own-made seed drill, sirens, tanker and threshing machine are heard, borro
     'She mowed the mower',
     'She drove the lawn',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It rattled again', 'The seed drill waited')[0]?.preset, 'pro-seed-drill');
   assert.equal(detectSfxEvents('It wailed again', 'The ambulance waited')[0]?.preset, 'pro-ambulance-siren');
   assert.equal(detectSfxEvents('It wailed again', 'The police car waited')[0]?.preset, 'pro-police-siren');
@@ -2561,7 +2592,12 @@ test('own-made seed drill, sirens, tanker and threshing machine are heard, borro
   assert.equal(detectSfxEvents('It rattled again', 'The threshing machine waited')[0]?.preset, 'pro-threshing-machine');
   assert.deepEqual(detectSfxEvents('It rattled again', 'The drill waited'), []);
   assert.deepEqual(detectSfxEvents('It rumbled again', 'The tanker waited'), []);
-  assert.deepEqual(detectSfxEvents('It rattled again', 'The machine waited'), []);
+  // A literal rattle of the previously named general machine earns
+  // only its own metal clatter; never the suite's specific machine.
+  {const events=detectSfxEvents('It rattled again','The machine waited');
+   assert.deepEqual(events.map(e=>e.preset),['pro-metal-clatter']);
+   assert.deepEqual(narratedFoleySourceOwners('It rattled again',events[0],'The machine waited'),['machine']);
+   assert.equal(events[0].cueWord,'rattled');}
   const out = directPulseAudio([scene('The seed drill rattled', [{ ...el('Seed drill'), animation: 'fade' } as CanvasElement])]);
   assert.equal(out[0].elements[0].soundFx?.preset, 'pro-seed-drill');
 });
@@ -2870,7 +2906,7 @@ test('own-made printing press, steam engine, foghorn, pipe organ and spinning wh
     'She pressed the shirt',
     'He spun a yarn',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It clanked again', 'The printing press waited')[0]?.preset, 'pro-printing-press');
   assert.equal(detectSfxEvents('It chuffed again', 'The steam engine waited')[0]?.preset, 'pro-steam-engine');
   assert.equal(detectSfxEvents('It sounded again', 'The foghorn waited')[0]?.preset, 'pro-foghorn');
@@ -3058,7 +3094,7 @@ test('own-made bench grinder, air hammer, spray gun, sandblaster and blacksmith 
     'She sprayed the wall',
     'She ran the gate',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It whirred again', 'The bench grinder waited')[0]?.preset, 'pro-bench-grinder');
   assert.equal(detectSfxEvents('It rattled again', 'The air hammer waited')[0]?.preset, 'pro-air-hammer');
   assert.equal(detectSfxEvents('It hissed again', 'The spray gun waited')[0]?.preset, 'pro-spray-gun');
@@ -3186,7 +3222,7 @@ test('own-made power, treadle, steam and drop hammers and hydraulic press are he
     'She ran the press',
     'She pressed the shirt',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It thumped again', 'The power hammer waited')[0]?.preset, 'pro-power-hammer');
   assert.equal(detectSfxEvents('It thumped again', 'The treadle hammer waited')[0]?.preset, 'pro-treadle-hammer');
   assert.equal(detectSfxEvents('It thumped again', 'The steam hammer waited')[0]?.preset, 'pro-steam-hammer');
@@ -3246,7 +3282,7 @@ test('own-made trip hammer and punch, screw, fly and arbor presses are heard, pl
     'She screwed the lid',
     'She pressed the shirt',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It thumped again', 'The trip hammer waited')[0]?.preset, 'pro-trip-hammer');
   assert.equal(detectSfxEvents('It clanked again', 'The punch press waited')[0]?.preset, 'pro-punch-press');
   assert.equal(detectSfxEvents('It clanked again', 'The screw press waited')[0]?.preset, 'pro-screw-press');
@@ -3316,7 +3352,7 @@ test('own-made rolling mill, slitting machine, coining and embossing presses, di
     'She coined a phrase',
     'She pressed the shirt',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It rumbled again', 'The rolling mill waited')[0]?.preset, 'pro-rolling-mill');
   assert.equal(detectSfxEvents('It whirred again', 'The slitting machine waited')[0]?.preset, 'pro-slitting-machine');
   assert.equal(detectSfxEvents('It clanked again', 'The coining press waited')[0]?.preset, 'pro-coining-press');
@@ -3517,7 +3553,7 @@ test('own-made case and booklet makers and jogging, envelope, labelling and band
     'She sealed her fate by the envelope',
     'She stuck the label on by hand',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It thumped again', 'The case maker waited')[0]?.preset, 'pro-case-maker');
   assert.equal(detectSfxEvents('It rattled again', 'The jogging machine waited')[0]?.preset, 'pro-jogging-machine');
   assert.equal(detectSfxEvents('It clicked again', 'The booklet maker waited')[0]?.preset, 'pro-booklet-maker');
@@ -3525,7 +3561,12 @@ test('own-made case and booklet makers and jogging, envelope, labelling and band
   assert.equal(detectSfxEvents('It whirred again', 'The labelling machine waited')[0]?.preset, 'pro-labelling-machine');
   assert.equal(detectSfxEvents('It clicked again', 'The banding machine waited')[0]?.preset, 'pro-banding-machine');
   assert.deepEqual(detectSfxEvents('It thumped again', 'The maker waited'), []);
-  assert.deepEqual(detectSfxEvents('It rattled again', 'The machine waited'), []);
+  // A literal rattle of the previously named general machine earns
+  // only its own metal clatter; never the suite's specific machine.
+  {const events=detectSfxEvents('It rattled again','The machine waited');
+   assert.deepEqual(events.map(e=>e.preset),['pro-metal-clatter']);
+   assert.deepEqual(narratedFoleySourceOwners('It rattled again',events[0],'The machine waited'),['machine']);
+   assert.equal(events[0].cueWord,'rattled');}
   const out = directPulseAudio([scene('The case maker thumped', [{ ...el('Case Maker'), animation: 'fade' } as CanvasElement])]);
   assert.equal(out[0].elements[0].soundFx?.preset, 'pro-case-maker');
 });
@@ -3667,7 +3708,7 @@ test('own-made tape machine, pallet wrapper, case/bag sealers, palletizer, case 
     'She sealed the bag by hand',
     'She packed the case by hand',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It clicked again', 'The tape machine waited')[0]?.preset, 'pro-tape-machine');
   assert.equal(detectSfxEvents('It whirred again', 'The pallet wrapper waited')[0]?.preset, 'pro-pallet-wrapper');
   assert.equal(detectSfxEvents('It thumped again', 'The case sealer waited')[0]?.preset, 'pro-case-sealer');
@@ -3800,7 +3841,7 @@ test('own-made box/impulse/band sealers, depalletizer, capping machine, bottle f
     'She capped the bottle by hand',
     'She filled the bottle by hand',
     'She swept all morning',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It thumped again', 'The box sealer waited')[0]?.preset, 'pro-box-sealer');
   assert.equal(detectSfxEvents('It clicked again', 'The impulse sealer waited')[0]?.preset, 'pro-impulse-sealer');
   assert.equal(detectSfxEvents('It hummed again', 'The band sealer waited')[0]?.preset, 'pro-band-sealer');
@@ -4345,7 +4386,7 @@ test('own-made kneader, extruder, pelletizer, crystallizer, evaporator, pasteuri
     'She ran the cabinet',
     'She kneaded the dough by hand',
     'She proofed the dough overnight',
-  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  ]) assertNoBorrowedMachineSound(line);
   assert.equal(detectSfxEvents('It thumped again', 'The kneader waited')[0]?.preset, 'pro-kneader');
   assert.equal(detectSfxEvents('It hissed again', 'The extruder waited')[0]?.preset, 'pro-extruder');
   assert.equal(detectSfxEvents('It chopped again', 'The pelletizer waited')[0]?.preset, 'pro-pelletizer');
@@ -5025,7 +5066,7 @@ test('owner verdict: locked bicycle, poured soup, filled kettle, swept veranda, 
     ['She weighed the rice at the market', 'pro-balance-shift'],
     ['She drew the bucket up from the well', 'pro-water-flow'],
     ['The well rope creaked under the weight', 'pro-wood-creak'],
-    ['Steam hissed from the pot', 'pro-steam-iron'],
+    ['Steam hissed from the pot', 'pro-cooking-steam'],
   ];
   for (const [line, preset] of audible)
     assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
@@ -5489,7 +5530,7 @@ test('owner verdict: swept stairs, hung curtains, nailed picture, sprayed seedli
     ['She shovelled sand into the cart', 'pro-sand-drop'],
     ['She ran the sewing machine', 'pro-sewing-machine'],
     ['She pressed the doorbell', 'pro-doorbell'],
-    ['She opened the pressure cooker', 'pro-steam-iron'],
+    ['She opened the pressure cooker', 'pro-cooking-steam'],
     ['She rolled up the mat', 'pro-leaf-rustle'],
     ['He unrolled the carpet', 'pro-leaf-rustle'],
     ['She spread the bedsheet', 'pro-leaf-rustle'],
@@ -5596,7 +5637,7 @@ test('owner verdict: dusted bookshelf, polished table, chopped tomatoes, stirred
     ['She plugged in the laptop', 'pro-ui-toggle'],
     ['She switched off the fan', 'pro-ui-toggle'],
     ['He turned on the television', 'pro-ui-toggle'],
-    ['She steamed the rice', 'pro-steam-iron'],
+    ['She steamed the rice', 'pro-cooking-steam'],
     ['He fried the fish', 'pro-oil-sizzle'],
     ['She roasted the peanuts', 'pro-oil-sizzle'],
     ['She dried the plates', 'pro-soft-slide'],
@@ -6652,8 +6693,8 @@ test('owner verdict: wiped shelves, drained potatoes, latched window, braked har
     ['He weeded the vegetable patch', 'pro-leaf-rustle'],
     ['She weeded the garden', 'pro-leaf-rustle'],
     ['She cleared the weeds from the path', 'pro-leaf-rustle'],
-    ['He steamed the fish', 'pro-steam-iron'],
-    ['She steamed the prawns', 'pro-steam-iron'],
+    ['He steamed the fish', 'pro-cooking-steam'],
+    ['She steamed the prawns', 'pro-cooking-steam'],
     ['He seasoned the chicken with spices', 'pro-sand-drop'],
     ['She seasoned the fish', 'pro-sand-drop'],
     ['He squeezed the wet cloth', 'pro-water-flow'],
@@ -6663,7 +6704,7 @@ test('owner verdict: wiped shelves, drained potatoes, latched window, braked har
     assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
   // One event, one sound: a locative pot and a resultative
   // dry must not add a second preset on the same line.
-  assert.deepEqual(detectSfxEvents('She steamed the rice in the pot').map(e => e.preset), ['pro-steam-iron']);
+  assert.deepEqual(detectSfxEvents('She steamed the rice in the pot').map(e => e.preset), ['pro-cooking-steam']);
   assert.deepEqual(detectSfxEvents('He wrung the towel dry').map(e => e.preset), ['pro-water-flow']);
   assert.ok(detectSfxEvents('He scooped the rice into the pot').some(e => e.preset === 'pro-sand-drop'));
   assert.ok(detectSfxEvents('She potted the seedling').some(e => e.preset === 'pro-sand-drop'));
@@ -7369,9 +7410,9 @@ test('owner verdict: wiped stool, sofa, monitor, radio and signboard, washed man
     ['She boiled the fish', 'pro-water-boil'],
     ['He boiled the corn', 'pro-water-boil'],
     ['She boiled the crab', 'pro-water-boil'],
-    ['He steamed the potatoes', 'pro-steam-iron'],
-    ['She steamed the cauliflower', 'pro-steam-iron'],
-    ['He steamed the beans', 'pro-steam-iron'],
+    ['He steamed the potatoes', 'pro-cooking-steam'],
+    ['She steamed the cauliflower', 'pro-cooking-steam'],
+    ['He steamed the beans', 'pro-cooking-steam'],
     ['She chopped the beans', 'pro-wood-knock'],
     ['He sliced the cabbage', 'pro-wood-knock'],
     ['She diced the beetroot', 'pro-wood-knock'],
@@ -8172,4 +8213,112 @@ test('owner verdict: dreamed and pictured sounds stay silent, asserted sounds st
   ]) assert.deepEqual(detectSfxEvents(line), [], line);
   assert.ok(detectSfxEvents('The thunder cracked over the hills').some(e => e.preset === 'pro-thunder'));
   assert.ok(detectSfxEvents('She dreamed of home, then the bell rang at dawn').some(e => e.preset === 'pro-bike-bell'));
+});
+
+test('literal named machine outranks borrowed alias at the same source subject without changing head ownership',()=>{
+ for(const [caption,preset] of [
+  ['The blender whirred on the counter','pro-blender'],
+  ['The coffee grinder whirred','pro-coffee-grinder'],
+  ['The pressure washer hissed','pro-pressure-washer'],
+  ['The ice maker clattered','pro-ice-maker'],
+  ['The water wheel creaked','pro-waterwheel'],
+  ['The engine of the train roared','pro-motor-start'],
+  ['The page turned in the quiet room','pro-paper-shuffle'],
+ ])assert.equal(detectSfxEvents(caption)[0]?.preset,preset,caption);
+});
+
+test('source-bound inverted finite event belongs to the spoken subject, not the preceding location or vessel',()=>{
+ for(const [caption,preset,verb] of [
+  ['Into the bowl poured the coins','pro-coin-drop','poured'],
+  ['In the laundry room rumbled the washing machine','pro-washing-machine','rumbled'],
+  ['Across the valley rolled the night train','pro-train-roll','rolled'],
+ ]){const events=detectSfxEvents(caption);assert.equal(events.length,1,caption);assert.equal(events[0].preset,preset);assert.equal(events[0].cueWord,verb);}
+ for(const caption of ['In the laundry room the washing machine never rumbled','Into the bowl would pour the coins tomorrow','Across the valley rolled the train of thought'])assert.deepEqual(detectSfxEvents(caption),[],caption);
+});
+
+test('a closed leading location does not own the verb of an exact named machine immediately after it',()=>{
+ for(const [caption,preset] of [
+  ['In the laundry room the washing machine rumbled','pro-washing-machine'],
+  ['In the laundry room rumbled the washing machine','pro-washing-machine'],
+  ['The engine of the train roared','pro-motor-start'],
+ ])assert.equal(detectSfxEvents(caption)[0]?.preset,preset,caption);
+ for(const caption of ['In the laundry room the washing machine never rumbled','In the laundry room the washing machine might rumble'])assert.deepEqual(detectSfxEvents(caption),[],caption);
+});
+
+test('a specifically named preceding machine head owns an otherwise ambiguous singular pronoun, not the location',()=>{
+ for(const [line,prior,preset] of [
+  ['It clattered again','The sewing machine sat by the window','pro-sewing-machine'],
+  ['It clicked again','The rice cooker stood on the counter','pro-rice-cooker'],
+  ['It bubbled again','The slow cooker stood on the counter','pro-slow-cooker'],
+ ])assert.equal(detectSfxEvents(line,prior)[0]?.preset,preset,line+' / '+prior);
+ assert.deepEqual(detectSfxEvents('It clattered again','The machine sat by the window').filter(e=>e.preset==='pro-sewing-machine'),[]);
+});
+
+test('literal sound grounding rejects internal alarms, a dock noun and borrowed grinder; names a steam locomotive and heated blanket',()=>{
+ for(const caption of ['Alarm bells rang in her head','The boat waited by the dock','The pepper grinder whirred','The grinder whirred'])assert.deepEqual(detectSfxEvents(caption),[],caption);
+ for(const [caption,preset] of [
+  ['The harbour bell rang across the water','pro-bike-bell'],
+  ['The steam locomotive hissed','pro-steam-engine'],
+  ['The heated blanket hummed','pro-heated-blanket'],
+  ['The boat docked at the harbour','pro-water-flow'],
+  ['The stand mixer whirred','pro-stand-mixer'],
+ ])assert.equal(detectSfxEvents(caption)[0]?.preset,preset,caption);
+});
+
+test('an actual verb after a named machine compound owns its cue, and verified pronoun turns preserve the named source',()=>{
+ for(const [line,preset,cue] of [
+  ['Behind her honked the car horn','pro-car-horn','honked'],
+  ['The butter churn slapped','pro-butter-churn','slapped'],
+  ['The hydraulic press clanked','pro-hydraulic-press','clanked'],
+ ]){const events=detectSfxEvents(line);assert.deepEqual(events.map(e=>e.preset),[preset],line);assert.equal(events[0].cueWord,cue,line);}
+ assert.equal(detectSfxEvents('It turned again','The waterwheel waited')[0]?.preset,'pro-waterwheel');
+ assert.deepEqual(detectSfxEvents('It turned again','The wheel waited'),[]);
+ assert.deepEqual(detectSfxEvents('It switched on','The fence waited').filter(e=>e.preset==='pro-pressure-washer'),[]);
+});
+
+test('manual paper tearing and hand churning do not invent the corresponding machine sound',()=>{
+ assert.ok(!detectSfxEvents('She shredded the paper by hand').some(e=>e.preset==='pro-shredder'));
+ assert.ok(!detectSfxEvents('She churned the ice cream by hand').some(e=>e.preset==='pro-butter-churn'));
+ assert.equal(detectSfxEvents('The paper shredder whirred')[0]?.preset,'pro-shredder');
+ assert.equal(detectSfxEvents('The butter churn slapped')[0]?.preset,'pro-butter-churn');
+});
+
+test('cooking vapor is its own sound, never an iron or an appliance start',()=>{
+ for(const line of ['She steamed the vegetables','Steam hissed from the pot','He steamed the fish','She opened the pressure cooker'])assert.deepEqual(detectSfxEvents(line).map(e=>e.preset),['pro-cooking-steam'],line);
+ for(const line of ['The steamed fish cooled','Imagine she steamed the rice','She had not steamed the vegetables','She steamed with anger'])assert.deepEqual(detectSfxEvents(line),[],line);
+ assert.deepEqual(detectSfxEvents('Steam hissed from the iron').map(e=>e.preset),['pro-steam-iron']);
+ assert.deepEqual(detectSfxEvents('The pressure cooker whistled').map(e=>e.preset),['pro-kettle-whistle']);
+});
+
+
+test('source-only narrated Foley never substitutes an unspoken alias or an unspecified machine',()=>{
+ for(const [caption,good,bad,preset] of [
+  ['She fried the egg','Egg','Fish','pro-oil-sizzle'],
+  ['She ground the pepper','Pepper','Spices','pro-gristmill'],
+  ['She trimmed her nails','Nails','Grass','pro-scissors-snip'],
+  ['She pressed the shirt','Shirt','Trousers','pro-steam-iron'],
+  ['She sealed the bag by hand','Bag','Cushions','pro-leaf-rustle'],
+  ['The garage door rumbled open','Garage door','Garage','pro-garage-door'],
+ ]){
+  const [event]=detectSfxEvents(caption);
+  assert.equal(event?.preset,preset,caption);
+  const owners=narratedFoleySourceOwners(caption,event);
+  assert.ok(owners.some(owner=>sourceFoleyMatches(good,owner)),caption+' named source');
+  assert.ok(!owners.some(owner=>sourceFoleyMatches(bad,owner)),caption+' rejected alias');
+  assert.equal(directPulseAudio([scene(caption,[el(bad)])])[0].elements[0].soundFx,undefined,caption+' no phantom entrance');
+  assert.equal(directPulseAudio([scene(caption,[el(good)])])[0].elements[0].soundFx?.preset,preset,caption+' correct existing source sounds');
+ }
+ for(const caption of ['He spun a yarn','He spun a yarn to entertain the children','She ran the mixer','She ran the dryer','She ran the oven','She turned off the knitting machine','She climbed the stairs']){
+  assert.deepEqual(detectSfxEvents(caption),[],caption);
+ }
+ const sourceLine='The fish waited while she fried the egg';
+ const cooked=detectSfxEvents(sourceLine).find(e=>e.preset==='pro-oil-sizzle')!;
+ assert.ok(cooked);assert.deepEqual(narratedFoleySourceOwners(sourceLine,cooked),['egg']);
+ assert.equal(directPulseAudio([scene(sourceLine,[el('Fish')])])[0].elements[0].soundFx,undefined);
+ assert.equal(detectSfxEvents('She spun yarn on the spinning wheel')[0]?.preset,'pro-spinning-wheel');
+ assert.equal(detectSfxEvents('She ran the ribbon mixer')[0]?.preset,'pro-ribbon-mixer');
+ assert.equal(detectSfxEvents('She ran the freeze dryer')[0]?.preset,'pro-freeze-dryer');
+ assert.equal(detectSfxEvents('She ran the deck oven')[0]?.preset,'pro-deck-oven');
+ assert.equal(detectSfxEvents('He turned off the motor')[0]?.preset,'pro-motor-stop');
+ assert.equal(detectSfxEvents('He climbed the ladder to the roof')[0]?.preset,'pro-wood-creak');
 });

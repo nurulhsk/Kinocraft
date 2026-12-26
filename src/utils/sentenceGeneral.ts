@@ -250,6 +250,29 @@ function hash(s: string): number {
   return h;
 }
 
+/** Restrict diversity to composition, not the explicitly narrated place.
+ * Only supported, literal location phrases are decisive. A bare topic
+ * word (e.g. "bank rates") does not establish a physical setting. */
+export function literalGeneralSetting(caption:string):SceneSetting|undefined{
+ const explicit:readonly [SceneSetting,RegExp][]=[
+  ['workshop',/\b(?:in|inside|at|within)\s+(?:the |a |an |his |her |their )?(?:small |large |local )?workshop\b|\bworkshop (?:bench|floor|room)\b/iu],
+  ['hospital-room',/\b(?:in|inside|at|within)\s+(?:the |a |an |his |her |their )?(?:local |small )?(?:hospital|clinic)(?: room| ward)?\b|\bhospital (?:room|ward|bed)\b/iu],
+  ['office',/\b(?:in|inside|at|within)\s+(?:the |a |an |his |her |their )?(?:small |local )?office\b|\boffice (?:wall|window|desk|room)\b/iu],
+  ['classroom',/\b(?:in|inside|at|within)\s+(?:the |a |an )?(?:school|classroom)\b|\bclassroom (?:wall|desk|board)\b/iu],
+  ['home-interior',/\b(?:in|inside|within)\s+(?:the |a |an |his |her |their )?(?:small |family )?(?:home|house)\b|\b(?:bedroom|living room|home interior)\b/iu],
+  ['kitchen',/\b(?:in|inside|at|within)\s+(?:the |a |an |his |her |their )?(?:small )?kitchen\b/iu],
+  ['bank-hall',/\b(?:in|inside|at|within)\s+(?:the |a |an )?bank hall\b|\bbank counter\b/iu],
+  ['library',/\b(?:in|inside|at|within)\s+(?:the |a |an )?library\b|\blibrary shelves\b/iu],
+  ['station',/\b(?:in|inside|at|within)\s+(?:the |a |an )?(?:railway |train )?station\b|\b(?:railway station|train station)\b/iu],
+  ['market',/\b(?:in|inside|at|within)\s+(?:the |a |an )?(?:local )?market\b|\bmarket stalls\b/iu],
+  ['garden',/\b(?:in|inside|at|within)\s+(?:the |a |an |his |her )?garden\b/iu],
+  ['riverbank',/\b(?:on|along|beside|by|at)\s+(?:the |a )?(?:riverbank|river bank|bank of the river)\b/iu],
+  ['field',/\b(?:in|across|along|over)\s+(?:the |a )?(?:dry |green |open )?fields?\b/iu],
+ ];
+ const matches=explicit.filter(([,rx])=>rx.test(caption));
+ return matches.length===1?matches[0][0]:undefined;
+}
+
 function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, used: Set<string>, usedSettings: Set<string>, referent?: string): GeneralPlan {
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
   // One semantic authority: the current, affirmed caption. Neither style
@@ -273,7 +296,8 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   const style = styleForScene(baseStyle, intention.intention);
   // Setting candidates: hero-plausible first, then style-preferred, then all.
   const candidates: GeneralPlan['setting'][] = [];
-  const plausible: GeneralPlan['setting'][] = m.hero ? settingsForHero(m.hero) : ['neutral-stage'];
+  const namedSetting=literalGeneralSetting(intention.focusText);
+  const plausible: GeneralPlan['setting'][] = namedSetting?[namedSetting]:m.hero ? settingsForHero(m.hero) : ['neutral-stage'];
   for (const c of plausible) {
     if (!candidates.includes(c)) candidates.push(c);
   }
@@ -463,7 +487,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     const px = plan.layout === 1 ? 0.78 : plan.layout === 2 ? 0.22 : 0.16;
     support.push(...drawPerson(d, px, 0.95, landscape ? 0.52 : 0.4,
       { ...personFromText(caption), name: 'Witness' }));
-    if (plan.layout === 0) {
+    if (plan.layout === 0 && /\b(?:people|men|women|workers|farmers|children|students|villagers|friends|they|we)\b|কর্মীরা|মানুষজন|लोग|कामगार/iu.test(plan.intention.focusText)) {
       support.push(...drawPerson(d, 0.87, 0.95, landscape ? 0.46 : 0.36,
         { name: 'Witness two', facing: -1, skinTone: 4, variant: 7, gender: 'male', outfit: 'kurta', hair: 'short', topColor: '#7a3b4f', bottomColor: '#4a2c3c' } as never));
     }

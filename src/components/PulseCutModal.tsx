@@ -726,7 +726,7 @@ export function PulseCutModal({
       voiceover: voiceoverMeta,
       replaceExisting: true,
       autoMusic,
-      enableAutoFoley:legacy&&enableAutoFoley,
+      enableAutoFoley,
       mode:directorMode,
       signal:controller.signal,
       processScene:Boolean(processScene),
@@ -1320,12 +1320,11 @@ export function PulseCutModal({
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
               <input
                 type="checkbox"
-                disabled={!legacy}
-                checked={legacy&&enableAutoFoley}
+                checked={enableAutoFoley}
                 onChange={(e) => setEnableAutoFoley(e.target.checked)}
                 className="accent-[#FF5722] rounded cursor-pointer"
               />
-              <span>Automatic sound effects</span>
+              <span>Automatic sound effects{!legacy?" (local narrated events)":""}</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Automatic music (local in offline mode)</label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>

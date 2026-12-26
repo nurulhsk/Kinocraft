@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { humanPoseRig,literalHumanPoseSuffix } from './vectorHumanPose';
 import { generateOfflineVectorFromPrompt,planVectorScenePrompt } from './vectorPromptPlanner';
-import { directPulseVectorGraphic,directPulseVectorScene,pulseVectorSceneElements } from './pulseVectorForgeProducer';
+import { directPulseVectorGraphic,directPulseVectorScene,pulseVectorSceneElements,detectSceneSubjectsForDirector } from './pulseVectorForgeProducer';
 import { downloadKinoVectorDocument,parseKinoVectorDocument } from './vectorForgeDocument';
 import { moveVectorPoint,vectorSvg } from './vectorForge';
 import { generatedArtworkFootprint } from './vectorComposition';
@@ -86,4 +86,21 @@ test('literal action survives real mixed scene producer and layer paint ordering
  assert.equal(literalHumanPoseSuffix('A person runs a company.'),'');
  assert.equal(literalHumanPoseSuffix('A person walking, and a man running.'),'');
  assert.throws(()=>generateOfflineVectorFromPrompt('person swimming'),/Unsupported prompt detail/);
+});
+
+test('literal Bengali and Hindi single-person actions reach the same native articulated pose, while negated narration abstains',()=>{
+ for(const [text,suffix] of [
+  ['একজন মানুষ ডানদিকে হাঁটছে।',' walking right'],
+  ['একজন মানুষ বাঁদিকে দৌড়াচ্ছে।',' running left'],
+  ['एक इंसान दाईं ओर दौड़ रहा है।',' running right'],
+  ['एक व्यक्ति बाईं ओर चल रहा है।',' walking left'],
+ ] as const){
+  assert.equal(literalHumanPoseSuffix(text),suffix,text);
+  const actual=directPulseVectorGraphic({caption:text,durationSec:4});
+  assert.ok(actual?.graphic.paths.some(p=>p.pathId==='near-arm'),text);
+ }
+ assert.ok(detectSceneSubjectsForDirector('নদীর পাশে একটি গাছ।').includes('river'));
+ assert.ok(detectSceneSubjectsForDirector('নদীতে নৌকা।').includes('river'));
+ assert.ok(!detectSceneSubjectsForDirector('একজন মানুষ ডানদিকে হাঁটছে।').includes('river'));
+ for(const text of ['একজন মানুষ হাঁটছে না।','नदी चल रही है।','एक इंसान नहीं दौड़ रहा है।','একজন মানুষ হাঁটছে। একজন লোক দৌড়াচ্ছে।'])assert.equal(literalHumanPoseSuffix(text),'',text);
 });

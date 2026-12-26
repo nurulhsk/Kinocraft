@@ -181,7 +181,7 @@ export function planVectorForgeScene(brief: VectorForgeBrief): VectorForgePlan {
   }
 
   const layers = subjects.map((s, i) => ({ subject: s.subject, ...layerForSubject(s.subject, i, subjects.length) }));
-  // Detail budget: hero (foreground, first) richest; every graphic <=128.
+  // Detail budget: hero (foreground, first) richest; every graphic respects the shared editable-path budget.
   const weights = subjects.map((s, i) => (i === 0 ? 1.6 : PEOPLE.has(s.subject) ? 1.2 : 1) * (s.count ?? 1));
   const totalWeight = weights.reduce((n, w) => n + w, 0) || 1;
   const detailBudget = subjects.map((s, i) => ({

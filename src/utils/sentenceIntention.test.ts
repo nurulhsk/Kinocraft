@@ -59,6 +59,10 @@ for (const [name, script] of Object.entries(SCRIPTS)) {
       const a = analyzeIntention(s, { captions: script, index: i });
       assert.equal(a.intention, EXPECTED[name][i], `${name} #${i + 1}: ${s}`);
       const plan = planGeneral(s, i, { captions: script, index: i });
+      if (name === 'money' && i === 3) {
+        assert.equal(plan.hero, null, 'Negated luxury purchase must not become a visual subject.');
+        return;
+      }
       assert.ok(plan.hero, `${name} #${i + 1} hero should not be abstract, got ${plan.family}`);
     });
   });

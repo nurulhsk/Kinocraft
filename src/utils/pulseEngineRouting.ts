@@ -17,6 +17,27 @@ export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],dur
   return a?{...a,elementTemplate:{...a.elementTemplate,...patch,graphicSpeed:1}}:undefined;
  };
  const question=/[?？]/u.test(text);
+ if(!question||/^\s*how\b/iu.test(text)){
+ // Explicit documentary commands and attribution are whole-source evidence.
+ // Give them precedence over incidental maps, quantities or quoted keywords;
+ // do not turn an attributed claim into seemingly independent verified data.
+ const chapter=text.trim().match(/^chapter ([1-9]\d?):\s*([^;:\r\n]{3,55})(?:;\s*([^;\r\n]{3,65}))?$/iu);
+ if(chapter)return template('ds-chapter',{documentary:{...defaultDocumentary('ds-chapter'),title:chapter[2].trim(),body:chapter[3]?.trim()??'',date:chapter[1],source:'',entries:'',duration:reveal}});
+ const quote=text.trim().match(/^quotation:\s*[“"]([^“”"\r\n]{5,90})[”"]\s*—\s*([\p{L}\p{N} .'-]{2,50})$/iu);
+ if(quote)return template('ds-quote',{documentary:{...defaultDocumentary('ds-quote'),title:quote[2].trim(),body:quote[1],source:'Narrated attribution — unverified',date:'',entries:'',duration:reveal}});
+ const spokenQuote=text.trim().match(/^([\p{L}][\p{L}\p{M} .'-]{1,65}?)\s+(?:said|wrote|stated|বললেন|বলেছেন|कहा)\s*[:,]?\s*[“"]([^“”"\r\n]{3,130})[”"]\.?$/iu);
+ if(spokenQuote)return template('ds-quote',{documentary:{...defaultDocumentary('ds-quote'),title:spokenQuote[1].trim(),body:spokenQuote[2],source:'Narrated attribution — unverified',date:'',entries:'',duration:reveal}});
+ const timeline=text.trim().match(/^historical timeline:\s*(.+)$/iu);
+ if(timeline){
+  const rows=timeline[1].split(';').map(v=>v.trim().match(/^(\d{4}):\s*([^|;\r\n]{3,24})$/u));
+  if(rows.length<2||rows.length>4||rows.some(r=>!r))return;
+  const points=rows.map(r=>({year:+r![1],detail:r![2].trim()}));
+  if(points.some((p,i)=>p.year<1||!p.detail||(i>0&&p.year<=points[i-1].year)))return;
+  return template('ds-timeline',{documentary:{...defaultDocumentary('ds-timeline'),title:'Narrated timeline',body:'',source:'Narrated dates — unverified',date:'',entries:points.map(p=>`${p.year} | ${p.detail}`).join('\n'),duration:reveal}});
+ }
+ const claim=text.trim().match(/^according to ([\p{L}\p{N} .'-]{2,80}),\s*(.{5,180})$/iu);
+ if(claim)return template('ds-excerpt',{documentary:{...defaultDocumentary('ds-excerpt'),title:'Narrated claim',body:claim[2],source:`Narration attributes to ${claim[1]} — unverified`,date:'',entries:'',duration:reveal}});
+ }
  const comparison=parseNarratedComparison(text);
  if(comparison){
   const {csv,unit}=comparison;
@@ -54,23 +75,6 @@ export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],dur
   try{readGeo('gm-highlight',csv);return template('gm-highlight',{geoMotion:{...defaultGeo('gm-highlight'),title:'Countries mentioned',csv,duration:reveal,simultaneous:true}});}catch{}
  }
  if(question&&!/^\s*how\b/iu.test(text))return;
- // Explicit editorial directions only; never populate sample evidence or imply verification.
- const chapter=text.trim().match(/^chapter ([1-9]\d?):\s*([^;:\r\n]{3,55})(?:;\s*([^;\r\n]{3,65}))?$/iu);
- if(chapter)return template('ds-chapter',{documentary:{...defaultDocumentary('ds-chapter'),title:chapter[2].trim(),body:chapter[3]?.trim()??'',date:chapter[1],source:'',entries:'',duration:reveal}});
- const quote=text.trim().match(/^quotation:\s*[“"]([^“”"\r\n]{5,90})[”"]\s*—\s*([\p{L}\p{N} .'-]{2,50})$/iu);
- if(quote)return template('ds-quote',{documentary:{...defaultDocumentary('ds-quote'),title:quote[2].trim(),body:quote[1],source:'Narrated attribution — unverified',date:'',entries:'',duration:reveal}});
- const spokenQuote=text.trim().match(/^([\p{L}][\p{L}\p{M} .'-]{1,65}?)\s+(?:said|wrote|stated|বললেন|বলেছেন|कहा)\s*[:,]?\s*[“"]([^“”"\r\n]{3,130})[”"]\.?$/iu);
- if(spokenQuote)return template('ds-quote',{documentary:{...defaultDocumentary('ds-quote'),title:spokenQuote[1].trim(),body:spokenQuote[2],source:'Narrated attribution — unverified',date:'',entries:'',duration:reveal}});
- const timeline=text.trim().match(/^historical timeline:\s*(.+)$/iu);
- if(timeline){
-  const rows=timeline[1].split(';').map(v=>v.trim().match(/^(\d{4}):\s*([^|;\r\n]{3,24})$/u));
-  if(rows.length<2||rows.length>4||rows.some(r=>!r))return;
-  const points=rows.map(r=>({year:+r![1],detail:r![2].trim()}));
-  if(points.some((p,i)=>p.year<1||!p.detail||(i>0&&p.year<=points[i-1].year)))return;
-  return template('ds-timeline',{documentary:{...defaultDocumentary('ds-timeline'),title:'Narrated timeline',body:'',source:'Narrated dates — unverified',date:'',entries:points.map(p=>`${p.year} | ${p.detail}`).join('\n'),duration:reveal}});
- }
- const claim=text.trim().match(/^according to ([\p{L}\p{N} .'-]{2,80}),\s*(.{5,180})$/iu);
- if(claim)return template('ds-excerpt',{documentary:{...defaultDocumentary('ds-excerpt'),title:'Narrated claim',body:claim[2],source:`Narration attributes to ${claim[1]} — unverified`,date:'',entries:'',duration:reveal}});
  const normalized=text.trim().replace(/[.!?।]$/u,'').toLowerCase();
  const visualAliases: Readonly<Record<string,string>> = {
   'how water is treated':'vm-water-treatment', 'how a water treatment plant works':'vm-water-treatment',
@@ -84,6 +88,7 @@ export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],dur
  if(exact)return template(exact[0],exact[0].startsWith('sb-')?{sceneParts:defaultParts(exact[0])}:{});
  // Actual mechanism templates need a named process AND a process verb;
  // a mere object noun is not a reason to replace the requested scene.
+ if (/\b(?:in (?:this|that|one) example|for illustration only)\b/iu.test(text)) return;
  const mechanisms=[
   ['vm-blood-circulation',/\b(?:blood circulat(?:es|ion|ing)|heart pumps blood|blood flows through (?:the )?(?:body|heart|vessels))\b|রক্ত সঞ্চালন|হৃদপিণ্ড রক্ত পাম্প|रक्त संचार|खून का संचार/iu],
   ['vm-water-treatment',/\bwater treatment (?:plant|process|system)\b[^.!?]{0,85}\b(?:filter\w*|purif\w*|treat\w*|remov\w*|clean\w*|works?)\b|জল পরিশোধন প্রক্রিয়া|জল শোধনাগার[^।]{0,60}পরিশোধন|जल शोधन प्रक्रिया/iu],

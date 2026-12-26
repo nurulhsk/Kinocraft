@@ -893,6 +893,37 @@ export function applyStoryMotion(
       next.easing = 'ease-out';
       next.animDuration = round4(clamp(0.55 / direction.tempo, 0.3, 1.4));
     }
+    // The subject role is not permission to move a clipped, nearly
+    // frame-wide illustration on that axis. The composition pass already
+    // omitted those tracks, but the story-motion merge above filled them
+    // back in, exposing the frame edge on portrait crops. Preserve motion
+    // on the free axis; avoid indirect translation via loops/entrances.
+    // This applies to generated diagram/image planes, not ordinary or
+    // manually authored artwork.
+    if(el.type==='image'&&(el.fullBleed||el.diagram)&&!el.manualAdded&&!el.manualEdit&&!el.locked&&!el.agentEdited){
+      const spansX=el.width>=99,spansY=el.height>=99;
+      if(spansX||spansY){
+        const tracks={...next.motionTracks};
+        if(spansX)delete tracks.x;
+        if(spansY)delete tracks.y;
+        // Keep the remaining cropped plane inside the available frame
+        // slack. Monotone easing avoids a Bezier overshoot beyond a
+        // clamped key (e.g. a 100%-wide field touching the bottom edge).
+        const bounded=(keys:MotionTracks['x'],size:number)=>keys?.map(k=>({
+          at:k.at,value:round4(clamp(k.value,0,Math.max(0,100-size))),easing:'smooth' as const,
+        }));
+        if(spansX&&!spansY&&tracks.y)tracks.y=bounded(tracks.y,el.height);
+        if(spansY&&!spansX&&tracks.x)tracks.x=bounded(tracks.x,el.width);
+        delete tracks.rotation;delete tracks.scale;
+        next.motionTracks=tracks;
+        if(next.loopAnimation&&next.loopAnimation!=='none'&&next.loopAnimation!=='shimmer')next.loopAnimation='none';
+        const horizontal=next.animation==='slide-left'||next.animation==='slide-right';
+        const vertical=next.animation==='slide-up'||next.animation==='slide-down'||next.animation==='bounce-in';
+        if(spansX&&horizontal||spansY&&vertical||['pop','zoom-in','rotate-in'].includes(next.animation))next.animation='fade';
+        const exit=next.exitAnimation;
+        if(spansX&&(exit==='slide-left-out'||exit==='slide-right-out')||spansY&&(exit==='slide-up-out'||exit==='slide-down-out')||exit==='rotate-out'||exit==='zoom-out')next.exitAnimation='fade-out';
+      }
+    }
     return next;
   });
 }

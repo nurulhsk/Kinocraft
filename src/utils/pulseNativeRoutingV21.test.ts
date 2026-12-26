@@ -65,3 +65,27 @@ test('natural language routes are guarded against speculative, negated, unmatche
   assert.equal(routePulseEngine(text,catalog,5)?.elementTemplate.graphicKind,kind,text);
  }
 });
+
+test('explicit attribution keeps a whole unverified documentary excerpt over incidental map or data keywords',()=>{
+ const cases=[
+  ['According to Example Report, rainfall increased; Map of India','ds-excerpt','rainfall increased; Map of India'],
+  ['The scientist said: "Trade between India and Japan increased."','ds-quote','Trade between India and Japan increased.'],
+  ['According to Example Report, Solar accounts for 40% while wind accounts for 60%.','ds-excerpt','Solar accounts for 40% while wind accounts for 60%.'],
+ ] as const;
+ for(const [caption,kind,body] of cases){
+  const direct=routePulseEngine(caption,catalog,5);
+  assert.equal(direct?.elementTemplate.graphicKind,kind,caption);
+  assert.equal(direct?.elementTemplate.documentary?.body,body);
+  assert.ok(direct?.elementTemplate.documentary?.source.includes('unverified'));
+  assert.equal(routePulseEngine(caption,catalog.filter(a=>a.elementTemplate.graphicKind!==kind),5),undefined,'missing excerpt should not become a map');
+  const input=buildScriptPulseInput([{text:caption,duration:5,layout:suggestLayout(caption)}],'documentary','16:9',true);
+  const r=executePulsePlan([input,catalog,[],[],'16:9'],false,undefined,true);
+  const final=directOfflineEditorialScenes(r.scenes,'16:9');
+  assert.equal(final.quality.ok,true,final.quality.issues.join(';'));
+  assert.equal(final.decisions[0].route,'documentary');
+  assert.equal(r.enginePlan.instructions.find(i=>i.role==='primary')?.engine,'documentary-studio');
+  const actual=final.scenes[0].elements.filter(e=>!e.hidden&&e.documentary);
+  assert.equal(actual.length,1);assert.equal(actual[0].documentary?.body,body);
+  assert.ok(final.scenes[0].elements.every(e=>e.hidden||!e.geoMotion&&!e.dataMotion));
+ }
+});

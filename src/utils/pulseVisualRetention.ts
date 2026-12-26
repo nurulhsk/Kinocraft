@@ -7,7 +7,15 @@ export function isRealPulsePhoto(e:Pick<CanvasElement,'type'|'imageUrl'|'vectorF
 }
 export const isCompiledPulseIllustration=(e:CanvasElement):boolean=>!!e.fullBleed&&
  (e.label.startsWith('Sentence illustration /')||e.label.startsWith('Vector Forge /')||e.id.includes('-pulse-vf-'));
-export const hasVisiblePulsePhoto=(scene:Scene):boolean=>!!scene.backgroundImage||scene.elements.some(e=>!e.hidden&&e.opacity>0&&(!e.clipWindow||(e.clipWindow.end>Math.max(0,e.clipWindow.start)&&e.clipWindow.start<scene.duration))&&isRealPulsePhoto(e));
+export const hasVisiblePulsePhoto=(scene:Scene):boolean=>{
+ if(scene.backgroundType==='image'&&typeof scene.backgroundImage==='string'&&scene.backgroundImage.trim())return true;
+ return scene.elements.some(e=>{
+  const w=e.clipWindow??{start:0,end:scene.duration};
+  return isRealPulsePhoto(e)&&!e.hidden&&[e.opacity,e.width,e.height,e.x,e.y,e.delay,w.start,w.end].every(Number.isFinite)&&
+   e.opacity>.01&&e.width>0&&e.height>0&&e.x<100&&e.y<100&&e.x+e.width>0&&e.y+e.height>0&&
+   Math.max(0,w.start)+Math.max(0,e.delay)<Math.min(scene.duration,w.end);
+ });
+};
 
 /** Compiled diagram/typographic primary design (owner 2026-12-23):
  * designed type + diagram motif is the scene's visual, retained

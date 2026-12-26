@@ -29,8 +29,8 @@ test('families are flat with detail/part layers and named groups', () => {
   }
 });
 
-test('path budget is 512 (detailed illustration) and pre-existing 40-path drawings stay valid', () => {
-  assert.equal(MAX_VECTOR_PATHS, 512);
+test('path budget is 960 (detailed illustration) and pre-existing 40-path drawings stay valid', () => {
+  assert.equal(MAX_VECTOR_PATHS, 960);
   const base = generateOfflineVectorFromPrompt('a camera').graphic;
   const forty = { ...base, paths: base.paths.slice(0, 40), groups: undefined };
   assert.equal(validateVectorGraphic(forty).paths.length, 40);
@@ -42,6 +42,7 @@ test('path budget is 512 (detailed illustration) and pre-existing 40-path drawin
       fill: '#4379c8', stroke: 'none', width: 0,
     })),
   };
+  assert.equal(validateVectorGraphic({...overBudget,paths:overBudget.paths.slice(0,MAX_VECTOR_PATHS)}).paths.length,MAX_VECTOR_PATHS);
   assert.throws(() => validateVectorGraphic(overBudget));
 });
 

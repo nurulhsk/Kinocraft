@@ -17,3 +17,11 @@ test('directed audio never raises quiet bed or forced minimum',()=>{const projec
 test('master volume and voice controls preserve monotone music level; narration gain unchanged',()=>{const low={...p,backgroundMusic:{...p.backgroundMusic!,baseVolume:.2}};assert.ok(music(low,2.5)<music(p,2.5));const manual={...p,audioMaster:{enabled:true,voice:1,music:.5,foley:.5,musicDuck:.5,foleyDuck:.5,headroom:.9}};assert.ok(music(manual,2.5)<music(p,2.5));assert.equal(masterGains(manual,2.5).voice,.9);});
 test('explicit muted or disabled music never resurrected; directed silence preserved',()=>{assert.equal(music({...p,audioMuted:true},2.5),0);assert.equal(music({...p,backgroundMusic:{...p.backgroundMusic!,enabled:false}},2.5),0);assert.equal(music({...p,audioMaster:{enabled:true,voice:1,music:0,foley:1,musicDuck:0,foleyDuck:0,headroom:1}},2.5),0);assert.equal(music({...p,scenes:[{...scene,pulseAudioMix:{...directed,silence:true}} as Scene]},2.5),0);});
 test('music-only and explicit non-reactive manual playback retain prior target',()=>{const noVoice={...p,voiceover:null};assert.equal(music(noVoice,2.5),raw(noVoice,2.5).targetGain);const manual={...p,backgroundMusic:{...p.backgroundMusic!,reactiveEnabled:false}};assert.equal(music(manual,2.5),raw(manual,2.5).targetGain);});
+
+test('no actual selected music must not invent an adaptive bed; a selected legacy track remains protected',()=>{
+ const r=raw(p,2.5);
+ const noBed={...p,audioTrackId:null,backgroundMusic:undefined};
+ assert.equal(masterMusic(noBed,r),r);
+ const legacy={...p,backgroundMusic:undefined};
+ assert.ok(masterMusic(legacy,r).targetGain<=.0180001);
+});

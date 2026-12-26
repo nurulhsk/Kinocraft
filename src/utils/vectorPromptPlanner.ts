@@ -15,6 +15,7 @@ import {buildAnimalFamily,type AnimalFamilyKind} from './vectorAnimalFamilies';
 import {defaultNaturePalettes,designedHouse,designedMountain,designedRiver,designedSun,designedTree} from './vectorNatureFamilies';
 import {D} from './sentenceDraw';
 import {blendPaths,liveCorners,scatterBrush} from './vectorIllustratorTools';
+import {flattenNodes} from './vectorIllustratorControls';
 import {planVectorForgeBrainPrompt,vectorForgeBrainKnows,vectorForgeBrainSubjectMatches,VECTOR_FORGE_BRAIN_SUBJECTS} from './vectorForgeBrain';
 import {planNaturalLandscape} from './vectorNaturalLandscape';
 import {planOpenVectorComposition,requestsOpenVectorComposition} from './vectorOpenComposition';
@@ -2350,7 +2351,7 @@ export function depthToneColor(hex:string,depth:SceneDepth):string{
  * range wide enough to read depth, warm/cool balance present. */
 export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;issues:string[]}{
  const issues:string[]=[];let score=100;
- const sun=graphic.paths.find(p=>/sun disc \/ disc/i.test(p.name));
+ const sun=graphic.paths.find(p=>/sun disc \/ disc|^Sun \d+ \/ circular sun$/i.test(p.name));
  if(sun){const xs=sun.nodes.map(n=>n.x),ys=sun.nodes.map(n=>n.y);
   const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
   if(w&&Math.abs(w/h-1)>0.08){score-=25;issues.push('sun not circular');}}
@@ -2363,7 +2364,7 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
  if(graphic.paths.length&&dark/graphic.paths.length>0.34){score-=15;issues.push('dark mass dominates');}
  const bbox=(re:RegExp)=>graphic.paths.filter(p=>re.test(p.name)).map(p=>({x0:Math.min(...p.nodes.map(n=>n.x)),x1:Math.max(...p.nodes.map(n=>n.x)),y0:Math.min(...p.nodes.map(n=>n.y)),y1:Math.max(...p.nodes.map(n=>n.y))}));
  const overlaps=(a:any,b:any)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
- const roofs=bbox(/(house|roof) \/ roof$/i),chimneys=bbox(/house \/ chimney$/i);
+ const roofs=bbox(/(house|roof) \/ roof$|^House \d+ \/ cottage \/ front pitched roof$/i),chimneys=bbox(/house \/ chimney$/i);
  if(chimneys.some(c=>!roofs.some(r=>overlaps(c,r)))){score-=20;issues.push('chimney floating off roof');}
  const river=bbox(/river plane/i)[0],piers=bbox(/pier \/ (left|right)$/i);
  if(river&&piers.some(p=>p.y1<river.y0+8)){score-=20;issues.push('bridge pier not reaching water');}
@@ -2382,19 +2383,47 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
   const n=parseInt(m[1]!,16);return (n>>16)-(n&255);}).filter(v=>Math.abs(v)>24);
  if(warmCool.length>5){const warm=warmCool.filter(v=>v>0).length/warmCool.length;
   if(warm>0.92||warm<0.08){score-=10;issues.push('no warm/cool balance');}}
- if(graphic.paths.length>80&&!graphic.paths.some(p=>/texture|sparkle|foliage dab/i.test(p.name))){score-=12;issues.push('flat masses: no surface detail');}
+ if(graphic.paths.length>80&&!graphic.paths.some(p=>/texture|sparkle|foliage dab|water (?:surface|ripple).*ripple|near water ripple|branch sweep|(?:grass tuft|reed clump) blade/i.test(p.name))){score-=12;issues.push('flat masses: no surface detail');}
  const banks=bbox(/bank (slope|right|left)$/i);
  if(banks.some(b=>lum(graphic.paths.find(p=>/bank (slope|right|left)$/i.test(p.name))?.fill??'#ffffff')<0.22&&(b.y1-b.y0)>260)){score-=12;issues.push('foreground bank dark slab dominates');}
  // Quality gate (richness floor): a scene can also fail by being
  // THIN — sparse foreground, no dark framing value, tiny cluster.
  // Penalising only excess made every round remove density until the
  // scene emptied; the gate now guards both directions.
- const forePaths=graphic.paths.filter(p=>/foreground/i.test(p.name)).length;
- if(graphic.paths.length>120&&forePaths<45){score-=15;issues.push('sparse foreground: scene too thin ('+forePaths+' foreground paths)');}
- const darkArea=graphic.paths.filter(p=>p.fill&&lum(p.fill)<0.22).reduce((a,p)=>{const xs=p.nodes.map(n=>n.x),ys=p.nodes.map(n=>n.y);return a+(Math.max(...xs)-Math.min(...xs))*(Math.max(...ys)-Math.min(...ys));},0);
- if(graphic.paths.length>120&&darkArea<90000){score-=12;issues.push('no dark framing value: depth contrast missing');}
- const coralPaths=graphic.paths.filter(p=>/coral|reeds/i.test(p.name)).length;
- if(graphic.paths.length>200&&coralPaths<25){score-=10;issues.push('foreground detail too sparse');}
+ const nativeSky=graphic.paths.find(p=>/^Background Sky \/ sky plane$/i.test(p.name));
+ const nativeTerrain=graphic.paths.some(p=>/^Land \d+ \/ continuous distant terrain/i.test(p.name));
+ if(nativeSky&&nativeTerrain){
+  // NaturalLandscape has a real aspect band and semantic plane names rather
+  // than the older staged recipe labels. Judge its actual geometry, not label
+  // counts from a different renderer or a mandatory near-black palette.
+  const frame=bbox(/^Background Sky \/ sky plane$/i)[0]!;
+  const w=frame.x1-frame.x0,h=frame.y1-frame.y0;
+  const plants=graphic.paths.filter(p=>/^Plant \d+ \/ (?:wild grass tuft|slender reed clump) blade \d+$/i.test(p.name));
+  const foregroundPlants=plants.filter(p=>p.nodes.some(n=>n.y>=frame.y0+h*.75));
+  const groups=new Set(foregroundPlants.map(p=>p.name.split(' / ')[0]));
+  if(graphic.paths.length>120&&(groups.size<3||foregroundPlants.length<18)){score-=15;issues.push('sparse foreground: scene too thin ('+groups.size+' plant groups)');}
+  if(graphic.paths.length>200&&foregroundPlants.length<25){score-=10;issues.push('foreground detail too sparse');}
+  const framing=graphic.paths.filter(p=>/^Land \d+ \/ (?:left|right) foreground rock bank$/i.test(p.name)&&p.closed&&lum(nativeSky.fill??'none')-lum(p.fill??'none')>=.22).map(p=>flattenNodes(p.nodes,true,10));
+  const inside=(x:number,y:number,points:{x:number;y:number}[])=>{
+   let hit=false;for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const a=points[i]!,b=points[j]!;
+    if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)hit=!hit;
+   }return hit;
+  };
+  let covered=0;
+  for(let j=0;j<12;j++)for(let i=0;i<24;i++){
+   const x=frame.x0+w*(i+.5)/24,y=frame.y0+h*(.66+.34*(j+.5)/12);
+   if(framing.some(poly=>inside(x,y,poly)))covered++;
+  }
+  if(graphic.paths.length>120&&covered/288<.09){score-=12;issues.push('no dark framing value: depth contrast missing');}
+ }else{
+  const forePaths=graphic.paths.filter(p=>/foreground/i.test(p.name)).length;
+  if(graphic.paths.length>120&&forePaths<45){score-=15;issues.push('sparse foreground: scene too thin ('+forePaths+' foreground paths)');}
+  const darkArea=graphic.paths.filter(p=>p.fill&&lum(p.fill)<0.22).reduce((a,p)=>{const xs=p.nodes.map(n=>n.x),ys=p.nodes.map(n=>n.y);return a+(Math.max(...xs)-Math.min(...xs))*(Math.max(...ys)-Math.min(...ys));},0);
+  if(graphic.paths.length>120&&darkArea<90000){score-=12;issues.push('no dark framing value: depth contrast missing');}
+  const coralPaths=graphic.paths.filter(p=>/coral|reeds/i.test(p.name)).length;
+  if(graphic.paths.length>200&&coralPaths<25){score-=10;issues.push('foreground detail too sparse');}
+ }
  if(roofs.length>=2&&roofSizes.reduce((a,b)=>a+b,0)<200){score-=12;issues.push('house cluster too small to read');}
  const reeds=bbox(/reeds (left|right) blade/i);
  if(reeds.length&&Math.max(...reeds.map(r=>r.y1-r.y0))>300){score-=10;issues.push('foreground reeds flame-tall');}
@@ -2722,10 +2751,28 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
   // Never silently draw only a familiar subpart of an explicit blueprint.
   throw Error(open.reason);
  }
- const natural=planNaturalLandscape(prompt);
+ // A manual square VectorForge document must respect the requested
+ // aspect frame; the PulseCut scene producer already receives its
+ // actual canvas ratio separately. Plan in the target aspect first
+ // (including a physically circular sun), then fit all native paths
+ // and their handles into the corresponding centered document band.
+ const match=prompt.match(/aspect ratio\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)/i);
+ const requestedAspect=match?Number(match[1])/Number(match[2]):1;
+ const aspect=Number.isFinite(requestedAspect)&&requestedAspect>.2&&requestedAspect<5?requestedAspect:1;
+ // A crowded multi-subject narrative must not be replaced by a scenery-only
+ // planner that does not draw its named subjects. Preserve the established staged path.
+ const stagedForCoverage=prompt.length>200?extractStagedSubjects(prompt):[];
+ const scenerySubjects=new Set(['sky','land','river','sea','lake','mountain','sun','cloud','bridge','house','tree','plant','rock','boat','lighthouse','wave','hut','farm']);
+ const hasManyExplicitNonScenery=stagedForCoverage.filter(e=>!scenerySubjects.has(e.subject)).length>=3;
+ const natural=hasManyExplicitNonScenery?null:planNaturalLandscape(prompt,aspect);
  if(natural){
    if(natural.fidelity.status==='partial')throw Error('Natural scene incomplete: '+natural.fidelity.issues.join('; '));
-   return natural.direction;
+   if(Math.abs(aspect-1)<.01)return natural.direction;
+   const sx=Math.min(1,aspect),sy=Math.min(1,1/aspect),ox=500*(1-sx),oy=500*(1-sy);
+   const x=(n:number)=>ox+n*sx,y=(n:number)=>oy+n*sy;
+   const node=(n:VectorNode):VectorNode=>({...n,x:x(n.x),y:y(n.y),...(n.in?{in:[x(n.in[0]),y(n.in[1])] as [number,number]}:{}),...(n.out?{out:[x(n.out[0]),y(n.out[1])] as [number,number]}:{})});
+   const commands=natural.direction.commands.map(command=>command.kind==='path'?{...command,path:{...command.path,nodes:command.path.nodes.map(node),...(command.path.contours?{contours:command.path.contours.map(c=>c.map(node))}:{}),width:command.path.width*Math.min(sx,sy)}}:command);
+   return {...natural.direction,commands};
  }
  // Detailed natural-language prompt: the engine itself extracts the
  // recognized subjects (in prompt order, deduped, max 9) with their

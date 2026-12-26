@@ -62,6 +62,8 @@ function narrationPriorityActivity(p:VideoProject,t:number):number {
 function protectNarration(p:VideoProject,r:VoxScoreReactionState):VoxScoreReactionState {
  const v=p.voiceover;
  if(!v?.audioUrl||!Number.isFinite(v.durationSec)||v.durationSec<=0)return r;
+ // A project with no selected music has no adaptive bed to protect.
+ if(!p.backgroundMusic&&!p.audioTrackId)return r;
  const adaptive=p.backgroundMusic?.reactiveEnabled!==false || !!pulseAudioMixAt(p,r.timeSec);
  if(!adaptive)return r;
  const voice=masterGains(p,r.timeSec).voice;

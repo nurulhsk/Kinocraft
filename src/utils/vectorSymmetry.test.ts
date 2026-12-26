@@ -52,7 +52,7 @@ test('any out-of-bounds output aborts atomically, and document limit includes or
   assert.throws(()=>clone(edge,0,{kind:'radial',pivot:[950,970],sectors:4}),/outside the artboard/);
   const crowded={...graphic,paths:Array.from({length:MAX_VECTOR_PATHS-1},()=>path)};
   assert.equal(clone(crowded,0,{kind:'reflect',axis:[[500,0],[500,1000]]}).graphic.paths.length,MAX_VECTOR_PATHS);
-  assert.throws(()=>clone(crowded,0,{kind:'radial',pivot:[500,500],sectors:3}),/512-path/);
+  assert.throws(()=>clone(crowded,0,{kind:'radial',pivot:[500,500],sectors:3}),new RegExp(`${MAX_VECTOR_PATHS}-path`));
   assert.throws(()=>clone(graphic,0,{kind:'reflect',axis:[[500,500],[500,500]]}),/distinct/);
   assert.throws(()=>clone(graphic,0,{kind:'radial',pivot:[500,500],sectors:2.5}),/sectors/);
   const handle={...graphic,paths:[{...path,nodes:[{...path.nodes[0],out:[2000,0] as [number,number]},...path.nodes.slice(1)]}]};
