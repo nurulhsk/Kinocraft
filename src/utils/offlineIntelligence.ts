@@ -204,11 +204,11 @@ export function inspectOfflineSceneSet(scenes:readonly Scene[]):OfflineQuality {
   const w=s.captionWindow;
   if(w&&(!finite(w.startSec)||!finite(w.endSec)||w.startSec<0||w.endSec<w.startSec||w.endSec>s.duration+.001))issues.push(s.id+': invalid caption window');
   const candidates=meaningfulCandidates(s).filter(c=>c.route!=='abstract'&&(c.route!=='typography'||isDirectedKineticHeadline(c.e,s)));
-  if(s.caption.trim()&&!candidates.length)issues.push(s.id+': needs meaningful visible illustration, evidence or authorized media; caption-only not accepted');
+  if(s.caption.trim()&&!candidates.length&&!s.motionDraft)issues.push(s.id+': needs meaningful visible illustration, evidence or authorized media; caption-only not accepted');
   const expected=offlineEnvironmentRoles(s.caption);
   // A narration naming several concrete landscape entities requires distinct
   // editable visual layers; one boxed illustration is not role coverage.
-  if(expected.length>=2){const have=new Set(layerRoles(s).map(r=>r.role));const missing=expected.filter(r=>!have.has(r));if(missing.length)issues.push(s.id+': scene needs independent editable environment layers: '+missing.join(', '));}
+  if(expected.length>=2&&!s.motionDraft){const have=new Set(layerRoles(s).map(r=>r.role));const missing=expected.filter(r=>!have.has(r));if(missing.length)issues.push(s.id+': scene needs independent editable environment layers: '+missing.join(', '));}
   if(s.elements.some(e=>!e.hidden&&within(e,s)&&!offlineLayerEvidenceMatches(e,s)))issues.push(s.id+': numeric evidence does not match narrated literal values');
   if(s.elements.some(e=>!e.hidden&&[e.x,e.y,e.width,e.height,e.opacity,e.delay].some(v=>!finite(v))))issues.push(s.id+': non-finite visible layer geometry/timing');
  }
@@ -278,7 +278,7 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
   decisions.push({sceneId:s.id,language:ctx.language,sourceText:s.caption,quantities:ctx.quantities,explicitNegation:ctx.explicitNegation,
     route:targetRoute,motion,pace:declaredPace,...(motionSuggestion?{advisoryMotion:motionSuggestion}:{}),...(paceAccepted&&pace!==declaredPace?{advisoryPace:pace}:{}),confidence,provenance:modelAppliedAxes.length?'first-party-trained':'deterministic-fallback',modelVersion:p?.modelVersion??'unavailable',
     ...(target?{targetLayerId:target.e.id}:{}),appliedTreatment,semanticRoles,sourceCoverage,supportedModelRoute:trainedRoute,review,modelAppliedAxes,axisConfidence,...(execution?{motionExecution:{scope:localFocus?.scope??execution.scope,reason:localFocus?.reason??execution.reason,intent:localFocus?.intent??execution.intent,keyCount:localFocus?.keyCount??execution.keyCount,cueSec:localFocus?.cueSec??execution.cueSec,model:execution.model,confidence:execution.confidence}}:{})});
-  if(s.manualAdded||!target)return s;
+  if(s.motionDraft||s.manualAdded||!target)return s;
   const elements=s.elements.map(e=>e.id===target.e.id&&treated?treated:e);
   return applyPulseSourceAttributes({...s,elements});
  });

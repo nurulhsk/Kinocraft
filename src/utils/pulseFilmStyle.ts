@@ -339,7 +339,7 @@ export function applyPulseFilmStyle(scenes:readonly Scene[],requested:PulseFilmS
  let styledLayers=0;
  return {scenes:scenes.map((scene,index)=>{
   const look=decision.sceneLooks?.[index]?.look??primaryLook;
-  if(scene.manualAdded||scene.filmStyle||scene.manualFields?.includes('filmStyle'))return scene;
+  if(scene.motionDraft||scene.manualAdded||scene.filmStyle||scene.manualFields?.includes('filmStyle'))return scene;
   // Preserve factual color encodings in quantitative charts and maps.
   if(scene.elements.some(e=>!e.hidden&&(e.type==='chart'||e.geoMotion||e.dataMotion||/(?:donut|line|funnel)-chart/.test(e.type)||/\b(?:chart|legend|axis|choropleth)\b/i.test(e.label))))return scene;
   const elements=scene.elements.map(e=>restyleLayer(scene,e,look,requested==='auto'));

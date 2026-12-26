@@ -281,6 +281,8 @@ export interface CanvasElement {
   exitDuration?: number;
   soundFx?: LayerSoundFx;
   imageUrl?: string;
+  mediaKind?: 'image'|'video';
+  reservedMedia?: {kind: 'image'|'svg'|'video'; sourceText: string; subject: string};
   vectorForge?: import('../utils/vectorDocument').VectorDocument;
   vectorGraphic?: VectorGraphic;
   /** Transparent editable diagram layer; ordinary image layers remain framed. */
@@ -323,6 +325,7 @@ export interface SceneCaptionRow {text:string;startSec:number;endSec:number;
   wordTimes?: ReadonlyArray<{text:string;startSec:number;endSec:number}>}
 
 export interface Scene {
+  motionDraft?: 'choreography'|'media';
   /** Optional native film style applied only by PulseCut generation. */
   filmStyle?: import('../utils/pulseFilmStyle').PulseFilmLook;
   /** PulseCut brain BGM section gain for this scene (0.8-1). */

@@ -1114,6 +1114,13 @@ interface StageElementRendererProps {
   onFinishEdit: (nextText: string) => void;
 }
 
+function SlotVideo({url,time}:{url:string;time:number}) {
+ const ref=useRef<HTMLVideoElement>(null);
+ const sync=()=>{const video=ref.current;if(!video||!Number.isFinite(video.duration))return;const t=Math.max(0,Math.min(video.duration-.02,time));if(Math.abs(video.currentTime-t)>.02)video.currentTime=t;};
+ useEffect(sync,[url,time]);
+ return <video ref={ref} src={url} muted playsInline preload="auto" onLoadedData={sync} className="w-full h-full object-cover pointer-events-none"/>;
+}
+
 const StageElementRenderer = React.memo(function StageElementRenderer({
   el,
   displayText,
@@ -1517,6 +1524,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
 
     case 'shape':
       if (el.particleForge) return <ParticleCanvas settings={el.particleForge} time={graphicTime} />;
+      if(el.shapeKind!=='arrow')return <div className="w-full h-full" style={{backgroundColor:el.color,borderRadius:el.shapeKind==='circle'?'50%':4}}/>;
       return (
         <div className="w-full h-full flex items-center justify-center">
           <MemoGraphicShapeSvg kind="arrow-right" color={el.color} />
@@ -1541,6 +1549,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
       );
 
     case 'image':
+      if(el.reservedMedia)return el.imageUrl ? el.mediaKind==='video'?<SlotVideo url={el.imageUrl} time={graphicTime}/>:<img src={el.imageUrl} alt={el.label} className="w-full h-full object-cover pointer-events-none"/> : <div className="w-full h-full border border-dashed border-white/40 rounded-md flex items-center justify-center text-xs text-white/60" aria-label={el.label}>Add {el.reservedMedia.kind} · {el.reservedMedia.subject}</div>;
       if(el.vectorForge) return <img src={cachedVectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
       if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className={`w-full h-full ${el.fullBleed?'object-cover':el.diagramFit==='fill'&&el.vectorGraphic?'object-fill':'object-contain'} pointer-events-none`} />;
       return (

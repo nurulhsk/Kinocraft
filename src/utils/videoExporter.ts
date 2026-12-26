@@ -106,7 +106,7 @@ export function collectRenderImageUrls(scenes: readonly Scene[]): string[] {
     if (scene.backgroundType === 'image' && scene.backgroundImage) urls.add(scene.backgroundImage);
     for (const el of scene.elements) {
       const window = clipWindow(el, sceneDurationSec(scene));
-      if (!el.hidden && window.end > window.start && el.type === 'image' && el.imageUrl) urls.add(el.imageUrl);
+      if (!el.hidden && window.end > window.start && el.type === 'image' && el.imageUrl && el.mediaKind!=='video') urls.add(el.imageUrl);
     }
   }
 
@@ -569,7 +569,7 @@ function staticLayerRaster(
   unit: number, imageCache: Map<string, HTMLImageElement>, cameraZoom: number, localTime: number
 ): LayerRaster | null {
   if (typeof document === 'undefined' || !(w > 0 && h > 0)) return null;
-  if (el.type === 'animated-graphic') return null;
+  if (el.type === 'animated-graphic'||el.mediaKind==='video') return null;
   if ((el.type === 'heading' || el.type === 'body') && cachedTypeMotion(el)) return null;
   if (el.type === 'shape' && cachedParticles(el)) return null;
   if (typeof document.fonts !== 'undefined' && document.fonts.status !== 'loaded') return null;
@@ -914,14 +914,17 @@ function drawElementContent(
         ctx.lineTo(x + w - 28 * unit, midY + 16 * unit);
         ctx.closePath();
         ctx.fill();
+      } else if(el.shapeKind==='circle'){
+        ctx.beginPath();ctx.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,Math.PI*2);ctx.fill();
       } else {
-        drawRoundedRect(ctx, x, y, w, h, 14 * unit);
+        drawRoundedRect(ctx, x, y, w, h, Math.min(4*unit,w/2,h/2));
         ctx.fill();
       }
       break;
     }
 
     case 'image': {
+      if(el.reservedMedia&&!el.imageUrl)break;
       if (el.vectorForge) { drawVector(ctx,el.vectorForge,x,y,w,h); break; }
       if(el.diagram){
         const img=el.imageUrl?imageCache.get(el.imageUrl):undefined;
@@ -931,11 +934,13 @@ function drawElementContent(
         break;
       }
       ctx.save();
-      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      if(el.reservedMedia){ctx.beginPath();ctx.rect(x,y,w,h);}else drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.clip();
-      const img = el.imageUrl ? imageCache.get(el.imageUrl) : undefined;
+      const video=el.mediaKind==='video'?slotVideoDecoders.get(imageCache)?.get(el.id):undefined;
+      const img = video??(el.imageUrl ? imageCache.get(el.imageUrl) : undefined);
       if (img) {
-        const imgR = img.width / img.height;
+        const iw=video?video.videoWidth:(img as HTMLImageElement).width,ih=video?video.videoHeight:(img as HTMLImageElement).height;
+        const imgR = iw / ih;
         const boxR = w / h;
         let dw = w;
         let dh = h;
@@ -949,11 +954,12 @@ function drawElementContent(
           oy = y - (dh - h) / 2;
         }
         ctx.drawImage(img, ox, oy, dw, dh);
-      } else {
+      } else if(!el.reservedMedia) {
         ctx.fillStyle = '#222631';
         ctx.fillRect(x, y, w, h);
       }
       ctx.restore();
+      if(el.reservedMedia)break;
       ctx.strokeStyle = 'rgba(255,255,255,0.14)';
       ctx.lineWidth = Math.max(1, 2 * unit);
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
@@ -1353,6 +1359,30 @@ function drawElementContent(
 const transitionBuffers = new WeakMap<CanvasRenderingContext2D, HTMLCanvasElement>();
 
 /** Evaluate a complete composited frame at an explicit project timestamp. */
+// Actual video slots use muted source frames on the layer's own clip
+// clock, not a poster, wall clock, or a second narration audio track.
+const slotVideoDecoders=new WeakMap<Map<string,HTMLImageElement>,Map<string,HTMLVideoElement>>();
+export function projectHasVideoSlots(project:VideoProject):boolean{return project.scenes.some(s=>s.elements.some(e=>!e.hidden&&e.mediaKind==='video'&&!!e.imageUrl));}
+export function releaseSlotVideos(images:Map<string,HTMLImageElement>){const map=slotVideoDecoders.get(images);if(map){for(const v of map.values()){v.pause();v.removeAttribute('src');v.load();}map.clear();slotVideoDecoders.delete(images);}}
+function waitMedia(v:HTMLVideoElement,event:string,action:()=>void,signal?:AbortSignal):Promise<void>{
+ return new Promise((resolve,reject)=>{let timer:ReturnType<typeof setTimeout>;const clear=()=>{clearTimeout(timer);v.removeEventListener(event,done);v.removeEventListener('error',fail);signal?.removeEventListener('abort',abort);};const done=()=>{clear();resolve();};const fail=()=>{clear();reject(Error('Video slot decode failed'));};const abort=()=>{clear();reject(signal?.reason??Error('Export cancelled'));};timer=setTimeout(fail,10000);v.addEventListener(event,done,{once:true});v.addEventListener('error',fail,{once:true});signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();else action();});
+}
+export async function prepareSlotVideoFrames(project:VideoProject,time:number,images:Map<string,HTMLImageElement>,signal?:AbortSignal){
+ if(!projectHasVideoSlots(project))return;
+ const slice=getSceneAtTime(project.scenes,time);if(!slice)return;
+ let map=slotVideoDecoders.get(images);if(!map){map=new Map();slotVideoDecoders.set(images,map);}
+ const d=getTransitionDuration(slice.scene),prev=project.scenes[slice.sceneIndex-1];
+ const scenes:{scene:Scene;clipTime:number;motionTime:number}[]=[{scene:slice.scene,clipTime:slice.localTime,motionTime:d>0&&slice.localTime<d?incomingBridgeMotionTime(slice.localTime,d,!!prev):slice.localTime}];
+ if(prev&&d>0&&slice.localTime<d)scenes.push({scene:prev,clipTime:prev.duration,motionTime:outgoingBridgeMotionTime(prev.duration,slice.localTime,d)});
+ for(const {scene,clipTime,motionTime} of scenes)for(const el of scene.elements){
+  if(el.mediaKind!=='video'||!el.imageUrl||!clipVisible(el,clipTime,scene.duration))continue;
+  let v=map.get(el.id);if(!v){v=document.createElement('video');v.muted=true;v.preload='auto';map.set(el.id,v);await waitMedia(v,'loadeddata',()=>{v!.src=el.imageUrl!;},signal);}
+  if(!Number.isFinite(v.duration)||!v.videoWidth||!v.videoHeight)throw Error('Video slot has invalid duration or dimensions');
+  const t=Math.max(0,Math.min(v.duration-.001,clipMotionClock(clipWindow(el,scene.duration),motionTime).time-el.delay));
+  if(Math.abs(v.currentTime-t)>.0005)await waitMedia(v,'seeked',()=>{v!.currentTime=t;},signal);
+ }
+}
+
 export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoProject, time: number, width: number, height: number, images: Map<string, HTMLImageElement>) {
   const slice = getSceneAtTime(project.scenes, time);
   if (!slice) return;
@@ -1412,6 +1442,7 @@ export async function exportCoverPng(
   const imageCache = await loadRenderImages(collectRenderImageUrls(firstScene?[firstScene]:[]));
   if (firstScene) {
     const localTime = Math.min(firstScene.duration * 0.6, 1.5);
+    await prepareSlotVideoFrames(project,localTime,imageCache);
     // Caption-free graded scene, then the caption as one ungraded
     // overlay — same parity as preview and drawProjectFrame. Baking
     // it into the graded draw colour-shifted cover captions only.
@@ -1427,6 +1458,7 @@ export async function exportCoverPng(
       project.captionStyle
     ));
     if (project.showCaptions) drawSceneCaptionOverlay(ctx, firstScene, localTime, width, height, project.captionStyle);
+    releaseSlotVideos(imageCache);
   }
 
   return new Promise<Blob>((resolve, reject) => {
@@ -1471,6 +1503,7 @@ export async function renderProjectToWebM(
     onProgress: (percent: number) => void;
   }
 ): Promise<{ blob: Blob; mimeType: string; extension: string }> {
+  if(projectHasVideoSlots(project))throw Error('Video slots require Frame-exact 60fps export.');
   const { width, height } = getCanvasDimensions(options.aspectRatio, options.resolution);
   const canvas = document.createElement('canvas');
   canvas.width = width;

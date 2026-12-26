@@ -87,5 +87,9 @@ export function applyPulseFinalOperations(directedScenes:Scene[],summary:string,
         if(foley.cues)summary+=' · '+foley.cues+' local narrated sound cues';
       }
 
+ const drafts=directedScenes.filter(s=>s.motionDraft==='choreography').length;
+ const slots=directedScenes.flatMap(s=>s.elements).filter(e=>e.reservedMedia&&!e.imageUrl).length;
+ if(drafts)summary+=` · ${drafts} motion-first scenes`;
+ if(slots)summary+=` · ${slots} editable media slots awaiting replacement`;
  return {scenes:directedScenes,summary,music};
 }

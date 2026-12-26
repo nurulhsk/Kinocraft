@@ -11,6 +11,7 @@ import { LAYOUT_BATCH_SIZE } from '../../layoutFrameBatch.mjs';
 export async function renderProjectOffline(project: VideoProject, options: {
   aspectRatio: AspectRatio; resolution:'720p'|'1080p'; fps:24|30|60; format:'mp4'|'webm'; repairGeneratedColors?:boolean; signal?:AbortSignal; onProgress:(percent:number)=>void;
 }): Promise<{url:string; size:number; extension:string; inspection: {index:number;sceneIndex?:number;flags:string[]}[]; sampleCount:number; repair?:{attempted:number;accepted:{sceneIndex:number;frame:number;layers:number}[]}}> {
+  if(project.scenes.some(s=>s.elements.some(e=>!e.hidden&&e.mediaKind==='video'&&e.imageUrl)))throw Error('Video slots require Frame-exact 60fps export.');
   const {width,height}=getCanvasDimensions(options.aspectRatio,options.resolution);
   const duration=getTotalDuration(project.scenes);
   if (!Number.isFinite(duration)||duration<=0||duration>1800) throw new Error('Offline export supports projects up to 30 minutes');

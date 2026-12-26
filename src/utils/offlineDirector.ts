@@ -1,3 +1,4 @@
+import {planPulseMotionDraft} from './pulseMotionDraft';
 import type { AspectRatio, CanvasElement, Scene, VoiceoverVisualStyle } from '../types/studio';
 import {editorialIsNegated} from './editorialLanguage';
 import { sentenceIllustrationElements } from './sentenceIllustration';
@@ -75,6 +76,8 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
   return blueprints.map((bp,i) => {
     const plan = plans[i];
     const id = `offline-${uid}-${i}`;
+    const draft=options.sourceDirected&&options.aspectRatio?planPulseMotionDraft(plans.map(p=>p.caption),i,id,bp.durationSec,options.aspectRatio):undefined;
+    if(draft)return {id,title:clip(plan.caption,45),duration:bp.durationSec,backgroundType:'solid',transition:'cut',caption:bp.caption,...draft};
     const elements: CanvasElement[] = [];
     const add = (type:CanvasElement['type'], label:string, x:number,y:number,width:number,height:number, props:Partial<CanvasElement> = {}) => {
       elements.push({id:`${id}-${elements.length}`,type,label,x,y,width,height,color:theme.text,fontSize:30,opacity:1,animation:'fade',easing:'ease-out',animDuration:Math.min(.45,bp.durationSec*.35),delay:0,zIndex:elements.length,...props});

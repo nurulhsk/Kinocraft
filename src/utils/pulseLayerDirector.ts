@@ -98,7 +98,7 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  const d=sceneDurationSec(scene), text=scene.caption.trim(), used=new Set<string>(), covered=new Set<string>(), elements:CanvasElement[]=[];
  // Actual already-selected media is not an empty compiler draft. Preserve
  // it here instead of replacing it with a generic AssetVault icon.
- if(hasVisiblePulsePhoto(scene)){start+=d;previousScene=scene;previous=new Set();previousAssets=[];return scene;}
+ if(scene.motionDraft||hasVisiblePulsePhoto(scene)){start+=d;previousScene=scene;previous=new Set();previousAssets=[];return scene;}
  const accents=selectPulseAccents(beats,pauses,start,d); const portrait=ratio!=='16:9';
  const add=(props:Partial<CanvasElement>&Pick<CanvasElement,'type'|'label'|'x'|'y'|'width'|'height'>)=>{elements.push({id:`${scene.id}-directed-${elements.length}`,color:'#F4F6F8',fontSize:32,opacity:1,animation:'none',delay:0,zIndex:elements.length,...props});};
  const fallback = (kind: 'pattern-visual'|'graphic-shape') => {

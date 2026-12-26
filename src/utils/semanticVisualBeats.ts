@@ -285,7 +285,7 @@ export function finalizeSemanticVoiceover(scenes:readonly Scene[],cues:readonly 
   let start=0;
   return scenes.map(s=>{
    const at=start;start+=s.duration;
-   if(s.manualAdded||s.manualFields?.includes('elements'))return s;
+   if(s.motionDraft||s.manualAdded||s.manualFields?.includes('elements'))return s;
    const rows=s.captionRows!.map(r=>({text:r.text,startSec:round(at+r.startSec),endSec:round(at+r.endSec),...(r.wordTimes?{wordTimes:r.wordTimes.map(w=>({...w,startSec:round(at+w.startSec),endSec:round(at+w.endSec)}))}:{})}));
    const merged:SubtitleCue={text:s.caption,startSec:rows[0].startSec,endSec:rows.at(-1)!.endSec};
    const elements=s.elements.map(e=>{

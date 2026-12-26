@@ -2,7 +2,7 @@ import { allocateOwnedOpfsExport } from './opfsExportOwnership';
 import {assertMemoryExportFits,BoundedExportBuffer,submitInterleavedExport} from './exportMuxBudget';
 import type { AspectRatio, VideoProject } from '../types/studio';
 import { getCanvasDimensions, getTotalDuration } from './timeline';
-import { drawProjectFrame, preloadImages, prewarmExportCaches } from './videoExporter';
+import { drawProjectFrame, preloadImages, prewarmExportCaches, prepareSlotVideoFrames, releaseSlotVideos } from './videoExporter';
 import { hasOfflineAudio, streamOfflineAudio } from './offlineExportAudio';
 import { requireLayerFonts } from './layerFonts';
 import { requireCaptionFont } from './captionFonts';
@@ -188,6 +188,7 @@ export async function renderProjectFrameExact(
         }
       }:{}),
       writeFrame:async i=>{
+        await prepareSlotVideoFrames(project,i/RENDER_FPS,imageCache,signal);
         drawProjectFrame(ctx,project,i/RENDER_FPS,width,height,imageCache);
         await videoSource.add(i/RENDER_FPS,1/RENDER_FPS);
         if(i%30===29||i===frames-1){
@@ -198,7 +199,9 @@ export async function renderProjectFrameExact(
     });
     signal?.throwIfAborted();
     await output.finalize();
+    releaseSlotVideos(imageCache);
   } catch (error) {
+    releaseSlotVideos(imageCache);
     await output.cancel().catch(() => {});
     await sink?.abort().catch(() => {});
     throw error;

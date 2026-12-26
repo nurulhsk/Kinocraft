@@ -96,14 +96,6 @@ const accentOf = (scene: Scene): string => {
 
 /* ---------------- camera-motion ---------------- */
 
-function applyCamera(scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string): void {
-  // Background never moves (owner 2026-12-24 19:21 IST): an engine
-  // camera instruction must not add a whole-frame move that drags
-  // the background. Separate object/effect layers carry movement.
-  // A camera the user set by hand stays exactly as she left it.
-  void scene; void ins; void applied; void tag;
-}
-
 /* ---------------- motion-forge (+ particles) ---------------- */
 
 const ENTRANCE_MAP: Record<string, EntranceAnimation> = {
@@ -309,9 +301,7 @@ function applyVectorForge(
   aspectRatio?: AspectRatio,
   allCaptions?: readonly string[],
   manualCamera?: Scene['cameraMotion'],
-  storyCameraScenes?: Set<number>,
   localDirection?: LocalSceneDirection,
-  directionSource: 'rule-director' = 'rule-director',
   useOfflineReview = false,
 ): void {
   // A visible imported/selected photo is the actual scene material; never
@@ -481,8 +471,7 @@ function applyVectorForge(
     // camera does not) — a local-director move must not override the
     // restraint; only a manual user camera wins.
     scene.cameraMotion = manualCamera ?? (family.startsWith('typographic-') ? undefined : storyCamera);
-    if (storyCamera && storyCameraScenes) storyCameraScenes.add(ins.segmentIndex);
-    if (localDirection) applied.push(`${tag}: ${directionSource} ${localDirection.intention}/${localDirection.emotion} "${localDirection.subject}" in ${localDirection.setting}, camera ${localDirection.camera}`);
+    if (localDirection) applied.push(`${tag}: rule-director ${localDirection.intention}/${localDirection.emotion} "${localDirection.subject}" in ${localDirection.setting}, camera ${localDirection.camera}`);
     scene.backgroundType = 'solid';
     scene.backgroundColor = background;
     scene.backgroundGradient = undefined;
@@ -799,7 +788,7 @@ export function applyPulseOperations(
   scenes: Scene[],
   captions?: readonly string[],
   aspectRatio?: AspectRatio,
-  localDirection?: readonly LocalSceneDirection[] | null,
+  _localDirection?: readonly LocalSceneDirection[] | null,
   offlineReview?: OfflineDraftContext,
   actualBeats:readonly DetectedBeat[]=[],
   actualAssetCatalog:readonly LibraryAsset[]=[],
@@ -816,7 +805,6 @@ export function applyPulseOperations(
   // thesis + emotion arc + discourse/entity tracking direct every
   // scene; the optional local model, when enabled, overrides it.
   const effectiveDirection = understandScript(allCaptions).directions;
-  const directionSource = 'rule-director' as const;
   // The real scene timeline is the only timing authority. Do not derive
   // a second narration duration/beat sequence from text here.
   let clock=0;
@@ -878,7 +866,6 @@ export function applyPulseOperations(
   // An unmarked enabled camera is a leftover of an older automatic
   // build — background never moves, so it is not carried forward.
   const manualCameras = out.map(scene => scene.cameraMotion?.enabled && scene.cameraMotion.manual ? structuredClone(scene.cameraMotion) : undefined);
-  const storyCameraScenes = new Set<number>();
 
   // Invalid plans never become actual native calls. Each validated
   // operation enters the single assembly dispatcher only once.
@@ -889,6 +876,7 @@ export function applyPulseOperations(
     if(!ready.has(ins.id))continue;
     const scene = out[ins.segmentIndex];
     if (!scene) continue;
+    if (scene.motionDraft && !['captions','audio-mix','music-source','foley-source'].includes(ins.operation)) continue;
     const tag = `scene ${ins.segmentIndex + 1} (${scene.id})`;
     const caption = captions?.[ins.segmentIndex] ?? scene.caption;
     if(ins.operation==='vector-illustration'&&contextRoutes[ins.segmentIndex]){deferredVector.set(ins.segmentIndex,ins);continue;}
@@ -896,7 +884,7 @@ export function applyPulseOperations(
     if(!['asset-selection','music-source','foley-source'].includes(ins.operation)&&!(ins.operation==='vector-illustration'&&oceanRoutes[ins.segmentIndex]))entered(ins.operation,ins.segmentIndex,'assembly');
     switch (ins.operation) {
       case 'camera-framing':
-        applyCamera(scene, ins, applied, tag);
+        // Automatic whole-frame camera movement is intentionally disabled; manual camera is retained.
         break;
       case 'layer-motion':
         if(offlineReview){
@@ -936,7 +924,7 @@ export function applyPulseOperations(
           const candidate=composePulseSourceCandidates(scene,sourceContracts[ins.segmentIndex],sourceCandidates[ins.segmentIndex],aspectRatio??'16:9',ins.segmentIndex);
           if(candidate!==scene){scene.elements=candidate.elements;applied.push(tag+': source-qualified native role recovery applied independent editable objects');break;}
         }
-        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], directionSource, Boolean(offlineReview));
+        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], effectiveDirection?.[ins.segmentIndex], Boolean(offlineReview));
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
@@ -991,7 +979,7 @@ export function applyPulseOperations(
   // Documentary, TypeMotion or approved imported media wins. Illustrate
   // only where the scene genuinely still lacks meaningful visual output.
   out.forEach((scene, segmentIndex) => {
-    if(hasVisiblePulsePhoto(scene))return;
+    if(scene.motionDraft||hasVisiblePulsePhoto(scene))return;
     // A verified native evidence/mechanism/document route can interrupt a
     // depth journey. Never replace it with a generic water illustration.
     if(offlineReview&&nativePrimary?.[segmentIndex]&&nativePrimary[segmentIndex]?.operation!=='vector-illustration'&&hasNativeVisualAlternative(scene)){
@@ -1016,7 +1004,7 @@ export function applyPulseOperations(
       if(deferred){
         const prior=structuredClone(scene);
         entered('vector-illustration',segmentIndex,'fallback');
-        applyVectorForge(scene,deferred,captions?.[segmentIndex]??scene.caption,plan.decisions[segmentIndex],applied,`scene ${segmentIndex+1} (${scene.id})`,aspectRatio,allCaptions,manualCameras[segmentIndex],storyCameraScenes,effectiveDirection?.[segmentIndex],directionSource,true);
+        applyVectorForge(scene,deferred,captions?.[segmentIndex]??scene.caption,plan.decisions[segmentIndex],applied,`scene ${segmentIndex+1} (${scene.id})`,aspectRatio,allCaptions,manualCameras[segmentIndex],effectiveDirection?.[segmentIndex],true);
         const review=reviewOfflineEngineDraft('vector-illustration',prior,scene,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});
         out[segmentIndex]=review.scene;offlineReviews.push(review.report);return;
       }
@@ -1048,11 +1036,12 @@ export function applyPulseOperations(
     captions?.[segmentIndex] ?? scene.caption,
     plan.decisions[segmentIndex], applied,
     `scene ${segmentIndex + 1} (${scene.id})`, aspectRatio,
-    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, effectiveDirection?.[segmentIndex], directionSource, Boolean(offlineReview));
+    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], effectiveDirection?.[segmentIndex], Boolean(offlineReview));
     if(prior&&offlineReview){const review=reviewOfflineEngineDraft('vector-illustration',prior,scene,{...offlineReview,previous:allCaptions[segmentIndex-1],next:allCaptions[segmentIndex+1]});out[segmentIndex]=review.scene;offlineReviews.push(review.report);}
   });
 
   if(offlineReview)out.forEach((scene,i)=>{
+    if(scene.motionDraft)return;
     // The hot-air balloon producer includes a little separate aerial
     // patchwork/river illustration. Once detached from the moving object,
     // it would hover in the sky independently of the existing land.

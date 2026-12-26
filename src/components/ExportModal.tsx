@@ -5,7 +5,7 @@ import type { AspectRatio, SocialExportPreset, VideoProject } from '../types/stu
 import { formatTimecode, getCanvasDimensions, getTotalDuration } from '../utils/timeline';
 import {readRecovery,type RecoverySession} from '../utils/editorRecovery';
 import { renderProjectOffline,recoverEditorExport,discardEditorExport } from '../utils/offlineVideoExporter';
-import { exportCoverPng, renderProjectToWebM } from '../utils/videoExporter';
+import { exportCoverPng, renderProjectToWebM, projectHasVideoSlots } from '../utils/videoExporter';
 import { renderProjectFrameExact } from '../utils/frameExactExporter';
 import { normalizeExportProgress } from '../utils/exportProgress';
 
@@ -118,6 +118,7 @@ export function ExportModal({
   };
 
   const handleRenderVideo = async (resume=false) => {
+    if(projectHasVideoSlots(project)&&engine!=='exact'){setRenderError('Video media layers require Frame-exact 60fps export. Choose that engine below.');return;}
     if(cloudFrontend && (resume || (engine!=='legacy' && engine!=='exact'))){setRenderError('This export requires a connected rendering server. Choose Frame-exact 60fps or Browser WebM.');return;}
     if(operationLock.current)return;
     operationLock.current=true;
