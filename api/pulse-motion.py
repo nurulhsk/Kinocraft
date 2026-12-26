@@ -6,6 +6,59 @@ not voice recordings, URLs, media or project files. No AI/model/dependencies.
 import json, math, re, sys, unicodedata
 from http.server import BaseHTTPRequestHandler
 
+# Vercel can discover a WSGI callable at module scope before loading the
+# complete planner. Keep it near the imports and use the same bounded
+# processing and same-origin checks as the local HTTP handler.
+def application(environ, start_response):
+    method = environ.get("REQUEST_METHOD", "GET")
+    def respond(status, data, content_type="application/json"):
+        reasons = {200:"OK", 400:"Bad Request", 403:"Forbidden",
+                   413:"Request Entity Too Large", 500:"Internal Server Error",
+                   501:"Not Implemented"}
+        raw = data if isinstance(data, bytes) else json.dumps(data).encode()
+        start_response(str(status)+" "+reasons[status], [
+            ("Content-Type", content_type),
+            ("Cache-Control", "no-store"), ("Content-Length", str(len(raw)))])
+        return [raw]
+    if method != "POST":
+        return respond(501, {"error":"Unsupported request method"})
+    try:
+        if environ.get("HTTP_SEC_FETCH_SITE","same-origin")=="cross-site":
+            return respond(403, {"error":"Cross-site request rejected"})
+        origin=environ.get("HTTP_ORIGIN")
+        host=environ.get("HTTP_HOST","")
+        if origin and origin.rstrip("/") not in ("https://"+host,"http://"+host):
+            return respond(403, {"error":"Same-origin request required"})
+        length=int(environ.get("CONTENT_LENGTH","0"))
+        if length<=0 or length>LIMIT:
+            return respond(413, {"error":"Motion request exceeds size limit"})
+        raw=process(environ["wsgi.input"].read(length))
+        return respond(200, raw, "application/json; charset=utf-8")
+    except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+        return respond(400, {"error":"Invalid motion source or unsupported size"})
+    except Exception:
+        return respond(500, {"error":"Python motion composer could not complete"})
+
+app = application
+
+class handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        try:
+            if self.headers.get("Sec-Fetch-Site","same-origin")=="cross-site":self.reply(403,{"error":"Cross-site request rejected"});return
+            origin=self.headers.get("Origin")
+            if origin and origin.rstrip("/") not in ("https://"+self.headers.get("Host",""),"http://"+self.headers.get("Host","")):self.reply(403,{"error":"Same-origin request required"});return
+            length=int(self.headers.get("Content-Length","0"))
+            if length<=0 or length>LIMIT:self.reply(413,{"error":"Motion request exceeds size limit"});return
+            raw=process(self.rfile.read(length))
+            self.send_response(200);self.send_header("Content-Type","application/json; charset=utf-8");self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
+        except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
+            self.reply(400,{"error":"Invalid motion source or unsupported size"})
+        except Exception:self.reply(500,{"error":"Python motion composer could not complete"})
+    def reply(self,status,data):
+        raw=json.dumps(data).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
+    def log_message(self,*args):pass
+
+
 VERSION = "pulse-python-motion/1"
 LIMIT = 384 * 1024
 OUTPUT_LIMIT = 6 * 1024 * 1024
@@ -707,22 +760,6 @@ def process(raw):
     result=json.dumps(plan(data),ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
     if len(result)>OUTPUT_LIMIT:raise ValueError("Motion result too large")
     return result
-class handler(BaseHTTPRequestHandler):
-    def do_POST(self):
-        try:
-            if self.headers.get("Sec-Fetch-Site","same-origin")=="cross-site":self.reply(403,{"error":"Cross-site request rejected"});return
-            origin=self.headers.get("Origin")
-            if origin and origin.rstrip("/") not in ("https://"+self.headers.get("Host",""),"http://"+self.headers.get("Host","")):self.reply(403,{"error":"Same-origin request required"});return
-            length=int(self.headers.get("Content-Length","0"))
-            if length<=0 or length>LIMIT:self.reply(413,{"error":"Motion request exceeds size limit"});return
-            raw=process(self.rfile.read(length))
-            self.send_response(200);self.send_header("Content-Type","application/json; charset=utf-8");self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
-        except (ValueError,TypeError,KeyError,AttributeError,OverflowError):
-            self.reply(400,{"error":"Invalid motion source or unsupported size"})
-        except Exception:self.reply(500,{"error":"Python motion composer could not complete"})
-    def reply(self,status,data):
-        raw=json.dumps(data).encode();self.send_response(status);self.send_header("Content-Type","application/json");self.send_header("Cache-Control","no-store");self.send_header("Content-Length",str(len(raw)));self.end_headers();self.wfile.write(raw)
-    def log_message(self,*args):pass
 if __name__=="__main__":
     try:sys.stdout.buffer.write(process(sys.stdin.buffer.read(LIMIT+1)))
     except Exception as e:
