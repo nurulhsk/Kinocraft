@@ -1418,6 +1418,8 @@ export default function App() {
           catch(error){console.warn('Optional legacy music retained previous settings',error);}
         }
         summary=bridged.modelUsed?directed.coverage:'Legacy brain without model';
+      }else if(options.voiceover&&scenes.length&&scenes.every(s=>s.motionDraft==='python-editorial')){
+        directedScenes=scenes;summary='Python motion composition · editable source-timed layers';
       }else{
         const local=directOfflineEditorialScenes(scenes,current.aspectRatio);
         if(!local.quality.ok)throw Error('Offline direction needs review: '+local.quality.issues.slice(0,4).join('; ')+'. Existing timeline was preserved.');

@@ -22,13 +22,14 @@ import type {directPulseMusic} from './pulseMusicDirection';
 export function applyPulseFinalOperations(directedScenes:Scene[],summary:string,music:ReturnType<typeof directPulseMusic>|undefined,
  current:VideoProject,cues:readonly SubtitleCue[],replace:boolean,
  options:{mode:'offline'|'legacy-qwen';voiceover:boolean;filmStyle?:PulseFilmStyle;processScene?:boolean;autoMusic?:boolean;enableAutoFoley?:boolean;semanticTiming?:SemanticTimingInput;plannedAudioMix?:PlannedOfflineAudioMix[]}){
+      const authoredPython=directedScenes.length>0&&directedScenes.every(s=>s.motionDraft==='python-editorial');
       // Final timing uses the actual engine layers, not the discarded preliminary artwork.
-      if(options.mode==='offline'&&options.voiceover&&!options.processScene&&replace){
+      if(!authoredPython&&options.mode==='offline'&&options.voiceover&&!options.processScene&&replace){
         directedScenes=finalizeSemanticVoiceover(directedScenes,cues,options.semanticTiming);
       }
       // Existing MotionForge tracks on independently supported actors, with
       // final source clock established first (also applies to script-only).
-      if(options.mode==='offline'&&!options.processScene){
+      if(!authoredPython&&options.mode==='offline'&&!options.processScene){
         const physical=applyPulseFinalPhysics(directedScenes);
         directedScenes=physical.scenes;
         if(physical.animated)summary+=' · '+physical.animated+' source-bound physical actions';
@@ -63,7 +64,7 @@ export function applyPulseFinalOperations(directedScenes:Scene[],summary:string,
       }
       // Optional film styling happens AFTER source-grounded direction and
       // timing. Preserve source geometry, identity and authored look.
-      if(!options.processScene){
+      if(!authoredPython&&!options.processScene){
         const requestedFilm=normalizePulseFilmStyle(options.filmStyle??'auto');
         const film=applyPulseFilmStyle(directedScenes,requestedFilm);
         directedScenes=film.scenes;
@@ -87,7 +88,7 @@ export function applyPulseFinalOperations(directedScenes:Scene[],summary:string,
         if(foley.cues)summary+=' · '+foley.cues+' local narrated sound cues';
       }
 
- const drafts=directedScenes.filter(s=>s.motionDraft==='choreography').length;
+ const drafts=directedScenes.filter(s=>s.motionDraft==='choreography'||s.motionDraft==='python-editorial').length;
  const slots=directedScenes.flatMap(s=>s.elements).filter(e=>e.reservedMedia&&!e.imageUrl).length;
  if(drafts)summary+=` · ${drafts} motion-first scenes`;
  if(slots)summary+=` · ${slots} editable media slots awaiting replacement`;

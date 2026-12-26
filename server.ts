@@ -2,6 +2,7 @@ import { getHardwareCapabilities } from './hardwareCapabilities.mjs';
 import {registerProductionTools} from './productionToolRoutes';
 import { registerOfflineExport } from './offlineExportRoutes';
 import { registerLocalTranscription } from './localTranscription';
+import {registerPythonMotion} from './pythonMotionRoute';
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
@@ -28,6 +29,7 @@ async function startServer() {
   });
   registerProductionTools(app);
   registerLocalTranscription(app);
+  registerPythonMotion(app);
   registerOfflineExport(app);
   app.use(['/api/pulsecut/transcribe-chunk'], localAiGuard());
   app.use(express.json({ limit: '30mb' }));

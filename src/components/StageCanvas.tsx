@@ -1549,7 +1549,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
       );
 
     case 'image':
-      if(el.reservedMedia)return el.imageUrl ? el.mediaKind==='video'?<SlotVideo url={el.imageUrl} time={graphicTime}/>:<img src={el.imageUrl} alt={el.label} className="w-full h-full object-cover pointer-events-none"/> : <div className="w-full h-full border border-dashed border-white/40 rounded-md flex items-center justify-center text-xs text-white/60" aria-label={el.label}>Add {el.reservedMedia.kind} · {el.reservedMedia.subject}</div>;
+      if(el.reservedMedia)return el.imageUrl ? el.mediaKind==='video'?<SlotVideo url={el.imageUrl} time={graphicTime}/>:<img src={el.imageUrl} alt={el.label} className="w-full h-full object-cover pointer-events-none"/> : <div className="w-full h-full border-2 border-dashed border-[#FF8059]/90 flex items-center justify-center overflow-hidden text-center pointer-events-none" aria-label={el.label}><div className="px-1 max-w-full"><span className="block font-mono uppercase font-semibold text-[#FF8059]" style={{fontSize:Math.max(9,Math.round(15*textScale))}}>Add {el.reservedMedia.kind}</span><span className="block font-semibold leading-tight break-words text-[#FF8059]" style={{fontSize:Math.max(11,Math.round(24*textScale))}}>{el.reservedMedia.subject}</span></div></div>;
       if(el.vectorForge) return <img src={cachedVectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
       if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className={`w-full h-full ${el.fullBleed?'object-cover':el.diagramFit==='fill'&&el.vectorGraphic?'object-fill':'object-contain'} pointer-events-none`} />;
       return (

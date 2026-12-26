@@ -325,7 +325,7 @@ export interface SceneCaptionRow {text:string;startSec:number;endSec:number;
   wordTimes?: ReadonlyArray<{text:string;startSec:number;endSec:number}>}
 
 export interface Scene {
-  motionDraft?: 'choreography'|'media';
+  motionDraft?: 'choreography'|'media'|'python-editorial';
   /** Optional native film style applied only by PulseCut generation. */
   filmStyle?: import('../utils/pulseFilmStyle').PulseFilmLook;
   /** PulseCut brain BGM section gain for this scene (0.8-1). */

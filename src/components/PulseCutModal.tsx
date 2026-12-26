@@ -13,6 +13,9 @@ import { ScriptToSceneModal } from './ScriptToSceneModal';
 import type { AspectRatio } from '../types/studio';
 import { createManagedMediaUrl, protectDraftMedia, discardUnpublishedMediaUrl } from '../utils/projectStore';
 import { buildOfflinePlans, compileOfflineScenes } from '../utils/offlineDirector';
+import {generatePythonMotionScenes} from '../utils/pythonMotionComposer';
+import {directPulseScript} from '../utils/pulseSceneDirector';
+import {decideSegmentMix} from '../utils/audioEngineIntelligence';
 import { PulseCutSubtitles } from './PulseCutSubtitles';
 import { cueSceneSpans, validateCues, type SubtitleCue } from '../utils/subtitles';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -693,9 +696,12 @@ export function PulseCutModal({
     setIsAuditioning(false);
 
     const generationAnalysis = analysis;
-    const generationPlans = buildOfflinePlans(generationAnalysis.segments, visualStyle);
     let plannedAudioMix:PlannedOfflineAudioMix[]|undefined;
-    let scenes = processScene ? [processScene] : compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false,{vectorForgeGraphics:true,aspectRatio:ratio,sourceDirected:true});
+    // Default voiceover composition is now actual Python runtime output.
+    // Legacy Qwen remains an explicit opt-in, never a silent fallback.
+    const usingPython=!processScene&&!legacy;
+    let scenes = processScene ? [processScene] : usingPython ? await generatePythonMotionScenes(generationAnalysis,subtitleCues,ratio,controller.signal) : compileOfflineScenes(generationAnalysis.segments,buildOfflinePlans(generationAnalysis.segments,visualStyle),visualStyle,false,{vectorForgeGraphics:true,aspectRatio:ratio,sourceDirected:true});
+    check();
     if (!processScene && subtitleCues.length) {
       const spans = generationAnalysis.visualSceneSpans??cueSceneSpans(subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
@@ -733,6 +739,14 @@ export function PulseCutModal({
     if (processScene) {
       // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
       assertGeneratedScenes(scenes,profile.durationSec,[]);
+    } else if(usingPython){
+      // Python owns the complete editable composition: no legacy engine
+      // may overwrite its geometry and timing. Keep only the independent
+      // existing audio decision path (and user opt-ins).
+      const decisions=directPulseScript(scenes.map(s=>s.caption),generationAnalysis.segments.map(b=>({durationSec:b.durationSec,visualBeatsSec:b.beatOffsetsSec.filter(t=>t>=0&&t<b.durationSec)})),true);
+      plannedAudioMix=scenes.map((s,i)=>({sceneId:s.id,caption:s.caption,durationSec:s.duration,mix:decideSegmentMix(decisions[i],undefined)}));
+      assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
+      check();
     } else {
       const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,generationAnalysis.visualSceneSpans?.map(s=>s.cue)??subtitleCues,readPulsePreferences()],legacy&&enableAutoFoley,undefined,!legacy);
       scenes=execution.scenes;
@@ -822,12 +836,12 @@ export function PulseCutModal({
           <div><strong className="text-sm">Editorial intelligence</strong><p className="text-xs text-[#9AA3B2]">One shared selection for PulseCut and the editing agent.</p></div>
           <label className="block text-xs">Direction mode
             <select aria-label="Editorial direction" value={directorMode} onChange={e=>onDirectorModeChange?.(e.target.value as PulseDirectorMode)} className="w-full px-3 py-2 rounded-lg bg-[#141822] border border-[#2A3142] text-[#F4F6F8]">
-              <option value="offline">Own local intelligence (offline · default)</option>
+              <option value="offline">Python motion composition (default)</option>
               <option value="legacy-qwen">Optional local Qwen 3 4B (high-quality · slower)</option>
             </select>
           </label>
           <PulseFilmStyleSelect value={filmStyle} onChange={setFilmStyle}/>
-          <p className="text-xs text-[#9AA3B2]">Own offline mode uses built-in engines and local learned ranking. It never starts Qwen or online discovery. Local music can be enabled below. Optional local Qwen is used only after selection; no cloud model is used.</p>
+          <p className="text-xs text-[#9AA3B2]">Python builds editable graphic motion from the actual narration and acoustic timing. {import.meta.env.VITE_KINOCRAFT_BROWSER_ONLY==='true'?'Hosted Python receives source text and timing only; your audio stays in the browser.':'Python runs on your own computer; no network or model required.'} Missing factual media stays as an editable slot; no fake image is generated.</p>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!legacy} checked={legacy&&useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online (sends short narration search phrases; optional local Qwen mode only)</label>
           </section>
           {/* Step 1: Voiceover Audio Source Row */}

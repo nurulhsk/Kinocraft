@@ -5,6 +5,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/motion-compose",
+      "destination": "/api/pulse-motion"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/cloud-status"
     }
