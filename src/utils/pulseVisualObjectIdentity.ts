@@ -16,6 +16,8 @@ export interface PulseVisualObjectIdentity extends PulseVisualSourceMention {
   role: 'primary'|'component';
   partId: string;
   entranceOffsetSec: number;
+  /** Proven exact source adjective and only the native painted paths it owns. */
+  sourceColor?: {color:string;sourceText:string;sourceIndex:number;pathIds:string[]};
 }
 const word = /[\p{L}\p{M}\p{N}]/u;
 const norm = (s:string)=>s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();

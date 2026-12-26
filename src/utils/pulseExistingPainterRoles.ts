@@ -1,3 +1,4 @@
+import {SOURCE_COLOR_WORDS as COLOR_WORDS} from './pulseSourcePalette';
 // Existing native illustration paths reused as literal editable actors.
 // This is a capability manifest over already-painted geometry, not a
 // topic-to-picture table. Every entry explicitly selects a complete
@@ -52,6 +53,10 @@ const RECIPES:readonly Recipe[]=[
 ];
 export interface ExistingPainterRole {subject:string;mention:PulseVisualSourceMention;count:number}
 const boundary=/[\p{L}\p{M}\p{N}]/u;
+const literalColorNounCue=(prefix:string)=>{
+ const m=prefix.match(/\b(?:a|an|the|my|his|her|this|that|one|two|three|four)\s+(?:(?:small|large|old|new|metal|broken)\s+)?([a-z]+)\s+$/i);
+ return !!m&&Object.prototype.hasOwnProperty.call(COLOR_WORDS,m[1].toLowerCase());
+};
 function literalHits(caption:string,recipe:Recipe){
  return [...caption.matchAll(recipe.aliases)].filter(hit=>{
   const at=hit.index!,end=at+hit[0].length;
@@ -62,8 +67,8 @@ function literalHits(caption:string,recipe:Recipe){
   }
   // 'watch' as a verb does not name a wristwatch. Require an actual noun
   // cue unless the unambiguous wristwatch form is supplied.
-  if(recipe.subject==='watch'&&/^watch(?:es)?$/iu.test(hit[0])&&!/\b(?:a|an|the|my|his|her|its|one|two|three|wrist)\s+(?:(?:gold|silver|old|new|small|large|digital|analog|broken)\s+)?$/iu.test(caption.slice(0,at)))return false;
-  if(recipe.subject==='lock'&&/^locks?$/iu.test(hit[0])&&!/\b(?:a|the|this|that|my|his|her|one|two|three|four|pad)\s+(?:(?:small|large|old|new|metal|broken)\s+)?$/iu.test(caption.slice(0,at)))return false;
+  if(recipe.subject==='watch'&&/^watch(?:es)?$/iu.test(hit[0])&&!/\b(?:a|an|the|my|his|her|its|one|two|three|wrist)\s+(?:(?:gold|silver|old|new|small|large|digital|analog|broken)\s+)?$/iu.test(caption.slice(0,at))&&!literalColorNounCue(caption.slice(0,at)))return false;
+  if(recipe.subject==='lock'&&/^locks?$/iu.test(hit[0])&&!/\b(?:a|the|this|that|my|his|her|one|two|three|four|pad)\s+(?:(?:small|large|old|new|metal|broken)\s+)?$/iu.test(caption.slice(0,at))&&!literalColorNounCue(caption.slice(0,at)))return false;
   // 'tap' as a tap/click instruction or to tap a surface is not plumbing.
   if(recipe.subject==='tap'&&/^taps?$/iu.test(hit[0])&&!/\b(?:a|the|this|that|water|running)\s*$/iu.test(caption.slice(0,at)))return false;
   return true;

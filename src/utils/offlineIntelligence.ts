@@ -1,3 +1,4 @@
+import {applyPulseSourceAttributes} from './pulseSourceAttributes';
 import {pulseSourceCoverage} from './pulseSourceContract';
 import type { CanvasElement, Scene } from '../types/studio';
 import { predict,baselinePredict } from '../../model/editorialRanker.mjs';
@@ -279,7 +280,7 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
     ...(target?{targetLayerId:target.e.id}:{}),appliedTreatment,semanticRoles,sourceCoverage,supportedModelRoute:trainedRoute,review,modelAppliedAxes,axisConfidence,...(execution?{motionExecution:{scope:localFocus?.scope??execution.scope,reason:localFocus?.reason??execution.reason,intent:localFocus?.intent??execution.intent,keyCount:localFocus?.keyCount??execution.keyCount,cueSec:localFocus?.cueSec??execution.cueSec,model:execution.model,confidence:execution.confidence}}:{})});
   if(s.manualAdded||!target)return s;
   const elements=s.elements.map(e=>e.id===target.e.id&&treated?treated:e);
-  return {...s,elements};
+  return applyPulseSourceAttributes({...s,elements});
  });
  const quality=inspectOfflineSceneSet(directed);
  const learned=decisions.filter(d=>d.provenance==='first-party-trained').length;

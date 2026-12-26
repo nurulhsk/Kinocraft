@@ -317,7 +317,7 @@ function restyleLayer(scene:Scene,e:CanvasElement,look:PulseFilmLook,automatic=f
   // dense full-stage overdraw; retain paint, contours, and explicit looks.
   const broadContext=adaptive&&(e.fullBleed||/^Vector Forge \/ Background\b/i.test(e.label)
     ||e.semanticVisualAnchor?.role==='context'&&(e.width>=45||e.height>=40));
-  const graphic:VectorGraphic={...e.vectorGraphic,paths:e.vectorGraphic.paths.map((p,i)=>pathStyle(p,look,edge,i<12&&(!adaptive||!literal)&&!broadContext,adaptive,textColors))};
+  const graphic:VectorGraphic={...e.vectorGraphic,paths:e.vectorGraphic.paths.map((p,i)=>automatic&&p.pathId&&e.semanticVisualObject?.sourceColor?.pathIds.includes(p.pathId)?p:pathStyle(p,look,edge,i<12&&(!adaptive||!literal)&&!broadContext,adaptive,textColors))};
   const imageUrl=e.diagramFit==='fill'?pulseNormalizedVectorDataUrl(graphic):vectorDataUrl(graphic);
   const styled=imageUrl===e.imageUrl?e:{...e,vectorGraphic:graphic,imageUrl};
   return directStyleEntrance(scene,styled,look);
