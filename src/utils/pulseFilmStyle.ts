@@ -6,6 +6,7 @@ import type { VectorGradient } from './vectorGradient';
 import { contrastRatio } from './designSense';
 import {typeMotionSettledTime,normalizeTypeMotion,type TypeEffect} from './typeMotion';
 import { promoteVectorPaintStack } from './vectorPaintStack';
+import {editorialWords,editorialClauses,editorialIsNegated} from './editorialLanguage';
 import { PULSE_FILM_CATALOG, filmReference, type FilmFamily, type FilmRecipe, type FilmReferenceId } from './pulseFilmCatalog';
 
 // Independent native style implementation. Reference for code-based production
@@ -39,15 +40,74 @@ const looks:Record<FilmFamily,FilmRecipe> = {
  'silver-screen':{saturation:0,contrast:1.12,tint:[0,0,0]},
 };
 const recipeFor=(look:PulseFilmLook):FilmRecipe=>filmReference(look)?.recipe??looks[look as FilmFamily];
+// One source/native semantic authority for automatic visual treatment.
+// A literal subject can be represented without ever saying "documentary",
+// "technical" or "illustration". Count distinct evidence, not repetitions.
 const signals:readonly {id:FilmFamily;pattern:RegExp;reason:string}[]=[
- {id:'technical-sheet',pattern:/\b(?:engineering|circuit|mechanism|motor|turbine|laboratory|experiment|physics|orbit|formula|algorithm|processor|molecule|atom|electrical)\b|যন্ত্র|বিদ্যুৎ|পরীক্ষা|পরমাণু|কক্ষপথ|বিজ্ঞান|प्रयोग|विद्युत|यंत्र|परमाणु|कक्षा/giu,reason:'technical explanation'},
- {id:'field-journal',pattern:/\b(?:forest|river|ocean|wildlife|nature|ecosystem|mountain|soil|rainfall|animal|bird|wetland|village)\b|বন|নদী|সমুদ্র|প্রকৃতি|পাহাড়|পাখি|গ্রাম|जंगल|नदी|समुद्र|प्रकृति|पहाड़|पक्षी|गाँव/giu,reason:'natural environment'},
- {id:'archival-print',pattern:/\b(?:archive|archival|history|historic|ancient|century|medieval|historical|empire|archaeology|manuscript)\b|ইতিহাস|প্রাচীন|শতাব্দী|সাম্রাজ্য|इतिहास|प्राचीन|शताब्दी|साम्राज्य/giu,reason:'historical subject'},
- {id:'cut-paper',pattern:/\b(?:paper|folding|craft|origami|handmade|paper-cut|cardboard)\b|কাগজ|কারুশিল্প|कागज़|कागज|शिल्प/giu,reason:'craft material'},
+ {id:'technical-sheet',pattern:/\b(?:engineering|circuits?|mechanisms?|motor|turbine|laboratory|experiments?|physics|gravity|orbits?|formula|algorithm|processor|molecules?|atoms?|depth|meters?|metres?|kilometers?|kilometres?|electrical|electricity|energy|light speed|pressure|temperature|cart|train|railway|bicycle|wheels?|machines?|planets?|earth|sun|moon|stars?|solar system|battery|percent|percentage|measurement|voltage)\b|যন্ত্র|বিদ্যুৎ|পরীক্ষা|পরমাণু|কক্ষপথ|বিজ্ঞান|গভীরতা|মিটার|কিলোমিটার|মাধ্যাকর্ষণ|চাপ|তাপমাত্রা|গ্রহ|পৃথিবী|সূর্য|চাঁদ|সাইকেল|রেলগাড়ি|ট্রেন|ঠেলাগাড়ি|শতাংশ|प्रयोग|विद्युत|यंत्र|परमाणु|कक्षा|गहराई|मीटर|किलोमीटर|गुरुत्व|दबाव|तापमान|ग्रह|पृथ्वी|सूर्य|चाँद|चांद|चंद्रमा|साइकिल|ट्रेन|ठेला|प्रतिशत/giu,reason:'scientific, mechanical or explanatory subject'},
+ {id:'field-journal',pattern:/\b(?:forests?|rivers?|oceans?|wildlife|nature|ecosystems?|mountains?|soil|rainfall|rain|animals?|birds?|wetlands?|villages?|trees?|flowers?|fish|snailfish|bees?|seas?|lake|sunlight|underwater|seabed|abyss|bioluminescen\w*|own light|glow\w*|waterfall|riverbank|garden|farm|roots?|seedlings?|plants?)\b|বন|নদী|সমুদ্র|প্রকৃতি|পাহাড়|পাখি|গ্রাম|গাছ|ফুল|মাছ|মৌমাছি|নিজের আলো|জৈব আলো|জোনাকি|বৃষ্টি|জল|মাটি|বাগান|কৃষি|শিকড়|जंगल|नदी|समुद्र|प्रकृति|पहाड़|पक्षी|गाँव|गांव|पेड़|फूल|मछली|मधुमक्खी|अपनी रोशनी|जुगनू|बारिश|पानी|मिट्टी|बगीचा|खेती|जड़/giu,reason:'natural environment or living subject'},
+ {id:'archival-print',pattern:/\b(?:archive|archival|history|historic|ancient|century|medieval|historical|empire|archaeology|manuscript|decades ago|years ago|ruins|heritage)\b|ইতিহাস|প্রাচীন|শতাব্দী|সাম্রাজ্য|ধ্বংসাবশেষ|इतिहास|प्राचीन|शताब्दी|साम्राज्य|खंडहर/giu,reason:'historical subject'},
+ {id:'cut-paper',pattern:/\b(?:paper|folding|craft|origami|handmade|paper-cut|cardboard|weaving|knitting)\b|কাগজ|কারুশিল্প|বুনন|कागज़|कागज|शिल्प|बुनाई/giu,reason:'craft material'},
  {id:'graphic-pop',pattern:/\b(?:celebrate|celebration|festival|playful|party|comic|cartoon|toy)\b|উৎসব|খেলনা|त्योहार|खिलौना/giu,reason:'playful subject'},
- {id:'ink-outline',pattern:/\b(?:sketch|draw|drawing|ink|sketchbook|illustration|pen-and-ink)\b|রেখাচিত্র|আঁকা|रेखाचित्र|चित्रकारी/giu,reason:'illustration subject'},
+ {id:'ink-outline',pattern:/\b(?:sketch|draw|drawing|ink|sketchbook|illustration|pen-and-ink|people|person|woman|man|child|children|family|friend|community|working|conversation|personality|choice|decisions?)\b|রেখাচিত্র|আঁকা|মানুষ|পরিবার|বন্ধু|শিশু|কথা|रेखाचित्र|चित्रकारी|लोग|परिवार|दोस्त|बच्चे|बातचीत/giu,reason:'human story or drawn explanation'},
+ {id:'silver-screen',pattern:/\b(?:grief|mourning|loneliness|memory of loss|bereavement)\b|শোক|একাকীত্ব|वियोग|अकेलापन|शोक/giu,reason:'restrained reflective subject'},
 ];
-export interface PulseFilmDecision {look:PulseFilmLook|'classic';reason:string;matched:number}
+type FilmSceneInput=Pick<Scene,'caption'>&Partial<Pick<Scene,'id'|'elements'>>;
+export interface PulseSceneFilmDecision {look:PulseFilmLook;reason:string;matched:number}
+export interface PulseFilmDecision {look:PulseFilmLook|'classic';reason:string;matched:number;sceneLooks?:readonly PulseSceneFilmDecision[]}
+const baselineLook:FilmFamily='ink-outline';
+const phraseIn=(source:string,phrase:string)=>{
+ const a=editorialWords(source),b=editorialWords(phrase);return !!b.length&&a.some((_,i)=>b.every((w,j)=>a[i+j]===w));
+};
+const distinctMatches=(text:string,pattern:RegExp)=>new Set([...text.matchAll(pattern)].map(m=>m[0].normalize('NFC').toLocaleLowerCase())).size;
+function groundedNativeTerms(scene:FilmSceneInput):string[]{
+ const terms=new Set<string>();
+ for(const e of scene.elements??[]){
+  // Source-gated actual output, not an old draft's generic title, hidden
+  // placeholder, or decorative stock part. One object counts once even
+  // when it has many separately editable components.
+  if(e.hidden||e.locked||e.manualAdded||e.manualEdit||e.agentEdited||e.manualFields?.length||!e.vectorGraphic&&!e.vectorForge||
+    e.semanticVisualObject?.role==='component')continue;
+  const anchor=e.semanticVisualObject??e.semanticVisualAnchor;
+  if(!anchor?.sourceText?.trim()||!phraseIn(scene.caption,anchor.sourceText))continue;
+  terms.add((e.semanticVisualObject?.subject??anchor.sourceText).normalize('NFC').toLocaleLowerCase());
+ }
+ return [...terms];
+}
+type FilmSignal={id:FilmFamily;reason:string;source:number;native:number;score:number};
+function sceneFilmEvidence(scene:FilmSceneInput):FilmSignal[]{
+ const source=editorialClauses(scene.caption).filter(c=>!editorialIsNegated(c)).join(' ');
+ const native=groundedNativeTerms(scene).join(' ');
+ return signals.map(s=>{
+  const literal=Math.min(3,distinctMatches(source,s.pattern));
+  const actual=Math.min(2,distinctMatches(native,s.pattern));
+  return{id:s.id,reason:s.reason,source:literal,native:actual,score:literal*2+actual*3};
+ }).sort((a,b)=>b.score-a.score);
+}
+const evidenceReason=(s:FilmSignal)=>s.reason+' ('+s.source+' narration, '+s.native+' grounded visual cue'+(s.native===1?'':'s')+')';
+/** Only native-capable catalog recipes may be selected from actual final
+ * source-grounded subjects. They render native paint, contours and texture,
+ * not nonexistent footage, geometry or an external reference film. */
+function nativeTreatment(family:FilmFamily,scenes:readonly FilmSceneInput[],specific=false):PulseFilmLook {
+ const grounded=scenes.filter(s=>groundedNativeTerms(s).length>0);
+ if(!grounded.length)return family;
+ const text=grounded.flatMap(s=>[...editorialClauses(s.caption).filter(c=>!editorialIsNegated(c)),...groundedNativeTerms(s)]).join(' ');
+ const native:FilmReferenceId=family==='field-journal'
+   ? specific&&/\b(?:bioluminescen\w*|own light|glow\w*|firefl(?:y|ies))\b|নিজের আলো|জৈব আলো|জোনাকি|अपनी रोशनी|जुगनू/iu.test(text)
+      ?'reference-firefly-pointillism':'reference-watercolor-brush'
+   : family==='technical-sheet'
+   ? specific&&/\b(?:mechanism|motor|turbine|engine|circuits?|cart|train|railway|bicycle|wheels?|machines?)\b|যন্ত্র|চাকা|সাইকেল|ট্রেন|ঠেলাগাড়ি|यंत्र|पहिया|साइकिल|ट्रेन|ठेला/iu.test(text)
+      ?'reference-engineering-briefing-board':'reference-colored-pencil-science-illustration'
+   : family==='archival-print'?'reference-vintage-engraving-collage'
+   : family==='cut-paper'?'reference-paper-cut-lightbox'
+   : family==='graphic-pop'?'reference-crayon-picture-book'
+   : family==='silver-screen'?'reference-chinese-ink-wash'
+   : specific&&/\b(?:city|buildings?|bridge|street|architecture)\b|শহর|সেতু|রাস্তা|शहर|पुल|सड़क/iu.test(text)
+     ?'reference-urban-sketch-pen-wash':'reference-sketchnote';
+ return filmReference(native)?.requirement==='native'?native:family;
+}
+const nativeReason=(look:PulseFilmLook)=>filmReference(look)?'; native '+filmReference(look)!.label+' treatment':'';
+
 /** Explain when a reference needs real source material. This does not invent
  * satellite measurements, footage, maps or 3D geometry to satisfy a look. */
 export function filmStyleSourceStatus(scenes:readonly Scene[],look:PulseFilmLook|'classic'):{
@@ -63,11 +123,11 @@ export function filmStyleSourceStatus(scenes:readonly Scene[],look:PulseFilmLook
  return{requirement:ref.requirement,ready:false,reason:ref.requirement==='geometry-3d'?'Full reference needs actual 3D geometry':'Full reference needs measurement data'};
 }
 
-export function choosePulseFilmLook(scenes:readonly Pick<Scene,'caption'>[],requested:PulseFilmStyle):PulseFilmDecision {
+export function choosePulseFilmLook(scenes:readonly FilmSceneInput[],requested:PulseFilmStyle):PulseFilmDecision {
  const style=normalizePulseFilmStyle(requested);
  if(style==='classic')return{look:'classic',reason:'Original PulseCut selected',matched:0};
  if(style!=='auto')return{look:style,reason:'Explicit film style',matched:0};
- // More specific techniques win only from an unambiguous literal cue.
+ // A named, unambiguous technique is still an actual source direction.
  const explicit= [
   ['reference-blueprint',/\b(?:blueprint|engineering drawing)\b/iu],
   ['reference-watercolor-brush',/\b(?:watercolou?r|paint wash)\b/iu],
@@ -78,14 +138,33 @@ export function choosePulseFilmLook(scenes:readonly Pick<Scene,'caption'>[],requ
   ['reference-pop-art',/\bpop art\b/iu],
   ['reference-transit-map',/\b(?:transit map|subway map)\b/iu],
  ] as const;
- const exact=explicit.filter(([id,pattern])=>filmReference(id)&&scenes.some(scene=>pattern.test(scene.caption)));
- if(exact.length===1)return{look:exact[0][0],reason:'specific technique mentioned in source',matched:1};
- const ranked=signals.map(s=>({...s,count:scenes.reduce((n,scene)=>n+new Set([...scene.caption.matchAll(s.pattern)].map(m=>m[0].toLocaleLowerCase())).size,0)}))
- .sort((a,b)=>b.count-a.count);
- // No style is invented for unknown text or an equal, conflicting choice.
- const first=ranked[0];
- if(!first.count||first.count===ranked[1].count)return{look:'classic',reason:'No unambiguous style signal',matched:0};
- return{look:first.id,reason:first.reason,matched:first.count};
+ const exact=explicit.filter(([id,pattern])=>filmReference(id)&&scenes.some(scene=>editorialClauses(scene.caption).filter(c=>!editorialIsNegated(c)).some(c=>pattern.test(c))));
+ if(exact.length===1&&filmReference(exact[0][0])?.requirement==='native')return{look:exact[0][0],reason:'Auto: specific native technique mentioned in source',matched:1};
+ const evidence=scenes.map(sceneFilmEvidence);
+ const ranked=signals.map(s=>{
+  const rows=evidence.flatMap(row=>row.filter(e=>e.id===s.id));
+  const source=rows.reduce((n,e)=>n+e.source,0),native=rows.reduce((n,e)=>n+e.native,0);
+  return {id:s.id,reason:s.reason,source,native,score:rows.reduce((n,e)=>n+e.score,0)};
+ }).sort((a,b)=>b.score-a.score);
+ const first=ranked[0],second=ranked[1];
+ const dominant=first.score>second.score?first:undefined;
+ // Unknown/mixed narration is not a license to do nothing. Keep a single
+ // deterministic, restrained ink treatment, with native contour emphasis.
+ const family=dominant?.id??baselineLook;
+ const relevant=dominant?scenes.filter((_,i)=>evidence[i].some(e=>e.id===family&&e.score>0)):[];
+ const look=nativeTreatment(family,relevant);
+ const reason=dominant?'Auto: '+evidenceReason(dominant)+nativeReason(look)
+  : 'Auto: restrained editorial contours; no single dominant source domain';
+ // Film-wide treatment carries through weak/ambiguous scenes. A distinct
+ // subject earns a different native treatment only on strong evidence:
+ // two literal cues, or a literal cue backed by the actual final visual.
+ const sceneLooks=evidence.map((row,index)=>{
+  const a=row[0],b=row[1];
+  const strong=a.score>=4&&a.score-b.score>=2&&(a.source>=2||a.native>=2||a.source>=1&&a.native>=1);
+  if(strong){const sceneLook=nativeTreatment(a.id,[scenes[index]],true);return{look:sceneLook,reason:'Auto scene: '+evidenceReason(a)+nativeReason(sceneLook),matched:a.source+a.native};}
+  return{look,reason:'Auto scene: coherent '+look+' film treatment; no strong separate subject direction',matched:a.source+a.native};
+ });
+ return {look,reason,matched:dominant?dominant.source+dominant.native:0,sceneLooks};
 }
 function paint(value:string,look:PulseFilmLook):string {
  if(!/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(value))return value;
@@ -97,30 +176,61 @@ function paint(value:string,look:PulseFilmLook):string {
  return '#'+rgb.map((c,i)=>{let v=Math.max(0,Math.min(255,Math.round((y+(c-y)*p.saturation-128)*p.contrast+128+p.tint[i])));if(levels)v=Math.round(Math.round(v*(levels-1)/255)*255/(levels-1));return v.toString(16).padStart(2,'0');}).join('');
 }
 const gradient=(g:VectorGradient,look:PulseFilmLook):VectorGradient=>g.kind?{...g,stops:g.stops.map(s=>({...s,color:paint(s.color,look)}))}:{...g,from:paint(g.from,look),to:paint(g.to,look)};
-function pathStyle(path:VectorPath,look:PulseFilmLook,edge:boolean,texture:boolean):VectorPath {
+const rgbOf=(color:string):number[]|undefined=>{
+ if(!/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(color))return;
+ const v=color.length===4?color.slice(1).split('').map(c=>c+c).join(''):color.slice(1);
+ return [0,2,4].map(i=>parseInt(v.slice(i,i+2),16));
+};
+const faceColors=(p:VectorPath):string[]=>p.gradient?(p.gradient.kind?p.gradient.stops.map(s=>s.color):[p.gradient.from,p.gradient.to]):[p.fill];
+function faceLuma(p:VectorPath):number{
+ const colors=faceColors(p).map(rgbOf).filter((x):x is number[]=>!!x);
+ return colors.length?colors.reduce((sum,c)=>sum+.2126*c[0]+.7152*c[1]+.0722*c[2],0)/colors.length:128;
+}
+function mixPaint(a:string,b:string,alpha:number):string{
+ const x=rgbOf(a),y=rgbOf(b);if(!x||!y)return a;
+ return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*alpha).toString(16).padStart(2,'0')).join('');
+}
+function readableTextureAlpha(p:VectorPath,ink:string,opacity:number,textColors:readonly string[]):number{
+ // Only protect contrast that already existed; do not claim to repair
+ // user-authored typography. Pattern paint never changes the base fill.
+ for(const c of faceColors(p))for(const t of textColors){
+  if((contrastRatio(t,c)??0)<4.5)continue;
+  while(opacity>.04&&(contrastRatio(t,mixPaint(c,ink,opacity))??0)<4.5)opacity-=.015;
+ }
+ return Math.max(.03,opacity);
+}
+function pathStyle(path:VectorPath,look:PulseFilmLook,edge:boolean,texture:boolean,
+ adaptive=false,textColors:readonly string[]=[]):VectorPath {
  // Preserve stored effects/paint stack/clip identities and outline semantics.
  if(path.paintStack||path.liveCompound)return path;
  const params=recipeFor(look);
  const p={...path,fill:paint(path.fill,look),stroke:paint(path.stroke,look),...(path.gradient?{gradient:gradient(path.gradient,look)}:{})};
- if(edge&&params.edge&&path.closed&&path.fill!=='none'&&path.stroke==='none'&&!path.gradient&&path.nodes.length>=3){
+ if(edge&&(params.edge||adaptive)&&path.closed&&path.fill!=='none'&&path.stroke==='none'&&!path.gradient&&path.nodes.length>=3){
    const n=path.nodes, span=Math.min(Math.max(...n.map(x=>x.x))-Math.min(...n.map(x=>x.x)),Math.max(...n.map(x=>x.y))-Math.min(...n.map(x=>x.y)));
-   if(span>=35){p.stroke=(filmReference(look)?.family??look)==='technical-sheet'?'#264458':'#272522';p.width=params.edge!;}
+   if(span>=35){p.stroke=adaptive?(faceLuma(p)<105?'#8299a9':'#39414a'):(filmReference(look)?.family??look)==='technical-sheet'?'#264458':'#272522';p.width=adaptive?Math.max(1.25,params.edge??.8):params.edge!;}
  }
  // True native paint-stack textures, not raster filters; original path stays
  // editable. Limit to large closed fills and at most a few per layer.
- if(texture&&params.texture&&params.texture!=='none'&&p.closed&&p.fill!=='none'&&!p.gradient&&p.nodes.length>=3){
+ if(texture&&params.texture&&params.texture!=='none'&&p.closed&&(p.fill!=='none'||adaptive&&!!p.gradient)&&(!p.gradient||adaptive)&&p.nodes.length>=3&&p.appearance?.opacity!==0){
   const n=p.nodes;
   const span=Math.min(Math.max(...n.map(x=>x.x))-Math.min(...n.map(x=>x.x)),Math.max(...n.map(x=>x.y))-Math.min(...n.map(x=>x.y)));
-  if(span>=130){
+  // Auto native recipes need contrast against the actual painted face,
+  // not dark ink on dark water. A sparse local pattern reveals texture
+  // while the original fill/gradient, nodes and source clock stay intact.
+  // Explicit recipes retain their established paint grammar verbatim.
+  if(span>=(p.gradient?250:130)){
    const promoted=promoteVectorPaintStack(p);
    const [fill,...other]=promoted.paintStack;
-   return {...p,...promoted,paintStack:[fill,{kind:'pattern',pattern:{type:params.texture,size:params.textureSize??42,angle:params.textureAngle??35,weight:16,foreground:'#292b36',background:'none'},opacity:params.textureOpacity??.12},...other]};
+   const foreground=adaptive?(faceLuma(p)<112?'#d5e0e6':'#26323a'):'#292b36';
+   const opacity=adaptive?readableTextureAlpha(p,foreground,.28,textColors):params.textureOpacity??.12;
+   const weight=adaptive?(params.texture==='dots'?40:params.texture==='stripes'?28:24):16;
+   return {...p,...promoted,paintStack:[fill,{kind:'pattern',pattern:{type:params.texture,size:params.textureSize??42,angle:params.textureAngle??35,weight,foreground,background:'none'},opacity},...other]};
   }
  }
  return p;
 }
 function ownedLayer(scene:Scene,e:CanvasElement):boolean {
- return e.id.startsWith(scene.id+'-')&&!e.hidden&&!e.locked&&!e.manualAdded&&!e.manualEdit&&!e.manualFields?.length&&!!(e.vectorGraphic||e.vectorForge)&&!(/\b(?:chart|legend|axis|metric|caption|word|label|text)\b/i.test(e.label));
+ return e.id.startsWith(scene.id+'-')&&!e.hidden&&!e.locked&&!e.manualAdded&&!e.manualEdit&&!e.agentEdited&&!e.manualFields?.length&&!!(e.vectorGraphic||e.vectorForge)&&!(/\b(?:chart|legend|axis|metric|caption|word|label|text)\b/i.test(e.label));
 }
 const titleMotion:Readonly<Record<string,TypeEffect>>={
  'reference-caption-news':'fade','reference-live-countdown-split-screen':'wipe',
@@ -133,7 +243,7 @@ const titleMotion:Readonly<Record<string,TypeEffect>>={
 };
 function styleTitle(scene:Scene,e:CanvasElement,look:PulseFilmLook):CanvasElement {
  const effect=titleMotion[look];
- if(!effect||!e.id.startsWith(scene.id+'-')||e.hidden||e.locked||e.manualEdit||e.manualAdded||e.manualFields?.length||
+ if(!effect||!e.id.startsWith(scene.id+'-')||e.hidden||e.locked||e.manualEdit||e.manualAdded||e.agentEdited||e.manualFields?.length||
   (e.type!=='heading'&&e.type!=='body')||!e.text?.trim()||e.semanticVisualAnchor||e.semanticVisualTiming||e.semanticVisualObject||
   /caption|metric|literal|comparison|axis|label/i.test(e.label)||e.motionTracks||e.layerLink||e.typeMotion)return e;
  const available=Math.min(scene.duration,e.clipWindow?.end??scene.duration)-Math.max(e.clipWindow?.start??0,e.delay??0);
@@ -167,18 +277,23 @@ function directStyleEntrance(scene:Scene,e:CanvasElement,look:PulseFilmLook):Can
  const start=Math.max(e.clipWindow?.start??0,e.delay??0),end=Math.min(scene.duration,e.clipWindow?.end??scene.duration);
  const available=end-start;if(available<.45)return e;
  const animDuration=Math.min(.8,available*.38,Math.max(.13,(e.animDuration??.35)*p.factor));
- return {...e,animation:p.animation,easing:p.easing,animDuration};
+ return e.animation===p.animation&&e.easing===p.easing&&e.animDuration===animDuration?e:{...e,animation:p.animation,easing:p.easing,animDuration};
 }
-function restyleLayer(scene:Scene,e:CanvasElement,look:PulseFilmLook):CanvasElement {
+function restyleLayer(scene:Scene,e:CanvasElement,look:PulseFilmLook,automatic=false):CanvasElement {
  if(!ownedLayer(scene,e))return styleTitle(scene,e,look);
  if(e.vectorGraphic){
   const edge=!(e.fullBleed||e.width>=95&&e.height>=95||/background|sky|ground|terrain|plane/i.test(e.label));
-  const graphic:VectorGraphic={...e.vectorGraphic,paths:e.vectorGraphic.paths.map((p,i)=>pathStyle(p,look,edge,i<12))};
-  return directStyleEntrance(scene,{...e,vectorGraphic:graphic,imageUrl:e.diagramFit==='fill'?pulseNormalizedVectorDataUrl(graphic):vectorDataUrl(graphic)},look);
+  const adaptive=automatic&&filmReference(look)?.requirement==='native';
+  const textColors=edge?[]:scene.elements.filter(x=>!x.hidden&&x.text?.trim()).map(x=>x.color);
+  const literal=e.semanticVisualAnchor?.role==='evidence'||/literal .*colou?r|spectrum|legend/i.test(e.label);
+  const graphic:VectorGraphic={...e.vectorGraphic,paths:e.vectorGraphic.paths.map((p,i)=>pathStyle(p,look,edge,i<12&&(!adaptive||!literal),adaptive,textColors))};
+  const imageUrl=e.diagramFit==='fill'?pulseNormalizedVectorDataUrl(graphic):vectorDataUrl(graphic);
+  const styled=imageUrl===e.imageUrl?e:{...e,vectorGraphic:graphic,imageUrl};
+  return directStyleEntrance(scene,styled,look);
  }
  if(e.vectorForge){
   const doc={...e.vectorForge,paths:e.vectorForge.paths.map(p=>({...p,fill:paint(p.fill,look),stroke:paint(p.stroke,look)}))};
-  return directStyleEntrance(scene,{...e,vectorForge:doc,imageUrl:vectorUrl(doc)},look);
+  const imageUrl=vectorUrl(doc);return directStyleEntrance(scene,imageUrl===e.imageUrl?e:{...e,vectorForge:doc,imageUrl},look);
  }
  return e;
 }
@@ -189,13 +304,14 @@ function restyleLayer(scene:Scene,e:CanvasElement,look:PulseFilmLook):CanvasElem
 export function applyPulseFilmStyle(scenes:readonly Scene[],requested:PulseFilmStyle):{scenes:Scene[];decision:PulseFilmDecision;styledLayers:number} {
  const decision=choosePulseFilmLook(scenes,requested);
  if(decision.look==='classic')return{scenes:[...scenes],decision,styledLayers:0};
- const look=decision.look;
+ const primaryLook=decision.look;
  let styledLayers=0;
- return {scenes:scenes.map(scene=>{
+ return {scenes:scenes.map((scene,index)=>{
+  const look=decision.sceneLooks?.[index]?.look??primaryLook;
   if(scene.manualAdded||scene.filmStyle||scene.manualFields?.includes('filmStyle'))return scene;
   // Preserve factual color encodings in quantitative charts and maps.
   if(scene.elements.some(e=>!e.hidden&&(e.type==='chart'||e.geoMotion||e.dataMotion||/(?:donut|line|funnel)-chart/.test(e.type)||/\b(?:chart|legend|axis|choropleth)\b/i.test(e.label))))return scene;
-  const elements=scene.elements.map(e=>restyleLayer(scene,e,look));
+  const elements=scene.elements.map(e=>restyleLayer(scene,e,look,requested==='auto'));
   const changed=elements.filter((e,i)=>e!==scene.elements[i]).length;
   if(!changed)return scene;
   styledLayers+=changed;

@@ -1456,9 +1456,13 @@ export default function App() {
       // Optional film styling happens AFTER source-grounded direction and
       // timing. Original PulseCut and all other engines remain unchanged.
       if(!options.processScene){
-        const film=applyPulseFilmStyle(directedScenes,normalizePulseFilmStyle(options.voiceover?.filmStyle??options.filmStyle));
+        const requestedFilm=normalizePulseFilmStyle(options.voiceover?.filmStyle??options.filmStyle??'auto');
+        const film=applyPulseFilmStyle(directedScenes,requestedFilm);
         directedScenes=film.scenes;
-        if(film.styledLayers)summary+=' · '+film.decision.look+' ('+film.styledLayers+' editable layers)';
+        if(requestedFilm==='auto'){
+          const appliedLooks=new Set(directedScenes.filter(s=>!!s.filmStyle).map(s=>s.filmStyle));
+          summary+=' · '+film.decision.reason+' ('+film.styledLayers+' editable layers'+(appliedLooks.size>1?', '+appliedLooks.size+' scene treatments':'')+')';
+        }else if(film.styledLayers)summary+=' · '+film.decision.look+' ('+film.styledLayers+' editable layers)';
         const source=filmStyleSourceStatus(directedScenes,film.decision.look);
         if(!source.ready)summary+=' · native treatment only; '+source.reason;
       }
