@@ -1,3 +1,4 @@
+import { documentaryReplacement } from './utils/documentaryMedia';
 import {applyPulseFinalOperations} from './utils/pulseFinalOperations';
 import {type PlannedOfflineAudioMix} from './utils/pulseOfflineAudioPolicy';
 import {type PulseFilmStyle} from './utils/pulseFilmStyle';
@@ -885,6 +886,7 @@ export default function App() {
       const target = activeScene.elements.find(el => el.id === elementId);
       if (!target || !canPatchLayer(target, patch)) return;
       if(commitHistory && patch.animation !== undefined) recordPulseCorrection(target,patch);
+      const documentaryEdit=documentaryReplacement(activeScene.elements,target,patch);
       mutateActiveProject(
         (proj) => ({
           ...proj,
@@ -892,13 +894,14 @@ export default function App() {
             idx === safeSceneIndex
               ? {
                   ...scene,
-                  elements: scene.elements.map((el) =>
+                  ...(documentaryEdit.deletedOrigins.length?{manualDeleted:[...new Set([...(scene.manualDeleted??[]),...documentaryEdit.deletedOrigins])]}:{}),
+                  elements: scene.elements.filter(el=>!documentaryEdit.removedIds.has(el.id)).map((el) =>
                     // Her hand on this layer: a content patch is carried
                     // over whole by Build Scenes regeneration (2026-12-24),
                     // but lock/hide/sound/timing/motion settings alone are
                     // field-level choices — they must not freeze the
                     // stale layer whole.
-                    el.id === elementId && canPatchLayer(el, patch) ? applyHandElementPatch(el, patch) : el
+                    el.id === elementId && canPatchLayer(el, documentaryEdit.patch) ? applyHandElementPatch(el, documentaryEdit.patch) : el
                   ),
                 }
               : scene

@@ -8,12 +8,13 @@ import type {ScriptBeat} from './scriptToScene';
 import {normalizeTracks} from './motionComposer';
 import {normalizeTypeMotion,typeMotionSettledTime} from './typeMotion';
 import {validateVector} from './vectorDocument';
+import {validDocumentaryBinding,type DocumentaryLocalAsset} from './documentaryMediaInput';
 
 export const PYTHON_MOTION_VERSION='pulse-python-motion/1';
-export type PythonVideoStyle='explainer'|'deep-dive';
+export type PythonVideoStyle='explainer'|'deep-dive'|'documentary';
 /** Only bounded source text, cue rows and acoustic timings leave the browser
  * in hosted mode. No audio, media blob/URL, account or project data. */
-export async function generatePythonMotionScenes(analysis:PulseCutAnalysisResult,cues:readonly SubtitleCue[],ratio:AspectRatio,signal:AbortSignal,style:PythonVideoStyle='explainer'):Promise<Scene[]>{
+export async function generatePythonMotionScenes(analysis:PulseCutAnalysisResult,cues:readonly SubtitleCue[],ratio:AspectRatio,signal:AbortSignal,style:PythonVideoStyle='explainer',assets:readonly DocumentaryLocalAsset[]=[]):Promise<Scene[]>{
  const duration=analysis.profile.durationSec;
  const spans=cues.length?(analysis.visualSceneSpans??cueSceneSpans(cues,duration)):undefined;
  if(spans && spans.length!==analysis.segments.length)throw Error('Motion caption timing is out of sync.');
@@ -34,7 +35,7 @@ export async function generatePythonMotionScenes(analysis:PulseCutAnalysisResult
    pauses:analysis.pauses.filter(p=>p.endSec>startSec&&p.startSec<elapsed).map(p=>[Math.max(0,p.startSec-startSec),Math.min(length,p.endSec-startSec)]).slice(0,80),
    cadence:bp.cadenceRate,energy:bp.avgEnergy,claims:graph.nodes.slice(0,12).map(c=>({text:c.text,subject:null,role:c.role})),action:graph.actions[0]?.lemma??null};
  });
- return requestPythonScenes(segments,ratio,duration,signal,spans,analysis.visualSceneSpans,style);
+ return requestPythonScenes(segments,ratio,duration,signal,spans,analysis.visualSceneSpans,style,assets);
 }
 export async function generatePythonScriptScenes(beats:readonly ScriptBeat[],ratio:AspectRatio,signal:AbortSignal):Promise<Scene[]>{
  if(!beats.length||beats.length>240||beats.some(b=>!b.text.trim()||!Number.isFinite(b.duration)||b.duration<1||b.duration>12))throw Error('Each storyboard scene needs narration and a duration of 1–12 seconds; split scripts above 240 scenes.');
@@ -45,9 +46,11 @@ export async function generatePythonScriptScenes(beats:readonly ScriptBeat[],rat
  });
  return requestPythonScenes(segments,ratio,duration,signal);
 }
-async function requestPythonScenes(segments:readonly {id:string;caption:string;duration:number}[],ratio:AspectRatio,duration:number,signal:AbortSignal,spans?:ReturnType<typeof cueSceneSpans>,visualSpans?:PulseCutAnalysisResult['visualSceneSpans'],style:PythonVideoStyle='explainer'):Promise<Scene[]>{
+async function requestPythonScenes(segments:readonly {id:string;caption:string;duration:number}[],ratio:AspectRatio,duration:number,signal:AbortSignal,spans?:ReturnType<typeof cueSceneSpans>,visualSpans?:PulseCutAnalysisResult['visualSceneSpans'],style:PythonVideoStyle='explainer',assets:readonly DocumentaryLocalAsset[]=[]):Promise<Scene[]>{
  signal.throwIfAborted();
- const response=await fetch('/motion-compose',{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify({version:PYTHON_MOTION_VERSION,aspect:ratio,duration,segments,...(style==='deep-dive'?{style}:{})}),signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]),cache:'no-store'});
+ const payload={version:PYTHON_MOTION_VERSION,aspect:ratio,duration,segments,...(style!=='explainer'?{style}:{}),...(style==='documentary'?{documentaryAssets:assets.map(a=>a.descriptor)}:{})};
+ const body=JSON.stringify(payload);if(new TextEncoder().encode(body).length>384*1024)throw Error('Motion source is too large. Use fewer documentary media items or shorter narration.');
+ const response=await fetch('/motion-compose',{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body,signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]),cache:'no-store'});
  const result=await response.json().catch(()=>null);
  if(!response.ok||result?.version!==PYTHON_MOTION_VERSION||result?.runtime!=='python')throw Error(result?.error??'Python motion composer unavailable. No old graphics fallback was used.');
  if(!Array.isArray(result.scenes)||result.scenes.length!==segments.length)throw Error('Python composer returned an incomplete timeline.');
@@ -70,9 +73,22 @@ async function requestPythonScenes(segments:readonly {id:string;caption:string;d
    if(e.textAlign!==undefined&&!['left','center','right'].includes(e.textAlign))throw Error('Python composer returned invalid text alignment.');
    const typeMotion=e.typeMotion?normalizeTypeMotion(e.typeMotion):undefined;
    if(e.typeMotion&&(!typeMotion||!['heading','body'].includes(e.type)||typeMotionSettledTime(e.text??'',typeMotion)>s.duration+.004))throw Error('Python composer returned invalid source type timing.');
+   let localMedia:Partial<CanvasElement>={};
+   const binding=(e as CanvasElement & {documentaryMedia?:unknown}).documentaryMedia;
+   if(binding!==undefined){
+    if(style!=='documentary'||!replacement||e.vectorForge||!validDocumentaryBinding(binding,assets,s.duration))throw Error('Unverified documentary media binding.');
+    const asset=assets.find(a=>a.descriptor.assetId===binding.assetId)!;localMedia={imageUrl:asset.url,mediaKind:binding.kind};
+   }
    ids.add(e.id);
-   return {...e,...(e.motionTracks?{motionTracks:normalizeTracks(e.motionTracks)}:{}),...(typeMotion?{typeMotion}:{})};
+   return {...e,...localMedia,...(e.motionTracks?{motionTracks:normalizeTracks(e.motionTracks)}:{}),...(typeMotion?{typeMotion}:{})};
   });
-  return {id:s.id,title:src.caption.slice(0,45),duration:src.duration,caption:src.caption,elements,backgroundType:'solid',backgroundColor:s.backgroundColor,motionDraft:'python-editorial',transition:'cut',...(span?{captionWindow:span.captionWindow}:{}),...(visualSpans?.[i]?{captionRows:visualSpans[i].captionRows}:{})} satisfies Scene;
+  if(style==='documentary')for(const element of elements){
+   const marker=(element as CanvasElement&{documentaryAnnotation?:{assetId:string;carrierId:string;kind:string;reveal?:{startSec:number;endSec:number;direction:string}}}).documentaryAnnotation;
+   if(marker){const carrier=elements.find(e=>e.id===marker.carrierId);const binding=(carrier as (CanvasElement&{documentaryMedia?:{assetId:string}})|undefined)?.documentaryMedia;if(!binding||binding.assetId!==marker.assetId||!['ocr','tracked','rim'].includes(marker.kind))throw Error('Invalid documentary annotation source.');const r=marker.reveal;if(r&&(![r.startSec,r.endSec].every(Number.isFinite)||r.startSec<0||r.endSec<=r.startSec||r.endSec>s.duration+.004||!['ltr','rtl'].includes(r.direction)))throw Error('Invalid documentary highlight timing.');}
+  }
+  const transition=style==='documentary'?s.transition??'cut':'cut';
+  const bridgeDuration=s.transitionDuration;
+  if(style==='documentary'&&(!['cut','zoom','dissolve','wipe'].includes(transition)||transition!=='cut'&&(!Number.isFinite(bridgeDuration)||bridgeDuration!<.2||bridgeDuration!>Math.min(1.5,s.duration*.45)+.004)))throw Error('Invalid documentary bridge timing.');
+  return {id:s.id,title:src.caption.slice(0,45),duration:src.duration,caption:src.caption,elements,backgroundType:'solid',backgroundColor:s.backgroundColor,motionDraft:'python-editorial',transition,...(transition!=='cut'?{transitionDuration:bridgeDuration,transitionSource:'smart' as const,...(transition==='wipe'?{transitionReason:'Documentary evidence surface reveal'}:{})}:{}),...(span?{captionWindow:span.captionWindow}:{}),...(visualSpans?.[i]?{captionRows:visualSpans[i].captionRows}:{})} satisfies Scene;
  });
 }

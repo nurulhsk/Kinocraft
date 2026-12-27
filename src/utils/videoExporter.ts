@@ -1,3 +1,4 @@
+import { documentaryCoverGeometry, documentarySourceTime, documentaryRevealFraction } from './documentaryMedia';
 import { measureCached, wrapLines, clearExportTextCaches } from './exportTextCache';
 import { ExportRasterBudget, BACKGROUND_RASTER_PIXEL_BUDGET, exportPrewarmCount } from './exportRasterBudget';
 import { drawDiagramImage } from './diagramImagePlacement';
@@ -569,7 +570,7 @@ function staticLayerRaster(
   unit: number, imageCache: Map<string, HTMLImageElement>, cameraZoom: number, localTime: number
 ): LayerRaster | null {
   if (typeof document === 'undefined' || !(w > 0 && h > 0)) return null;
-  if (el.type === 'animated-graphic'||el.mediaKind==='video') return null;
+  if (el.type === 'animated-graphic'||el.mediaKind==='video'||el.documentaryAnnotation?.reveal) return null;
   if ((el.type === 'heading' || el.type === 'body') && cachedTypeMotion(el)) return null;
   if (el.type === 'shape' && cachedParticles(el)) return null;
   if (typeof document.fonts !== 'undefined' && document.fonts.status !== 'loaded') return null;
@@ -927,7 +928,13 @@ function drawElementContent(
 
     case 'image': {
       if(el.reservedMedia&&!el.imageUrl&&!el.vectorForge)break;
-      if (el.vectorForge&&(!el.reservedMedia||!el.imageUrl)) { drawVector(ctx,el.vectorForge,x,y,w,h); break; }
+      if (el.vectorForge&&(!el.reservedMedia||!el.imageUrl)) {
+        const reveal=el.documentaryAnnotation?.reveal;
+        if(reveal){const f=documentaryRevealFraction(el.documentaryAnnotation,Math.max(0,localTime-el.delay));if(f<=0)break;
+          ctx.save();ctx.beginPath();ctx.rect(reveal.direction==='rtl'?x+w*(1-f):x,y,w*f,h);ctx.clip();drawVector(ctx,el.vectorForge,x,y,w,h);ctx.restore();}
+        else drawVector(ctx,el.vectorForge,x,y,w,h);
+        break;
+      }
       if(el.diagram){
         const img=el.imageUrl?imageCache.get(el.imageUrl):undefined;
         if(img?.width&&img?.height){
@@ -942,6 +949,11 @@ function drawElementContent(
       const img = video??(el.imageUrl ? imageCache.get(el.imageUrl) : undefined);
       if (img) {
         const iw=video?video.videoWidth:(img as HTMLImageElement).width,ih=video?video.videoHeight:(img as HTMLImageElement).height;
+        if(el.documentaryMedia){
+          const {crop,outer}=documentaryCoverGeometry(el.documentaryMedia,w/h,iw,ih);
+          ctx.drawImage(img,crop.x*iw,crop.y*ih,crop.width*iw,crop.height*ih,x+outer.left*w/100,y+outer.top*h/100,outer.width*w/100,outer.height*h/100);
+          ctx.restore();break;
+        }
         const imgR = iw / ih;
         const boxR = w / h;
         let dw = w;
@@ -1380,7 +1392,8 @@ export async function prepareSlotVideoFrames(project:VideoProject,time:number,im
   if(el.mediaKind!=='video'||!el.imageUrl||!clipVisible(el,clipTime,scene.duration))continue;
   let v=map.get(el.id);if(!v){v=document.createElement('video');v.muted=true;v.preload='auto';map.set(el.id,v);await waitMedia(v,'loadeddata',()=>{v!.src=el.imageUrl!;},signal);}
   if(!Number.isFinite(v.duration)||!v.videoWidth||!v.videoHeight)throw Error('Video slot has invalid duration or dimensions');
-  const t=Math.max(0,Math.min(v.duration-.001,clipMotionClock(clipWindow(el,scene.duration),motionTime).time-el.delay));
+  const local=clipMotionClock(clipWindow(el,scene.duration),motionTime).time-el.delay;
+  const t=el.documentaryMedia?documentarySourceTime(el.documentaryMedia,local,v.duration):Math.max(0,Math.min(v.duration-.001,local));
   if(Math.abs(v.currentTime-t)>.0005)await waitMedia(v,'seeked',()=>{v!.currentTime=t;},signal);
  }
 }
@@ -1398,7 +1411,7 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
   const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number, motionLocal=local) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, cutScene(sc), local, width, height, false, images, false, project.captionStyle,motionLocal));
   const captionOverlay = () => { if (project.showCaptions) drawSceneCaptionOverlay(ctx, scene, slice.localTime, width, height, project.captionStyle, project.voiceover?.subtitleCues, time - slice.localTime); };
   if (duration <= 0 || slice.localTime >= duration) { draw(ctx, scene, slice.localTime); captionOverlay(); return; }
-  const frames = computeBridgeTransitionFrames(scene.transition, slice.localTime / duration);
+  const frames = computeBridgeTransitionFrames(scene.transition, slice.localTime / duration, scene.transitionSource==='smart'&&scene.transitionReason==='Documentary evidence surface reveal');
   const buffer = transitionBuffers.get(ctx) ?? document.createElement('canvas');
   transitionBuffers.set(ctx, buffer);
   if (buffer.width !== width) buffer.width = width;
@@ -1406,6 +1419,12 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
   const layer = (sc: Scene, local: number, motionLocal:number, f: typeof frames.incoming) => {
     const bc = buffer.getContext('2d'); if (!bc) throw new Error('Transition canvas unavailable');
     draw(bc, sc, local,motionLocal);
+    if (f.featherRightPct && f.clipInsetRightPct>0) {
+      // Match preview's CSS gradient in source-frame coordinates. Only the
+      // opaque incoming surface edge blends, while its words stay legible.
+      const edge=width*(1-f.clipInsetRightPct/100),start=Math.max(0,edge-width*f.featherRightPct/100);
+      if(edge>start){bc.save();bc.globalCompositeOperation='destination-in';const mask=bc.createLinearGradient(start,0,edge,0);mask.addColorStop(0,'#000');mask.addColorStop(1,'transparent');bc.fillStyle=mask;bc.fillRect(0,0,width,height);bc.restore();}
+    }
     ctx.save(); ctx.globalAlpha = f.opacity; ctx.translate(width * f.translateXPct / 100, height * f.translateYPct / 100);
     ctx.translate(width / 2, height / 2); ctx.scale(f.scale, f.scale); ctx.translate(-width / 2, -height / 2);
     if (f.clipInsetRightPct > 0) { ctx.beginPath(); ctx.rect(0, 0, width * (1 - f.clipInsetRightPct / 100), height); ctx.clip(); }

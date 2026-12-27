@@ -8,6 +8,7 @@ import { ScriptToSceneModal } from './ScriptToSceneModal';
 import type { AspectRatio } from '../types/studio';
 import { createManagedMediaUrl, protectDraftMedia, discardUnpublishedMediaUrl } from '../utils/projectStore';
 import {generatePythonMotionScenes,type PythonVideoStyle} from '../utils/pythonMotionComposer';
+import {inspectDocumentaryAsset,type DocumentaryLocalAsset} from '../utils/documentaryMediaInput';
 import {directPulseScript} from '../utils/pulseSceneDirector';
 import {decideSegmentMix} from '../utils/audioEngineIntelligence';
 import { PulseCutSubtitles } from './PulseCutSubtitles';
@@ -63,6 +64,7 @@ interface UploadedVoEntry {
 // Session-scoped vaults so uploaded voiceovers and media persist across modal close/reopen
 const sessionUploadedVoVault: UploadedVoEntry[] = [];
 const sessionUploadedMediaVault: UploadedMediaItem[] = [];
+const sessionDocumentaryVault: DocumentaryLocalAsset[]=[];
 let voDbHydrated = false;
 
 type PulseDirectorMode='offline'|'legacy-qwen';
@@ -173,6 +175,10 @@ export function PulseCutModal({
   const [uploadedVOs, setUploadedVOs] = useState<UploadedVoEntry[]>(() => [
     ...sessionUploadedVoVault,
   ]);
+  const [documentaryAssets,setDocumentaryAssets]=useState<readonly DocumentaryLocalAsset[]>(()=>[...sessionDocumentaryVault]);
+  const [documentaryLoading,setDocumentaryLoading]=useState(false);
+  const documentaryLoadJob=useRef<AbortController|null>(null);
+  useEffect(()=>{if(!isOpen)documentaryLoadJob.current?.abort();return ()=>documentaryLoadJob.current?.abort();},[isOpen]);
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMediaItem[]>(() => [
     ...sessionUploadedMediaVault,
   ]);
@@ -180,7 +186,7 @@ export function PulseCutModal({
   const [audioName, setAudioName] = useState<string>(existingVoiceover?.name ?? '');
   const [audioUrl, setAudioUrl] = useState<string>(existingVoiceover?.audioUrl ?? '');
   const retainedAudio = useRef(audioUrl); retainedAudio.current=audioUrl;
-  useEffect(()=>protectDraftMedia(()=>[retainedAudio.current,...pendingUploadedMedia,...sessionUploadedVoVault.map(v=>v.audioUrl),...sessionUploadedMediaVault.map(m=>m.previewUrl)]),[]);
+  useEffect(()=>protectDraftMedia(()=>[retainedAudio.current,...pendingUploadedMedia,...sessionUploadedVoVault.map(v=>v.audioUrl),...sessionUploadedMediaVault.map(m=>m.previewUrl),...sessionDocumentaryVault.map(m=>m.url)]),[]);
   const [audioMimeType, setAudioMimeType] = useState<string>('audio/mp3');
   const [activeAudioBlob, setActiveAudioBlob] = useState<Blob | undefined>(undefined);
   const [voNotice, setVoNotice] = useState<string | null>(null);
@@ -673,8 +679,21 @@ export function PulseCutModal({
     }
   };
 
+  const handleDocumentaryMedia=async(files:FileList|null)=>{
+    if(!files?.length || documentaryLoadJob.current || generationJob.current)return;
+    const controller=new AbortController();documentaryLoadJob.current=controller;setDocumentaryLoading(true);setErrorMsg(null);
+    try{const incoming=Array.from(files);if(incoming.length+sessionDocumentaryVault.length>40)throw Error('Choose up to 40 documentary assets at a time.');
+      for(const file of incoming){controller.signal.throwIfAborted();const url=createManagedMediaUrl(file);pendingUploadedMedia.add(url);
+        try{const asset=await inspectDocumentaryAsset(file,url,controller.signal);controller.signal.throwIfAborted();sessionDocumentaryVault.push(asset);setDocumentaryAssets([...sessionDocumentaryVault]);}
+        catch(err){discardUnpublishedMediaUrl(url);throw err;}finally{pendingUploadedMedia.delete(url);}
+      }
+    }catch(err){if(!controller.signal.aborted)setErrorMsg(err instanceof Error?err.message:String(err));}
+    finally{if(documentaryLoadJob.current===controller){documentaryLoadJob.current=null;setDocumentaryLoading(false);}}
+  };
+  const noteDocumentaryAsset=(id:string,description:string)=>{const i=sessionDocumentaryVault.findIndex(a=>a.descriptor.assetId===id);if(i>=0){const a=sessionDocumentaryVault[i];sessionDocumentaryVault[i]={...a,descriptor:{...a.descriptor,description:description.slice(0,400)}};setDocumentaryAssets([...sessionDocumentaryVault]);}};
+  const removeDocumentaryAsset=(id:string)=>{if(documentaryLoading||generating)return;const i=sessionDocumentaryVault.findIndex(a=>a.descriptor.assetId===id);if(i>=0){sessionDocumentaryVault.splice(i,1);setDocumentaryAssets([...sessionDocumentaryVault]);}};
   const handleGenerate = async () => {
-    if (!analysis || !profile || !audioUrl || subtitleError || localTranscribing || isDecoding || audioLoadPending.current || generationJob.current || (!activeProcess && !transcript.trim() && !subtitleCues.length)) return;
+    if (documentaryLoading || !analysis || !profile || !audioUrl || subtitleError || localTranscribing || isDecoding || audioLoadPending.current || generationJob.current || (!activeProcess && !transcript.trim() && !subtitleCues.length)) return;
     const processScene=activeProcess?buildNarratedProcessScene(activeProcess.cues,profile.durationSec,ratio,`process-${crypto.randomUUID()}`):undefined;
     if(activeProcess&&!processScene){
       setProcessNotice('The word timings no longer match this audio.');
@@ -692,12 +711,12 @@ export function PulseCutModal({
     // Every automatic voiceover build uses Python. Explicitly provided
     // process cue diagrams are existing native timeline material.
     const usingPython=!processScene;
-    let scenes=processScene?[processScene]:await generatePythonMotionScenes(generationAnalysis,subtitleCues,ratio,controller.signal,videoStyle);
+    let scenes=processScene?[processScene]:await generatePythonMotionScenes(generationAnalysis,subtitleCues,ratio,controller.signal,videoStyle,videoStyle==='documentary'?documentaryAssets:[]);
     check();
     if (!processScene && subtitleCues.length) {
       const spans = generationAnalysis.visualSceneSpans??cueSceneSpans(subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
-      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, ...(generationAnalysis.visualSceneSpans?{captionRows:generationAnalysis.visualSceneSpans[i].captionRows}:{}), transition: 'cut'}));
+      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, ...(generationAnalysis.visualSceneSpans?{captionRows:generationAnalysis.visualSceneSpans[i].captionRows}:{}), transition: videoStyle==='documentary'?scene.transition:'cut'}));
     }
     if (processScene) {
       // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
@@ -1173,12 +1192,18 @@ export function PulseCutModal({
                 className="min-h-[36px] rounded-lg border border-[#3A4253] bg-[#1C212D] px-2.5 text-xs font-semibold text-[#F4F6F8] outline-none focus-visible:border-[#FF5722] focus-visible:ring-1 focus-visible:ring-[#FF5722] disabled:opacity-50">
                 <option value="explainer">Explainer</option>
                 <option value="deep-dive">Deep Dive</option>
+                <option value="documentary">Documentary</option>
               </select>
             </label>}
             <span className="text-[11px] text-[#9AA3B2]">Replaces current timeline</span>
           </div>
 
 
+          {videoStyle==='documentary'&&!activeProcess&&<div className="basis-full rounded-lg border border-[#303747] bg-[#171C25] p-2 space-y-2">
+            <div className="flex items-center justify-between gap-2"><label className="inline-flex items-center gap-2 text-xs text-[#E2E8F0] cursor-pointer"><span className="px-3 py-2 rounded-md bg-[#252C39]">Add footage / images</span><input aria-label="Add documentary footage and images" type="file" className="sr-only" accept="image/*,video/*" multiple disabled={documentaryLoading||generating} onChange={e=>{void handleDocumentaryMedia(e.currentTarget.files);e.currentTarget.value='';}}/></label><span className="text-[11px] text-[#9AA3B2]">{documentaryLoading?'Reading local media…':`${documentaryAssets.length} assets`}</span></div>
+            {documentaryAssets.length>0&&<div className="max-h-32 overflow-auto space-y-1">{documentaryAssets.map(asset=><div className="text-xs" key={asset.descriptor.assetId}><div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[#CBD5E1]" title={asset.descriptor.originalName}>{asset.descriptor.kind==='video'?'Video':'Image'} · {asset.descriptor.originalName}</span><button type="button" disabled={documentaryLoading||generating} onClick={()=>removeDocumentaryAsset(asset.descriptor.assetId)} className="px-2 py-1 text-[#FCA5A5]" aria-label={`Remove ${asset.descriptor.originalName}`}>Remove</button></div><details><summary className="cursor-pointer text-[10px] text-[#9AA3B2]">Optional source note</summary><input aria-label={`Description of ${asset.descriptor.originalName}`} className="w-full rounded bg-[#222936] px-2 py-1 text-[#E2E8F0]" value={asset.descriptor.description} maxLength={400} disabled={documentaryLoading||generating} onChange={e=>noteDocumentaryAsset(asset.descriptor.assetId,e.target.value)} placeholder="What the original shows"/></details></div>)}</div>}
+            <p className="text-[11px] text-[#9AA3B2]">Original files stay on this device. Missing footage remains editable.{!('TextDetector' in globalThis)&&' Automatic text-region reading is unavailable in this browser.'}</p>
+          </div>}
           <div className="flex w-full sm:w-auto sm:ml-auto items-center gap-2.5">
             <button
               type="button"
@@ -1189,7 +1214,7 @@ export function PulseCutModal({
             </button>
             <button
               type="button"
-              disabled={generating || !analysis || isDecoding || localTranscribing || !!subtitleError || (!activeProcess && !transcript.trim() && !subtitleCues.length)}
+              disabled={generating || documentaryLoading || !analysis || isDecoding || localTranscribing || !!subtitleError || (!activeProcess && !transcript.trim() && !subtitleCues.length)}
               onClick={()=>void handleGenerate()}
               data-testid="pulsecut-build-scenes-btn"
               className="min-h-[44px] flex-1 sm:flex-none justify-center px-5 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"

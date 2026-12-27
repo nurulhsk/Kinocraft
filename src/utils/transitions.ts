@@ -46,6 +46,8 @@ export interface TransitionLayerFrame {
   scale: number;
   blurPx: number;
   clipInsetRightPct: number;
+  /** Only the documentary authored evidence bridge uses a soft reveal mask. */
+  featherRightPct?: number;
 }
 
 export interface BridgeTransitionFrames {
@@ -275,6 +277,7 @@ export interface TransitionLayerCss {
   transform?: string;
   filter?: string;
   clipPath?: string;
+  maskImage?: string;
 }
 
 /**
@@ -293,8 +296,11 @@ export function transitionLayerCss(frame: TransitionLayerFrame): TransitionLayer
   if (frame.translateXPct !== 0) transforms.push(`translateX(${frame.translateXPct.toFixed(2)}%)`);
   if (frame.translateYPct !== 0) transforms.push(`translateY(${frame.translateYPct.toFixed(2)}%)`);
   if (frame.scale !== 1) transforms.push(`scale(${frame.scale.toFixed(4)})`);
+  const edge=100-frame.clipInsetRightPct;
+  const feather=frame.featherRightPct??0;
   return {
     opacity: frame.opacity,
+    ...(feather>0?{maskImage:`linear-gradient(to right, #000 ${Math.max(0,edge-feather).toFixed(3)}%, transparent ${edge.toFixed(3)}%)`}:{}),
     ...(transforms.length > 0 ? { transform: transforms.join(' ') } : {}),
     ...(frame.blurPx > 0.05 ? { filter: `blur(${frame.blurPx.toFixed(2)}px)` } : {}),
     ...(frame.clipInsetRightPct > 0.05
@@ -309,7 +315,8 @@ export function transitionLayerCss(frame: TransitionLayerFrame): TransitionLayer
  */
 export function computeBridgeTransitionFrames(
   transition: TransitionType,
-  rawProgress: number
+  rawProgress: number,
+  evidenceSurface = false
 ): BridgeTransitionFrames {
   const canonical = normalizeTransitionType(transition);
   const p = Number.isFinite(rawProgress)?Math.max(0,Math.min(1,rawProgress)):0;
@@ -411,6 +418,19 @@ export function computeBridgeTransitionFrames(
       };
 
     case 'wipe':
+      if (evidenceSurface) {
+        // Solid evidence surface: only its leading edge feathers, never
+        // the entire page. The restrained continuing optical push and
+        // decelerating mask create an opaque layered handoff rather than
+        // ghosting source text over a moving image.
+        const edge=Math.max(0,Math.min(100,108*spatial-4));
+        return {
+          outgoing:{...hiddenOutgoing,opacity:1,scale:1+spatial*.025},
+          incoming:{...neutralIncoming,opacity:edge<=0?0:1,scale:1.025-.025*spatial,
+                    clipInsetRightPct:100-edge,featherRightPct:Math.min(5,edge,Math.max(0,(100-edge)*2))},
+          blackOverlayOpacity:0,
+        };
+      }
       return {
         outgoing: {
           ...hiddenOutgoing,

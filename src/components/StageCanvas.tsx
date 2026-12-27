@@ -1,3 +1,4 @@
+import { documentaryCoverGeometry, documentarySourceTime, documentaryRevealFraction, type DocumentaryMediaSource } from '../utils/documentaryMedia';
 import {effectiveGrade, gradeFilter} from '../utils/chromaCraft';
 import {cameraAtTime} from '../utils/cameraMotion';
 import {depthCamera, layerDepthFactor} from '../utils/depthMotion';
@@ -523,7 +524,7 @@ export function StageCanvas({
   const isInIntroTransition =
     evaluated && previousScene === null && transitionDuration > 0 && sceneLocalTime < transitionDuration;
   const bridgeFrames = isInBridgeTransition || isInIntroTransition
-    ? computeBridgeTransitionFrames(scene.transition, sceneLocalTime / transitionDuration)
+    ? computeBridgeTransitionFrames(scene.transition, sceneLocalTime / transitionDuration, scene.transitionSource==='smart'&&scene.transitionReason==='Documentary evidence surface reveal')
     : null;
 
   const sceneTransitionStyle: React.CSSProperties = bridgeFrames
@@ -1118,11 +1119,20 @@ interface StageElementRendererProps {
   onFinishEdit: (nextText: string) => void;
 }
 
-function SlotVideo({url,time}:{url:string;time:number}) {
+function SlotVideo({url,time,documentary,style}:{url:string;time:number;documentary?:DocumentaryMediaSource;style?:React.CSSProperties}) {
  const ref=useRef<HTMLVideoElement>(null);
- const sync=()=>{const video=ref.current;if(!video||!Number.isFinite(video.duration))return;const t=Math.max(0,Math.min(video.duration-.02,time));if(Math.abs(video.currentTime-t)>.02)video.currentTime=t;};
- useEffect(sync,[url,time]);
- return <video ref={ref} src={url} muted playsInline preload="auto" onLoadedData={sync} className="w-full h-full object-cover pointer-events-none"/>;
+ const sync=()=>{const video=ref.current;if(!video||!Number.isFinite(video.duration))return;const t=documentary?documentarySourceTime(documentary,time,video.duration):Math.max(0,Math.min(video.duration-.02,time));if(Math.abs(video.currentTime-t)>(documentary?.kind==='video' ? .001 : .02))video.currentTime=t;};
+ useEffect(sync,[url,time,documentary]);
+ return <video ref={ref} src={url} muted playsInline preload="auto" onLoadedData={sync} style={style} className={style?"pointer-events-none":"w-full h-full object-cover pointer-events-none"}/>;
+}
+function DocumentarySlot({el,time,stageWidth,stageHeight}:{el:CanvasElement;time:number;stageWidth?:number;stageHeight?:number}) {
+ const source=el.documentaryMedia!;
+ const boxRatio=stageWidth&&stageHeight?el.width*stageWidth/(el.height*stageHeight):source.width*source.crop.width/(source.height*source.crop.height);
+ const {outer,inner}=documentaryCoverGeometry(source,boxRatio);
+ const styleFor=(b:{x?:number;y?:number;left:number;top:number;width:number;height:number}):React.CSSProperties=>({position:'absolute',left:b.left+'%',top:b.top+'%',width:b.width+'%',height:b.height+'%',maxWidth:'none',maxHeight:'none'});
+ return <div className="absolute inset-0 overflow-hidden pointer-events-none"><div style={styleFor(outer)} className="overflow-hidden">
+  {el.mediaKind==='video'?<SlotVideo url={el.imageUrl!} time={time} documentary={source} style={styleFor(inner)}/>:<img src={el.imageUrl} alt={el.label} style={styleFor(inner)} className="pointer-events-none"/>}
+ </div></div>;
 }
 
 const StageElementRenderer = React.memo(function StageElementRenderer({
@@ -1580,7 +1590,13 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
       );
 
     case 'image':
-      if(el.vectorForge&&(!el.reservedMedia||!el.imageUrl)) return <img src={cachedVectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
+      if(el.vectorForge&&(!el.reservedMedia||!el.imageUrl)) {
+        const fraction=documentaryRevealFraction(el.documentaryAnnotation,graphicTime),remaining=(1-fraction)*100;
+        const reveal=el.documentaryAnnotation?.reveal;
+        const style=reveal?{clipPath:reveal.direction==='rtl'?`inset(0 0 0 ${remaining}%)`:`inset(0 ${remaining}% 0 0)`}:undefined;
+        return <img src={cachedVectorUrl(el.vectorForge)} alt={el.label} style={style} className="w-full h-full object-contain pointer-events-none"/>;
+      }
+      if(el.reservedMedia&&el.documentaryMedia&&el.imageUrl)return <DocumentarySlot el={el} time={graphicTime} stageWidth={authoredStageWidth} stageHeight={authoredStageHeight}/>;
       if(el.reservedMedia)return el.imageUrl ? el.mediaKind==='video'?<SlotVideo url={el.imageUrl} time={graphicTime}/>:<img src={el.imageUrl} alt={el.label} className="w-full h-full object-cover pointer-events-none"/> : <div className="w-full h-full border-2 border-dashed border-[#FF8059]/90 flex items-center justify-center overflow-hidden text-center pointer-events-none" aria-label={el.label}><div className="px-1 max-w-full"><span className="block font-mono uppercase font-semibold text-[#FF8059]" style={{fontSize:Math.max(9,Math.round(15*textScale))}}>Add {el.reservedMedia.kind}</span><span className="block font-semibold leading-tight break-words text-[#FF8059]" style={{fontSize:Math.max(11,Math.round(24*textScale))}}>{el.reservedMedia.subject}</span></div></div>;
       if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className={`w-full h-full ${el.fullBleed?'object-cover':el.diagramFit==='fill'&&el.vectorGraphic?'object-fill':'object-contain'} pointer-events-none`} />;
       return (

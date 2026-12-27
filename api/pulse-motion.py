@@ -557,7 +557,189 @@ def procedural_art(family,subject):
     else:return None
     return a.output(f"{family.capitalize()} illustration")
 
+# Concept classes are editorial symbols, not actual corporate identities,
+# photos or evidence. Every proposed visual is directly anchored to its
+# narration; semantically ambiguous beats retain typography/silence.
+EDITORIAL_CONCEPTS=[
+    ("industry",r"\b(?:industrial (?:corporation|company|enterprise|complex|plant|facility)|manufacturing (?:company|plant|facility|industry)|factor(?:y|ies)|industrialization|industry)\b"),
+    ("organization",r"\b(?:corporations?|companies|company|business(?:es)?|enterprises?)\b"),
+    ("ecosystem",r"\b(?:nature|natural environment|ecosystems?|biodiversity|wildlife habitats?|environmental conservation|conservation of nature)\b"),
+    ("pollution-air",r"\b(?:air pollution|smoke emissions?|carbon emissions?|industrial emissions?|smog|exhaust fumes?)\b"),
+    ("pollution-water",r"\b(?:water pollution|polluted water|contaminated water|oil spills?|industrial wastewater)\b"),
+    ("waste",r"\b(?:plastic waste|industrial waste|garbage|landfills?|rubbish|waste disposal)\b"),
+    ("solar",r"\b(?:solar panels?|solar farms?|solar power|solar energy)\b"),
+    ("wind",r"\b(?:wind energy|wind power|wind farms?|wind turbines?)\b"),
+    ("finance",r"\b(?:profits?|revenue|financial investments?|capital investment|shareholders?|savings|inflation|purchasing power)\b"),
+    ("brain",r"\b(?:brains?|cerebral cortex)\b"),
+    ("heart",r"\b(?:hearts?|cardiac muscle)\b"),
+    ("lungs",r"\b(?:lungs?|pulmonary tissue)\b"),
+    ("cell",r"\b(?:cells?)\b"),
+    ("neuron",r"\b(?:neurons?|nerve cells?)\b"),
+    ("bacteria",r"\b(?:bacteria|bacterium)\b"),
+    ("forest-loss",r"\b(?:deforestation|forest loss|cutting down trees|forest destruction)\b"),
+]
+BACKGROUND_ROLE=re.compile(r"\b(?:in the background|in the distance|on the horizon|far away|distant|backdrop)\b",re.I)
+def editorial_requests(scene,requests):
+    text=scene["caption"]
+    if EXPLICIT.search(text) or NEGATED.search(text) or re.search(r"[?？]",text):return requests
+    # Exact noun phrase and an actual source qualifier. In particular a
+    # distant environmental element is scenery, not a foreground hero.
+    background=[]
+    if BACKGROUND_ROLE.search(text):
+        literal_families=FACTUAL_FAMILIES+[(k,r"\b(?:"+v+r")\b") for k,v in PROCEDURAL_FAMILIES.items()]
+        for family,rx in literal_families:
+            for m in re.finditer(rx,text,re.I):
+                tail=text[m.end():m.end()+55];prefix=text[max(0,m.start()-50):m.start()]
+                after=BACKGROUND_ROLE.search(tail);before=BACKGROUND_ROLE.search(prefix)
+                scoped_after=bool(after and not re.search(r"[.;!?]|\b(?:and|but)\b",tail[:after.start()],re.I))
+                scoped_before=bool(before and not re.search(r"[.;!?]|\b(?:and|but)\b",prefix[before.end():],re.I))
+                if not (scoped_before or scoped_after):continue
+                background.append({"kind":"image","sourceText":m.group(0),"subject":m.group(0),"_editorialBackdrop":True})
+                break
+    if background:
+        # Replace overlap of the old request with the exact scoped noun.
+        for b in background:
+            requests=[q for q in requests if b["sourceText"].casefold() not in q["sourceText"].casefold()]
+        return background[:1]+requests[:2]
+    if qtys(text):return requests
+    hits=[]
+    for family,rx in EDITORIAL_CONCEPTS:
+        for m in re.finditer(rx,text,re.I):
+            if any(m.start()<end and start<m.end() for start,end,_ in hits):continue
+            # "business as usual" or figurative nature/financial wording
+            # do not become a physical building or a fake financial chart.
+            if family=="organization" and re.match(r"\s+(?:as usual|end|of doing)\b",text[m.end():],re.I):continue
+            if family=="ecosystem" and re.match(r"\s+of\b",text[m.end():],re.I):continue
+            if family in ("brain","heart","cell") and re.match(r"\s+(?:of|drain|storm|phone|phones|tower|division of the spreadsheet)\b",text[m.end():],re.I):continue
+            if family=="cell" and re.search(r"\b(?:spreadsheet|prison|battery|fuel|solar)\s+$",text[max(0,m.start()-22):m.start()],re.I):continue
+            if family=="heart" and re.search(r"\b(?:at|from|with)\s+(?:the|a|my|your)\s+$",text[max(0,m.start()-22):m.start()],re.I):continue
+            req={"kind":"image","sourceText":m.group(0),"subject":m.group(0),"_editorialFamily":family}
+            hits.append((m.start(),m.end(),req))
+    if not hits:return requests
+    out=list(requests)
+    for start,end,req in sorted(hits):
+        if req["_editorialFamily"]=="finance" and any(q.get("_editorialFamily")=="finance" for q in out) and not relations(text):continue
+        # An exact named entity is not silently relabelled as generic.
+        # Replace only existing source requests that actually overlap.
+        duplicates=[q for q in out if req["sourceText"].casefold() in q["sourceText"].casefold() or q["sourceText"].casefold() in req["sourceText"].casefold()]
+        if duplicates:
+            for q in duplicates:
+                if q["sourceText"].casefold()==req["sourceText"].casefold() or q["sourceText"].casefold().strip().startswith(("a ","an ","the ")):
+                    out.remove(q)
+                else:break
+            else:out.append(req)
+        else:out.append(req)
+    # Maintain the actual order of independently mentioned subject roles.
+    return sorted(out,key=lambda q:text.casefold().find(q["sourceText"].casefold()))[:3]
+
+def editorial_art(family):
+    p=[]
+    def fill(d,c,o=1):p.append((d,c,"none",0,o))
+    def line(d,c,w=1.3,o=1):p.append((d,"none",c,w,o))
+    def circle(cx,cy,rr,c,o=1):fill(f"M {cx} {cy-rr} A {rr} {rr} 0 1 1 {cx} {cy+rr} A {rr} {rr} 0 1 1 {cx} {cy-rr} Z",c,o)
+    if family=="industry":
+        # Distinct sawtooth manufacturing roofs, windows, aligned stacks
+        # and grounded base; no pollution implied without the narration.
+        fill("M 8 90 V 52 L 42 32 V 53 L 76 32 V 53 L 108 32 V 53 H 151 V 90 Z","#7896A2")
+        fill("M 8 90 H 151 V 80 H 8 Z","#405F70")
+        fill("M 116 54 L 118 17 H 129 L 132 54 Z M 137 54 L 139 9 H 147 L 151 54 Z","#536F7A")
+        for x in (19,51,83,115):
+            fill(f"M {x} 62 H {x+20} V 75 H {x} Z","#CAD7D0");line(f"M {x+10} 62 V 75","#526E74",.8)
+        line("M 4 90 H 156","#A2AFA7",1.1,.75)
+        label="Conceptual industrial facility"
+    elif family=="organization":
+        for x,y,w in ((14,48,35),(51,11,55),(108,39,36)):
+            fill(f"M {x} {y} H {x+w} V 92 H {x} Z","#627F8A" if x!=51 else "#9AACA9")
+            for xx in range(x+6,x+w-6,10):
+                for yy in range(y+8,82,12):fill(f"M {xx} {yy} h 5 v 6 h -5 Z","#DDE0CC",.72)
+        line("M 7 92 H 151","#A2AFA7",1.1)
+        label="Conceptual organization skyline"
+    elif family in ("ecosystem","forest-loss"):
+        fill("M 0 73 Q 28 40 76 72 Q 113 42 160 67 V 96 H 0 Z","#577D6A")
+        fill("M 0 87 Q 36 70 70 83 T 160 79 V 96 H 0 Z","#3C6659")
+        for x,y,scale in ((22,67,.7),(54,74,1),(99,75,.9),(137,62,.75)):
+            w=scale*10
+            if family=="forest-loss" and x>30:
+                fill(f"M {x-w/3} {y-4} H {x+w/3} V {y+11} H {x-w/3} Z","#9E8063");continue
+            fill(f"M {x-2} {y-18*scale} H {x+2} V {y+10} H {x-2} Z","#9A7658")
+            fill(f"M {x} {y-45*scale} L {x-w} {y-15*scale} Q {x} {y-7*scale} {x+w} {y-15*scale} Z","#9AB68A")
+            fill(f"M {x} {y-32*scale} L {x-w*1.25} {y-8*scale} Q {x} {y} {x+w*1.25} {y-8*scale} Z","#7BA279")
+        label="Conceptual forest loss" if family=="forest-loss" else "Conceptual ecosystem landscape"
+    elif family=="pollution-air":
+        # Haze drifts in connected layered bands; small particles convey
+        # the actual concept rather than a cluster of enormous circles.
+        fill("M 0 54 C 31 36 51 50 74 36 S 132 25 160 39 V 76 C 125 64 106 79 70 67 S 24 81 0 68 Z","#9BA49C",.48)
+        fill("M 0 71 C 35 54 54 68 90 48 S 142 52 160 48 V 92 H 0 Z","#A79C87",.46)
+        fill("M 0 83 Q 38 76 79 82 T 160 79 V 96 H 0 Z","#6F837C")
+        for x,y,rr in ((23,27,1.8),(45,42,1.3),(61,29,2),(78,61,1.7),(103,18,1.2),(142,63,1.9),(16,48,1.3),(125,72,2),(141,20,1.5),(94,43,1.4),(33,62,1.3),(117,36,1.1)):
+            circle(x,y,rr,"#D3A779",.85)
+        label="Conceptual airborne haze and particles"
+    elif family=="pollution-water":
+        fill("M 0 35 Q 35 23 80 37 T 160 35 V 96 H 0 Z","#527E8F")
+        fill("M 12 55 Q 40 42 70 59 T 140 53 Q 153 70 120 76 Q 75 81 50 70 T 12 55 Z","#88745E",.8)
+        for y in (42,81,91):line(f"M 4 {y} Q 35 {y-5} 70 {y} T 156 {y}","#B6D6D2",1,.7)
+        label="Conceptual water contamination"
+    elif family=="waste":
+        fill("M 20 93 L 31 42 L 59 53 L 63 91 Z M 76 91 L 70 48 L 100 40 L 116 92 Z","#879580")
+        fill("M 28 42 L 41 32 L 53 45 L 59 53 Z M 70 48 L 82 35 L 100 40 Z","#C2BD9C")
+        fill("M 113 92 L 121 62 L 143 60 L 149 92 Z","#9D7D65");line("M 8 93 H 153","#AAB9A7",1)
+        label="Conceptual waste collection"
+    elif family=="solar":
+        for x,y in ((13,37),(78,37),(32,65),(97,65)):
+            fill(f"M {x} {y} h 47 l -10 22 h -47 Z","#537A9C");line(f"M {x-3} {y+8} h 47 M {x+12} {y} l -10 22 M {x+27} {y} l -10 22","#AAC5CE",.85)
+        circle(124,15,10,"#E3BD70");label="Conceptual solar array"
+    elif family=="wind":
+        for x,y,scale in ((43,39,.85),(105,29,1),(139,48,.55)):
+            fill(f"M {x-2} {y} L {x+2} {y} L {x+4} 94 H {x-4} Z","#96ADA8")
+            for a,b in ((-25,-10),(18,-20),(5,27)):
+                line(f"M {x} {y} L {x+a*scale} {y+b*scale}","#CAD8CD",4*scale)
+            circle(x,y,3*scale,"#526D78")
+        label="Conceptual wind array"
+    elif family=="brain":
+        # A recognizable schematic organ with paired hemispheres.
+        fill("M 76 23 C 65 6 41 11 35 26 C 15 29 10 49 20 63 C 14 80 35 91 55 84 C 68 92 78 79 78 66 Z","#C49BA3")
+        fill("M 83 23 C 95 6 119 11 125 26 C 145 29 150 49 140 63 C 146 80 125 91 105 84 C 92 92 82 79 82 66 Z","#B78D99")
+        for d in ("M 38 26 Q 25 46 42 50 T 52 80","M 55 17 Q 70 37 58 47 T 66 70","M 122 27 Q 135 47 119 51 T 110 80","M 105 17 Q 90 37 102 47 T 94 71"):
+            line(d,"#ECD5C8",2,.9)
+        label="Conceptual brain anatomy"
+    elif family=="heart":
+        fill("M 75 20 C 66 5 48 10 44 31 C 17 40 23 62 42 78 Q 59 93 88 96 C 113 82 142 55 130 35 C 121 19 107 19 97 29 L 93 10 H 75 Z","#BA786E")
+        fill("M 80 23 Q 96 39 92 64 Q 91 82 88 96 C 113 82 142 55 130 35 C 121 19 107 19 97 29 L 93 10 H 80 Z","#98565B")
+        line("M 78 17 V 43 Q 53 47 48 69 M 79 42 Q 108 55 106 74","#ECD5C8",2.4,.85)
+        label="Conceptual heart anatomy"
+    elif family=="lungs":
+        fill("M 75 22 C 52 22 21 46 18 77 Q 21 93 43 91 L 72 84 Z","#BB9298")
+        fill("M 85 22 C 108 22 139 46 142 77 Q 139 93 117 91 L 88 84 Z","#BB9298")
+        line("M 80 5 V 40 M 80 40 L 47 58 L 38 77 M 47 58 L 61 78 M 80 40 L 113 58 L 122 77 M 113 58 L 99 78","#E7D3C7",4)
+        label="Conceptual lung anatomy"
+    elif family=="cell":
+        fill("M 80 9 C 118 9 143 30 141 57 C 138 84 108 96 77 94 C 46 93 17 78 20 49 C 24 23 48 10 80 9 Z","#7F9F96",.8)
+        circle(82,51,21,"#576E84");circle(78,47,8,"#AABBC3")
+        for x,y in ((43,43),(114,65),(66,77),(110,28)):fill(f"M {x-9} {y} Q {x-3} {y-8} {x+7} {y-3} Q {x+12} {y+5} {x} {y+6} Z","#C8B78E")
+        label="Conceptual cellular structure"
+    elif family=="neuron":
+        circle(44,48,15,"#A5B6A1");circle(44,48,6,"#657E83")
+        for d in ("M 34 35 L 22 19 L 9 16 M 22 19 L 20 8","M 30 49 L 13 43 L 4 49","M 35 60 L 21 76 L 21 89 M 21 76 L 8 79","M 51 35 L 66 16 L 79 12"):
+            line(d,"#A5B6A1",3)
+        line("M 57 49 C 80 63 100 41 122 53 L 150 53 M 141 53 L 154 33 M 142 53 L 155 72","#C1CDAF",3.5)
+        label="Conceptual neuron anatomy"
+    elif family=="bacteria":
+        for x,y in ((41,30),(100,62)):
+            fill(f"M {x-22} {y} Q {x-22} {y-12} {x-10} {y-12} H {x+10} Q {x+22} {y-12} {x+22} {y} Q {x+22} {y+12} {x+10} {y+12} H {x-10} Q {x-22} {y+12} {x-22} {y} Z","#8AAE92")
+            line(f"M {x-11} {y} Q {x} {y-8} {x+11} {y} T {x} {y+6}","#526F72",1.6)
+            line(f"M {x+22} {y} Q {x+35} {y-10} {x+40} {y} T {x+53} {y}","#AFC5A0",1.8)
+        label="Conceptual bacterial cells"
+    elif family=="finance":
+        # Money symbol only; no fabricated currency values or trend.
+        for x,y in ((42,68),(54,58),(65,48),(111,78),(111,67)):
+            fill(f"M {x-23} {y-8} Q {x} {y-18} {x+23} {y-8} V {y+4} Q {x} {y+12} {x-23} {y+4} Z","#B89964")
+            fill(f"M {x-23} {y-8} Q {x} {y-18} {x+23} {y-8} Q {x} {y+2} {x-23} {y-8} Z","#E2CA90")
+        label="Qualitative financial resources"
+    else:return None
+    return label,(0,0,160,100),p
+
 def factual_art(req,caption):
+    if req.get("_editorialFamily"):return editorial_art(req["_editorialFamily"])
     subject=req['subject']; generated=procedural_family(subject)
     if generated:return procedural_art(generated,subject)
     family=next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,subject,re.I)),None)
@@ -1003,7 +1185,7 @@ class Composition:
             return bool(CONCRETE.fullmatch(word) or (procedural_family(word) and word.casefold() not in ("earth","mars")))
         if not any(ordinary_head(w) for w in WORD.findall(display)):return False
         words=WORD.findall(display)
-        ordinary_modifier=re.compile(r"^(?:red|blue|green|yellow|white|black|brown|pink|orange|purple|gray|grey|small|large|big|tall|short|old|new|little|pale|dark|bright|wooden|metal|wood|glass|round|square|wide|narrow|hot|cold|young|ancient|modern)$",re.I)
+        ordinary_modifier=re.compile(r"^(?:red|blue|green|yellow|white|black|brown|pink|orange|purple|gray|grey|small|large|big|tall|short|old|new|little|pale|dark|bright|wooden|metal|wood|glass|round|square|wide|narrow|hot|cold|young|ancient|modern|few|several|many)$",re.I)
         # A compound/specialized identity may say more than the generic
         # silhouette ("apple tree", specialized vehicle). Only remove the
         # high-confidence ordinary noun plus commonplace modifiers.
@@ -1074,12 +1256,13 @@ class Composition:
     def background_pattern(self,kind,requests,series,state):
         """One transparent, editable pattern behind the authored scene.
 
-        Use the actual stage aspect for even visual spacing. All paths
-        stop before the caption-safe lower band. This is decorative
-        styling only; no fabricated chart data or additional backdrop.
+        Caption is an independent optional overlay. Decorate the entire
+        video canvas for normal Explainer; foreground still uses safe lanes.
+        Preserve Deep Dive's existing fallback styling.
         """
-        # Measured viewbox proportional to the actual 100% x 82% box.
-        W=100.0;H=82*self.h/self.w
+        full=getattr(self,"explainer_full_background",False)
+        height=100 if full else 82
+        W=100.0;H=height*self.h/self.w
         left,right,top,bottom=3,W-3,2.5,H-2.5
         pitch=5.6 if self.wide else 8.2
         text=self.s["caption"]
@@ -1087,6 +1270,9 @@ class Composition:
         color="#91A8B7" if dark else "#4E666D"
         alpha=.125 if dark else .10
         world=getattr(self,"background_world","neutral")
+        # A source-owned scenic layer or a deliberate quiet nontechnical
+        # conceptual illustration needs no competing drafting pattern.
+        if full and (self.layout=="scenery" or (kind=="EVIDENCE" and world=="neutral" and any(e.get("reservedMedia") and e.get("vectorForge") for e in self.layers))):return
         paths=[]
         def line(d,weight=.10,opacity=1):
             paths.append((d,"none",color,weight,opacity))
@@ -1147,7 +1333,7 @@ class Composition:
                 guides.append(f"M {r(left)} {r(y)} H {r(right)}");y+=pitch*1.7
             if guides:line(" ".join(guides),.09)
         if paths:
-            e=self.vector("Background pattern · "+name,0,0,100,82,paths,view=(0,0,W,r(H)),opacity=alpha)
+            e=self.vector("Background pattern · "+name,0,0,100,height,paths,view=(0,0,W,r(H)),opacity=alpha)
             # Append for stable existing foreground IDs, but paint first.
             e["zIndex"]=-1
     def slot(self,req,x,y,w,h):
@@ -1170,7 +1356,7 @@ class Composition:
                     x=clamp(x,0,100-w);y=clamp(y,0,max(0,82-h))
             support=req["sourceText"].casefold() in getattr(self,"support_anchors",set())
             if not prior and self.layout in ("hero","evidence"):view=artwork_view(paths,view,min_fraction=.12,pad_min=.2 if support else 4.0)
-            e=self.vector(label+" · "+req["subject"],x,y,w,h,paths,view=view,reservedMedia=req)
+            e=self.vector(label+" · "+req["subject"],x,y,w,h,paths,view=view,reservedMedia={k:v for k,v in req.items() if not k.startswith("_editorial")})
             if prior and prior.get("flipX"):e["flipX"]=True
             if held:
                 meta,_,_=self.onset(req["sourceText"]);e.update(meta)
@@ -1589,6 +1775,35 @@ class Composition:
     def editorial(self,requests,relation,previous,state=None):
         s=self.s["caption"]
         if requests and re.search(r"\b(?:maps?|pressure|weight|pushes|crush)\b",s,re.I) and self.concept_world(s):return
+        if getattr(self,"explainer_full_background",False) and any(q.get("_editorialBackdrop") for q in requests):
+            # A source-declared distant element belongs on the horizon,
+            # with restrained colour/scale and no redundant noun headline.
+            backdrop=next(q for q in requests if q.get("_editorialBackdrop"))
+            art=factual_art(backdrop,s)
+            if art:
+                self.layout="scenery"
+                label,view,paths=art
+                # Source-declared mountainous scenery is a *panoramic*
+                # low horizon, not an isolated mountain icon. Landscape
+                # silhouettes are designed against stage proportions.
+                if label=="Mountain landform":
+                    view=(0,0,320,64)
+                    paths=[
+                        ("M 0 47 L 35 29 67 41 105 11 150 44 195 23 237 38 270 12 320 43 V 64 H 0 Z","#45665F","none",0,.85),
+                        ("M 0 54 L 40 42 85 51 119 29 169 56 221 35 263 51 301 36 320 47 V 64 H 0 Z","#709383","none",0,.74),
+                        ("M 0 60 Q 48 48 99 59 T 217 55 T 320 57 V 64 H 0 Z","#3C6455","none",0,.9)]
+                # Place beyond the foreground on a broad low horizon,
+                # never enlarge into a hero simply because it is alone.
+                e=self.vector("Distant scenery · "+backdrop["subject"],4,43 if self.wide else 35,92,30 if self.wide else 22,
+                    [(d,f,c,w,o*.72) for d,f,c,w,o in paths],view=view,
+                    reservedMedia={k:v for k,v in backdrop.items() if not k.startswith("_editorial")})
+                self.enter(e,backdrop["sourceText"],dy=0,scale=1)
+                remaining=[q for q in requests if q is not backdrop]
+                # The distant scenery is an editable independent layer;
+                # preserve an unobstructed region for foreground objects.
+                for j,q in enumerate(remaining[:2]):
+                    self.slot(q,5+j*47,5,43 if len(remaining)>1 else 90,34 if self.wide else 26)
+                return
         if requests:
             # Use useful subject names only; full screen reserved evidence
             # remains editable and has an independent label lane.
@@ -1610,7 +1825,7 @@ class Composition:
             removed_identity=False
             if title:
                 owner=next((j for j,req in enumerate(requests) if title.casefold() in req["subject"].casefold()),None)
-                if owner is not None and self.identity_label_redundant(requests[owner],title,arts[owner],requests):title="";removed_identity=True
+                if owner is not None and (requests[owner].get("_editorialFamily") or self.identity_label_redundant(requests[owner],title,arts[owner],requests)):title="";removed_identity=True
             compact_one=self.wide and len(requests)==1 and ratios[0]<1.25 and title and not re.search(r"\b(?:close-up|closeup|full-screen|entire|main subject)\b",s,re.I)
             if compact_one:
                 # A compact upright object can sit beside a concise label,
@@ -2098,12 +2313,23 @@ class Composition:
 def plan(payload):
     if payload.get("version")!=VERSION:raise ValueError("Motion planner request version mismatch")
     style=payload.get("style","explainer")
-    if style not in ("explainer","deep-dive"):raise ValueError("Invalid motion style")
+    if style not in ("explainer","deep-dive","documentary"):raise ValueError("Invalid motion style")
     from importlib.util import module_from_spec,spec_from_file_location
     from pathlib import Path
     spec=spec_from_file_location("pulse_deep_dive",Path(__file__).with_name("pulse_deep_dive.py"))
     visual_world=module_from_spec(spec);spec.loader.exec_module(visual_world)
     deep=visual_world if style=="deep-dive" else None
+    documentary=None;documentary_media=None;director=None;documentary_data=None;assets=[];previous_media=None;previous_intent=None
+    if style=="documentary":
+        for name in ("pulse_documentary_media","pulse_documentary_composite","pulse_documentary_director","pulse_documentary_data"):
+            mspec=spec_from_file_location(name,Path(__file__).with_name(name+".py"))
+            module=module_from_spec(mspec);mspec.loader.exec_module(module)
+            if name.endswith("_media"):documentary_media=module
+            elif name.endswith("_director"):director=module
+            elif name.endswith("_data"):documentary_data=module
+            else:documentary=module
+        assets=payload.get("documentaryAssets",[])
+        if not isinstance(assets,list) or len(assets)>40:raise ValueError("Invalid documentary media pool")
     aspect=payload.get("aspect");source=payload.get("segments");whole=payload.get("duration")
     if aspect not in ("16:9","9:16","1:1","4:5") or not isinstance(source,list) or not 0<len(source)<=240 or not finite(whole) or whole<=0 or whole>7200:raise ValueError("Invalid motion timeline")
     accumulated=0
@@ -2158,10 +2384,12 @@ def plan(payload):
     depth_context=bool(re.search(r"\b(?:ocean|underwater|undersea|seafloor)\b|সমুদ্র|समुद्र"," ".join(s["caption"] for s in source),re.I))
     scenes=[];previous_requests=[]
     deep_theme=visual_world.theme_for(source)
+    previous_theme=None
     for i,s in enumerate(source):
         s["depthContext"]=depth_context
 
         rel=relations(s["caption"]);qs=qtys(s["caption"]);requests=media_requests(s)
+        if style=="explainer":requests=editorial_requests(s,requests)
         # Explicit source media and factual named evidence coexist with
         # graphics. A comparison of two quantities gets two separate
         # proportional figures, not a metric with invented context.
@@ -2172,11 +2400,26 @@ def plan(payload):
         directional_reference=bool(REFERENCE_PRONOUN.search(s["caption"]) and re.search(r"\b(?:rises?|rising|falls?|falling|ascends?|descends?)\b",s["caption"],re.I))
         if i not in series and i not in phases and (not state or directional_reference):
             requests,continuity=reference_art(s,requests,prior_scene,previous_source,previous_requests)
+            if style=="explainer" and not continuity and previous_source and prior_scene and not qs and not NEGATED.search(s["caption"]):
+                actor=previous_source["caption"].rstrip()
+                predicate=re.match(r"^\s*(becomes?|protects?|preserves?|destroys?|supplies?|provides?|supports?|damages?|creates?|cares? for|continues?)\b",s["caption"],re.I)
+                prior_owned=[e for e in prior_scene["elements"] if e.get("reservedMedia") and e.get("vectorForge")]
+                # Strong single actor evidence only; no pronoun guessing
+                # after a finished sentence, arbitrary scene carry or
+                # multi-actor ambiguity.
+                if predicate and actor and not actor.endswith((".","!","?","।")) and len(previous_requests)==1 and len(prior_owned)==1 and len(actor.split())<=7 and not re.search(r"\b(?:and|or|but)\b",actor,re.I):
+                    owned=prior_owned[0]
+                    old=owned["reservedMedia"]
+                    cue=predicate.group(1)
+                    req={"kind":"image","subject":old["subject"],"sourceText":cue}
+                    requests=[req]+requests[:2]
+                    continuity={cue.casefold():owned}
             if continuity and directional_reference:state=None
             if continuity:hold_continuing_subjects(prior_scene,continuity)
         previous_state=state_change(source[i-1]["caption"]) if i else None
         light=bool(rel and rel[0] in ("comparison","contrast") or state and state[0]=="emergence" and previous_state and previous_state[0]=="absence")
         comp=Composition(s,i,aspect,light=light)
+        comp.explainer_full_background=style=="explainer"
         comp.continuity_art=continuity;comp.continuity_single=len(requests)==1;comp.continuity_held_ids=set()
         comp.previous_source=previous_source;comp.previous_scene=prior_scene
         if i in series and not series[i].get("carry"):kind="MEASURE";q=next(q for q in qs if q["literal"]==series[i]["literal"])
@@ -2187,7 +2430,27 @@ def plan(payload):
         elif s["caption"].rstrip().endswith(("?","？")):kind="QUESTION";q=None
         else:kind="NARRATION";q=None
         comp.chrome(kind,s["startSec"],whole)
-        if deep is not None and deep.compose(comp,qs,requests,factual_art,deep_theme):kind="NARRATION"
+        documentary_composed=False
+        prior_intent=previous_intent
+        if documentary is not None:
+            caption=s["caption"]
+            explicit=any(r["kind"] in ("image","video") for r in requests if EXPLICIT.search(caption))
+            match=documentary_media.select_media(caption,s["duration"],assets,previous_media,s["startSec"])
+            supported=bool(requests or qs or state or rel or visual_world.source_components(caption) or i in phases or i in series)
+            cue={**s,"requests":requests,"requiresRealMedia":explicit,"hasNativeVisual":supported,"hasMetric":bool(qs),"phase":phases.get(i)}
+            intention=director.direct_documentary_shot(cue,match,previous_intent,source[i+1] if i+1<len(source) else None)
+            comp.documentary_intent=intention
+            if documentary_data.comparison(caption) and not intention["requiresRealMedia"]:
+                documentary_composed=bool(documentary_data.compose_data(comp,deep_theme));previous_media=None
+            elif intention["useMedia"]:
+                documentary_composed=bool(documentary.compose_evidence(comp,match,caption,previous_media,decision=intention))
+                previous_media=match if documentary_composed else None
+            elif intention["composition"]=="missing":
+                documentary_composed=bool(documentary.compose_missing(comp,caption,intention["mediaKind"] or "image"));previous_media=None
+            else:previous_media=None
+            previous_intent=intention
+        if documentary_composed:kind="EVIDENCE"
+        elif (deep is not None or documentary is not None) and visual_world.compose(comp,qs,requests,factual_art,deep_theme):kind="NARRATION"
         elif i in phases and not requests and not q:comp.carrier(*phases[i])
         elif q:comp.metric(q,requests,series.get(i),state)
         elif i in series and series[i].get("carry"):
@@ -2197,13 +2460,36 @@ def plan(payload):
         else:comp.editorial(requests,rel,source[i-1] if i else None,state)
         # Unknown or unrelated beats are allowed to be visually quiet;
         # never copy an unrelated previous graphic just to fill space.
-        comp.align_type_to_subjects()
-        comp.verify_media_layout()
-        comp.choreograph_source_objects()
-        comp.verify_media_layout()
-        comp.settle_visual_exits()
-        if comp.layout!="deep-dive":visual_world.apply_explainer_background(comp,deep_theme)
-        if scenes:comp.plate_wipe(scenes[-1]["backgroundColor"])
+        if not documentary_composed:
+            comp.align_type_to_subjects()
+            comp.verify_media_layout()
+            comp.choreograph_source_objects()
+            comp.verify_media_layout()
+            comp.settle_visual_exits()
+            if comp.layout!="deep-dive":
+                scene_theme=deep_theme
+                if style=="explainer":
+                    local_theme=visual_world.theme_for([s])
+                    families={q.get("_editorialFamily") for q in requests}
+                    if local_theme=="anatomy" and not families & {"brain","heart","lungs","cell","neuron","bacteria"} and not re.search(r"\b(?:blood|artery|vein|stomach|anatomy|oxygen exchange)\b",s["caption"],re.I):local_theme="neutral"
+                    if local_theme=="neutral":
+                        if families & {"industry","solar","wind","pollution-air"}:local_theme="technical"
+                        elif families & {"ecosystem","forest-loss"} or any(q.get("_editorialBackdrop") for q in requests):local_theme="natural"
+                        elif "pollution-water" in families:local_theme="water"
+                        elif families & {"brain","heart","lungs","cell","neuron","bacteria"}:local_theme="anatomy"
+                    # Adjacent, literal continuity retains the same world.
+                    # Shared domain at script level helps only connective beats;
+                    # independently stated new scenes use their own local world.
+                    previous_text=previous_source["caption"] if previous_source else ""
+                    same_clause=bool(previous_text and not previous_text.rstrip().endswith((".","!","?","।")) and re.match(r"^\s*(?:becomes?|continues?|protects?|preserves?|and|or|but|because|while|which|that)\b",s["caption"],re.I))
+                    if previous_theme and (continuity or same_clause):scene_theme=previous_theme
+                    elif local_theme!="neutral":scene_theme=local_theme
+                    elif not requests and not state and (i in phases or i in series or rel):scene_theme=previous_theme or deep_theme
+                    else:scene_theme="neutral"
+                    previous_theme=scene_theme
+                visual_world.apply_explainer_background(comp,scene_theme)
+            if scenes:comp.plate_wipe(scenes[-1]["backgroundColor"])
+        # Documentary evidence overlays deliberately share the source plane.
         # Reindex after provisional layouts are replaced. Stable unique
         # IDs independent of display time and actual editable per layer.
         for j,e in enumerate(comp.layers):e["id"]=f"{s['id']}-py-{j}";e["zIndex"]=j
@@ -2212,8 +2498,15 @@ def plan(payload):
         # palette transition. Both renderers sort the same zIndex.
         ordered=sorted(comp.layers,key=lambda e: 2 if e["label"]=="Editorial palette bridge" else 1 if e["type"] in ("heading","body") else 0)
         for rank,e in enumerate(ordered):e["zIndex"]=rank
-        if comp.layout!="deep-dive":comp.background_pattern(kind,requests,series.get(i),state)
+        if not documentary_composed and comp.layout!="deep-dive":comp.background_pattern(kind,requests,series.get(i),state)
         scenes.append({"id":s["id"],"caption":s["caption"],"duration":s["duration"],"backgroundColor":comp.bg,"elements":comp.layers,"motionDraft":"python-editorial"})
+        if documentary is not None:
+            transition,duration=director.bridge_for(prior_intent,previous_intent,prior_scene,scenes[-1])
+            scenes[-1]["transition"]=transition
+            if duration:
+                scenes[-1]["transitionDuration"]=duration
+                scenes[-1]["transitionSource"]="smart"
+                if transition=="wipe":scenes[-1]["transitionReason"]="Documentary evidence surface reveal"
         previous_requests=requests
     return {"version":VERSION,"runtime":"python","scenes":scenes}
 

@@ -287,6 +287,9 @@ export interface CanvasElement {
   soundFx?: LayerSoundFx;
   imageUrl?: string;
   mediaKind?: 'image'|'video';
+  /** Local documentary asset identity, exact crop and source video in/out. */
+  documentaryMedia?: import('../utils/documentaryMedia').DocumentaryMediaSource;
+  documentaryAnnotation?: import('../utils/documentaryMedia').DocumentaryAnnotation;
   reservedMedia?: {kind: 'image'|'svg'|'video'; sourceText: string; subject: string};
   vectorForge?: import('../utils/vectorDocument').VectorDocument;
   vectorGraphic?: VectorGraphic;
