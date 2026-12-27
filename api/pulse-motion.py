@@ -318,7 +318,7 @@ REFERENCE_ACTION=re.compile(r"\b(?:floats?|rises?|sinks?|falls?|moves?|rolls?|tu
 def subject_head(phrase):
     ws=tokens(phrase)
     return ws[-1] if ws else ""
-def reference_art(scene,requests,prior_scene,prior_source,prior_requests):
+def reference_art(scene,requests,prior_scene,prior_source,prior_requests,prior_context=()):
     # Explicit negated motion still describes the existing actor, not an
     # absent object. Don't preserve an actor when existence itself is
     # denied or other negation is ambiguous.
@@ -334,12 +334,47 @@ def reference_art(scene,requests,prior_scene,prior_source,prior_requests):
         old=prior_requests[0]
         matches=[e for e in prior_scene["elements"] if e.get("vectorForge") and e["label"].startswith("Deep Dive ·") and tokens(e.get("semanticVisualAnchor",{}).get("sourceText",""))==tokens(old["sourceText"])]
         if len(matches)==1:prior_art=[{**matches[0],"reservedMedia":old}]
+    if scene.get("_explainerTiming"):
+        # An explicit definite noun can name a specific existing actor
+        # or setting even when the previous shot had a second subject.
+        # Different newly spoken colours/qualifiers still create new art.
+        candidates=list(prior_art)
+        for e in prior_context:
+            if not any(x.get("id")==e.get("id") for x in candidates):candidates.append(e)
+        current=scene["caption"];held={}
+        stripdet=lambda v:re.sub(r"^(?:a|an|the|this|that)\s+","",clean(v),flags=re.I).casefold()
+        for req in requests:
+            phrase=clean(req["subject"]);name=stripdet(phrase);head=subject_head(phrase)
+            hit=re.search(re.escape(req["sourceText"]),current,re.I)
+            definite=bool(re.match(r"^(?:the|this|that)\s+",phrase,re.I) or hit and re.search(r"\b(?:the|this|that)\s+$",current[max(0,hit.start()-14):hit.start()],re.I))
+            if not definite:continue
+            eligible=[e for e in candidates if subject_head(e["reservedMedia"]["subject"])==head and (name==head or name==stripdet(e["reservedMedia"]["subject"]))]
+            if len(eligible)==1:held[req["sourceText"].casefold()]=eligible[0]
+        if held:return requests,held
+        pronoun=REFERENCE_PRONOUN.search(current)
+        if pronoun and REFERENCE_ACTION.search(current[pronoun.end():]) and len(prior_art)>1:
+            actor_claims=[clean(c.get("text","")) for c in prior_source.get("claims",[]) if c.get("role") in ("actor","subject")]
+            owned=[e for e in prior_art if any(e["reservedMedia"]["sourceText"].casefold() in claim.casefold() or claim.casefold() in e["reservedMedia"]["sourceText"].casefold() for claim in actor_claims if claim)]
+            if len(owned)==1:
+                cue=pronoun.group(1) or pronoun.group(2);old=owned[0]["reservedMedia"]
+                return [{"kind":"video","subject":old["subject"],"sourceText":cue}]+requests[:2],{cue.casefold():owned[0]}
     if len(prior_art)!=1 or len(prior_requests)!=1:return requests,{}
     # The earlier sentence must not have a second supported noun that
     # happened to be hidden by an incomplete graph.
     prior_literal=literal_art_subjects(prior_source)
-    if len(prior_literal)>1 or re.search(r"\b(?:and|versus|or|another)\b",prior_source["caption"],re.I):return requests,{}
     prev=prior_art[0];old=prev["reservedMedia"];head=subject_head(old["subject"])
+    source_clause=prior_source["caption"]
+    if scene.get("_explainerTiming"):
+        owned=old["subject"].casefold()
+        # Deduplicate nested phrase candidates for the exact same noun.
+        # Two distinct qualified actors remain ambiguous.
+        if prior_literal and all(subject_head(v)==head and (owned in v.casefold() or v.casefold() in owned) for v in prior_literal):
+            prior_literal=prior_literal[:1]
+        # A leading adjunct does not introduce a second actor when all
+        # supported actor evidence belongs after its explicit comma.
+        if "," in source_clause and owned in source_clause.rsplit(",",1)[-1].casefold():
+            source_clause=source_clause.rsplit(",",1)[-1]
+    if len(prior_literal)>1 or re.search(r"\b(?:and|versus|or|another)\b",source_clause,re.I):return requests,{}
     current=scene["caption"];m=REFERENCE_PRONOUN.search(current)
     if m and REFERENCE_ACTION.search(current[m.end():]):
         # New source context may coexist with the same explicit actor.
@@ -407,8 +442,15 @@ class PartArt:
         self.oval(x,y,rx,ry,fill or self.ink);self.oval(x,y,rx*.76,ry*.67,self.shade)
     def output(self,label):return label,self.view,self.parts
 
-def procedural_art(family,subject):
-    a=PartArt(subject);P=a.paint;D=a.ink;L=a.light;S=a.shade;M=a.mid
+def procedural_art(family,subject,source_material=False):
+    a=PartArt(subject)
+    # Use the source's material rather than a universal blue fill.
+    # An explicit literal colour always takes precedence. This choice
+    # is opt-in for Default and does not change earlier style engines.
+    if source_material and a.paint=="#6996AB":
+        if a.has("wooden|wood|timber"):a.paint,a.shade,a.mid,a.light="#B88E63","#76563B","#D0B08B","#EBDCC0"
+        elif a.has("metal|metallic|steel|iron"):a.paint,a.shade,a.mid="#87959B","#4F616B","#C1CACC"
+    P=a.paint;D=a.ink;L=a.light;S=a.shade;M=a.mid
     if family=="balloon":
         a.view=(0,0,100,120)
         if a.has("hot air"):
@@ -579,6 +621,37 @@ EDITORIAL_CONCEPTS=[
     ("forest-loss",r"\b(?:deforestation|forest loss|cutting down trees|forest destruction)\b"),
 ]
 BACKGROUND_ROLE=re.compile(r"\b(?:in the background|in the distance|on the horizon|far away|distant|backdrop)\b",re.I)
+def normalize_explainer_subjects(scene,requests):
+    text=scene["caption"];out=[]
+    requests=list(requests)
+    spatial=re.search(r"\b(?:beside|next to|near|above|below|over|under|left of|right of|atop|on top of|on|along|across|through|in front of|behind)\b",text,re.I)
+    if spatial and not EXPLICIT.search(text) and not NEGATED.search(text) and not qtys(text) and not re.search(r"[?？]|\b(?:if|would|could|imagine)\b",text,re.I):
+        for c in scene.get("claims",[]):
+            phrase=clean(c.get("text",""))
+            if c.get("role") not in ("context","destination") or not phrase or phrase.casefold() not in text.casefold() or ABSTRACT.search(phrase):continue
+            if any(phrase.casefold() in q["sourceText"].casefold() or q["sourceText"].casefold() in phrase.casefold() for q in requests):continue
+            if not (procedural_family(phrase) or any(re.search(rx,phrase,re.I) for _,rx in FACTUAL_FAMILIES)):continue
+            requests.append({"kind":"image","subject":phrase,"sourceText":phrase})
+            if len(requests)>=3:break
+    for old in requests[:3]:
+        req=dict(old)
+        req["_editorialMaterial"]=True
+        if not req.get("_editorialFamily") and not req.get("_editorialBackdrop") and not EXPLICIT.search(text) and req["subject"]==req["sourceText"] and ("," in req["subject"] or len(req["subject"].split())>6):
+            phrase=req["subject"];tail=phrase.rsplit(",",1)[-1].strip()
+            if tail!=phrase and (procedural_family(tail) or any(re.search(rx,tail,re.I) for _,rx in FACTUAL_FAMILIES)):
+                # Preserve exact source words. "After ... , a bicycle"
+                # owns the bicycle, not the entire preceding narration.
+                req["subject"]=req["sourceText"]=tail
+        # Generic possessive people/life statements are abstract, not
+        # a literal instruction to create an unrelated human character.
+        # Keep actual physical actors or explicit media instructions.
+        if (not EXPLICIT.search(text) and not PHYSICAL.search(text)
+            and any(f=="human" and re.search(rx,req["subject"],re.I) for f,rx in FACTUAL_FAMILIES)
+            and re.search(r"(?:মানুষের|মানুষদের|মানবের|লোকের|ব্যক্তির|लोगों\s+के|मनुष्य\s+का|(?:people|person|human)(?:['’]s|['’]))",text,re.I)):
+            continue
+        if not any(q["sourceText"].casefold()==req["sourceText"].casefold() for q in out):out.append(req)
+    return out
+
 def editorial_requests(scene,requests):
     text=scene["caption"]
     if EXPLICIT.search(text) or NEGATED.search(text) or re.search(r"[?？]",text):return requests
@@ -741,7 +814,7 @@ def editorial_art(family):
 def factual_art(req,caption):
     if req.get("_editorialFamily"):return editorial_art(req["_editorialFamily"])
     subject=req['subject']; generated=procedural_family(subject)
-    if generated:return procedural_art(generated,subject)
+    if generated:return procedural_art(generated,subject,bool(req.get("_editorialMaterial")))
     family=next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,subject,re.I)),None)
     # Unknown names can receive an honest class illustration when the
     # narration actually classifies that entity (city of X, X is a city,
@@ -917,6 +990,84 @@ def artwork_view(paths,view,min_fraction=.35,pad_min=4.0):
         return (r(left),r(top),r(right-left),r(bottom-top))
     except (TypeError,ValueError,IndexError):return view
 
+def support_artwork_view(paths,view):
+    """Tight painted support bounds from actual curve/arc geometry.
+    The conservative ordinary crop includes unused Bezier control
+    hulls and radius envelopes. That padding is useful elsewhere, but
+    placing a supported object against it leaves visible air gaps.
+    Evaluate each authored SVG segment's painted bounds independently.
+    Unsupported syntax safely falls back to the ordinary crop.
+    """
+    points=[];counts={"M":2,"L":2,"H":1,"V":1,"C":6,"S":4,"Q":4,"T":2,"A":7,"Z":0}
+    def curve(p0,controls,p1):
+        n=len(controls)
+        ps=[p0,*controls,p1]
+        for k in range(65):
+            t=k/64;u=1-t
+            if n==1:weights=(u*u,2*u*t,t*t)
+            else:weights=(u*u*u,3*u*u*t,3*u*t*t,t*t*t)
+            yield tuple(sum(pt[j]*w for pt,w in zip(ps,weights)) for j in (0,1))
+    def arc(start,v,end):
+        # SVG endpoint-to-center elliptical arc conversion. Bounds
+        # sample a complete path, not endpoint +/- unrelated radii.
+        x1,y1=start;x2,y2=end;rx,ry=abs(v[0]),abs(v[1]);phi=math.radians(v[2]%360)
+        if min(rx,ry)<1e-9 or start==end:return [start,end]
+        co,si=math.cos(phi),math.sin(phi);dx=(x1-x2)/2;dy=(y1-y2)/2
+        xp,yp=co*dx+si*dy,-si*dx+co*dy
+        lam=xp*xp/(rx*rx)+yp*yp/(ry*ry)
+        if lam>1:factor=math.sqrt(lam);rx*=factor;ry*=factor
+        num=max(0,rx*rx*ry*ry-rx*rx*yp*yp-ry*ry*xp*xp)
+        den=rx*rx*yp*yp+ry*ry*xp*xp
+        mult=(-1 if bool(v[3])==bool(v[4]) else 1)*math.sqrt(num/den) if den>0 else 0
+        cxp=mult*rx*yp/ry;cyp=-mult*ry*xp/rx
+        cx=co*cxp-si*cyp+(x1+x2)/2;cy=si*cxp+co*cyp+(y1+y2)/2
+        theta=math.atan2((yp-cyp)/ry,(xp-cxp)/rx)
+        endtheta=math.atan2((-yp-cyp)/ry,(-xp-cxp)/rx)
+        delta=(endtheta-theta)%(2*math.pi)
+        if not v[4] and delta>0:delta-=2*math.pi
+        return [(cx+co*rx*math.cos(theta+delta*k/64)-si*ry*math.sin(theta+delta*k/64),cy+si*rx*math.cos(theta+delta*k/64)+co*ry*math.sin(theta+delta*k/64)) for k in range(65)]
+    try:
+        for d,fill,stroke,width,opacity in paths:
+            if opacity<=0 or fill=="none" and stroke=="none":continue
+            pieces=re.findall(r"[A-Za-z]|[-+]?(?:\d*\.\d+|\d+\.?\d*)",d)
+            i=0;op=None;pos=(0.,0.);origin=pos;prev=None;control=None;pathpoints=[]
+            while i<len(pieces):
+                if pieces[i].isalpha():op=pieces[i];i+=1
+                if op is None or op.upper() not in counts:raise ValueError("unsupported path")
+                cmd=op.upper();relative=op.islower();n=counts[cmd]
+                if i+n>len(pieces) or any(v.isalpha() for v in pieces[i:i+n]):raise ValueError("invalid path")
+                v=list(map(float,pieces[i:i+n]));i+=n
+                point=lambda j:(v[j]+(pos[0] if relative else 0),v[j+1]+(pos[1] if relative else 0))
+                if cmd=="M":
+                    pos=point(0);origin=pos;pathpoints.append(pos);op="l" if relative else "L";control=None
+                elif cmd=="L":pos=point(0);pathpoints.append(pos);control=None
+                elif cmd=="H":pos=(v[0]+(pos[0] if relative else 0),pos[1]);pathpoints.append(pos);control=None
+                elif cmd=="V":pos=(pos[0],v[0]+(pos[1] if relative else 0));pathpoints.append(pos);control=None
+                elif cmd=="Z":pos=origin;pathpoints.append(pos);control=None;op=None
+                elif cmd in ("Q","T","C","S"):
+                    if cmd=="Q":cs=[point(0)];end=point(2)
+                    elif cmd=="C":cs=[point(0),point(2)];end=point(4)
+                    else:
+                        allowed=prev in (("Q","T") if cmd=="T" else ("C","S"))
+                        reflected=(2*pos[0]-control[0],2*pos[1]-control[1]) if control and allowed else pos
+                        cs=[reflected] if cmd=="T" else [reflected,point(0)]
+                        end=point(0 if cmd=="T" else 2)
+                    pathpoints.extend(curve(pos,cs,end));pos=end;control=cs[-1]
+                elif cmd=="A":
+                    end=point(5);pathpoints.extend(arc(pos,v,end));pos=end;control=None
+                prev=cmd
+            if pathpoints:
+                radius=float(width)*.5 if stroke!="none" else 0
+                xs=[x for x,y in pathpoints];ys=[y for x,y in pathpoints]
+                points.append((min(xs)-radius,min(ys)-radius));points.append((max(xs)+radius,max(ys)+radius))
+        if not points:raise ValueError("empty path")
+        vx,vy,vw,vh=view;pad=.08
+        left=max(vx,min(x for x,y in points)-pad);right=min(vx+vw,max(x for x,y in points)+pad)
+        top=max(vy,min(y for x,y in points)-pad);bottom=min(vy+vh,max(y for x,y in points)+pad)
+        if right-left<vw*.12 or bottom-top<vh*.12:raise ValueError("degenerate bounds")
+        return (r(left),r(top),r(right-left),r(bottom-top))
+    except (ValueError,IndexError,ZeroDivisionError,TypeError):return artwork_view(paths,view,min_fraction=.12,pad_min=.2)
+
 def split_headline(s):
     words=clean(s).split()
     if len(words)<=7:return clean(s),""
@@ -952,7 +1103,44 @@ def locate(parts,offset):
         if offset <= b-a:return a+max(0,offset)
         offset-=b-a
     return parts[-1][1]
+def timing_tokens(value):
+    """Match frontend Unicode letter/mark/number token contract."""
+    out=[];word=""
+    for c in unicodedata.normalize("NFKC",value):
+        if unicodedata.category(c)[0] in ("L","M","N") or (c in "'’" and word):
+            word+=c
+        elif word:
+            out.append(word.casefold().rstrip("'’"));word=""
+    if word:out.append(word.casefold().rstrip("'’"))
+    return [w for w in out if w]
+
+def explainer_timing(s,phrase,role):
+    needle=timing_tokens(phrase)
+    if not needle:return {},max(0,s["rows"][0]["startSec"]),s["duration"]*.65
+    spans=[]
+    for row in s["rows"]:
+        words=timing_tokens(row["text"]);ws=row.get("wordTimes") or []
+        if not words:continue
+        valid=len(ws)==len(words) and all(timing_tokens(w["text"])==[words[j]] and row["startSec"]-1e-4<=w["startSec"]<w["endSec"]<=row["endSec"]+1e-4 and (j==0 or ws[j-1]["endSec"]<=w["startSec"]+1e-4) for j,w in enumerate(ws))
+        if valid:
+            spans.extend((word,w["startSec"],w["endSec"],"word") for word,w in zip(words,ws))
+        else:
+            parts=speech_parts(row["startSec"],row["endSec"],s["pauses"])
+            weights=[max(1,len(w)) for w in words];total=sum(weights);active=sum(b-a for a,b in parts);previous=0
+            for word,weight in zip(words,weights):
+                a=locate(parts,active*previous/max(1,total));previous+=weight
+                b=locate(parts,active*previous/max(1,total))
+                spans.append((word,a,b,"cue-estimated" if s["hasSrt"] else "scene-context"))
+    for i in range(len(spans)-len(needle)+1):
+        match=spans[i:i+len(needle)]
+        if [x[0] for x in match]!=needle:continue
+        a,b=match[0][1],match[-1][2]
+        basis="word" if all(x[3]=="word" for x in match) else "cue-estimated" if s["hasSrt"] else "scene-context"
+        return {"semanticVisualAnchor":{"sourceText":phrase,"role":role},"semanticVisualTiming":{"basis":basis,"sourceStartSec":r(s["startSec"]+a),"sourceEndSec":r(s["startSec"]+b)}},a,b
+    return {},max(0,s["rows"][0]["startSec"]),s["duration"]*.65
+
 def timing(s,phrase,role="evidence"):
+    if s.get("_explainerTiming"):return explainer_timing(s,phrase,role)
     for row in s["rows"]:
         match=find_phrase(row,phrase)
         if not match:continue
@@ -968,6 +1156,47 @@ def timing(s,phrase,role="evidence"):
             basis="cue-estimated" if s["hasSrt"] else "scene-context"
         return {"semanticVisualAnchor":{"sourceText":phrase,"role":role},"semanticVisualTiming":{"basis":basis,"sourceStartSec":r(s["startSec"]+a),"sourceEndSec":r(s["startSec"]+b)}},a,b
     return {},max(0,s["rows"][0]["startSec"]),s["duration"]*.65
+
+def explainer_focus(scene):
+    source=clean(scene["caption"])
+    if not source:return ""
+    # For a text-led beat, the complete spoken question/proposition is
+    # much more informative than a stray adjective or unsupported noun.
+    # Prefer exact bounded complete clauses, not arbitrary first tokens.
+    chunks=[clean(x) for x in re.split(r"[;。；।!?]+|(?<=[.])\s+|,(?=\s+(?:but|however|whereas|because|so)\b)",source,flags=re.I) if clean(x)]
+    raw_words=timing_tokens(source)
+    if len(raw_words)<=6 or scene["caption"].rstrip().endswith(("?","？")):return source
+    # A focused actual actor phrase is preferable to copying the whole
+    # caption, provided it is not a syntactically truncated qualifier.
+    exclusion={"small","large","big","old","new","little","tall","short","first","next","other","same","very","many","few","this","that","these","those"}
+    for c in scene.get("claims",[]):
+        if c.get("role") not in ("actor","subject"):continue
+        phrase=clean(c.get("text",""))
+        trimmed=re.sub(r"^(?:(?:a|an|the|when|while|because|although|and|but)\s+)+","",phrase,flags=re.I)
+        ws=timing_tokens(trimmed)
+        if 2<=len(ws)<=5 and ws[-1] not in exclusion and any(w not in DROP_WORDS for w in ws) and trimmed.casefold() in source.casefold():return trimmed
+    # If the actor parser cut at an adjective (e.g. "The small"), a
+    # source-owned predicate phrase retains the actual claim.
+    last_clause=re.search(r"\b(?:make|makes|made|change|changes|changed|shape|shapes|shaped|affect|affects|affected|matter|matters|matter[s]?|functions?|works?|remains?)\b[^.;!?]*$",source,re.I)
+    if last_clause and 3<=len(timing_tokens(last_clause.group(0)))<=7:return clean(last_clause.group(0))
+    if len(source)<=112 and len(raw_words)<=16:
+        return re.sub(r"^(?:when|while|because|although|and|but)\s+","",source,flags=re.I)
+    useful=[x for x in chunks if 3<=len(timing_tokens(x))<=16 and len(x)<=112]
+    if useful:
+        return max(useful,key=lambda x:len(timing_tokens(x)))
+    # Keep source wording, select the longer complete role-bearing span
+    # where actual syntax provides one. Never promote a function word.
+    claims=scene.get("claims",[])
+    actor=next((clean(c.get("text","")) for c in claims if c.get("role") in ("actor","subject") and clean(c.get("text",""))),"")
+    patient=next((clean(c.get("text","")) for c in claims if c.get("role") in ("patient","destination") and clean(c.get("text",""))),"")
+    a=source.casefold().find(actor.casefold()) if actor else -1
+    b=source.casefold().find(patient.casefold(),a+len(actor)) if a>=0 and patient else -1
+    if a>=0 and b>=0:
+        phrase=clean(source[a:b+len(patient)])
+        if 3<=len(timing_tokens(phrase))<=16 and len(phrase)<=112:return phrase
+    # Longer single clause can remain literal and be fitted to 3 lines.
+    # Do not invent copy or reduce a sentence to an unrelated pronoun.
+    return source if len(source)<=200 else clean(source[:200].rsplit(" ",1)[0])
 
 def short_label(s, candidates=()):
     source=s["caption"]
@@ -1003,6 +1232,13 @@ class Composition:
         settle=clamp(.45-(self.pace-2.4)*.035,.23,.56)
         hit=next((z for z in self.beats if a+.19<=z<=a+.68),None)
         if hit is not None:settle=clamp(hit-a,.22,.6)
+        if self.s.get("_explainerTiming"):
+            # Preserve the verified/estimated source onset. If the actual
+            # word lands late, shorten its motion rather than silently
+            # moving it before the spoken event.
+            a=clamp(a,0,max(0,self.d-.065))
+            end=min(self.d,a+settle)
+            return meta,a,end
         a=clamp(a,0,max(0,self.d-self.read_hold-.12))
         end=min(self.d-self.read_hold,a+settle)
         if end<=a:end=min(self.d,a+.09)
@@ -1355,7 +1591,10 @@ class Composition:
                     x,y,w,h=last("x"),last("y"),prior["width"],prior["height"]
                     x=clamp(x,0,100-w);y=clamp(y,0,max(0,82-h))
             support=req["sourceText"].casefold() in getattr(self,"support_anchors",set())
-            if not prior and self.layout in ("hero","evidence"):view=artwork_view(paths,view,min_fraction=.12,pad_min=.2 if support else 4.0)
+            if self.s.get("_explainerTiming") and not held and not support and re.search(r"\b(?:upwards?|downwards?|rises?|sinks?|falls?|climbs?|ascends?|descends?)\b",self.s["caption"],re.I) and h>55:
+                oldh=h;h=min(h,54);y+=(oldh-h)*.18
+            if not prior and self.layout in ("hero","evidence"):
+                view=support_artwork_view(paths,view) if support and self.s.get("_explainerTiming") else artwork_view(paths,view,min_fraction=.12,pad_min=.2 if support else 4.0)
             e=self.vector(label+" · "+req["subject"],x,y,w,h,paths,view=view,reservedMedia={k:v for k,v in req.items() if not k.startswith("_editorial")})
             if prior and prior.get("flipX"):e["flipX"]=True
             if held:
@@ -1379,6 +1618,7 @@ class Composition:
         for e in self.layers:
             req=e.get("reservedMedia")
             if not req or not e.get("vectorForge") or not e.get("semanticVisualTiming"):continue
+            if self.s.get("_explainerTiming") and e["label"].startswith("Context scenery ·"):continue
             anchor=req["sourceText"];match=re.search(re.escape(anchor),caption,re.I)
             if match:objects.append((match.start(),match.end(),e,anchor))
         objects.sort(key=lambda item:item[0])
@@ -1461,8 +1701,12 @@ class Composition:
                 # Distances vary with actual available time, object size,
                 # cadence and vocal energy; no fixed translation magnitude.
                 gain=clamp((b-a)*(.65+tempo)*(.7+.3*energy),.25,1.4)
-                dx=min(8,e["width"]*(.07+.11*tempo))*gain
-                dy=min(8,e["height"]*(.07+.11*tempo))*gain
+                if self.s.get("_explainerTiming"):
+                    dx=min(11,e["width"]*(.09+.14*tempo))*gain
+                    dy=min(11,e["height"]*(.10+.16*tempo))*gain
+                else:
+                    dx=min(8,e["width"]*(.07+.11*tempo))*gain
+                    dy=min(8,e["height"]*(.07+.11*tempo))*gain
                 scale=clamp(.96-.11*gain,.80,.95)
                 x,y=e["x"],e["y"]
                 # Known asymmetric native silhouettes carry an authored
@@ -1544,9 +1788,11 @@ class Composition:
             return min(xs)-hx,min(ys)-hy,max(xs)+e["width"]+hx,max(ys)+e["height"]+hy
         for e in self.layers:
             if not e.get("reservedMedia"):continue
+            if self.s.get("_explainerTiming") and e["label"].startswith("Context scenery ·"):continue
             x1,y1,x2,y2=rect(e)
             for other in self.layers:
                 if other is e or other["label"].startswith(("Grid ","Editorial ","Narration progress","Narration playhead","Section ")):continue
+                if self.s.get("_explainerTiming") and other["label"].startswith("Context scenery ·") and self.layers.index(other)<self.layers.index(e):continue
                 a1,b1,a2,b2=rect(other)
                 if min(x2,a2)-max(x1,a1)>.4 and min(y2,b2)-max(y1,b1)>.4:
                     raise ValueError("Reserved media would occlude another authored graphic: "+other["label"])
@@ -1772,8 +2018,66 @@ class Composition:
             for k in e.get("motionTracks",{}).get("x",[]):k["value"]=r(ox+k["value"]*factor)
             for k in e.get("motionTracks",{}).get("y",[]):k["value"]=r(oy+k["value"]*factor)
         return True
+    def compose_explainer_context(self,requests):
+        if not self.s.get("_explainerTiming"):return False
+        text=self.s["caption"];prior_context=getattr(self,"previous_context",[])
+        if len(requests)==1 and prior_context and getattr(self,"continuity_art",{}) and re.search(r"\b(?:remains?|stays?|continues?|still|stationary|does not move|doesn't move)\b",text,re.I) and not re.search(r"\b(?:to|towards?|into|away from|different|another)\b",text,re.I):
+            # Same definite actor and explicitly continuing situation:
+            # retain the prior environment as an editable back plane.
+            # Do not invent a new reserved slot anchored to an unspoken noun.
+            self.layout="scenery_relationship"
+            for old in prior_context:
+                label,view,paths=inherited_art(old)
+                last=lambda key:old.get("motionTracks",{}).get(key,[{"value":old[key]}])[-1]["value"]
+                e=self.vector("Context scenery · "+old["reservedMedia"]["subject"],last("x"),last("y"),old["width"],old["height"],paths,view=view)
+                self.context_memory.append(old)
+            self.slot(requests[0],6,12,88,62)
+            return True
+        if len(requests)!=2 or NEGATED.search(text) or re.search(r"\b(?:then|afterwards?|first|finally|before)\b",text,re.I):return False
+        # The source graph identifies environment vs actor; literal
+        # relation words determine composition. No arbitrary illustration.
+        contexts=[]
+        for req in requests:
+            if any(c.get("role") in ("context","destination") and timing_tokens(c.get("text",""))==timing_tokens(req["sourceText"]) for c in self.s.get("claims",[])):
+                contexts.append(req)
+        if len(contexts)!=1:return False
+        context=contexts[0];actor=next(q for q in requests if q is not context)
+        if not any(f=="river" and re.search(rx,context["subject"],re.I) for f,rx in FACTUAL_FAMILIES):return False
+        if not factual_art(actor,text):return False
+        link=re.search(re.escape(actor["sourceText"])+r"(.{0,70}?)"+re.escape(context["sourceText"]),text,re.I)
+        relation=link.group(1) if link else ""
+        if not re.search(r"\b(?:beside|near|next to|over|above|along|across|by|left of|right of)\b",relation,re.I):return False
+        self.layout="scenery_relationship"
+        self.spatial_anchors={q["sourceText"].casefold() for q in requests}
+        # Integrated editable landscape: water and gently curved banks
+        # occupy the shared lower stage, not a second boxed illustration.
+        # Landscape geometry follows the actual canvas aspect ratio.
+        x,y,w,h=0,42 if self.wide else 48,100,40 if self.wide else 34
+        aspect=w*self.w/(h*self.h);X=lambda v:r(v*aspect)
+        paths=[
+          (f"M 0 21 Q {X(20)} 10 {X(42)} 25 T {X(100)} 18 V 100 H 0 Z","#567967","none",0,.9),
+          (f"M 0 58 C {X(20)} 39 {X(36)} 68 {X(58)} 49 S {X(85)} 35 {X(100)} 46 V 91 Q {X(74)} 85 {X(48)} 95 T 0 94 Z","#547F95","none",0,1),
+          (f"M 0 58 C {X(20)} 39 {X(36)} 68 {X(58)} 49 S {X(85)} 35 {X(100)} 46","#A5C2B6","none",0,0), # visible stroke below
+          (f"M 0 65 Q {X(22)} 48 {X(42)} 66 T {X(78)} 60 T {X(100)} 55","none","#A5BEC0",.65,.8),
+          (f"M {X(7)} 80 Q {X(24)} 73 {X(40)} 80 T {X(75)} 74 T {X(97)} 68","none","#8DAFB7",.8,.66),
+          (f"M 0 92 Q {X(20)} 82 {X(38)} 91 T {X(80)} 88 T {X(100)} 84 V 100 H 0 Z","#385C4D","none",0,1)]
+        paths=[p for p in paths if p[-1]>0]
+        prior=getattr(self,"continuity_art",{}).get(context["sourceText"].casefold())
+        if prior:
+            _,v,paths=inherited_art(prior)
+        else:v=(0,0,r(100*aspect),100)
+        e=self.vector("Context scenery · "+context["subject"],x,y,w,h,paths,view=v,reservedMedia={k:v for k,v in context.items() if not k.startswith("_editorial")})
+        self.enter(e,context["sourceText"],dy=0,scale=1)
+        self.context_memory.append(e)
+        if re.search(r"\b(?:over|above)\b",relation,re.I):
+            self.slot(actor,24 if self.wide else 16,7,48 if self.wide else 68,32)
+        else:
+            ax=58 if self.wide and re.search(r"\bright of\b",relation,re.I) else 8 if self.wide else 18
+            self.slot(actor,ax,10,37 if self.wide else 56,51 if self.wide else 45)
+        return True
     def editorial(self,requests,relation,previous,state=None):
         s=self.s["caption"]
+        if self.compose_explainer_context(requests):return
         if requests and re.search(r"\b(?:maps?|pressure|weight|pushes|crush)\b",s,re.I) and self.concept_world(s):return
         if getattr(self,"explainer_full_background",False) and any(q.get("_editorialBackdrop") for q in requests):
             # A source-declared distant element belongs on the horizon,
@@ -1814,7 +2118,9 @@ class Composition:
             # articulated moving subject can receive additional space.
             ratios=[];arts=[factual_art(req,s) for req in requests]
             if len(requests)==1 and not arts[0]:
-                self.text("Unresolved source illustration · "+requests[0]["subject"],requests[0]["subject"],6,35,88,16,63,False,anchor=requests[0]["sourceText"],maxlines=2)
+                if self.s.get("_explainerTiming"):
+                    self.editorial_focus()
+                else:self.text("Unresolved source illustration · "+requests[0]["subject"],requests[0]["subject"],6,35,88,16,63,False,anchor=requests[0]["sourceText"],maxlines=2)
                 return
             for art in arts:
                 if art:
@@ -1844,6 +2150,8 @@ class Composition:
                 reltext=between.group(1) if between else ""
                 vertical=re.search(r"\b(above|below|under|over|atop|on top of|on)\b",reltext,re.I)
                 horizontal=re.search(r"\b(left of|right of|beside|next to)\b",reltext,re.I)
+                if self.s.get("_explainerTiming") and (vertical or horizontal) and not re.search(r"\b(?:then|afterwards?|first|finally|before)\b",s,re.I):
+                    self.spatial_anchors={q["sourceText"].casefold() for q in requests}
                 if vertical:
                     ordered=list(reversed(requests)) if vertical.group(1).lower() in ("below","under") else requests
                     support=vertical.group(1).lower() in ("atop","on top of","on") and bool(re.search(r"\b(?:rests?|sits?|lies?|stands?)\b",reltext,re.I)) and bool(re.search(r"\b(?:table|desk|box|bench|platform|shelf)\b",ordered[1]["subject"],re.I))
@@ -1854,12 +2162,13 @@ class Composition:
                         # no overlap or fabricated hidden contact.
                         heights=[]
                         for art in arts:
-                            _,vb,paths=art;bounds=artwork_view(paths,vb,min_fraction=.12,pad_min=.2)
+                            _,vb,paths=art;bounds=support_artwork_view(paths,vb) if self.s.get("_explainerTiming") else artwork_view(paths,vb,min_fraction=.12,pad_min=.2)
                             heights.append(min((80-top_y)/2,64*self.w/self.h/(bounds[2]/bounds[3])))
-                        y=top_y+(80-top_y-sum(heights)-.2)/2
+                        gap=.035 if self.s.get("_explainerTiming") else .2
+                        y=top_y+(80-top_y-sum(heights)-gap)/2
                         self.support_anchors={req["sourceText"].casefold() for req in ordered}
                         for j,req in enumerate(ordered):
-                            self.slot(req,18,y,64,heights[j]);y+=heights[j]+.2
+                            self.slot(req,18,y,64,heights[j]);y+=heights[j]+gap
                     else:
                         height=(80-top_y-3)/2
                         for j,req in enumerate(ordered):self.slot(req,18,top_y+j*(height+2.5),64,height)
@@ -1912,6 +2221,9 @@ class Composition:
                 ("M 34 47 H 62 V 41 L 72 50 62 59 V 53 H 34 Z",word,ORANGE),
                 ("M 75 35 H 94 V 65 H 75 Z",b,self.accent)]:
                 e=self.vector("Qualitative relationship",8,33,84,49,[(d,paint,"none",0,1)]);self.enter(e,anchor,dy=0)
+            return
+        if self.s.get("_explainerTiming"):
+            self.editorial_focus()
             return
         # No fabricated subject. The single relevant label is optional,
         # never a large caption repeated verbatim. Source itself remains
@@ -2250,7 +2562,97 @@ class Composition:
                 edge=self.shape("Qualitative comparison marker "+str(j+1),cx+sign*w*.55,cy-h*.56,.55,h*1.12,ORANGE)
                 edge["motionTracks"]={"x":self.track([(0,cx+sign*w*.55*start,"hold"),(a,cx+sign*w*.55*start,"smooth"),(b,cx+sign*w*.55*end,"hold"),(self.d,cx+sign*w*.55*end,"hold")])}
             self.text("Source change action",verb.upper(),cx-w/2,cy+h*.65,w,5,27,True,self.accent,True,verb,mono=True,maxlines=1)
+    def editorial_focus(self):
+        value=explainer_focus(self.s)
+        if not value:return
+        # A deliberately text-led scene is warranted only when no
+        # supported source-owned illustration/diagram has been composed.
+        long=len(value)>42
+        y,h=(23,45) if long else (35,24)
+        e=self.text("Editorial focus",value,6,y,88,h,100 if long else 122,False,anchor=value,maxlines=3 if long else 2)
+        if e:e["textAlign"]="center"
+
+    def establish_explainer_foreground(self):
+        """Begin with legible source-owned content. First-frame presence
+        is separate from the source-timed action/reveal of later objects."""
+        def meaningful(e):
+            return not e["label"].startswith(("Background","Editorial palette","Quiet continuity","Grid ")) and (e.get("vectorForge") or e.get("text") or e["type"]=="shape" and e["width"]*e["height"]>=12)
+        foreground=[e for e in self.layers if meaningful(e)]
+        if not foreground:
+            self.layers=[e for e in self.layers if e["label"]!="Quiet continuity"]
+            self.editorial_focus()
+            foreground=[e for e in self.layers if meaningful(e)]
+        if not foreground:return
+        def reveal_start(e):
+            tm=e.get("typeMotion")
+            if tm:return tm.get("startSec",0)
+            tr=e.get("motionTracks",{}).get("opacity",[])
+            if not tr or tr[0]["value"]>=.65:return 0
+            return self.d*max((k["at"] for k in tr[:-1] if k["value"]<=.01),default=0)
+        def initially_visible(e):
+            if e.get("typeMotion"):return False
+            tr=e.get("motionTracks",{}).get("opacity",[])
+            scale=e.get("motionTracks",{}).get("scale",[])
+            return (tr[0]["value"] if tr else e.get("opacity",1))>=.72 and (not scale or scale[0]["value"]>=.35)
+        linked=getattr(self,"support_anchors",set())|getattr(self,"spatial_anchors",set())
+        if any(initially_visible(e) for e in foreground) and (not linked or all(initially_visible(e) for e in foreground if e.get("reservedMedia",{}).get("sourceText","").casefold() in linked)):return
+        state=state_change(self.s["caption"])
+        # For an explicit emergence, establish the actual source-owned
+        # context label, not the physically absent object. Its appearance
+        # motion remains pinned to the narrated event.
+        if state and state[0] in ("absence","emergence"):
+            labels=[e for e in foreground if e.get("text")]
+            if not labels:
+                source=clean(state[2]) or clean(state[1])
+                if source:
+                    e=self.text("Source state context",source,6,4,88,10,62,False,anchor=source,maxlines=1)
+                    if e:labels=[e]
+            foreground=labels
+        if not foreground:return
+        first=min(foreground,key=lambda e:(reveal_start(e),not bool(e.get("vectorForge")),-e["width"]*e["height"]))
+        anchor=first.get("semanticVisualAnchor",{}).get("sourceText")
+        # First numeric value/unit remains an inseparable group. Other
+        # later objects and typography retain their distinct source-word
+        # timing and type-motion effects.
+        group=[first]
+        support_anchors=getattr(self,"support_anchors",set())|getattr(self,"spatial_anchors",set())
+        if first.get("reservedMedia",{}).get("sourceText","").casefold() in support_anchors:
+            # Explicitly resting on a support is one established spatial
+            # composition. Never show a hovering object while its static
+            # support waits for the later noun.
+            group=[e for e in foreground if e.get("reservedMedia",{}).get("sourceText","").casefold() in support_anchors]
+        if first["label"] in ("Narrated numeral","Narrated unit","Literal narrated figure"):
+            group=[e for e in foreground if e["label"] in ("Narrated numeral","Narrated unit","Literal narrated figure") and e.get("semanticVisualAnchor",{}).get("sourceText")==anchor] or [first]
+        duration=min(.25,self.d*.33)
+        for e in group:
+            # A leading title cannot start with invisible glyphs. Keep
+            # the actual editable typography and apply a restrained
+            # already-visible eased settle. Secondary TypeMotion layers
+            # still use the original split-word effects unchanged.
+            if e.get("typeMotion"):
+                del e["typeMotion"]
+                e["motionTracks"]={"opacity":self.track([(0,.9,"smooth"),(duration,1,"hold"),(self.d,1,"hold")])}
+                if e["y"]+e["height"]+.65<=82:
+                    e["motionTracks"]["y"]=self.track([(0,e["y"]+.65,"smooth"),(duration,e["y"],"hold"),(self.d,e["y"],"hold")])
+                continue
+            tr=e.get("motionTracks",{}).get("opacity",[])
+            if not tr or tr[0]["value"]>=.72 or tr[-1]["value"]<.9:continue
+            e["motionTracks"]["opacity"]=self.track([(0,.88,"smooth"),(duration,1,"hold"),(self.d,1,"hold")])
+            # Do not shift the actual object action, SFX event, scale
+            # change, or other already-authored motion tracks.
+            if e.get("semanticMotionEvent"):continue
+            for channel in ("x","y","scale"):
+                keys=e["motionTracks"].get(channel,[])
+                if len(keys)<2 or len(keys)>4:continue
+                if abs(keys[-1]["value"]-keys[-2]["value"])>.0001:continue
+                if any(k.get("easing")=="bezier" for k in keys):continue
+                e["motionTracks"][channel]=self.track([(0,keys[0]["value"],"smooth"),(duration,keys[-1]["value"],"hold"),(self.d,keys[-1]["value"],"hold")])
+
     def settle_visual_exits(self):
+        # Explainer has hard cue cuts; a generic fade to zero in the
+        # preceding scene creates a black/blank gap with no overlap.
+        # Keep authored disappearances and exact object-motion events.
+        if self.s.get("_explainerTiming"):return
         if self.d<.85:return
         row_end=max((row["endSec"] for row in self.s["rows"]),default=self.d)
         trailing=[(a,b) for a,b in self.s["pauses"] if b>=self.d-.055 and self.d-.65<=a<=self.d-.13]
@@ -2281,8 +2683,14 @@ class Composition:
         # This is native layer choreography, not an arbitrary transition.
         if previous_bg==self.bg or self.d<.75:return
         end=min(.45,self.d*.17)
+        if self.s.get("_explainerTiming"):
+            luma=lambda value:sum(int(value[i:i+2],16)*w for i,w in ((1,.2126),(3,.7152),(5,.0722)))
+            if abs(luma(self.bg)-luma(previous_bg))>95:return
         e=self.shape("Editorial palette bridge",0,0,100,100,previous_bg)
-        e["motionTracks"]={"x":self.track([(0,0,"smooth"),(end,100,"hold"),(self.d,100,"hold")]),"opacity":self.track([(0,1,"hold"),(end*.92,1,"smooth"),(end,0,"hold"),(self.d,0,"hold")])}
+        if self.s.get("_explainerTiming"):
+            # Background-only dissolve, behind all meaningful artwork.
+            e["motionTracks"]={"opacity":self.track([(0,1,"smooth"),(end,0,"hold"),(self.d,0,"hold")])}
+        else:e["motionTracks"]={"x":self.track([(0,0,"smooth"),(end,100,"hold"),(self.d,100,"hold")]),"opacity":self.track([(0,1,"hold"),(end*.92,1,"smooth"),(end,0,"hold"),(self.d,0,"hold")])}
     def carrier(self,phase,concept,previous_phase):
         # Reusable representation of an explicitly named abstract flow.
         # Not a tile fallback: only source-stated interruption/reassembly
@@ -2385,11 +2793,13 @@ def plan(payload):
     scenes=[];previous_requests=[]
     deep_theme=visual_world.theme_for(source)
     previous_theme=None
+    previous_context=[]
     for i,s in enumerate(source):
         s["depthContext"]=depth_context
+        if style=="explainer":s["_explainerTiming"]=True
 
         rel=relations(s["caption"]);qs=qtys(s["caption"]);requests=media_requests(s)
-        if style=="explainer":requests=editorial_requests(s,requests)
+        if style=="explainer":requests=normalize_explainer_subjects(s,editorial_requests(s,requests))
         # Explicit source media and factual named evidence coexist with
         # graphics. A comparison of two quantities gets two separate
         # proportional figures, not a metric with invented context.
@@ -2399,10 +2809,10 @@ def plan(payload):
         continuity={}
         directional_reference=bool(REFERENCE_PRONOUN.search(s["caption"]) and re.search(r"\b(?:rises?|rising|falls?|falling|ascends?|descends?)\b",s["caption"],re.I))
         if i not in series and i not in phases and (not state or directional_reference):
-            requests,continuity=reference_art(s,requests,prior_scene,previous_source,previous_requests)
+            requests,continuity=reference_art(s,requests,prior_scene,previous_source,previous_requests,previous_context if style=="explainer" else ())
             if style=="explainer" and not continuity and previous_source and prior_scene and not qs and not NEGATED.search(s["caption"]):
                 actor=previous_source["caption"].rstrip()
-                predicate=re.match(r"^\s*(becomes?|protects?|preserves?|destroys?|supplies?|provides?|supports?|damages?|creates?|cares? for|continues?)\b",s["caption"],re.I)
+                predicate=re.match(r"^\s*(becomes?|protects?|preserves?|destroys?|supplies?|provides?|supports?|damages?|creates?|cares? for|continues?|moves?|floats?|travels?|arrives?|rises?|sinks?|falls?|rolls?|turns?|spins?|rotates?|drifts?|flies?|rests?|remains?|stays?|opens?|closes?|grows?|shrinks?)\b",s["caption"],re.I)
                 prior_owned=[e for e in prior_scene["elements"] if e.get("reservedMedia") and e.get("vectorForge")]
                 # Strong single actor evidence only; no pronoun guessing
                 # after a finished sentence, arbitrary scene carry or
@@ -2422,6 +2832,7 @@ def plan(payload):
         comp.explainer_full_background=style=="explainer"
         comp.continuity_art=continuity;comp.continuity_single=len(requests)==1;comp.continuity_held_ids=set()
         comp.previous_source=previous_source;comp.previous_scene=prior_scene
+        comp.previous_context=previous_context;comp.context_memory=[]
         if i in series and not series[i].get("carry"):kind="MEASURE";q=next(q for q in qs if q["literal"]==series[i]["literal"])
         elif len(qs)==1:kind="MEASURE";q=qs[0]
         elif rel:kind=rel[0];q=None
@@ -2466,6 +2877,7 @@ def plan(payload):
             comp.choreograph_source_objects()
             comp.verify_media_layout()
             comp.settle_visual_exits()
+            if style=="explainer":comp.establish_explainer_foreground()
             if comp.layout!="deep-dive":
                 scene_theme=deep_theme
                 if style=="explainer":
@@ -2482,7 +2894,15 @@ def plan(payload):
                     # independently stated new scenes use their own local world.
                     previous_text=previous_source["caption"] if previous_source else ""
                     same_clause=bool(previous_text and not previous_text.rstrip().endswith((".","!","?","।")) and re.match(r"^\s*(?:becomes?|continues?|protects?|preserves?|and|or|but|because|while|which|that)\b",s["caption"],re.I))
-                    if previous_theme and (continuity or same_clause):scene_theme=previous_theme
+                    # Theme-less adjacent explanatory statements may
+                    # continue the world if a shared real topic or explicit
+                    # anaphoric connective is present. Do not inherit an
+                    # unrelated background merely because it is nearby.
+                    left={w for w in timing_tokens(previous_text) if len(w)>3 and w not in DROP_WORDS}
+                    right={w for w in timing_tokens(s["caption"]) if len(w)>3 and w not in DROP_WORDS}
+                    domain_continuation=bool(previous_theme=="technical" and re.search(r"\b(?:technical|mechanisms?|devices?|machinery|machines?|components?)\b",s["caption"],re.I) or previous_theme=="anatomy" and re.search(r"\b(?:organ|tissue|cells?|body|biolog)\w*\b",s["caption"],re.I))
+                    connective=bool(re.match(r"^\s*(?:it|this|these|those|they|then|therefore|which|when|and|because|এটি|এতে|তাই|यह|इसलिए)\b",s["caption"],re.I))
+                    if previous_theme and (continuity or same_clause or local_theme=="neutral" and (left & right or domain_continuation or connective) and not requests):scene_theme=previous_theme
                     elif local_theme!="neutral":scene_theme=local_theme
                     elif not requests and not state and (i in phases or i in series or rel):scene_theme=previous_theme or deep_theme
                     else:scene_theme="neutral"
@@ -2496,7 +2916,7 @@ def plan(payload):
         # Keep the existing semantic layer IDs and array order. Paint
         # backgrounds/art behind transparent typography, then the explicit
         # palette transition. Both renderers sort the same zIndex.
-        ordered=sorted(comp.layers,key=lambda e: 2 if e["label"]=="Editorial palette bridge" else 1 if e["type"] in ("heading","body") else 0)
+        ordered=sorted(comp.layers,key=lambda e: (-1 if style=="explainer" else 2) if e["label"]=="Editorial palette bridge" else 1 if e["type"] in ("heading","body") else 0)
         for rank,e in enumerate(ordered):e["zIndex"]=rank
         if not documentary_composed and comp.layout!="deep-dive":comp.background_pattern(kind,requests,series.get(i),state)
         scenes.append({"id":s["id"],"caption":s["caption"],"duration":s["duration"],"backgroundColor":comp.bg,"elements":comp.layers,"motionDraft":"python-editorial"})
@@ -2508,6 +2928,7 @@ def plan(payload):
                 scenes[-1]["transitionSource"]="smart"
                 if transition=="wipe":scenes[-1]["transitionReason"]="Documentary evidence surface reveal"
         previous_requests=requests
+        previous_context=comp.context_memory if style=="explainer" else []
     return {"version":VERSION,"runtime":"python","scenes":scenes}
 
 def process(raw):
