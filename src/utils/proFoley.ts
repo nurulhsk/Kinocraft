@@ -1643,7 +1643,7 @@ export const PRO_FOLEY = [
     "id": "pro-broom-sweep",
     "label": "Broom sweeping",
     "category": "Impacts & Materials",
-    "mode": "sweep",
+    "mode": "bristles",
     "f0": 300,
     "f1": 210,
     "noise": 7200,
@@ -5205,16 +5205,42 @@ export function renderProFoley(r:ProFoleyRecipe, sampleRate:number, duration:num
  let low=0,bandLow=0,filtered=0;const tau=2*Math.PI;const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
  const smooth=(f:number)=>1-Math.exp(-tau*clamp(f,20,sampleRate*.4)/sampleRate);
  const filter=smooth(cutoff), a=smooth(r.noise*pitch), b=smooth(r.noise*pitch*.22);
- let phase=0;
+ let phase=0, airLow=0, airBody=0, contactLow=0, dc=0;
+ // Different physical sources: short surface contact, body resonance,
+ // and evolving airflow. Fixed seed retains identical preview/export PCM.
+ const contactA=smooth(Math.min(7000,r.noise*pitch*2.3));
+ const dcA=smooth(24);
+ const airMode=r.mode==='sweep'||r.mode==='rise';
+ const impactMode=r.mode==='hit'||r.mode==='metal'||r.mode==='rattle';
  for(let i=0;i<n;i++){const t=i/sampleRate,u=i/n;seed=(Math.imul(seed,1664525)+1013904223)>>>0;const white=seed/2147483648-1;low+=a*(white-low);bandLow+=b*(white-bandLow);const noise=low-bandLow;
+ if(impactMode)contactLow+=contactA*(white-contactLow);
+ const contact=white-contactLow*.65;
  const step=Math.min(r.count-1,Math.floor(u*r.count)), q=u*r.count-step; const f=(r.f0+(r.f1-r.f0)*u)*pitch;phase+=tau*f/sampleRate;
+ const local=q*duration/r.count;
+ const bodyAttack=Math.min(1,local/.0035);
+ const contactEnv=impactMode?Math.min(1,local/.0015)*Math.exp(-local/(r.mode==='rattle'?.009:.014)):0;
+ const resonance=impactMode?bodyAttack*Math.exp(-q*(r.mode==='metal'?4.7:5.8))*Math.min(1,(1-q)*40):0;
+ const flutter=airMode?.86+.09*Math.sin(tau*23*t)+.05*Math.sin(tau*37*t+1.3):1;
+ if(airMode){const airCentre=r.noise*pitch*(.30+1.05*(r.mode==='rise'?u:Math.sin(Math.PI*q)));airLow+=smooth(airCentre)*(white-airLow);airBody+=smooth(airCentre*.19)*(white-airBody);}
+ const gust=airLow-airBody;
  const hit=Math.min(1,q*70)*Math.exp(-q*7), swell=Math.sin(Math.PI*u)**1.5, gate=Math.min(1,u*55,(1-u)*55);let v=0;
  switch(r.mode){
- case 'hit':v=hit*(.64*Math.sin(phase)+.32*noise+.16*Math.sin(phase*2.37));break;
- case 'metal':v=hit*(.42*Math.sin(phase)+.24*Math.sin(phase*2.76)+.17*Math.sin(phase*5.13)+.12*noise);break;
- case 'rattle':v=hit*(.50*noise+.24*Math.sin(phase)+.12*Math.sin(phase*3.11))*(1-.35*u);break;
- case 'rise':v=swell*u*(.40*Math.sin(phase)+.19*Math.sin(phase*2)+.55*noise);break;
- case 'sweep':v=swell*(.24*Math.sin(phase)+.64*noise+.10*Math.sin(phase*1.5));break;
+ case 'hit':v=resonance*(.50*Math.sin(phase)+.19*Math.sin(phase*1.91)*Math.exp(-q*3)+.10*low)+contactEnv*(.34*contact+.20*noise);break;
+ case 'metal':v=resonance*(.40*Math.sin(phase)+.24*Math.sin(phase*2.76)*Math.exp(-q*2.4)+.13*Math.sin(phase*5.13)*Math.exp(-q*5.5))+contactEnv*(.30*contact+.18*noise);break;
+ case 'rattle':
+  if(r.id==='pro-train-roll'){
+   // Rolling steel wheel/rail contact is a continuous friction bed plus
+   // paired joint impulses, not isolated sub-bass thuds. Midrange grit
+   // and resonances remain audible on phone speakers without a fake horn.
+   const travel=Math.min(1,t/.010,(duration-t)/.075);
+   const joint2=Math.max(0,local-.022),paired=local>=.022?Math.min(1,joint2/.0015)*Math.exp(-joint2/.014):0;
+   const joints=(contactEnv+.60*paired)*(.76+.24*((step*41)%11)/10);
+   const rolling=.82+.12*Math.sin(tau*8.7*t)+.06*Math.sin(tau*19.3*t+.8);
+   v=travel*(rolling*(.11*Math.sin(phase)+.09*Math.sin(phase*2.64)+.06*Math.sin(phase*5.31)+.92*noise+.14*contact)+joints*(.42*contact+.24*Math.sin(phase*4.63)+.16*noise))*(1-.20*u);
+  }else v=(resonance*(.31*noise+.19*Math.sin(phase)+.09*Math.sin(phase*3.11)*Math.exp(-q*3))+contactEnv*.41*contact)*(.78+.22*((step*41)%11)/10)*(1-.26*u);
+  break;
+ case 'rise':v=swell*u*(.19*Math.sin(phase)+.08*Math.sin(phase*2)+1.08*gust*flutter+.17*noise);break;
+ case 'sweep':v=(Math.sin(Math.PI*q)**1.45)*(.92*gust*flutter+.24*noise+(.12+Math.max(0,1-r.noise/850)*.20)*Math.sin(phase));break;
  case 'scrape':v=swell*(.7*noise*(.75+.25*Math.sin(tau*17*t))+.12*Math.sin(phase));break;
  case 'rumble':v=swell*(.53*Math.sin(phase)+.32*low+.16*Math.sin(phase*1.43))* (.8+.2*Math.sin(tau*5*t));break;
  case 'drone':v=swell*(.42*Math.sin(phase)+.21*Math.sin(phase*2.01)+.16*Math.sin(phase*3.02)+.1*noise);break;
@@ -5386,7 +5412,7 @@ export function renderProFoley(r:ProFoleyRecipe, sampleRate:number, duration:num
  // Sweep: three bristle strokes — shaped noise swelling and
  // easing inside each stroke, no pitched tone — a broom across
  // boards, not wind gusting or a zipper's tooth train.
- case 'sweep':v=(Math.sin(Math.PI*q)**1.7)*(.74*noise+.06*Math.sin(phase))*(.76+.24*Math.sin(tau*47*t)*Math.sin(tau*19*t+1.1));break;
+ case 'bristles':v=(Math.sin(Math.PI*q)**1.7)*(1.04*noise+.06*Math.sin(phase))*(.76+.24*Math.sin(tau*47*t)*Math.sin(tau*19*t+1.1));break;
  // Shower: broad spray noise swelling in, droplet patter AM on
  // top, a low body underneath — water through a shower head
  // hitting tiles, not rain patter or a river flowing.
@@ -6460,6 +6486,15 @@ export function renderProFoley(r:ProFoleyRecipe, sampleRate:number, duration:num
  // Vacuum cooler: pump suck, steam hiss fading.
  case 'vacuumcooler':{const suck=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.2)*(.36*Math.sin(phase*(1+.4*q))+.44*noise);v=suck*(.65+.35*q);break;}
  }
- filtered+=filter*(v-filtered);out[i]=clamp(filtered*gate*gain,-.95,.95);
+ filtered+=filter*(v-filtered);
+ // Impacts use a millisecond anti-click edge rather than the old
+ // length-proportional fade that hid their contact. Soft saturation
+ // only above the safety knee leaves ordinary dynamic range intact.
+ if(impactMode||airMode||r.mode==='bristles'){
+  dc+=dcA*(filtered-dc);
+  const edge=impactMode?Math.min(1,t/.002,(duration-t)/.008):gate;
+  const x=(filtered-dc)*edge*gain, mag=Math.abs(x);
+  out[i]=Math.sign(x)*(mag<=.72?mag:.72+.23*Math.tanh((mag-.72)/.23));
+ }else out[i]=clamp(filtered*gate*gain,-.95,.95);
  }return out;
 }

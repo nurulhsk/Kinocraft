@@ -602,6 +602,159 @@ class Composition:
         # insert a misleading earlier graphic. Keep the name once.
         if any(e.get("text","").casefold()==req["subject"].casefold() for e in self.layers if e["type"] in ("heading","body")):return
         return self.text("Unresolved source illustration · "+req["subject"],req["subject"],x,y+h*.32,w,h*.35,64,False,anchor=req["sourceText"],maxlines=2)
+    def choreograph_source_objects(self):
+        """Motion describes the source action, not a random animation preset.
+        Existing process/data animations and all text geometry/timing stay
+        untouched. A native illustration travels inside its authored lane;
+        the existing collision validator retains the final veto.
+        """
+        caption=self.s["caption"]
+        objects=[]
+        for e in self.layers:
+            req=e.get("reservedMedia")
+            if not req or not e.get("vectorForge") or not e.get("semanticVisualTiming"):continue
+            anchor=req["sourceText"];match=re.search(re.escape(anchor),caption,re.I)
+            if match:objects.append((match.start(),match.end(),e,anchor))
+        objects.sort(key=lambda item:item[0])
+        for i,(start,end,e,anchor) in enumerate(objects):
+            # Do not assign a second named object's verb to the first.
+            stop=objects[i+1][0] if i+1<len(objects) else len(caption)
+            context=caption[end:stop].split(";",1)[0]
+            # Recognize literal direction and motion words in common source
+            # languages; do not treat arbitrary subject names as motion verbs.
+            definitions=[
+                ("still",r"\b(?:rests?|resting|waits?|waiting|stands?|standing|lies?|sits?|stays?|remains?|stationary|still)\b|স্থির|অপেক্ষা|দাঁড়িয়ে|बैठ|रुक|स्थिर"),
+                ("up",r"\b(?:upwards?|ascend\w*|rises?|rising|climbs?|climbing|lifts?|lifting)\b|উপরে|উঠছে|ऊपर|चढ़"),
+                ("down",r"\b(?:downwards?|descend\w*|sinks?|sinking|falls?|falling|dives?|diving)\b|নিচে|ডুবছে|नीचे|डूब"),
+                ("left",r"\b(?:leftwards?|to the left|towards? the left)\b|বাঁদিকে|বামদিকে|बाईं"),
+                ("right",r"\b(?:rightwards?|to the right|towards? the right)\b|ডানদিকে|दाईं"),
+                ("drift",r"\b(?:floats?|floating|drifts?|drifting|swims?|swimming|glides?|gliding)\b|ভাসছে|সাঁতার|तैर"),
+                ("turn",r"\b(?:rotates?|rotating|spins?|spinning|revolves?|revolving|turns?|turning)\b|ঘুরছে|घूम"),
+                ("travel",r"\b(?:travels?|travelling|traveling|moves?|moving|reach(?:es|ed|ing)?|approach(?:es|ed|ing)?|arriv(?:es|ed|ing)|flies?|flew|flying|walk(?:s|ed|ing)?|runs?|ran|running|drives?|drove|driving|roll(?:s|ed|ing)?|pass(?:es|ed|ing)?|gather(?:s|ed|ing)?|depart(?:s|ed|ing)?|leaves?|left|sails?|sailed|sailing)\b|এগিয়ে|চলছে|উড়ছে|चल|उड़"),
+                ("focus",r"\b(?:reveals?|revealing|inside|closer|close-up|look|shows?|showing|appears?|appearing)\b|ভেতরে|দেখুন|अंदर|देखो"),
+            ]
+            profile="focus" if e["width"]>=55 or e["height"]>=50 else "still";hit=None
+            # A location mentioned after an actual preposition is scenery,
+            # not a second actor. Source roles are local parser evidence.
+            claim=next((c for c in self.s.get("claims",[]) if tokens(anchor)==tokens(c.get("text",""))),None)
+            if claim and claim.get("role") in ("context","patient"):profile="still"
+            matches=[]
+            for name,pattern in definitions:
+                m=re.search(pattern,context,re.I)
+                if m:matches.append((name,m))
+            # First literal action owns the timing. A direction modifies
+            # that action only within the same clause ("drifts upward").
+            if matches:
+                profile,hit=min(matches,key=lambda t:t[1].start())
+            movement=profile
+            direction=next(((name,m) for name,m in matches if name in ("up","down","left","right")),None)
+            if direction and profile in ("travel","drift","up","down","left","right"):
+                profile=direction[0]
+            if re.search(r"\b(?:not|never|doesn't|didn't|cannot|can't)\s+(?:move|moving|travel|turn|swim|fly|rotate)\b",context,re.I):profile="still";hit=None
+            tracks=e.get("motionTracks",{});old=tracks.copy();new={k:v for k,v in tracks.items() if k not in ("x","y","scale","rotation")}
+            _,a,b=self.onset(anchor)
+            if profile=="still":
+                e["motionTracks"]=new
+                continue
+            if hit:
+                _,action_a,action_b=timing(self.s,hit.group(0));a=max(a,action_a);b=max(b,action_b)
+            # Continuous parameters grounded in measured speech, plus an
+            # explicit modifier when the narration actually describes speed.
+            energy=self.s.get("energy",.35);energy=clamp(energy,0,1) if finite(energy) else .35
+            audible=[z for z in self.beats if a-.18<=z<=min(self.d,a+1.25)]
+            spacing=[v-u for u,v in zip(audible,audible[1:]) if v-u>.045]
+            pulse=1/(sum(spacing)/len(spacing)) if spacing else self.pace
+            cadence=clamp((self.pace*.65+pulse*.35)/3.8,0,1)
+            tempo=clamp(.21+.52*cadence+.27*energy,.15,.95)
+            if re.search(r"\b(?:slowly|gradually|gently|steadily|carefully)\b|ধীরে|धीरे",context,re.I):tempo*=.62
+            if re.search(r"\b(?:quickly|rapidly|swiftly|suddenly|fast|accelerates?)\b|দ্রুত|जल्दी",context,re.I):tempo=min(.98,tempo+.30)
+            # Hold at rest before/after every motion; never crop or overshoot.
+            # Custom monotone cubic slopes depart and land at zero velocity.
+            a=clamp(a,0,max(0,self.d-self.read_hold-.19))
+            slow=movement=="drift" or profile=="focus"
+            span=clamp((.98 if slow else .74)+(1-tempo)*(.72 if slow else .46),.36,1.64)
+            ideal=min(self.d-self.read_hold,max(b,a+span))
+            beat=next((z for z in sorted(audible,key=lambda z:abs(z-ideal)) if z>=a+.22 and abs(z-ideal)<=.17),None)
+            b=min(self.d-self.read_hold,beat if beat is not None else ideal)
+            if b<=a+.10:b=min(self.d,a+.10)
+            # Calibrated front-/back-loading, not a list of preset easings.
+            bias=clamp(.46+(.50-tempo)*.32+(.10 if slow else -.04),.22,.72)
+            curve=[r(max(.12,bias-.16)),0,r(min(.92,bias+.23)),1]
+            def travel_track(base,offset,c=curve):
+                keys=self.track([(0,base+offset,"hold"),(a,base+offset,"bezier"),(b,base,"hold"),(self.d,base,"hold")])
+                for k in keys:
+                    if k["easing"]=="bezier":k["curve"]=c
+                return keys
+            if profile=="focus":
+                scale=clamp(.96-.12*(.35+energy*.5+tempo*.15),.85,.95)
+                new["scale"]=travel_track(1,scale-1)
+            else:
+                # Distances vary with actual available time, object size,
+                # cadence and vocal energy; no fixed translation magnitude.
+                gain=clamp((b-a)*(.65+tempo)*(.7+.3*energy),.25,1.4)
+                dx=min(8,e["width"]*(.07+.11*tempo))*gain
+                dy=min(8,e["height"]*(.07+.11*tempo))*gain
+                scale=clamp(.96-.11*gain,.80,.95)
+                x,y=e["x"],e["y"]
+                # Known asymmetric native silhouettes carry an authored
+                # orientation. Travel follows it unless direction is explicit;
+                # mirror only the art inside its unchanged editable box.
+                facing=-1 if e["label"].startswith(("Fish illustration ·","Snailfish schematic ·","Animal illustration ·")) else 1
+                oriented=e["label"].startswith(("Fish illustration ·","Snailfish schematic ·","Animal illustration ·","Bird silhouette ·","Rail vehicle illustration ·","Bicycle geometry ·","Submarine schematic ·"))
+                if oriented and profile in ("left","right"):
+                    if (profile=="left" and facing>0) or (profile=="right" and facing<0):e["flipX"]=True
+                if profile=="up":offset=(0,dy)
+                elif profile=="down":offset=(0,-dy)
+                elif profile=="left":offset=(dx,0)
+                elif profile=="right":offset=(-dx,0)
+                elif profile=="travel":offset=(-dx*facing,0)
+                elif profile=="drift":offset=(-dx*.76*facing,dy*.40)
+                else:offset=(0,0)
+                # Restrict movement to the stage and caption-safe art area.
+                ox,oy=offset;ox=clamp(ox,-x,100-x-e["width"]);oy=clamp(oy,-y,82-y-e["height"])
+                # Two independently eased axes give a true curved drift,
+                # while explicit direction retains one-dimensional travel.
+                # Translation is not growth. A size change is reserved for
+                # approach/focus or for the fit required by a rotation.
+                if profile=="turn" or re.search(r"\b(?:approach\w*|closer|reaches?|reached|arrives?|arrived)\b",context,re.I):
+                    new["scale"]=travel_track(1,scale-1)
+                for channel,base,off in (("x",x,ox),("y",y,oy)):
+                    if abs(off)>.01:
+                        c=[r(min(.78,curve[0]+.18)),0,r(min(.98,curve[2]+.10)),1] if profile=="drift" and channel=="y" else curve
+                        new[channel]=travel_track(base,off,c)
+                if profile=="turn":
+                    # Real pixel aspect determines rotation safe angle;
+                    # never rotate a wide label or an unrelated backdrop.
+                    px=e["width"]*self.w/100;py=e["height"]*self.h/100
+                    angle=min(clamp(5+tempo*11+energy*4,5,20),math.degrees((1-scale)*min(px/py,py/px))*.98)
+                    while angle>1:
+                        q=math.radians(angle);fit=min(px/(px*math.cos(q)+py*math.sin(q)),py/(py*math.cos(q)+px*math.sin(q)))
+                        if fit>=scale:break
+                        angle-=.5
+                    # Rotation and scale share the same monotone curve;
+                    # initial fit and the collision guard constrain the sweep.
+                    if angle>1:
+                        sign=-1 if re.search(r"\b(?:counterclockwise|anticlockwise|left)\b",context,re.I) else 1
+                        new["rotation"]=travel_track(0,-angle*sign)
+            e["motionTracks"]=new
+            try:self.verify_media_layout()
+            except ValueError:
+                # Conservative old guard measures the unscaled rectangle.
+                # Fall back to a focal scale, not a dangerous overlap.
+                e["motionTracks"]={k:v for k,v in new.items() if k not in ("x","y","rotation")}
+                try:self.verify_media_layout()
+                except ValueError:e["motionTracks"]=old
+            # Export the actual authored motion event, not an inferred
+            # reveal or separate audio clock. Foley can only reuse this
+            # when its asserted source verb belongs to this visual action.
+            if hit and profile not in ("still","focus"):
+                actual=e.get("motionTracks",{})
+                channel=next((c for c in ("x","y","rotation") if actual.get(c) and any(k["easing"]=="bezier" for k in actual[c])),None)
+                if channel:
+                    keys=actual[channel];k=next(k for k in keys if k["easing"]=="bezier")
+                    meta,_,_=timing(self.s,hit.group(0))
+                    e["semanticMotionEvent"]={"sourceText":hit.group(0),"channel":channel,"at":k["at"],"basis":meta.get("semanticVisualTiming",{}).get("basis","scene-context")}
+
     def verify_media_layout(self):
         # Media and meaningful graphics each have their own spatial lane.
         # Stage decoration/temporary transition may pass behind or in
@@ -1404,6 +1557,8 @@ def plan(payload):
                     if held.get("reservedMedia") and held["reservedMedia"]["sourceText"].casefold() not in s["caption"].casefold():held.pop("reservedMedia",None)
                     held["opacity"]=1
                     comp.layers.append(held)
+        comp.verify_media_layout()
+        comp.choreograph_source_objects()
         comp.verify_media_layout()
         comp.settle_visual_exits()
         if scenes:comp.plate_wipe(scenes[-1]["backgroundColor"])

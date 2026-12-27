@@ -64,13 +64,23 @@ export async function prepareExportAudio(project: VideoProject, duration: number
   let voiceGraph:ReturnType<typeof createPulseVoiceGraph>|undefined;
   let last = -0.001;
   let startedAt = 0;
+  let reservedThrough=-.001;
+  const reserveFoley=(time:number)=>{
+    const end=Math.min(duration,time+.32),lower=Math.max(reservedThrough,time-.02);
+    if(end<=lower)return;
+    for(const cue of recentFoley(lower,end,end-lower+.001)){const at=startedAt+cue.cueTimeSec;if(at>=ctx.currentTime-.02)foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley,Math.max(ctx.currentTime,at));}
+    reservedThrough=end;
+  };
   return {
     stream: destination.stream,
     time() { return Math.max(0, ctx.currentTime - startedAt); },
     start() {
       startedAt = ctx.currentTime;
       ambience.start(project, 0);
-      if(voice){const source=ctx.createBufferSource();source.buffer=voice;if(hasPulseAudioMix(project)){voiceGraph=createPulseVoiceGraph(ctx,mixBus);source.connect(voiceGraph.input);voiceGraph.update(project,0);}else{const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mixBus);}source.start();}
+      if(voice){const source=ctx.createBufferSource();source.buffer=voice;if(hasPulseAudioMix(project)){voiceGraph=createPulseVoiceGraph(ctx,mixBus);source.connect(voiceGraph.input);voiceGraph.update(project,0);}else{const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mixBus);}source.start(startedAt);}
+      // Reserve future sounds against the same export audio clock; no
+      // stale replay if a fallback realtime capture stalls for >320ms.
+      reserveFoley(0);
       if (config.enabled) {
         if (sectionBuffers.size>1) for(const [url,buffer] of sectionBuffers){const engine=new VoxScoreAudioEngine(ctx,mixBus);bedEngines.set(url,engine);engine.startBuffer(buffer,bedReaction(url,0),0,duration);}
         else if (custom) music.startBuffer(custom, reaction(0),0,duration);
@@ -82,7 +92,7 @@ export async function prepareExportAudio(project: VideoProject, duration: number
       voiceGraph?.update(project,time);
       ambience.update(project,time);
       if (config.enabled) { if(bedEngines.size) for(const [url,engine] of bedEngines) engine.updateReaction(bedReaction(url,time)); else music.updateReaction(reaction(time)); }
-      for(const cue of recentFoley(last,time,Math.max(0,time-last))){if(foleyCueLatenessAction(time-cue.cueTimeSec)==='play')foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley);}
+      reserveFoley(time);
       last = time;
     },
     async close() { ambience.stop(); music.stop(); for(const engine of bedEngines.values()) engine.stop(); destination.stream.getTracks().forEach(t => t.stop()); await ctx.close(); }

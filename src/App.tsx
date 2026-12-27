@@ -617,8 +617,9 @@ export default function App() {
   }, [mutateActiveProject, showToast]);
 
   const recentFoley = useMemo(() => createRecentFoleyIndex(activeProject.scenes), [activeProject.scenes]);
-  const playbackLatest = useRef({recentFoley, scenes: activeProject.scenes, envelope: voiceEnvelope, timelineIndex});
-  playbackLatest.current = {recentFoley, scenes: activeProject.scenes, envelope: voiceEnvelope, timelineIndex};
+  const hasLiveFoley=useMemo(()=>activeProject.scenes.some(s=>s.elements.some(e=>!e.hidden&&e.soundFx?.enabled&&e.soundFx.volume>0)),[activeProject.scenes]);
+  const playbackLatest = useRef({recentFoley, hasLiveFoley, scenes: activeProject.scenes, envelope: voiceEnvelope, timelineIndex});
+  playbackLatest.current = {recentFoley, hasLiveFoley, scenes: activeProject.scenes, envelope: voiceEnvelope, timelineIndex};
 
   // Playback clock synced to active project scenes & audio
   const rafRef = useRef<number | null>(null);
@@ -669,7 +670,7 @@ export default function App() {
     const previewPacer = new PreviewPacer();
     let lastCommittedScene: number | undefined;
     let simTime = startOffset;
-    let previousFoleyTime = startOffset - .001;
+    let scheduledFoleyThrough = startOffset - .001;
 
     const tick = (now: number) => {
       if (!live) return;
@@ -680,7 +681,7 @@ export default function App() {
         setIsPlaying(false); return;
       }
       if (sample.state === 'buffering') {
-        if (audioStarted) { voxScoreEngine.stop(); playbackFoley.stopLive(); playbackAmbience.stop(); audioStarted = false; }
+        if (audioStarted) { voxScoreEngine.stop(); playbackFoley.stopLive(); playbackAmbience.stop(); audioStarted = false; scheduledFoleyThrough=simTime-.001; }
         rafRef.current = requestAnimationFrame(tick); return;
       }
       simTime = sample.time;
@@ -714,10 +715,18 @@ export default function App() {
 
       // Trigger frame-accurate per-layer KinetiFoley spatial sound cues
       const liveSlice = playbackLatest.current.timelineIndex.at(simTime);
-      if (!activeProject.audioMuted) {
-        for (const cue of playbackLatest.current.recentFoley(previousFoleyTime, simTime)) playbackFoley.triggerCue(cue, masterGains(liveProject,cue.cueTimeSec).foley);
+      if (!activeProject.audioMuted && playbackLatest.current.hasLiveFoley && playbackFoley.prepareLive()) {
+        // Reserve cues in advance against the same timeline voice clock.
+        // A bounded 220ms lookahead keeps rendering stalls from shifting
+        // the audible event; after seek/buffering stale cues are dropped.
+        const horizon=Math.min(totalDuration,simTime+.22);
+        const lower=Math.max(scheduledFoleyThrough,simTime-.02);
+        if(horizon>lower){
+          for(const cue of playbackLatest.current.recentFoley(lower,horizon,horizon-lower+.001))
+            playbackFoley.triggerCueAhead(cue,masterGains(liveProject,cue.cueTimeSec).foley,cue.cueTimeSec-simTime);
+          scheduledFoleyThrough=horizon;
+        }
       }
-      previousFoleyTime = Math.max(previousFoleyTime, simTime);
 
       // Sample the original stage at a reduced cadence only during playback.
       // Scene boundaries bypass the cadence; audio and Foley still run on every tick.

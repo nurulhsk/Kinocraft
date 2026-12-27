@@ -775,7 +775,8 @@ export class KinetiFoleyAudioEngine {
           profile.effectivePitchMult * hit.pitchMult,
           profile.cutoffHz,
           profile.elasticModDepth,
-          hit.gain
+          hit.gain,
+          sfx.sourceNarrated===true
         );
       }
       return;
@@ -790,8 +791,21 @@ export class KinetiFoleyAudioEngine {
       profile.effectivePitchMult,
       profile.cutoffHz,
       profile.elasticModDepth,
-      1
+      1,
+      sfx.sourceNarrated===true
     );
+  }
+
+  /** Prepare the live clock before reserving cues; a suspended context has
+   * no advancing audio clock and must not consume future timeline events. */
+  public prepareLive(): boolean {return this.ensureContext()?.state==='running';}
+
+  /** A cue's relative delay is measured from the authoritative voice clock.
+   * Web Audio owns the actual start sample; RAF never plays a crossed cue
+   * late merely because the preview paint or device stalled. */
+  public triggerCueAhead(cue:ScheduledFoleyCue,masterVolume:number,delaySec:number):void {
+    const ctx=this.ensureContext();if(!ctx||ctx.state!=='running'||!Number.isFinite(delaySec)||delaySec<-.02)return;
+    this.triggerCue(cue,masterVolume,ctx.currentTime+Math.max(0,delaySec));
   }
 
   public triggerCue(cue: ScheduledFoleyCue, masterVolume = 0.85, scheduledTime?: number): void {
@@ -808,11 +822,25 @@ export class KinetiFoleyAudioEngine {
     pitchMult: number,
     cutoffHz: number,
     elasticDepth: number,
-    gainScale: number
+    gainScale: number,
+    sourceNarrated = false
   ): void {
     const recipe = PRO_FOLEY_MAP.get(preset);
     if(recipe){
       const samples=renderProFoley(recipe,ctx.sampleRate,dur,pitchMult,cutoffHz,gainScale);
+      // Low native recipe levels previously stacked with layer/master
+      // attenuation and disappeared beneath dialogue. Calibrate only
+      // newly source-authored physical cues; preserve manual mix, silence,
+      // peak headroom and every original sample/time boundary.
+      if(sourceNarrated&&gainScale>0){
+        let sum=0,peak=0;
+        for(const x of samples){sum+=x*x;peak=Math.max(peak,Math.abs(x));}
+        const rms=Math.sqrt(sum/Math.max(1,samples.length));
+        const sustained=recipe.mode==='motor'||recipe.mode==='rumble'||recipe.id==='pro-train-roll'||recipe.mode==='sweep'||recipe.mode==='scrape';
+        const target=(sustained?.145:.11)*gainScale;
+        const trim=Math.min(3,target/Math.max(.00001,rms),.82*gainScale/Math.max(.00001,peak));
+        if(trim>1)for(let i=0;i<samples.length;i++)samples[i]*=trim;
+      }
       const buffer=ctx.createBuffer(1,samples.length,ctx.sampleRate);
       buffer.getChannelData(0).set(samples);
       const source=ctx.createBufferSource();source.buffer=buffer;source.connect(dest);source.start(startTime);

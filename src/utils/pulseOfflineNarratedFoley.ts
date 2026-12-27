@@ -48,11 +48,18 @@ function hornSource(text:string,event:SfxEvent,context:readonly string[]):Set<st
  if(held(after.slice(0,4))&&!following.size)return new Set(['horn']);
  return new Set();
 }
-function isHost(e:CanvasElement,hornNames:Set<string>|undefined,literalNames:readonly string[]):boolean {
+function isHost(e:CanvasElement,hornNames:Set<string>|undefined,literalNames:readonly string[],pythonVisual=false):boolean {
  const object=e.semanticVisualObject;
- if(!object||object.role!=='primary'||object.editorialRole!=='subject'||!e.vectorGraphic&&!e.vectorForge&&!e.imageUrl&&!e.graphicKind&&!e.sceneParts?.length||e.fullBleed)return false;
- const names=[object.subject,object.sourceText].filter(Boolean);
- if(hornNames!==undefined)return names.map(norm).some(name=>hornNames.has(vehicleName(name)??name));
+ // The Python composer emits intact editable native subjects with exact
+ // reservedMedia/source anchor metadata, not legacy VectorForge identities.
+ // Only accept a genuine native Python subject; never a label or backdrop.
+ const native=pythonVisual&&e.type==='image'&&e.vectorForge&&e.reservedMedia&&e.semanticVisualTiming&&e.semanticVisualAnchor;
+ if(e.fullBleed||!e.vectorGraphic&&!e.vectorForge&&!e.imageUrl&&!e.graphicKind&&!e.sceneParts?.length)return false;
+ if(!native&&(!object||object.role!=='primary'||object.editorialRole!=='subject'))return false;
+ const names=native?[e.reservedMedia!.subject,e.reservedMedia!.sourceText]:[object!.subject,object!.sourceText];
+ // Python claims may include source determiners/adjectives; horn source
+ // still has to match exactly one source vehicle, not incidental objects.
+ if(hornNames!==undefined)return native?names.some(name=>[...hornNames].some(owner=>sourceFoleyMatches(name,owner))):names.map(norm).some(name=>hornNames.has(vehicleName(name)??name));
  return literalNames.some(owner=>names.some(name=>sourceFoleyMatches(name,owner)));
 }
 function visible(e:CanvasElement,at:number,duration:number):boolean {
@@ -95,18 +102,36 @@ export function applyOfflineNarratedFoley(scenes:readonly Scene[],enabled=false)
    context.push(row.text);
    for(const event of events){
     if(assigned.size+original.length>=2||!Object.hasOwn(FOLEY_PRESET_MAP,event.preset))continue;
-    const at=onset(row,event,s.duration);
+    let at=onset(row,event,s.duration);
     if(!Number.isFinite(at)||at<row.startSec||at>=row.endSec)continue;
     // Ambiguous real subjects are not guessed even if only one is currently
     // editable. A manual/hidden subject is never repurposed as an audio host.
     const hornNames=hornSource(row.text,event,priorRows);
     const literalNames=hornNames===undefined?narratedFoleySourceOwners(row.text,event,priorRows):[];
-    const candidates=s.elements.filter(e=>isHost(e,hornNames,literalNames)&&visible(e,at,s.duration));
+    const candidates=s.elements.filter(e=>isHost(e,hornNames,literalNames,s.motionDraft==='python-editorial')&&(s.motionDraft==='python-editorial'||visible(e,at,s.duration)));
     if(candidates.length!==1)continue;
     const host=candidates[0];
+    // Motion comes first. For the same asserted verb on a Python-authored
+    // moving subject, use the real key on the edited native track rather
+    // than independently estimating a second word timestamp. Physical
+    // sounds with no depicted action (e.g. an illustrated barking dog)
+    // remain narration-timed, provided the owner is already visible.
+    const motion=host.semanticMotionEvent;
+    if(s.motionDraft==='python-editorial'&&motion&&norm(motion.sourceText)===norm(event.cueWord)){
+      const key=host.motionTracks?.[motion.channel]?.find(k=>Math.abs(k.at-motion.at)<=.00011&&k.easing==='bezier');
+      if(!key)continue;
+      const shared=key.at*s.duration;
+      if(shared<row.startSec||shared>=row.endSec)continue;
+      // Verified ASR word time is authoritative. Do not invent exact
+      // sync when a cramped visual lane delayed the visual action.
+      if(motion.basis==='word'&&Math.abs(shared-at)>.12)continue;
+      at=shared;
+    }
+    if(!visible(host,at,s.duration))continue;
     if(authoredPulseFoley(host)||host.manualEdit||host.agentEdited||host.manualFields?.length||host.soundFx||assigned.has(host.id))continue;
     const fx=createDefaultLayerSoundFx(event.preset as LayerSfxPreset,'on-enter');
-    const layer={...host,soundFx:{...fx,volume:.5,narrationCueSec:at}};
+    const python=s.motionDraft==='python-editorial';
+    const layer={...host,soundFx:{...fx,volume:python?.76:.5,narrationCueSec:at,...(python?{sourceNarrated:true}:{})}};
     const reservation=sceneFoleyReservations({...s,elements:[layer]},offset)[0];
     if(!reservation||tails.some(r=>reservation.start<r.end+.06&&reservation.end>r.start-.06))continue;
     assigned.set(host.id,layer);

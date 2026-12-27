@@ -91,6 +91,8 @@ export type LayerSfxTrigger = 'on-enter' | 'on-exit' | 'enter-and-exit' | 'loop-
 
 export interface LayerSoundFx {
   narrationCueSec?: number; // actual caption-row onset, scene-local
+  /** Automatic, asserted physical source cue; eligible for bounded dialog-safe gain staging. */
+  sourceNarrated?: boolean;
   enabled: boolean;
   preset: LayerSfxPreset;
   trigger: LayerSfxTrigger;
@@ -269,6 +271,8 @@ export interface CanvasElement {
   /** Voiceover source phrase and its explicitly classified timing provenance. */
   semanticVisualAnchor?: import('../utils/semanticVisualBeats').SemanticVisualAnchor;
   semanticVisualTiming?: import('../utils/semanticVisualBeats').SemanticVisualTiming;
+  /** Python-authored literal action onset on the same normalized editable motion track. */
+  semanticMotionEvent?: { sourceText:string; channel:'x'|'y'|'rotation'; at:number; basis:'word'|'cue-estimated'|'scene-context' };
   /** PulseCut object-instance provenance (one representative, editable component IDs). */
   semanticVisualObject?: import('../utils/pulseVisualObjectIdentity').PulseVisualObjectIdentity;
   delay: number; // seconds within clip
