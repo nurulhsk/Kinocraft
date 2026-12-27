@@ -336,6 +336,51 @@ def factual_art(req,caption):
         return "Water landscape schematic",(0,0,160,100),p
     return None
 
+def artwork_view(paths,view,min_fraction=.35):
+    """Choose a tight padded native viewBox from absolute authored paths.
+    Curves use their control hulls; arcs use conservative radius bounds.
+    Unknown syntax falls back unchanged. No geometry is stretched, and
+    the returned box stays within the original authored view.
+    """
+    points=[];padding=max(4.0,max((float(p[3]) for p in paths),default=0)*1.6)
+    counts={"M":2,"L":2,"H":1,"V":1,"C":6,"S":4,"Q":4,"T":2,"A":7,"Z":0}
+    try:
+        for path,*_ in paths:
+            pieces=re.findall(r"[A-Za-z]|[-+]?(?:\d*\.\d+|\d+\.?\d*)",path)
+            x=y=0.;sx=sy=0.;prev=None;control=None;i=0;op=None
+            while i<len(pieces):
+                if pieces[i].isalpha():op=pieces[i];i+=1
+                if op not in counts:return view
+                n=counts[op]
+                if n==0:
+                    x,y=sx,sy;points.append((x,y));op=None;prev="Z";control=None;continue
+                if i+n>len(pieces) or any(v.isalpha() for v in pieces[i:i+n]):return view
+                v=list(map(float,pieces[i:i+n]));i+=n
+                if op=="H":x=v[0];points.append((x,y));control=None
+                elif op=="V":y=v[0];points.append((x,y));control=None
+                elif op=="A":
+                    rx,ry=v[0],v[1]
+                    # Conservative endpoint-radius hull; rotated arcs
+                    # use the larger radius in both directions.
+                    if v[2]:rx=ry=max(rx,ry)
+                    ex,ey=v[-2:];points.extend(((min(x,ex)-rx,min(y,ey)-ry),(max(x,ex)+rx,max(y,ey)+ry)))
+                    x,y=ex,ey;control=None
+                else:
+                    if op in ("S","T") and control is not None and prev in (("C","S") if op=="S" else ("Q","T")):points.append((2*x-control[0],2*y-control[1]))
+                    implicit=(2*x-control[0],2*y-control[1]) if op=="T" and control is not None and prev in ("Q","T") else (x,y)
+                    points.extend(zip(v[::2],v[1::2]))
+                    x,y=v[-2:]
+                    control=tuple(v[-4:-2]) if op in ("C","S","Q") else implicit if op=="T" else None
+                    if op=="M":sx,sy=x,y;op="L"
+                prev=op
+        if not points:return view
+        vx,vy,vw,vh=view
+        left=max(vx,min(x for x,y in points)-padding);right=min(vx+vw,max(x for x,y in points)+padding)
+        top=max(vy,min(y for x,y in points)-padding);bottom=min(vy+vh,max(y for x,y in points)+padding)
+        if right-left<vw*min_fraction or bottom-top<vh*min_fraction:return view
+        return (r(left),r(top),r(right-left),r(bottom-top))
+    except (TypeError,ValueError,IndexError):return view
+
 def split_headline(s):
     words=clean(s).split()
     if len(words)<=7:return clean(s),""
@@ -402,7 +447,7 @@ class Composition:
         self.s=source;self.index=index;self.aspect=aspect;self.wide=aspect=="16:9";self.d=source["duration"]
         self.w=1040 if self.wide else 680;self.h= self.w*9/16 if self.wide else self.w*(16/9 if aspect=="9:16" else 5/4 if aspect=="4:5" else 1)
         self.bg=PAPER if light else INK;self.fg=INK if light else WHITE;self.mute="#667276" if light else MUTE
-        self.grid="#D9D8D1" if light else "#25313B";self.panel_color="#F8F5E9" if light else "#19242D";self.accent="#4C6927" if light else LIME;self.layers=[]
+        self.grid="#D9D8D1" if light else "#25313B";self.panel_color="#F8F5E9" if light else "#19242D";self.accent="#4C6927" if light else LIME;self.layers=[];self.layout="default"
         self.start=source["rows"][0]["startSec"];self.read_hold=min(.35,self.d*.17)
         # Measured vocal accent selects reveal duration. It does not
         # claim to establish the onset of a specific unrecognized word.
@@ -549,12 +594,13 @@ class Composition:
         art=factual_art(req,self.s["caption"])
         if art:
             label,view,paths=art
+            if self.layout in ("hero","evidence"):view=artwork_view(paths,view,min_fraction=.12)
             e=self.vector(label+" · "+req["subject"],x,y,w,h,paths,view=view,reservedMedia=req)
             self.enter(e,req["sourceText"],dy=1.5,scale=.98)
             return e
-        # An unknown named subject may not be turned into an invented
-        # real-world photo or a misleading unrelated icon. Retain the
-        # verified source name visibly, rather than an empty media guide.
+        # An unknown subject is not permission to repeat a label or
+        # insert a misleading earlier graphic. Keep the name once.
+        if any(e.get("text","").casefold()==req["subject"].casefold() for e in self.layers if e["type"] in ("heading","body")):return
         return self.text("Unresolved source illustration · "+req["subject"],req["subject"],x,y+h*.32,w,h*.35,64,False,anchor=req["sourceText"],maxlines=2)
     def verify_media_layout(self):
         # Media and meaningful graphics each have their own spatial lane.
@@ -579,14 +625,15 @@ class Composition:
     def headline(self,title,sub=None,x=6,y=12,w=88,h=23):
         self.text("Narrated headline",title,x,y,w,h,137 if self.wide else 116,False,anchor=title,maxlines=2)
         if sub:self.text("Narrated context",sub,x,y+h+1.5,w,13.5,34 if self.wide else 38,True,self.mute,True,sub,maxlines=3)
-    def depth_world(self,x,y,w,h,series=None):
+    def depth_world(self,x,y,w,h,series=None,box=None,marker_fraction=.52):
         # An open cross-section lives in the composition, rather than
         # inside a boxed illustration. For a quantified passage, the
         # left typography/scale lane is negative space; otherwise the
         # world occupies the full available stage. The water and terrain
         # are separate native transparent shapes whose irregular soft
         # edges use the base palette, not a second rectangular backdrop.
-        if series:x,y,w,h=(46,0,54,82) if self.wide else (39,35,61,44)
+        if box is not None:x,y,w,h=box
+        elif series:x,y,w,h=(46,0,54,82) if self.wide else (39,35,61,44)
         else:x,y,w,h=0,1,100,81
         # Native flat fills, restrained opacity falloff and organic
         # contours. No externally generated image or opaque rectangle.
@@ -605,6 +652,10 @@ class Composition:
         # its chosen stage region (without stretching recognisable
         # people, vehicles or recorded evidence). These paths only use
         # absolute M/L/H/V/C/S/Q/T/Z commands.
+        if self.layout=="world" and self.wide and box is not None:
+            # A less steep left shelf opens a naturally dark text region.
+            # Maintain the same bottom/measurement coordinates.
+            paths=[(d.replace("M 0 35 Q 14 37 26 49", "M 0 57 Q 14 51 26 57"),f,c,t,o) for d,f,c,t,o in paths]
         aspect=w*self.w/(h*self.h)
         def fit(d):
             commands=[]
@@ -613,15 +664,19 @@ class Composition:
                 values=[r(float(v)*aspect) if op=="H" or op not in ("V","Z") and i%2==0 else r(float(v)) for i,v in enumerate(coords)]
                 commands.append(op+(" "+" ".join(map(str,values)) if values else ""))
             return " ".join(commands)
-        self.vector("Integrated underwater cross-section",x,y,w,h,[(fit(d),f,c,t,o) for d,f,c,t,o in paths],view=(0,0,r(100*aspect),100))
+        world=self.vector("Integrated underwater cross-section",x,y,w,h,[(fit(d),f,c,t,o) for d,f,c,t,o in paths],view=(0,0,r(100*aspect),100))
+        if box is not None and self.layout=="world":
+            # Environment paints behind the editable title and annotation.
+            self.layers.remove(world);self.layers.insert(0,world)
         if series:
             # Existing source-position timing/easing; align marker with
             # the open cross-section, not an unrelated tiled card.
             pos=lambda v:y+h*(.09+.84*clamp(v/series["max"],0,1))
             meta,a,b=self.onset(series["literal"])
             if series.get("carry"):a=b=0
-            marker=self.shape("Water-column depth marker",x+w*.52-.75,pos(series["value"])-1.35,1.5,2.7,ORANGE,"circle")
-            marker.update(meta);marker["motionTracks"]={"y":self.track([(0,pos(series["previous"])-1.35,"hold"),(a,pos(series["previous"])-1.35,"smooth"),(max(b,.001),pos(series["value"])-1.35,"hold"),(self.d,pos(series["value"])-1.35,"hold")])}
+            dot_w=1.5 if self.wide else 2.3;dot_h=dot_w*self.w/self.h
+            marker=self.shape("Water-column depth marker",x+w*marker_fraction-dot_w/2,pos(series["value"])-dot_h/2,dot_w,dot_h,ORANGE,"circle")
+            marker.update(meta);marker["motionTracks"]={"y":self.track([(0,pos(series["previous"])-dot_h/2,"hold"),(a,pos(series["previous"])-dot_h/2,"smooth"),(max(b,.001),pos(series["value"])-dot_h/2,"hold"),(self.d,pos(series["value"])-dot_h/2,"hold")])}
         elif re.search(r"\b(?:sink|sinking|descend|go down)\b|ডুব|নামে|उतर|डूब",self.s["caption"],re.I):
             cue=re.search(r"\b(?:sink|sinking|descend|go down)\b|ডুব|নামে|उतर|डूब",self.s["caption"],re.I).group(0)
             meta,a,b=self.onset(cue)
@@ -751,6 +806,27 @@ class Composition:
         self.layers[start:]=[e for e in self.layers[start:] if e["type"] not in ("heading","body")]
         authored=self.layers[start:]
         if not authored:return False
+        if self.layout=="hero" and len(authored)==1 and authored[0].get("vectorForge"):
+            doc=authored[0]["vectorForge"]
+            raw_paths=[(p["d"],p["fill"],p["stroke"],p["strokeWidth"],p["opacity"]) for p in doc["paths"]]
+            doc["viewBox"]=list(artwork_view(raw_paths,doc["viewBox"]))
+        # Related native drawings authored on the same coordinate plane
+        # can be placed directly into the chosen stage region. The SVG
+        # renderer fits the unchanged viewBox uniformly to that region:
+        # no stretching a portrait object into a landscape shape.
+        first=authored[0]
+        same_plane=(self.layout in ("hero","visual_left") and all(e.get("vectorForge") and all(abs(e[k]-first[k])<.00001 for k in ("x","y","width","height")) for e in authored))
+        if same_plane:
+            bx,by=first["x"],first["y"]
+            xx=[0.]+[k["value"]-bx for e in authored for k in e.get("motionTracks",{}).get("x",[])]
+            yy=[0.]+[k["value"]-by for e in authored for k in e.get("motionTracks",{}).get("y",[])]
+            px,py=-min(xx),-min(yy);qr,qb=max(xx),max(yy)
+            if w-px-qr>1 and h-py-qb>1:
+                for e in authored:
+                    e["x"],e["y"],e["width"],e["height"]=r(x+px),r(y+py),r(w-px-qr),r(h-py-qb)
+                    for k in e.get("motionTracks",{}).get("x",[]):k["value"]=r(x+px+k["value"]-bx)
+                    for k in e.get("motionTracks",{}).get("y",[]):k["value"]=r(y+py+k["value"]-by)
+                return True
         def limits(e,key):
             return [e[key]]+[k["value"] for k in e.get("motionTracks",{}).get(key,[])]
         left=min(min(limits(e,"x")) for e in authored)
@@ -775,11 +851,49 @@ class Composition:
             # Use useful subject names only; full screen reserved evidence
             # remains editable and has an independent label lane.
             title=short_label(self.s,[r["subject"] for r in requests])
+            self.layout="evidence"
+            # Fit independent illustration regions to their actual native
+            # silhouettes. Preserve both objects and source order; an
+            # articulated moving subject can receive additional space.
+            ratios=[];arts=[factual_art(req,s) for req in requests]
+            if len(requests)==1 and not arts[0]:
+                self.text("Unresolved source illustration · "+requests[0]["subject"],requests[0]["subject"],6,35,88,16,63,False,anchor=requests[0]["sourceText"],maxlines=2)
+                return
+            for art in arts:
+                if art:
+                    _,vb,paths=art;bounds=artwork_view(paths,vb,min_fraction=.12);ratios.append(clamp(bounds[2]/bounds[3],.55,2.8))
+                else:ratios.append(.85)
+            compact_one=self.wide and len(requests)==1 and ratios[0]<1.25 and title and not re.search(r"\b(?:close-up|closeup|full-screen|entire|main subject)\b",s,re.I)
+            if compact_one:
+                # A compact upright object can sit beside a concise label,
+                # rather than occupying the whole frame by default.
+                self.text("Evidence subject",title,57,28,37,15,63,False,anchor=title,maxlines=2)
+                self.slot(requests[0],6,8,46,72)
+                return
             if title:self.text("Evidence subject",title,6,8,88,11,63,False,anchor=title,maxlines=1)
+            n=len(requests)
             if self.wide:
-                for j,req in enumerate(requests):self.slot(req,6+j*(88/len(requests)),23,88/len(requests)-2,60)
+                available=88-2.5*(n-1)
+                weights=[ratio*(1.12 if j==0 and PHYSICAL.search(s) else 1) for j,ratio in enumerate(ratios)]
+                if n==2:
+                    first=clamp(available*weights[0]/sum(weights),28,available-28)
+                    widths=[first,available-first]
+                else:widths=[available/n]*n
+                left=6
+                for j,req in enumerate(requests):
+                    self.slot(req,left,23,widths[j],57)
+                    left+=widths[j]+2.5
             else:
-                for j,req in enumerate(requests):self.slot(req,7,23+j*(59/len(requests)),86,59/len(requests)-3)
+                available=56-2.5*(n-1)
+                weights=[1/max(.8,ratio) for ratio in ratios]
+                if n==2:
+                    first=clamp(available*weights[0]/sum(weights),22,available-22)
+                    heights=[first,available-first]
+                else:heights=[available/n]*n
+                top=23
+                for j,req in enumerate(requests):
+                    self.slot(req,7,top,86,heights[j])
+                    top+=heights[j]+2.5
             return
         if re.search(r"\b(?:mountain|Mount [A-Z]|peak|summit|blood|bleed|pressure|crush|maps?)\b",s,re.I) and self.concept_world(s):return
         if state:
@@ -806,11 +920,76 @@ class Composition:
         # No fabricated subject. The single relevant label is optional,
         # never a large caption repeated verbatim. Source itself remains
         # in the caption track. A connective beat may be visually quiet.
-        label=short_label(self.s,[c.get("text","") for c in self.s.get("claims",[])])
+        claims=[c.get("text","") for c in self.s.get("claims",[])]
+        label=short_label(self.s,claims+[re.sub(r"^(?:a|an|the)\s+","",clean(c),flags=re.I) for c in claims])
+        # New explicitly named actors must never inherit unrelated visual
+        # assets just because their geometry cannot yet be constructed.
+        if not label:
+            actor=next((clean(c.get("text")) for c in self.s.get("claims",[]) if c.get("role")=="actor" and re.match(r"^(?:a|an|the)\s+\w",clean(c.get("text")),re.I)),"")
+            if actor and len(actor)<=70 and actor.casefold() in s.casefold():label=actor
         if label:self.text("Editorial focus",label,6,39,88,13,58,False,anchor=label,maxlines=1)
         else:
             e=self.line("Quiet continuity",6,82,88,.2,self.mute,.35)
             self.enter(e,s,dy=0,scale=.96)
+    def metric_layout(self,q,requests,series,state,detail):
+        """Decide the composition from the subject's visual role and actual
+        authored illustration, never scene parity or random templates.
+        Existing typography, source timing and semantic visuals survive.
+        """
+        text=self.s["caption"]
+        # Open water/terrain is an environment, not a supporting icon.
+        if series and series.get("domain")=="depth" and not requests and not state and not detail:
+            return "world"
+        if requests:
+            arts=[factual_art(req,text) for req in requests]
+            # A broad subject (transport, landforms, long animals or a
+            # scene-wide setting) needs readable horizontal silhouette.
+            # Compact or upright objects retain an independent side lane.
+            if len(requests)==1 and arts[0]:
+                _,view,paths=arts[0];bounds=artwork_view(paths,view,min_fraction=.12)
+                broad=bounds[2]/bounds[3]>=1.5 and bounds[2]>=view[2]*.70
+                if broad or re.search(r"\b(?:wide|panorama|entire|full view|across|close-up|closeup)\b",text,re.I):return "hero"
+        # Physical explanation is foreground; source measurement supports
+        # it. A tall light field / diver action gets a full-height lane on
+        # the leading side; read the number in a separate trailing lane.
+        if not requests and detail and not state:
+            if re.search(r"\b(?:mountain|peak|summit|diver|dive|diving|scuba|tank)\b",text,re.I):
+                return "hero"
+            if series or re.search(r"\b(?:underwater|pressure|crush|maps?|depth)\b",text,re.I):return "visual_left" if self.wide else "hero"
+        if not requests and state and series:
+            return "visual_left" if self.wide else "hero"
+        return "default"
+    def metric_pair(self,numeral,unit,literal,x,y,w,h):
+        """Keep value and unit together in one measured typography group.
+        Both remain editable, share source timing/easing, and retain their
+        separate hierarchy. Use the native renderer's min-stage/1080 font
+        scale, not a fixed percentage gap or a format-specific template.
+        """
+        shown=f"{int(numeral):,}" if re.fullmatch(r"\d{4,}",numeral) and numeral.isascii() else numeral
+        num=self.text("Narrated numeral",shown,x,y,w,h+(0 if self.wide else 2),172 if self.wide else 188,False,self.accent,True,literal,maxlines=1)
+        if not num:return
+        ex=1.15*min(self.w,self.h)/self.w/1080*100
+        ey=1.15*min(self.w,self.h)/self.h/1080*100
+        def glyphs(t,numeric=False):
+            return sum((.28 if c in ",.٫٬" else .55 if c in "+-−" else .57 if c.isascii() and c.isdigit() else .64 if c.isdigit() else .67 if not c.isspace() else .32) for c in t)
+        unit_size=min(55 if self.wide else 52,max(28,int(num["fontSize"]*.64)))
+        gap=max(.60,min(1.0,num["fontSize"]*ex*.12))
+        unit_reserve=min(w*.44,max(7,glyphs(unit.upper())*unit_size*ex+1))
+        nw=glyphs(shown,True)*num["fontSize"]*ex+.35
+        if nw+gap+unit_reserve>w:
+            num["fontSize"]=max(15,int((w-gap-unit_reserve-.35)/max(.01,glyphs(shown,True)*ex)))
+            nw=glyphs(shown,True)*num["fontSize"]*ex+.35
+        nw=min(w-gap-5,max(3,nw));uw=w-nw-gap
+        num["width"]=r(nw)
+        num["height"]=r(min(num["height"],max(6,num["fontSize"]*ey*1.35)))
+        small=self.text("Narrated unit",unit,x+nw+gap,y,uw,h,unit_size,False,self.fg,True,literal,maxlines=1)
+        if small:
+            dy=max(0,(num["fontSize"]-small["fontSize"])*ey*.79)
+            small["y"]=r(y+dy)
+            small["height"]=r(min(h,max(5,small["fontSize"]*ey*1.45)))
+            for k in small.get("motionTracks",{}).get("y",[]):k["value"]=r(k["value"]+dy)
+    def text_bottom(self,animated=False):
+        return max(((max([e["y"]]+[k["value"] for k in e.get("motionTracks",{}).get("y",[])]) if animated else e["y"])+e["height"] for e in self.layers if e["type"] in ("heading","body")),default=0)
     def metric(self,q,requests,series,state=None):
         # Metric typography is literal. Don't invent baselines or fill
         # a bar for incompatible units. Measurements form a common
@@ -819,26 +998,17 @@ class Composition:
         # Remove a dangling preposition immediately before a measurement.
         rest=re.sub(r"^(?:At|At a depth of|At depth|In|At around|প্রায়|लगभग)\s*","",rest,flags=re.I)
         has_concept=bool(re.search(r"\b(?:mountain|peak|underwater|pressure|crush|maps?|diver|dive|tank|depth)\b",text,re.I))
-        if self.wide: tx,ty,tw,th=6,8,(39 if requests or series or has_concept else 88),21
+        detail=bool(re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",text,re.I))
+        self.layout=self.metric_layout(q,requests,series,state,detail)
+        if self.layout=="hero" and self.wide:tx,ty,tw,th=6,4,39,14
+        elif self.layout=="world" and self.wide:tx,ty,tw,th=6,8,39,16
+        elif self.layout=="visual_left":tx,ty,tw,th=55,8,39,21
+        elif self.wide:tx,ty,tw,th=6,8,(39 if requests or series or has_concept else 88),21
+        elif self.layout in ("hero","world"):tx,ty,tw,th=6,6,88,12
         else:tx,ty,tw,th=6,11,88,13
         literal=q["literal"];parts=literal.split(maxsplit=1)
         if len(parts)==2 and len(parts[0])<=10:
-            numeral,unit=parts
-            # One dominant number, a deliberately smaller aligned unit.
-            # The metric no longer uses a single equally-weighted sentence.
-            # Horizontal hero uses a consistent full text lane with
-            # a small unit line below the numeral (rather than shrinking
-            # the figure into a squeezed inline label). Portrait has room
-            # for a generous inline unit.
-            if self.wide:
-                shown=numeral
-                if re.fullmatch(r"\d{4,}",numeral):shown=f"{int(numeral):,}"
-                self.text("Narrated numeral",shown,tx,ty,tw,th,172,False,self.accent,True,literal,maxlines=1)
-                self.text("Narrated unit",unit,tx+.7,ty+th+1,tw-1.4,8,58,False,self.fg,True,literal,maxlines=1)
-            else:
-                nwidth=tw*.68
-                self.text("Narrated numeral",numeral,tx,ty,nwidth,th+2,188,False,self.accent,True,literal,maxlines=1)
-                self.text("Narrated unit",unit,tx+nwidth+1.5,ty+th*.68,tw-nwidth-1.5,th*.47,55,False,self.fg,True,literal,maxlines=1)
+            self.metric_pair(parts[0],parts[1],literal,tx,ty,tw,th)
         else:self.text("Literal narrated figure",literal,tx,ty,tw,th,152 if self.wide else 132,False,self.accent,True,literal,maxlines=1)
         focus=short_label(self.s,[requests[0]["subject"] if requests else "",state[2] if state else ""])
         if not focus:
@@ -847,13 +1017,22 @@ class Composition:
             name=next((m.group(0) for m in NAME.finditer(rest) if len(tokens(m.group(0)))<=3),"")
             tail=clean(text[q["end"]:]);tail=re.sub(r"^(?:the|a|an|at)\s+","",tail,flags=re.I)
             focus=short_label(self.s,[name,tail])
-        if focus:self.text("Metric subject",focus,tx,ty+th+11,tw,8.2,57,False,anchor=focus,maxlines=1)
+        if focus:
+            if self.layout=="hero" and self.wide:
+                # Label follows its own visual lane, not the numeral's
+                # baseline; give it a compact margin over the artwork.
+                self.text("Metric subject",focus,57,9,37,10,57,False,anchor=focus,maxlines=1)
+            else:
+                self.text("Metric subject",focus,tx,self.text_bottom()+3.8,tw,7 if self.layout in ("hero","world") else 8.2,57,False,anchor=focus,maxlines=1)
+        self.metric_graphic_top=max(23 if self.wide else 31,self.text_bottom(animated=True)+3.2)
         if series:
             self.axis(series,requests,state)
         elif requests:
-            if self.wide:self.slot(requests[0],46,6,52,76)
+            if self.layout=="hero":
+                self.slot(requests[0],6,self.metric_graphic_top,88,80-self.metric_graphic_top)
+            elif self.wide:self.slot(requests[0],46,6,52,76)
             else:self.slot(requests[0],7,52,86,22)
-        elif has_concept and self.concept_lane(text,43 if self.wide else 6,3 if self.wide else 41,55 if self.wide else 88,79 if self.wide else 39):pass
+        elif has_concept and self.concept_lane(text,6 if self.layout=="hero" else 3 if self.layout=="visual_left" else 43 if self.wide else 6,self.metric_graphic_top if self.layout=="hero" else 3 if self.wide else 41,88 if self.layout=="hero" else 48 if self.layout=="visual_left" else 55 if self.wide else 88,80-self.metric_graphic_top if self.layout=="hero" else 79 if self.wide else 39):pass
         elif q["kind"]=="percent" and 0<=q["value"]<=100:
             by=58 if self.wide else 53
             self.line("Percentage scale",6,by,88,9 if self.wide else 7,self.panel_color)
@@ -871,21 +1050,32 @@ class Composition:
         maxv=series["max"];prev=series["previous"];cur=series["value"]
         detail=bool(re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",self.s["caption"],re.I))
         integrated=series.get("domain")=="depth" and not requests and not state and not detail
-        if integrated:
-            # One coordinate system: the depth rail and the visual-world
-            # marker represent the same source value at the same height.
-            # The left title remains undisturbed; the rail lies in the
-            # former gap at the edge of the large cross-section.
-            self.depth_world(0,0,0,0,series)
-            wx,wy,ww,wh=(46,0,54,82) if self.wide else (39,35,61,44)
-            x=wx;top=wy+wh*.09;bottom=wy+wh*.93
+        if integrated and self.wide:
+            self.layout="world"
+            self.depth_world(0,0,0,0,series,box=(0,0,100,82),marker_fraction=.52)
+            wx,wy,ww,wh=0,0,100,82
+            x=46.5;top=wy+wh*.09;bottom=wy+wh*.93
+        elif integrated:
+            self.layout="world"
+            # Respect the union of title positions, including entry motion.
+            # A portrait world need not reserve a fixed left/right lane.
+            text_bottom=max((max([e["y"]]+[k["value"] for k in e.get("motionTracks",{}).get("y",[])])+e["height"] for e in self.layers if e["type"] in ("heading","body")),default=2)
+            wx,wy,ww,wh=0,max(5,text_bottom+3),100,82-max(5,text_bottom+3)
+            self.depth_world(0,0,0,0,series,box=(wx,wy,ww,wh),marker_fraction=.52)
+            x=14;top=wy+wh*.09;bottom=wy+wh*.93
+        elif self.layout=="hero":
+            x=7;top=self.metric_graphic_top+1;bottom=79
+        elif self.layout=="visual_left":
+            x=58;top=54;bottom=79
         else:x=10;top=54 if self.wide else 44;bottom=82 if self.wide else 74
         span=bottom-top
         # Stable lane allocation for the entire measurement sequence,
         # including scenes with a later media slot. The measurement
         # labels and marker cannot be occluded by the actual media.
-        lane_end=(wx+ww*.52+.6) if integrated else (43 if self.wide else 34)
+        lane_end=52.6 if integrated else 18 if self.layout=="hero" else 94 if self.layout=="visual_left" else (43 if self.wide else 34)
         media_x=48 if self.wide else 39;media_w=46 if self.wide else 55
+        if self.layout=="hero":media_x,media_w=20,76 if self.wide else 74
+        if self.layout=="visual_left":media_x,media_w=3,48
         py=lambda v:top+span*clamp(v/maxv,0,1)
         # Open-stage precision ruler: no panel behind another panel.
         # Distinct major/minor weights and source-only labels.
@@ -931,19 +1121,22 @@ class Composition:
             # Independent disjoint geometry. No matte, no empty rectangle
             # in export, no rules behind it. Editor owns its dashed guide.
             n=len(requests)
-            if self.wide:
+            if self.layout=="hero":
+                start=self.metric_graphic_top;end=80
+                for j,req in enumerate(requests):self.slot(req,media_x,start+j*(end-start)/n,media_w,(end-start)/n-2)
+            elif self.wide:
                 for j,req in enumerate(requests):self.slot(req,44.8,6+j*76/n,53.2,76/n-2)
             else:
                 # The portrait metric subject occupies y=35..43.2 and
                 # enters from y=38.3. Start the replaceable art lane below
                 # its full animated bounds, not underneath the title.
                 for j,req in enumerate(requests):self.slot(req,media_x,48+j*31/n,media_w,31/n-2)
-        elif re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",self.s["caption"],re.I) and self.concept_lane(self.s["caption"],44 if self.wide else media_x,3 if self.wide else 38,54 if self.wide else media_w,79 if self.wide else 41):pass
+        elif re.search(r"\b(?:red|green|blue|diver|dive|diving|scuba|tank|mountain|peak|summit|pressure|crush|weight|pushes|maps?)\b",self.s["caption"],re.I) and self.concept_lane(self.s["caption"],media_x if self.layout in ("hero","visual_left") else 44 if self.wide else media_x,self.metric_graphic_top if self.layout=="hero" else 3 if self.wide else 38,media_w if self.layout in ("hero","visual_left") else 54 if self.wide else media_w,79-self.metric_graphic_top if self.layout=="hero" else 79 if self.wide else 41):pass
         elif state:
             # The original state animation goes in its own graphic lane;
             # choose familiar visual symbols tied to the source (sunlight,
             # luminous organisms/signals), not arbitrary concentric UI.
-            self.state_visual(state,72 if self.wide else 67,45 if self.wide else 58,36 if self.wide else 39,49 if self.wide else 25,domain=series.get("domain"))
+            self.state_visual(state,57 if self.layout=="hero" else 27 if self.layout=="visual_left" else 72 if self.wide else 67,(self.metric_graphic_top+77)/2 if self.layout=="hero" else 45 if self.wide else 58,74 if self.layout=="hero" else 46 if self.layout=="visual_left" else 36 if self.wide else 39,min(34,77-self.metric_graphic_top-4) if self.layout=="hero" else 68 if self.layout=="visual_left" else 49 if self.wide else 25,domain=series.get("domain"))
         elif series.get("domain")=="depth" and not integrated:
             self.depth_world(media_x,8 if self.wide else 41,media_w,74 if self.wide else 35,series)
     def state_visual(self,state,cx,cy,w,h,domain=None):
