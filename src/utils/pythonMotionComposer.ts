@@ -10,9 +10,10 @@ import {normalizeTypeMotion,typeMotionSettledTime} from './typeMotion';
 import {validateVector} from './vectorDocument';
 
 export const PYTHON_MOTION_VERSION='pulse-python-motion/1';
+export type PythonVideoStyle='explainer'|'deep-dive';
 /** Only bounded source text, cue rows and acoustic timings leave the browser
  * in hosted mode. No audio, media blob/URL, account or project data. */
-export async function generatePythonMotionScenes(analysis:PulseCutAnalysisResult,cues:readonly SubtitleCue[],ratio:AspectRatio,signal:AbortSignal):Promise<Scene[]>{
+export async function generatePythonMotionScenes(analysis:PulseCutAnalysisResult,cues:readonly SubtitleCue[],ratio:AspectRatio,signal:AbortSignal,style:PythonVideoStyle='explainer'):Promise<Scene[]>{
  const duration=analysis.profile.durationSec;
  const spans=cues.length?(analysis.visualSceneSpans??cueSceneSpans(cues,duration)):undefined;
  if(spans && spans.length!==analysis.segments.length)throw Error('Motion caption timing is out of sync.');
@@ -33,7 +34,7 @@ export async function generatePythonMotionScenes(analysis:PulseCutAnalysisResult
    pauses:analysis.pauses.filter(p=>p.endSec>startSec&&p.startSec<elapsed).map(p=>[Math.max(0,p.startSec-startSec),Math.min(length,p.endSec-startSec)]).slice(0,80),
    cadence:bp.cadenceRate,energy:bp.avgEnergy,claims:graph.nodes.slice(0,12).map(c=>({text:c.text,subject:null,role:c.role})),action:graph.actions[0]?.lemma??null};
  });
- return requestPythonScenes(segments,ratio,duration,signal,spans,analysis.visualSceneSpans);
+ return requestPythonScenes(segments,ratio,duration,signal,spans,analysis.visualSceneSpans,style);
 }
 export async function generatePythonScriptScenes(beats:readonly ScriptBeat[],ratio:AspectRatio,signal:AbortSignal):Promise<Scene[]>{
  if(!beats.length||beats.length>240||beats.some(b=>!b.text.trim()||!Number.isFinite(b.duration)||b.duration<1||b.duration>12))throw Error('Each storyboard scene needs narration and a duration of 1–12 seconds; split scripts above 240 scenes.');
@@ -44,9 +45,9 @@ export async function generatePythonScriptScenes(beats:readonly ScriptBeat[],rat
  });
  return requestPythonScenes(segments,ratio,duration,signal);
 }
-async function requestPythonScenes(segments:readonly {id:string;caption:string;duration:number}[],ratio:AspectRatio,duration:number,signal:AbortSignal,spans?:ReturnType<typeof cueSceneSpans>,visualSpans?:PulseCutAnalysisResult['visualSceneSpans']):Promise<Scene[]>{
+async function requestPythonScenes(segments:readonly {id:string;caption:string;duration:number}[],ratio:AspectRatio,duration:number,signal:AbortSignal,spans?:ReturnType<typeof cueSceneSpans>,visualSpans?:PulseCutAnalysisResult['visualSceneSpans'],style:PythonVideoStyle='explainer'):Promise<Scene[]>{
  signal.throwIfAborted();
- const response=await fetch('/motion-compose',{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify({version:PYTHON_MOTION_VERSION,aspect:ratio,duration,segments}),signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]),cache:'no-store'});
+ const response=await fetch('/motion-compose',{method:'POST',headers:{'content-type':'application/json','accept':'application/json'},body:JSON.stringify({version:PYTHON_MOTION_VERSION,aspect:ratio,duration,segments,...(style==='deep-dive'?{style}:{})}),signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]),cache:'no-store'});
  const result=await response.json().catch(()=>null);
  if(!response.ok||result?.version!==PYTHON_MOTION_VERSION||result?.runtime!=='python')throw Error(result?.error??'Python motion composer unavailable. No old graphics fallback was used.');
  if(!Array.isArray(result.scenes)||result.scenes.length!==segments.length)throw Error('Python composer returned an incomplete timeline.');

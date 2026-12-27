@@ -1970,6 +1970,14 @@ class Composition:
 
 def plan(payload):
     if payload.get("version")!=VERSION:raise ValueError("Motion planner request version mismatch")
+    style=payload.get("style","explainer")
+    if style not in ("explainer","deep-dive"):raise ValueError("Invalid motion style")
+    deep=None
+    if style=="deep-dive":
+        from importlib.util import module_from_spec,spec_from_file_location
+        from pathlib import Path
+        spec=spec_from_file_location("pulse_deep_dive",Path(__file__).with_name("pulse_deep_dive.py"))
+        deep=module_from_spec(spec);spec.loader.exec_module(deep)
     aspect=payload.get("aspect");source=payload.get("segments");whole=payload.get("duration")
     if aspect not in ("16:9","9:16","1:1","4:5") or not isinstance(source,list) or not 0<len(source)<=240 or not finite(whole) or whole<=0 or whole>7200:raise ValueError("Invalid motion timeline")
     accumulated=0
@@ -2042,7 +2050,8 @@ def plan(payload):
         elif s["caption"].rstrip().endswith(("?","？")):kind="QUESTION";q=None
         else:kind="NARRATION";q=None
         comp.chrome(kind,s["startSec"],whole)
-        if i in phases and not requests and not q:comp.carrier(*phases[i])
+        if deep is not None and deep.compose(comp,qs,requests,factual_art):kind="NARRATION"
+        elif i in phases and not requests and not q:comp.carrier(*phases[i])
         elif q:comp.metric(q,requests,series.get(i),state)
         elif i in series and series[i].get("carry"):
             focus=short_label(s,[state[2] if state else ""])
@@ -2076,7 +2085,7 @@ def plan(payload):
         # palette transition. Both renderers sort the same zIndex.
         ordered=sorted(comp.layers,key=lambda e: 2 if e["label"]=="Editorial palette bridge" else 1 if e["type"] in ("heading","body") else 0)
         for rank,e in enumerate(ordered):e["zIndex"]=rank
-        comp.background_pattern(kind,requests,series.get(i),state)
+        if comp.layout!="deep-dive":comp.background_pattern(kind,requests,series.get(i),state)
         scenes.append({"id":s["id"],"caption":s["caption"],"duration":s["duration"],"backgroundColor":comp.bg,"elements":comp.layers,"motionDraft":"python-editorial"})
     return {"version":VERSION,"runtime":"python","scenes":scenes}
 

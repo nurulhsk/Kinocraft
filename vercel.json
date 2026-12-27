@@ -50,7 +50,7 @@
       "src": "api/pulse_motion.py",
       "use": "@vercel/python",
       "config": {
-        "includeFiles": "api/pulse-motion.py"
+        "includeFiles": "api/pulse*.py"
       }
     },
     {

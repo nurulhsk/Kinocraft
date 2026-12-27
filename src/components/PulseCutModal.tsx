@@ -7,7 +7,7 @@ import { readPulsePreferences, enablePulsePreferences, resetPulsePreferences } f
 import { ScriptToSceneModal } from './ScriptToSceneModal';
 import type { AspectRatio } from '../types/studio';
 import { createManagedMediaUrl, protectDraftMedia, discardUnpublishedMediaUrl } from '../utils/projectStore';
-import {generatePythonMotionScenes} from '../utils/pythonMotionComposer';
+import {generatePythonMotionScenes,type PythonVideoStyle} from '../utils/pythonMotionComposer';
 import {directPulseScript} from '../utils/pulseSceneDirector';
 import {decideSegmentMix} from '../utils/audioEngineIntelligence';
 import { PulseCutSubtitles } from './PulseCutSubtitles';
@@ -165,7 +165,8 @@ export function PulseCutModal({
   onApplyGeneratedScenes,
 }: PulseCutModalProps) {
   const [scriptMode, setScriptMode] = useState(false);
-  useEffect(() => { if (!isOpen) setScriptMode(false); }, [isOpen]);
+  const [videoStyle,setVideoStyle]=useState<PythonVideoStyle>('explainer');
+  useEffect(() => { if (!isOpen) {setScriptMode(false);setVideoStyle('explainer');} }, [isOpen]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const waveformSvgRef = useRef<SVGSVGElement | null>(null);
 
@@ -691,7 +692,7 @@ export function PulseCutModal({
     // Every automatic voiceover build uses Python. Explicitly provided
     // process cue diagrams are existing native timeline material.
     const usingPython=!processScene;
-    let scenes=processScene?[processScene]:await generatePythonMotionScenes(generationAnalysis,subtitleCues,ratio,controller.signal);
+    let scenes=processScene?[processScene]:await generatePythonMotionScenes(generationAnalysis,subtitleCues,ratio,controller.signal,videoStyle);
     check();
     if (!processScene && subtitleCues.length) {
       const spans = generationAnalysis.visualSceneSpans??cueSceneSpans(subtitleCues, profile.durationSec);
@@ -1165,7 +1166,17 @@ export function PulseCutModal({
         {/* Footer Action Bar */}
         <div className="kc-pulse-footer px-3 md:px-5 pt-2.5 border-t border-[#242A38] bg-[#10131A] flex flex-wrap items-center justify-between gap-2 shrink-0">
           {errorMsg&&<p role="alert" data-testid="pulsecut-error-banner" className="basis-full rounded-lg bg-[#2A1719] px-3 py-2 text-xs text-[#FCA5A5]">{errorMsg}</p>}
-          <span className="text-[11px] text-[#9AA3B2]">Replaces current timeline</span>
+          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            {!activeProcess&&<label className="inline-flex items-center gap-2 text-xs font-medium text-[#CBD5E1]">
+              Video Style
+              <select value={videoStyle} onChange={e=>setVideoStyle(e.target.value as PythonVideoStyle)} disabled={generating}
+                className="min-h-[36px] rounded-lg border border-[#3A4253] bg-[#1C212D] px-2.5 text-xs font-semibold text-[#F4F6F8] outline-none focus-visible:border-[#FF5722] focus-visible:ring-1 focus-visible:ring-[#FF5722] disabled:opacity-50">
+                <option value="explainer">Explainer</option>
+                <option value="deep-dive">Deep Dive</option>
+              </select>
+            </label>}
+            <span className="text-[11px] text-[#9AA3B2]">Replaces current timeline</span>
+          </div>
 
 
           <div className="flex w-full sm:w-auto sm:ml-auto items-center gap-2.5">
