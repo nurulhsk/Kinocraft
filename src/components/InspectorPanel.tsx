@@ -1414,7 +1414,7 @@ function InspectorPanelImpl({
               )}
 
               {showsLayerFontControl(selectedElement.type) && (
-                <LayerFontControls key={selectedElement.id} element={selectedElement} onChange={fontFamily => onUpdateElement(selectedElement.id, { fontFamily }, true)} onWeightChange={fontWeight => onUpdateElement(selectedElement.id, { fontWeight }, true)} onCaseChange={textCase => onUpdateElement(selectedElement.id, { textCase }, true)} onLetterSpacingChange={letterSpacing => onUpdateElement(selectedElement.id, { letterSpacing }, true)} onLineHeightChange={lineHeight => onUpdateElement(selectedElement.id, { lineHeight }, true)} />
+                <LayerFontControls key={selectedElement.id} element={selectedElement} onChange={fontFamily => onUpdateElement(selectedElement.id, { fontFamily }, true)} onWeightChange={fontWeight => onUpdateElement(selectedElement.id, { fontWeight }, true)} onCaseChange={textCase => onUpdateElement(selectedElement.id, { textCase }, true)} onLetterSpacingChange={letterSpacing => onUpdateElement(selectedElement.id, { letterSpacing }, true)} onLineHeightChange={lineHeight => onUpdateElement(selectedElement.id, { lineHeight }, true)} onAlignChange={textAlign => onUpdateElement(selectedElement.id, { textAlign }, true)} />
               )}
 
               {selectedElement.type !== 'image' &&

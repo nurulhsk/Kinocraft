@@ -1,14 +1,14 @@
 /** Deterministic text animation shared by stage and export. All times are clip-local. */
 export const TYPE_EFFECTS = ['fade','rise','drop','slide','scale','flip','wipe','type','focus','gradient','counter','orbit'] as const;
 export type TypeEffect = typeof TYPE_EFFECTS[number];
-export type TypeMotionSettings = { effect:TypeEffect; split:'word'|'character'|'line'; duration:number; stagger:number; distance:number; reverse:boolean; accent:string; startValue:number };
+export type TypeMotionSettings = { effect:TypeEffect; split:'word'|'character'|'line'; duration:number; stagger:number; distance:number; reverse:boolean; accent:string; startValue:number; startSec?:number };
 export const DEFAULT_TYPE_MOTION:TypeMotionSettings={effect:'rise',split:'word',duration:.65,stagger:.065,distance:35,reverse:false,accent:'#FF784B',startValue:0};
 const clamp=(v:number,a=0,b=1)=>Math.min(b,Math.max(a,v));
 const num=(v:unknown,d:number,a:number,b:number)=>typeof v==='number'&&Number.isFinite(v)?clamp(v,a,b):d;
 export function normalizeTypeMotion(v:unknown):TypeMotionSettings|undefined {
  if(!v||typeof v!=='object')return;const s=v as Partial<TypeMotionSettings>;
  if(!TYPE_EFFECTS.includes(s.effect as TypeEffect))return;
- return {effect:s.effect!,split:s.split==='character'||s.split==='line'?s.split:'word',duration:num(s.duration,.65,.1,5),stagger:num(s.stagger,.065,0,.5),distance:num(s.distance,35,0,150),reverse:s.reverse===true,accent:typeof s.accent==='string'&&/^#[0-9a-f]{6}$/i.test(s.accent)?s.accent:'#FF784B',startValue:num(s.startValue,0,-1e9,1e9)};
+ return {effect:s.effect!,split:s.split==='character'||s.split==='line'?s.split:'word',duration:num(s.duration,.65,.1,5),stagger:num(s.stagger,.065,0,.5),distance:num(s.distance,35,0,150),reverse:s.reverse===true,accent:typeof s.accent==='string'&&/^#[0-9a-f]{6}$/i.test(s.accent)?s.accent:'#FF784B',startValue:num(s.startValue,0,-1e9,1e9),...(typeof s.startSec==='number'&&Number.isFinite(s.startSec)?{startSec:num(s.startSec,0,0,120)}:{})};
 }
 export function splitText(text:string,split:TypeMotionSettings['split']):string[]{
  if(split==='line')return [text];
@@ -25,7 +25,7 @@ export function typeProgress(time:number,index:number,count:number,s:TypeMotionS
  * never changes it. */
 export function typeMotionSettledTime(text:string,s:TypeMotionSettings):number{
  const count=s.split==='line'?(text.trim()?1:0):splitText(text,s.split).filter(t=>/\S/u.test(t)).length;
- return s.duration+Math.max(0,count-1)*s.stagger;
+ return (s.startSec??0)+s.duration+Math.max(0,count-1)*s.stagger;
 }
 // Ease-out depart curve, same quintic as layer entrances
 // (timeline easeOutDepart / motionComposer sineOut): front-loaded
@@ -78,7 +78,9 @@ export function countText(text:string,time:number,s:TypeMotionSettings):string{
 export function typeLines(ctx:Pick<CanvasRenderingContext2D,'measureText'>,text:string,width:number):string[]{
  return text.split(/\r?\n/).flatMap(line=>{const out:string[]=[];let current='';for(const word of line.trim().split(/\s+/)){const next=current?current+' '+word:word;if(current&&ctx.measureText(next).width>width){out.push(current);current=word;}else current=next;}out.push(current);return out;});
 }
-export function drawTypeMotion(ctx:CanvasRenderingContext2D,text:string,x:number,y:number,width:number,size:number,lineHeight:number,time:number,s:TypeMotionSettings,unit:number){
+export function drawTypeMotion(ctx:CanvasRenderingContext2D,text:string,x:number,y:number,width:number,size:number,lineHeight:number,time:number,s:TypeMotionSettings,unit:number,align:CanvasTextAlign='left'){
+ time-=s.startSec??0;
+ if(time<0)return;
  // Glyph ink overhangs its advance box (serif/italic first
  // letters); drawing at the element's exact left edge clipped
  // the first letter in preview and export alike. Inset by a
@@ -89,13 +91,13 @@ export function drawTypeMotion(ctx:CanvasRenderingContext2D,text:string,x:number
  // preview (THE OPENING / REMEMBER THIS cut in half). Sit the
  // line a fraction of its size inside the box, preview+export.
  y+=size*.16;
- const lines=typeLines(ctx,text,width);const rows=lines.map(line=>splitText(line,s.split));const count=rows.flat().filter(t=>/\S/u.test(t)).length;let index=0;
+ const lines=typeLines(ctx,text,width);const lineX=(line:string)=>x+(align==='center'?Math.max(0,width-ctx.measureText(line).width)/2:align==='right'?Math.max(0,width-ctx.measureText(line).width):0);const rows=lines.map(line=>splitText(line,s.split));const count=rows.flat().filter(t=>/\S/u.test(t)).length;let index=0;
  ctx.save();
- if(s.effect!=='gradient'&&s.effect!=='counter'&&time>=s.duration+Math.max(0,count-1)*s.stagger){lines.forEach((line,i)=>ctx.fillText(line,x,y+i*lineHeight));ctx.restore();return;}
- if(s.effect==='counter'){const shown=countText(text,time,s);typeLines(ctx,shown,width).forEach((line,i)=>ctx.fillText(line,x,y+i*lineHeight));ctx.restore();return;}
+ if(s.effect!=='gradient'&&s.effect!=='counter'&&time>=s.duration+Math.max(0,count-1)*s.stagger){lines.forEach((line,i)=>ctx.fillText(line,lineX(line),y+i*lineHeight));ctx.restore();return;}
+ if(s.effect==='counter'){const shown=countText(text,time,s);typeLines(ctx,shown,width).forEach((line,i)=>ctx.fillText(line,lineX(line),y+i*lineHeight));ctx.restore();return;}
  rows.forEach((row,ri)=>{let prefix='';row.forEach(token=>{const offset=ctx.measureText(prefix).width;prefix+=token;if(!/\S/u.test(token))return;
  const p=typeProgress(time,index++,count,s),e=typeEase(p);if(p<=0)return;
- const tw=ctx.measureText(token).width,d=s.distance*unit*(1-e);ctx.save();ctx.translate(x+offset,y+ri*lineHeight);
+ const tw=ctx.measureText(token).width,d=s.distance*unit*(1-e);ctx.save();ctx.translate(lineX(lines[ri])+offset,y+ri*lineHeight);
  if(s.effect==='rise')ctx.translate(0,d);if(s.effect==='drop')ctx.translate(0,-d);if(s.effect==='slide')ctx.translate(-d,0);
  if(s.effect==='scale'||s.effect==='flip'){ctx.translate(tw/2,size/2);ctx.scale(s.effect==='flip'?Math.max(.05,e):.5+.5*e,s.effect==='flip'?1:.5+.5*e);ctx.translate(-tw/2,-size/2);}
  if(s.effect==='orbit'){ctx.translate(-d,Math.sin((1-p)*Math.PI)*d);ctx.rotate((1-e)*-.35);}

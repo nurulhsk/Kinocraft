@@ -90,7 +90,7 @@ const FIELD_LEVEL_HAND_FIELDS = new Set<keyof CanvasElement>([
   // zIndex patch must not behave differently. Identity/content
   // (text, geometry, icon, accent value, art) stays whole-layer.
   'opacity', 'rotation', 'color', 'bgColor',
-  'fontSize', 'fontFamily', 'fontWeight', 'textCase', 'letterSpacing', 'lineHeight', 'badgeStyle', 'zIndex',
+  'fontSize', 'fontFamily', 'fontWeight', 'textCase', 'textAlign', 'letterSpacing', 'lineHeight', 'badgeStyle', 'zIndex',
   // Flip is the same style-tweak class: mirroring a generated
   // object to face the other way must not freeze its stale
   // art/position whole.

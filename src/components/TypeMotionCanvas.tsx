@@ -45,7 +45,7 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     drawTypeMotion(ctx, applyLayerTextCase(element, element.text ?? ''), pad, pad, w, size,
-      size * resolvedLayerLineHeight(element), time, s, unit);
+      size * resolvedLayerLineHeight(element), time, s, unit, element.textAlign);
   };
 
   useEffect(() => {
@@ -67,7 +67,7 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     // Settled paint is only reusable for the same text/settings;
     // a manual edit after settling must repaint, not keep the
     // old words frozen on the canvas.
-    const key = JSON.stringify([element.text, element.typeMotion, element.fontSize, element.color, element.textCase, element.fontFamily, element.fontWeight, element.letterSpacing, element.lineHeight]);
+    const key = JSON.stringify([element.text, element.typeMotion, element.fontSize, element.color, element.textCase, element.fontFamily, element.fontWeight, element.letterSpacing, element.lineHeight, element.textAlign]);
     if (settled && canvas.dataset.settled === key) return;
     paintRef.current();
     if (settled) canvas.dataset.settled = key;

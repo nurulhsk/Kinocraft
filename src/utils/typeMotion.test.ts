@@ -68,3 +68,20 @@ test('settled time covers the whole stagger, not duration+2',()=>{
  assert.equal(typeProgress(typeMotionSettledTime(words,s),19,20,s),1);
  assert.ok(typeProgress(typeMotionSettledTime(words,s)-1/60,19,20,s)<1);
 });
+
+test('source-relative TypeMotion waits for narration and settles on the same clock',()=>{
+ const calls:string[]=[];const ctx={save(){},restore(){},measureText:(s:string)=>({width:s.length*8}),translate(){},fillText(s:string){calls.push(s);},fillStyle:'#ffffff',globalAlpha:1} as unknown as CanvasRenderingContext2D;
+ const settings=normalizeTypeMotion({...d,effect:'fade',split:'word',startSec:1.25,duration:.3,stagger:.1})!;
+ assert.equal(settings.startSec,1.25);assert.ok(Math.abs(typeMotionSettledTime('one two',settings)-1.65)<1e-9);
+ drawTypeMotion(ctx,'one two',0,0,300,20,25,1.24,settings,1);assert.deepEqual(calls,[]);
+ drawTypeMotion(ctx,'one two',0,0,300,20,25,1.40,settings,1);assert.deepEqual(calls,['one','two']);
+ calls.length=0;drawTypeMotion(ctx,'one two',0,0,300,20,25,1.66,settings,1);assert.deepEqual(calls,['one two']);
+ assert.equal(normalizeTypeMotion({...d,startSec:-5})?.startSec,0);
+});
+
+test('center-aligned kinetic type keeps the same measured ink origin at settle',()=>{
+ const positions:number[]=[];const ctx={save(){},restore(){},measureText:(s:string)=>({width:s.length*10}),translate(x:number){positions.push(x);},fillText(s:string,x:number){if(x)positions.push(x);},fillStyle:'#fff',globalAlpha:1} as unknown as CanvasRenderingContext2D;
+ const s={...d,effect:'fade' as const,split:'line' as const,duration:.3,stagger:0};
+ drawTypeMotion(ctx,'word',0,0,200,20,22,.15,s,1,'center');assert.equal(positions[0],80);
+ positions.length=0;drawTypeMotion(ctx,'word',0,0,200,20,22,.6,s,1,'center');assert.equal(positions[0],80);
+});

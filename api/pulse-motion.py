@@ -171,8 +171,15 @@ def media_requests(s):
     # Known tangible source roles only. Physical motion requests moving
     # media; stationary setting/object descriptions request a photograph.
     if NEGATED.search(text) or re.search(r"[?？]",text):return out
+    # Use exact source graph noun phrases, not arbitrary nearby words.
+    # A scoped literal noun grammar also covers supported nouns absent
+    # from the older graph catalog. Only nominal contexts are eligible.
     claims=[c for c in s.get("claims",[]) if CONCRETE.search(c.get("text","")) and not ABSTRACT.search(c.get("text",""))]
     action=bool(PHYSICAL.search(text))
+    literal=literal_art_subjects(s)
+    if literal and not qtys(text) and (any(procedural_family(v) for v in literal) or re.search(r"\b(?:beside|next to|above|below|left of|right of)\b",text,re.I)):
+        for subject in literal[:3]:add("video" if action else "image",subject,subject)
+        if out:return out
     if claims and not qtys(text):
         for c in claims[:2 if action else 1]:
             add("video" if action else "image",c["text"],c["text"])
@@ -205,8 +212,276 @@ FACTUAL_FAMILIES = [
  ("river",r"\b(?:river|lake|waterfall|coast|sea)s?\b|নদী|সমুদ্র|नदी|समुद्र"),
 ]
 
+# Source-driven reusable part grammar. Each path is a native editable
+# primitive; families combine geometry, not pre-rendered pictures/scenes.
+PROCEDURAL_FAMILIES = {
+    "balloon": r"balloons?",
+    "flower": r"flowers?|roses?|tulips?|sunflowers?|dais(?:y|ies)",
+    "leaf": r"lea(?:f|ves)",
+    "box": r"box(?:es)?|cartons?|crates?|cubes?",
+    "road": r"roads?|highways?|streets?|footpaths?",
+    "village": r"villages?|hamlets?",
+    "aircraft": r"airplanes?|planes?|aircraft|aeroplanes?|helicopters?",
+    "clock": r"clocks?|watches?",
+    "gear": r"gears?|cogwheels?|sprockets?",
+    "pulley": r"pulleys?",
+    "lamp": r"lamps?|lanterns?|flashlights?|torches?",
+    "phone": r"smartphones?|cellphones?|phones?",
+    "computer": r"laptops?|computers?|monitors?",
+    "chair": r"chairs?|stools?",
+    "table": r"tables?|desks?",
+    "cup": r"cups?|mugs?|glasses?",
+    "key": r"keys?",
+    "hammer": r"hammers?|mallets?",
+    "wrench": r"wrench(?:es)?|spanners?",
+    "scissors": r"scissors?",
+    "umbrella": r"umbrellas?|parasols?",
+    "cloud": r"clouds?",
+    "sun": r"sun",
+    "moon": r"moon",
+    "planet": r"planets?|Earth|Mars",
+    "volcano": r"volcano(?:es)?",
+    "battery": r"batter(?:y|ies)",
+    "magnet": r"magnets?",
+    "turbine": r"turbines?|windmills?",
+    "door": r"doors?|gates?",
+    "window": r"windows?",
+    "basket": r"baskets?",
+    "pencil": r"pencils?|pens?",
+    "banana": r"bananas?",
+    "orange": r"oranges?",
+}
+# Boundaries matter: e.g. 'key reason', 'phone call' and 'monitoring'
+# are not silent permission to insert unrelated pictures.
+ART_COLORS={"red":"#C95749","green":"#6C9D67","blue":"#579AC8","yellow":"#E8BF53",
+            "brown":"#A4805C","white":"#F1EFE3","black":"#303943","orange":"#E69549",
+            "pink":"#D9809F","purple":"#976BB8","gray":"#87929D","grey":"#87929D"}
+ART_ATTR=r"(?:red|green|blue|yellow|brown|white|black|orange|pink|purple|gray|grey|small|large|big|tiny|tall|short|long|round|square|wooden|metal|steel|glass|open|closed|old|young|flying|standing|sitting)"
+ART_NOUN=r"(?:"+ "|".join(PROCEDURAL_FAMILIES.values())+")"
+ART_PATTERN=re.compile(r"\b(?:(?:"+ART_ATTR+r")\s+){0,4}"+ART_NOUN+r"\b",re.I)
+def procedural_family(subject):
+    return next((k for k,rx in PROCEDURAL_FAMILIES.items() if re.search(r"\b(?:"+rx+r")\s*$",subject,re.I)),None)
+
+def literal_art_subjects(scene):
+    text=scene["caption"]
+    results=[]
+    # Match known supported noun heads with exact preceding modifiers.
+    # Source graph establishes nominal scope; fallback requires an
+    # explicit article/qualifier, not an arbitrary abstract token.
+    claims=scene.get("claims",[])
+    for c in claims:
+        # A graph actor can contain coordinated noun phrases; each head
+        # gets independent editable art, never one chosen family for both.
+        for clause in re.split(r"\s+(?:and|versus|vs\.?|whereas)\s+(?=(?:a|an|the|"+ART_ATTR+r")\b)",c.get("text",""),flags=re.I):
+            phrase=clean(clause)
+            if not phrase or ABSTRACT.search(phrase):continue
+            if procedural_family(phrase) or any(re.search(rx,phrase,re.I) for _,rx in FACTUAL_FAMILIES):
+                match=re.search(re.escape(phrase),text,re.I)
+                if match:results.append((match.start(),match.group(0)))
+    for m in ART_PATTERN.finditer(text):
+        phrase=m.group(0);family=procedural_family(phrase)
+        if not family:continue
+        before=text[max(0,m.start()-15):m.start()]
+        after=text[m.end():m.end()+16]
+        if not (re.search(r"\b(?:a|an|the|this|that|two|three|several|some|one|each)\s+$",before,re.I) or len(phrase.split())>1 or any(x<=m.start()<x+len(v) for x,v in results)):continue
+        # Common noun compounds that explicitly denote a different
+        # concept; never promote a metaphorical noun to physical art.
+        if re.match(r"\s+(?:reason|factor|issue|point|idea|call|number|software|screening)\b",after,re.I):continue
+        if not any(x<=m.start() and x+len(v)>=m.end() for x,v in results):results.append((m.start(),phrase))
+    # Stable independent source identities, preserving repeated nouns
+    # with different qualifiers instead of coalescing by family.
+    out=[]
+    for _,value in sorted(results):
+        if value.casefold() not in [v.casefold() for v in out]:out.append(value)
+    return out
+
+class PartArt:
+    def __init__(self,subject,base="#6996AB",view=(0,0,160,100)):
+        self.subject=subject;self.view=view;self.parts=[]
+        self.paint=next((c for word,c in ART_COLORS.items() if re.search(r"\b"+word+r"\b(?=\s+\w)",subject,re.I)),base)
+        self.ink="#263943";self.light="#E3E9DE";self.shade="#405D6A";self.mid="#A3B5B6"
+    def has(self,pattern):return bool(re.search(r"\b(?:"+pattern+r")\b",self.subject,re.I))
+    def path(self,d,fill=None,stroke="none",width=0,opacity=1):
+        self.parts.append((d,fill or self.paint,stroke,width,opacity))
+    def poly(self,pts,fill=None,opacity=1):
+        self.path("M "+" L ".join(f"{x:.3f} {y:.3f}" for x,y in pts)+" Z",fill,opacity=opacity)
+    def line(self,pts,color=None,width=1.5,opacity=1):
+        self.path("M "+" L ".join(f"{x:.3f} {y:.3f}" for x,y in pts),"none",color or self.ink,width,opacity)
+    def rect(self,x,y,w,h,fill=None,opacity=1):
+        self.path(f"M {x} {y} H {x+w} V {y+h} H {x} Z",fill,opacity=opacity)
+    def oval(self,x,y,rx,ry,fill=None,opacity=1):
+        self.path(f"M {x} {y-ry} A {rx} {ry} 0 1 1 {x} {y+ry} A {rx} {ry} 0 1 1 {x} {y-ry} Z",fill,opacity=opacity)
+    def radial(self,cx,cy,count,r0,r1,fill=None):
+        pts=[]
+        for i in range(count*2):
+            a=-math.pi/2+i*math.pi/count;rr=r1 if i%2 else r0
+            pts.append((cx+rr*math.cos(a),cy+rr*math.sin(a)))
+        self.poly(pts,fill)
+    def house(self,x,y,w,h,wall=None):
+        self.rect(x,y+h*.30,w,h*.70,wall or self.paint)
+        self.poly([(x-w*.09,y+h*.34),(x+w*.50,y),(x+w*1.09,y+h*.34)],self.shade)
+        self.rect(x+w*.44,y+h*.60,w*.19,h*.40,self.ink)
+        for a in (.13,.67):
+            self.rect(x+w*a,y+h*.45,w*.19,h*.19,self.light)
+            self.line([(x+w*(a+.095),y+h*.45),(x+w*(a+.095),y+h*.64)],self.shade,.7)
+    def rim(self,x,y,rx,ry,fill=None):
+        self.oval(x,y,rx,ry,fill or self.ink);self.oval(x,y,rx*.76,ry*.67,self.shade)
+    def output(self,label):return label,self.view,self.parts
+
+def procedural_art(family,subject):
+    a=PartArt(subject);P=a.paint;D=a.ink;L=a.light;S=a.shade;M=a.mid
+    if family=="balloon":
+        a.view=(0,0,100,120)
+        if a.has("hot air"):
+            a.path("M 50 4 C 12 4 5 37 24 66 L 43 88 H 57 L 76 66 C 95 37 88 4 50 4 Z",P)
+            a.path("M 50 4 C 30 10 27 47 43 88 M 50 4 C 70 10 73 47 57 88","none",L,2.2)
+            a.line([(36,79),(42,101)],M,2);a.line([(64,79),(58,101)],M,2)
+            a.rect(37,99,26,17,"#B99565");a.line([(38,105),(62,105)],S,1.4)
+            return a.output("Hot air balloon illustration")
+        a.oval(50,40,31,36);a.oval(38,26,8,16,L,.32)
+        a.poly([(45,72),(55,72),(59,80),(41,80)])
+        a.path("M 50 80 Q 65 92 46 104 T 49 118","none",M,1.6)
+    elif family in ("flower","leaf"):
+        a.view=(0,0,100,120)
+        if family=="leaf":
+            a.path("M 15 95 C 5 40 44 4 90 10 C 93 58 68 95 15 95 Z",P if P!="#6996AB" else "#6C9D67")
+            a.path("M 9 107 Q 52 56 87 14","none",L,2.1)
+            for x,y in [(28,83),(42,66),(58,48),(71,31)]:
+                a.line([(x,y),(x-6,y-19)],L,1.2,.70);a.line([(x,y),(x+18,y-4)],L,1.2,.70)
+        else:
+            a.line([(50,40),(50,111)],"#779A65",4)
+            a.path("M 50 83 Q 17 55 10 78 Q 33 102 50 83 Z","#6C9D67")
+            a.path("M 50 91 Q 83 61 89 85 Q 67 106 50 91 Z","#8FAE70")
+            n=12 if a.has("sunflowers?") else 7 if a.has("roses?") else 6
+            col=P if P!="#6996AB" else "#D8AE57"
+            for j in range(n):
+                angle=2*math.pi*j/n;a.oval(50+24*math.cos(angle),35+24*math.sin(angle),13,12,col)
+            a.oval(50,35,14,14,"#8C6746" if a.has("sunflowers?") else "#E7C65D")
+            a.oval(47,32,6,5,L,.45)
+    elif family=="box":
+        a.poly([(29,31),(104,19),(138,43),(63,57)],"#CDB18A" if a.has("wooden|cardboard") else M)
+        a.poly([(29,31),(63,57),(63,91),(29,64)],S)
+        a.poly([(63,57),(138,43),(138,77),(63,91)],P if P!="#6996AB" else "#BC9466")
+        if a.has("open"):
+            a.poly([(29,31),(104,19),(123,9),(54,12)],L);a.poly([(29,31),(63,57),(46,66),(13,40)],M)
+        else:a.poly([(65,25),(78,23),(113,47),(99,50)],L)
+        a.line([(63,91),(63,57),(138,43)],D,1.4)
+    elif family=="road":
+        a.poly([(68,0),(92,0),(154,100),(6,100)],S)
+        a.line([(68,0),(6,100)],L,2);a.line([(92,0),(154,100)],L,2)
+        for y,h in [(12,5),(28,9),(51,14),(81,18)]:a.rect(79,y,2.5+(y/30),h,"#D4BC70")
+    elif family=="village":
+        a.path("M 0 82 Q 40 69 80 80 T 160 73 V 100 H 0 Z","#708D66")
+        for x,y,w,h in [(5,48,45,37),(57,28,49,47),(111,45,42,38)]:
+            a.house(x,y,w,h,P if P!="#6996AB" else "#BEA078")
+        a.path("M 69 80 Q 52 87 68 100 H 106 Q 83 91 88 79 Z","#C9B897")
+    elif family=="aircraft":
+        if a.has("helicopters?"):
+            a.oval(106,61,35,20,P);a.oval(118,57,19,13,M);a.poly([(10,44),(76,62),(79,72),(11,55)],S);a.line([(10,35),(10,64)],D,3)
+            a.line([(105,41),(105,25)],D,3);a.line([(48,25),(155,25)],L,3);a.line([(81,77),(76,89),(126,89),(132,77)],D,3)
+            return a.output("Helicopter illustration")
+        a.path("M 5 49 Q 14 38 33 38 H 117 Q 145 40 155 49 Q 145 58 117 60 H 25 Z",P)
+        a.poly([(66,39),(45,10),(62,10),(104,39)],M);a.poly([(66,58),(44,90),(63,90),(106,58)],S)
+        a.poly([(20,39),(9,22),(24,22),(45,39)],S)
+        for x in range(43,115,12):a.oval(x,48,3,3,L)
+    elif family in ("clock","gear","pulley"):
+        a.view=(0,0,100,100)
+        if family=="gear":
+            a.radial(50,50,14,39,48,P);a.rim(50,50,31,31,M);a.oval(50,50,10,10,D)
+            for j in range(6):
+                t=j*math.pi/3;a.oval(50+22*math.cos(t),50+22*math.sin(t),4,4,D)
+        elif family=="pulley":
+            a.rim(50,45,35,35,P);a.oval(50,45,5,5,L);a.line([(15,45),(15,95)],L,3);a.line([(85,45),(85,95)],L,3)
+        else:
+            a.oval(50,50,46,46,P);a.oval(50,50,40,40,L)
+            for j in range(12):
+                t=j*math.pi/6;a.line([(50+33*math.sin(t),50-33*math.cos(t)),(50+38*math.sin(t),50-38*math.cos(t))],D,1.8)
+            a.line([(50,50),(36,30)],D,4);a.line([(50,50),(73,50)],D,3);a.oval(50,50,4,4,S)
+    elif family=="lamp":
+        a.view=(0,0,100,120);a.rect(46,49,8,56,S);a.oval(50,106,30,8,D)
+        a.path("M 15 50 Q 15 12 50 10 Q 85 12 85 50 Z",P)
+        a.oval(50,50,35,7,"#F6D999");a.oval(50,51,10,5,L)
+    elif family in ("phone","computer"):
+        if family=="phone":
+            a.view=(0,0,100,120);a.path("M 25 5 H 75 Q 84 5 84 15 V 105 Q 84 115 75 115 H 25 Q 16 115 16 105 V 15 Q 16 5 25 5 Z",D)
+            a.rect(21,14,58,87,P);a.rect(28,24,44,20,M);a.rect(28,55,44,4,L);a.rect(28,66,35,4,L,.8);a.oval(50,108,3,3,L)
+        else:
+            a.rect(13,11,134,69,D);a.rect(20,17,120,55,P);a.rect(30,27,40,34,M);a.rect(80,31,48,5,L);a.rect(80,44,38,5,L)
+            if a.has("laptops?"):a.poly([(13,80),(147,80),(158,94),(2,94)],M)
+            else:a.rect(74,80,12,14,S);a.rect(52,94,56,4,D)
+    elif family in ("chair","table"):
+        a.view=(0,0,120,120)
+        w=76 if family=="table" else 56;x=(120-w)/2
+        if family=="chair":a.rect(x,9,w,45,P);a.rect(x+8,17,w-16,31,M)
+        a.rect(x,57,w,10,P);a.rect(x+4,67,7,44,S);a.rect(x+w-11,67,7,44,S)
+        a.rect(x+10,86,w-20,4,M)
+    elif family=="cup":
+        a.view=(0,0,120,120);a.path("M 77 39 Q 116 26 108 62 Q 100 80 79 73","none",P,9)
+        a.path("M 20 26 H 87 L 80 91 Q 53 110 27 91 Z",P);a.oval(53.5,26,33.5,10,L);a.oval(53.5,26,28,6,S)
+        a.line([(30,40),(34,83)],L,2,.7)
+    elif family in ("key","hammer","wrench","scissors","pencil"):
+        if family=="key":
+            a.rim(36,49,24,24,P);a.rect(58,44,72,11,P);a.poly([(116,53),(116,69),(125,69),(125,53),(137,53),(137,61),(147,61),(147,44),(116,44)],P)
+        elif family=="hammer":
+            a.poly([(69,38),(82,38),(95,96),(81,98)],"#AA8057");a.rect(32,15,91,25,P);a.poly([(32,15),(14,23),(14,38),(32,40)],S);a.rect(115,13,14,29,M)
+        elif family=="wrench":
+            a.path("M 17 14 L 40 35 L 54 27 L 37 8 Q 64 7 70 34 L 136 78 Q 149 94 133 98 L 55 49 Q 27 56 17 14 Z",P);a.oval(133,87,4,4,D)
+        elif family=="scissors":
+            a.rim(38,27,19,18,P);a.rim(38,73,19,18,P);a.poly([(49,34),(143,75),(63,48)],M);a.poly([(49,66),(143,25),(63,52)],S);a.oval(68,50,4,4,D)
+        else:
+            a.rect(20,43,109,14,P);a.poly([(129,43),(154,50),(129,57)],"#CDBB8D");a.poly([(147,48),(154,50),(147,52)],D);a.rect(12,43,10,14,M)
+    elif family=="umbrella":
+        a.path("M 12 57 Q 24 13 80 9 Q 136 13 148 57 Q 125 46 103 57 Q 80 46 58 57 Q 35 46 12 57 Z",P)
+        a.path("M 80 12 Q 52 28 58 57 M 80 12 Q 108 28 103 57","none",L,1.7)
+        a.path("M 80 57 V 88 Q 80 104 65 94","none",D,4)
+    elif family in ("cloud","sun","moon","planet"):
+        if family=="cloud":
+            for x,y,rx,ry in [(40,60,32,22),(65,42,35,28),(100,47,32,25),(126,63,25,20)]:a.oval(x,y,rx,ry,L)
+            a.rect(41,60,86,20,L);a.path("M 13 67 Q 69 90 145 67","none",M,2)
+        else:
+            a.view=(0,0,100,100)
+            if family=="sun":a.radial(50,50,16,38,49,"#D99B46");a.oval(50,50,33,33,"#F0CE66")
+            elif family=="moon":
+                a.oval(50,50,43,43,"#D7D9CE")
+                for x,y,rr in [(31,30,7),(61,42,10),(38,65,8),(64,74,5)]:a.oval(x,y,rr,rr,M,.65)
+            else:
+                a.oval(50,50,43,43,"#B17656" if a.has("Mars") else "#5489AC")
+                a.path("M 17 32 Q 35 14 52 29 L 61 46 42 52 36 71 23 61 Z","#9CAF79")
+                a.path("M 66 28 L 84 39 90 61 70 66 60 51 Z","#8CA778")
+    elif family=="volcano":
+        a.poly([(8,92),(52,29),(68,18),(92,18),(152,92)],S);a.poly([(68,18),(80,36),(92,18),(99,29),(84,62),(72,44),(63,58),(59,30)],"#D47C4E");a.line([(26,79),(62,42)],M,2)
+    elif family=="battery":
+        a.view=(0,0,100,120);a.rect(35,4,30,9,M);a.rect(20,13,60,100,D);a.rect(25,21,50,86,P)
+        a.line([(42,40),(58,40)],L,3);a.line([(50,32),(50,48)],L,3);a.line([(42,90),(58,90)],L,3)
+    elif family=="magnet":
+        a.path("M 22 15 H 53 V 55 Q 53 76 80 76 Q 107 76 107 55 V 15 H 138 V 55 Q 138 100 80 100 Q 22 100 22 55 Z",P)
+        a.rect(22,15,31,23,L);a.rect(107,15,31,23,"#C95749")
+    elif family=="turbine":
+        a.view=(0,0,120,140);a.poly([(54,53),(66,53),(73,136),(47,136)],M);a.oval(60,53,6,6,D)
+        for j in range(3):
+            t=j*2*math.pi/3-math.pi/2;ux,uy=math.cos(t),math.sin(t);vx,vy=-uy,ux
+            a.poly([(60,53),(60+ux*39+vx*7,53+uy*39+vy*7),(60+ux*52,53+uy*52),(60+ux*9-vx*4,53+uy*9-vy*4)],P)
+    elif family in ("door","window"):
+        a.view=(0,0,100,120);a.rect(10,6,80,109,D);a.rect(15,11,70,99,P)
+        if family=="door":
+            a.rect(24,20,52,40,M,.45);a.rect(24,70,52,31,M,.45);a.oval(73,63,4,4,L)
+        else:
+            a.rect(22,18,56,85,"#A6C9D2");a.line([(50,18),(50,103)],D,3);a.line([(22,61),(78,61)],D,3)
+    elif family=="basket":
+        a.path("M 42 49 Q 42 5 80 5 Q 118 5 118 49","none",S,7);a.path("M 15 44 H 145 L 121 94 H 39 Z",P if P!="#6996AB" else "#B89A67")
+        for y in (52,64,76,88):a.line([(26+(y-52)*.35,y),(134-(y-52)*.35,y)],S,1.2,.7)
+        for x in (44,62,80,98,116):a.line([(x,49),(80+(x-80)*.65,91)],L,1.3,.7)
+    elif family=="banana":
+        a.path("M 16 24 Q 59 85 122 44 L 143 25 Q 149 71 105 88 Q 42 111 12 45 Z","#E5C454");a.path("M 16 30 Q 66 88 136 40","none","#B79746",2.4);a.rect(138,18,7,13,S)
+    elif family=="orange":
+        a.view=(0,0,100,100);a.oval(50,52,42,42,"#E69549");a.oval(35,37,12,17,L,.3);a.line([(50,11),(55,3)],S,3);a.path("M 53 9 Q 65 0 80 4 Q 67 19 53 9 Z","#779A65")
+    else:return None
+    return a.output(f"{family.capitalize()} illustration")
+
 def factual_art(req,caption):
-    subject=req['subject']; family=next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,subject,re.I)),None)
+    subject=req['subject']; generated=procedural_family(subject)
+    if generated:return procedural_art(generated,subject)
+    family=next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,subject,re.I)),None)
     # Unknown names can receive an honest class illustration when the
     # narration actually classifies that entity (city of X, X is a city,
     # X, a particular animal). A nearby unrelated noun is NOT evidence.
@@ -491,25 +766,225 @@ class Composition:
         if dy:el["motionTracks"]["y"]=self.track([(0,el["y"]+dy,"hold"),(a,el["y"]+dy,"smooth"),(b,el["y"],"hold"),(self.d,el["y"],"hold")])
         if scale!=1:el["motionTracks"]["scale"]=self.track([(0,scale,"hold"),(a,scale,"smooth"),(b,1,"hold"),(self.d,1,"hold")])
         return el
+    def type_role(self,label,value,body,mono):
+        # Explicit authored role/scene meaning decides how a literal phrase
+        # should read. No scene-index rotation or fabricated style counts.
+        if label in ("Narrated numeral","Narrated unit","Literal narrated figure"):return "metric"
+        if label in ("Source visual annotation","Source change action","Interruption action","Flow subject"):return "process"
+        if mono or label.startswith(("Scale ","Previous stated measurement","Current axis measurement")):return "annotation"
+        if label in ("First subject","Second subject"):return "comparison"
+        if label in ("Narrated headline","Narrated state","Editorial focus"):
+            return "question" if self.s["caption"].rstrip().endswith(("?","？")) else "emphasis"
+        if label in ("Evidence subject","Metric subject") or label.startswith("Unresolved source illustration"):return "identity"
+        return "support" if body or label in ("Map subject","Geographic subject","Narrated context") else "concept"
+    def type_strength(self,role,anchor):
+        meta,a,b=timing(self.s,anchor)
+        energy=self.s.get("energy",.35);energy=clamp(energy,0,1) if finite(energy) else .35
+        pace=clamp(self.pace/3.8,0,1)
+        nearest=min((abs(z-a) for z in self.beats),default=1)
+        vocal=clamp(1-nearest/.38,0,1) if self.beats else 0
+        base={"metric":.85,"question":.78,"emphasis":.74,"identity":.55,"comparison":.57,"concept":.53,"process":.61,"support":.25,"annotation":.18}[role]
+        # Vocal peak proximity is acoustic evidence, not a claim that an
+        # SRT-only word was recognized at an exact waveform sample.
+        strength=clamp(base*.72+energy*.15+vocal*.09+pace*.04,0,1)
+        return strength,pace,energy,vocal,meta,a,b
+    def type_font(self,value,w,h,size,family,tracking,maxlines):
+        # Fit actual native 1080-font space, leaving room for glyph ink
+        # overhang and the TypeMotion canvas' measured text inset.
+        factor=1.15*min(self.w,self.h)/1080
+        bw=self.w*w/100;bh=self.h*h/100
+        def glyph(c):
+            if c.isspace():return .34
+            if not c.isascii():return .84
+            if family=="mono":return .64
+            if c in "MW@%&Q":return .91
+            if c in "ilI.,'!|:;":return .35
+            if c.isdigit():return .64
+            return .72 if c.isupper() else .61
+        def width(t):return sum(glyph(c)+max(0,tracking) for c in t)
+        ideal=max(15,int(size));words=value.split()
+        while ideal>15:
+            px=ideal*factor;available=max(1,bw-px*.24-bw*.018)
+            rows=1;line=0;valid=True
+            for word in words:
+                ww=width(word)*px
+                if ww>available:valid=False;break
+                gap=px*.34 if line else 0
+                if line+gap+ww>available:rows+=1;line=ww
+                else:line+=gap+ww
+            if valid and rows<=maxlines and px*(1.13*rows+.23)<=bh:break
+            ideal=max(15,int(ideal*.94))
+        return ideal
+    def type_choreography(self,e,role,anchor,profile):
+        strength,pace,energy,vocal,meta,sa,sb=profile
+        if role=="metric":
+            # V67 number/unit advance widths and shared baseline are
+            # intentionally untouched. The pair gets identical native
+            # timings for the same literal, regardless of font-size role.
+            return self.enter(e,anchor,dy=3.3,scale=1)
+        _,a,b=self.onset(anchor)
+        e.update(meta)
+        shortest=max(.12,self.d-self.read_hold-a)
+        duration=clamp(.52+.23*(1-pace)-.16*strength,.26,.75)
+        # Prefer the nearby actual vocal accent if there is room; keep
+        # the visual phrase readable for the rest of the cue.
+        target=min(self.d-self.read_hold,max(b,a+duration))
+        if target<=a:target=min(self.d,a+.09)
+        duration=max(.09,target-a)
+        # Direction depends on layout semantics, never a random effect.
+        # Only short editable titles/steps receive word/line choreography;
+        # tiny chart labels and number/unit never gain a second mask.
+        source_owned=bool(meta) and clean(anchor).casefold() in self.s["caption"].casefold()
+        words=max(1,len(e["text"].split()))
+        effect=None
+        if source_owned and e["height"]>=8 and duration>=.19:
+            if role=="question":effect="focus"
+            elif role=="process":effect="wipe"
+            elif role=="comparison":effect="wipe"
+            elif role=="emphasis":effect="rise" if words>=2 else "focus"
+            elif role=="identity" and words>=2:effect="rise" if vocal>.65 and strength>.53 else "fade"
+        if effect:
+            split="word" if words>=2 and words<=6 else "line"
+            count=words if split=="word" else 1
+            stagger=clamp(duration*(.16+.14*(1-pace))/max(1,count-1),0,.085) if count>1 else 0
+            motion_time=max(.11,duration-stagger*(count-1))
+            # Real canvas geometry limits any type displacement. Other
+            # effects are alpha/ink only, so no untracked layout movement.
+            distance=clamp(e["fontSize"]*(.08+.13*strength),3,15) if effect in ("rise","focus") else 0
+            e["typeMotion"]={"effect":effect,"split":split,"duration":r(motion_time),"stagger":r(stagger),"distance":r(distance),"reverse":False,"accent":e["color"],"startValue":0,"startSec":r(a)}
+            # TypeMotion itself controls ink visibility. Do not double-fade.
+            # Keep the existing layer editable without a delayed clip.
+            return e
+        # Native whole-layer movement is useful for a concise focus, not
+        # ancillary explanatory text. Bounded monotone Bezier curves start
+        # and stop at rest, with continuous vocal/pace-derived velocity.
+        bias=clamp(.43+.27*(1-pace)-.10*strength,.25,.7)
+        curve=[r(max(.12,bias-.17)),0,r(min(.92,bias+.23)),1]
+        def keys(base,offset):
+            out=self.track([(0,base+offset,"hold"),(a,base+offset,"bezier"),(target,base,"hold"),(self.d,base,"hold")])
+            for k in out:
+                if k["easing"]=="bezier":k["curve"]=curve
+            return out
+        e["motionTracks"]={"opacity":keys(1,-1)}
+        if role in ("emphasis","question","concept"):
+            dy=min(2.0,e["height"]*.10)*(.45+strength*.55)
+            if e["y"]+e["height"]+dy<=82:e["motionTracks"]["y"]=keys(e["y"],dy)
+        elif role=="identity" and e["height"]>=8:
+            e["motionTracks"]["scale"]=keys(1,-(.025+.025*strength))
+        return e
     def text(self,label,value,x,y,w,h,size=80,body=False,color=None,animated=True,anchor=None,mono=False,maxlines=2):
         value=clip(value,250)
         if not value:return
-        # Keep title text within its real native editor box in both
-        # portrait and wide layouts, including non-Latin glyphs.
-        # Estimate maximum fitting line count in reference design units.
-        charfactor=.57 if value.isascii() else .72
-        textwidth=self.w*w/100
-        ideal=min(size,textwidth/max(1,max(len(t) for t in value.split()))/charfactor)
-        ideal=min(ideal,(self.h*h/100)/1.1)
-        while ideal>17:
-            cap=max(1,int(textwidth/(ideal*charfactor)));lines=1;line=0
-            for word in value.split():
-                if line and line+len(word)+1>cap:lines+=1;line=0
-                line+=len(word)+(1 if line else 0)
-            if lines<=maxlines and lines*ideal*1.08<=self.h*h/100:break
-            ideal*=.93
-        e=self.add("body" if body else "heading",label,x,y,w,h,text=value,color=color or self.fg,fontSize=max(15,int(ideal)),fontFamily="mono" if mono else "sans" if body else "display",fontWeight=500 if body else 800,lineHeight=1.06,letterSpacing=0 if body else -.021,**({"textCase":"uppercase"} if not body and value.isascii() and len(value)<30 else {}))
-        return self.enter(e,anchor or value,dy=2.2 if body else 3.3,scale=1) if animated else e
+        anchor=anchor or value
+        role=self.type_role(label,value,body,mono);profile=self.type_strength(role,anchor)
+        strength=profile[0]
+        if role=="metric" or role=="annotation":
+            # Preserve established metric/scale font fit, baseline and
+            # number-unit grouping; existing data motion is authored below.
+            charfactor=.57 if value.isascii() else .72
+            textwidth=self.w*w/100;ideal=min(size,textwidth/max(1,max(len(t) for t in value.split()))/charfactor,(self.h*h/100)/1.1)
+            while ideal>17:
+                cap=max(1,int(textwidth/(ideal*charfactor)));lines=1;line=0
+                for word in value.split():
+                    if line and line+len(word)+1>cap:lines+=1;line=0
+                    line+=len(word)+(1 if line else 0)
+                if lines<=maxlines and lines*ideal*1.08<=self.h*h/100:break
+                ideal*=.93
+            weight=500 if body else 600 if label=="Narrated unit" else 900 if role=="metric" and strength>=.69 else 800
+            e=self.add("body" if body else "heading",label,x,y,w,h,text=value,color=color or self.fg,fontSize=max(15,int(ideal)),fontFamily="mono" if mono else "sans" if body else "display",fontWeight=weight,lineHeight=1.06,letterSpacing=0 if body else -.021,**({"textCase":"uppercase"} if not body and value.isascii() and len(value)<30 else {}))
+            # Same literal gets identical travel, not independent digit and
+            # unit motions. Lower-weight units preserve the visual hierarchy.
+            dy=clamp(1.35+1.5*(1-profile[1])+.35*profile[3],1.35,3.3) if role=="metric" else 2.2 if body else 3.3
+            return self.enter(e,anchor,dy=dy,scale=1) if animated else e
+        # Coherent editorial typography: technical and annotation roles
+        # favour sans/mono; a reflective question can use the serif voice.
+        family="serif" if role=="question" and not re.search(r"\d|\b(?:data|system|process|engine|speed|rate|percent)\b",self.s["caption"],re.I) else "mono" if role=="process" and mono else "display" if role in ("emphasis","question","comparison") else "sans"
+        weight=500 if role=="support" else 600 if role in ("identity","process") and strength<.55 else 700 if role in ("identity","process","concept","comparison") else 800 if strength>=.61 else 700
+        tracking=r(clamp((.009 if family=="mono" else -.008 if role in ("identity","support") else -.014)-.017*strength,-.032,.018))
+        uppercase=role in ("emphasis","comparison") and strength>=.60 and value.isascii() and len(value)<=22
+        titlecase=role=="identity" and value.isascii() and value.islower()
+        shown=value.upper() if uppercase else value.title() if titlecase else value
+        factor=.94+.42*strength if role in ("identity","comparison","concept","process") else 1.10+.55*strength if role in ("emphasis","question") else .92+.12*strength
+        ideal=self.type_font(shown,w,h,size*factor,family,tracking,maxlines)
+        e=self.add("body" if body else "heading",label,x,y,w,h,text=value,color=color or self.fg,fontSize=ideal,fontFamily=family,fontWeight=weight,lineHeight=r(1.08+.045*(1-strength)),letterSpacing=tracking,**({"textAlign":"center"} if role=="comparison" or label=="Interruption action" else {}),**({"textCase":"uppercase"} if uppercase else {"textCase":"title"} if titlecase else {}))
+        return self.type_choreography(e,role,anchor,profile) if animated else e
+    def identity_label_redundant(self,req,label,art,requests):
+        """Visible ordinary nouns are not editorial titles. Keep a literal
+        identity only if it supplies information the native illustration
+        cannot: a named/specific subject, an explicit contrast qualifier,
+        or a genuinely unresolved visual. No per-subject label preset."""
+        if not art or not label:return False
+        name=clean(re.sub(r"^(?:a|an|the)\s+","",req.get("subject",""),flags=re.I))
+        display=clean(re.sub(r"^(?:a|an|the)\s+","",label,flags=re.I))
+        if not name or not display or display.casefold() not in name.casefold():return False
+        # Generic, recognizable native object categories (including local
+        # language aliases) are already identified by the art. Unknown or
+        # more specific terms such as a named ship or species are retained.
+        def ordinary_head(word):
+            return bool(CONCRETE.fullmatch(word) or (procedural_family(word) and word.casefold() not in ("earth","mars")))
+        if not any(ordinary_head(w) for w in WORD.findall(display)):return False
+        words=WORD.findall(display)
+        ordinary_modifier=re.compile(r"^(?:red|blue|green|yellow|white|black|brown|pink|orange|purple|gray|grey|small|large|big|tall|short|old|new|little|pale|dark|bright|wooden|metal|wood|glass|round|square|wide|narrow|hot|cold|young|ancient|modern)$",re.I)
+        # A compound/specialized identity may say more than the generic
+        # silhouette ("apple tree", specialized vehicle). Only remove the
+        # high-confidence ordinary noun plus commonplace modifiers.
+        heads=[w for i,w in enumerate(words) if ordinary_head(w) and not (ordinary_modifier.fullmatch(w) and i<len(words)-1)]
+        if len(heads)>1:return False
+        for w in words:
+            if not ordinary_head(w) and not ordinary_modifier.fullmatch(w) and w.casefold() not in DROP_WORDS:return False
+        for i,w in enumerate(words):
+            # Explicit names embedded in generic nouns, like London Bridge
+            # or New York City, must survive; an initial capital on Tree
+            # is sentence case, not a named entity.
+            if w.isascii() and ((w.isupper() and len(w)>1 and not ordinary_head(w) and not ordinary_modifier.fullmatch(w)) or (w[:1].isupper() and not ordinary_head(w) and not ordinary_modifier.fullmatch(w))):return False
+        # A juxtaposition can require a distinction the native silhouette
+        # alone can't express (same class, non-colour qualifiers). Ordinary
+        # different objects and plainly visible colours need no duplicate.
+        rel=relations(self.s["caption"])
+        if rel and rel[0] in ("comparison","contrast") and len(requests)>1:
+            family=lambda x:procedural_family(x.get("subject","")) or next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,x.get("subject",""),re.I)),None)
+            own=family(req)
+            peers=[x for x in requests if x is not req and own and family(x)==own]
+            qualifiers=[w for w in words if not ordinary_head(w) and not re.fullmatch(r"red|blue|green|yellow|white|black|brown|pink|orange",w,re.I)]
+            if peers and qualifiers:return False
+        return True
+    def align_type_to_subjects(self):
+        """Place a concise identity alongside its real native visual, not
+        at a scene-index preset. Work only inside the already authored lane;
+        numeric, dense scale, relation and process labels remain untouched."""
+        for e in self.layers:
+            # The source has no supported illustrative visual: make the
+            # existing concise focus a purposeful editorial composition,
+            # rather than another small headline in a fixed top-left grid.
+            if e["label"]=="Editorial focus" and e.get("text") and not any(a.get("vectorForge") or a["type"]=="shape" for a in self.layers):
+                role=self.type_role(e["label"],e["text"],False,False)
+                if len(e["text"])<=42:
+                    w=86 if self.wide else 84;h=24 if self.wide else 19
+                    e["width"],e["height"]=w,h
+                    e["fontSize"]=self.type_font(e["text"].upper() if e.get("textCase")=="uppercase" else e["text"],w,h,116 if role=="question" else 138,e["fontFamily"],e["letterSpacing"],2)
+                    oldx,oldy=e["x"],e["y"];newx=(100-w)/2;newy=35 if self.wide else 36
+                    # Use the renderer's actual measured line alignment,
+                    # not a guessed glyph width. Centre even after font or
+                    # wording changes; selection remains a real editable box.
+                    e["textAlign"]="center"
+                    e["x"],e["y"]=r(newx),r(newy)
+                    for c,delta in (("x",newx-oldx),("y",newy-oldy)):
+                        for k in e.get("motionTracks",{}).get(c,[]):k["value"]=r(k["value"]+delta)
+                continue
+            if e["label"]!="Evidence subject" or not e.get("text") or len(e["text"])>32:continue
+            candidates=[a for a in self.layers if a.get("reservedMedia") and a.get("vectorForge") and e["text"].casefold() in a["reservedMedia"]["sourceText"].casefold()]
+            if len(candidates)!=1:continue
+            art=candidates[0]
+            if e["y"]+e["height"]>art["y"]+.5:continue # a side label stays in its own lane
+            # Place the text box over its actual illustration lane. The
+            # native measureText/CSS alignment keeps the ink centred; no
+            # estimated shrink-wrap can pull a centred title off-centre.
+            neww=min(e["width"],art["width"]);newx=clamp(art["x"],e["x"],e["x"]+e["width"]-neww)
+            if neww<12:continue
+            e["x"],e["width"]=r(newx),r(neww)
+            shown=e["text"].title() if e.get("textCase")=="title" else e["text"]
+            e["fontSize"]=self.type_font(shown,neww,e["height"],e["fontSize"],e["fontFamily"],e["letterSpacing"],1)
+            if len([a for a in self.layers if a.get("reservedMedia")])==1 and art["width"]>55:e["textAlign"]="center"
     def line(self,label,x,y,w,h,color=None,opacity=1):
         return self.shape(label,x,y,w,h,color or self.grid,opacity=opacity)
     def chrome(self,section,global_begin,whole):
@@ -594,6 +1069,8 @@ class Composition:
         art=factual_art(req,self.s["caption"])
         if art:
             label,view,paths=art
+            if self.layout=="evidence" and re.search(r"\b(?:small|tiny|little)\b",req["subject"],re.I) and re.search(r"\b(?:large|big|huge)\b",self.s["caption"],re.I):
+                factor=.64;x+=w*(1-factor)/2;y+=h*(1-factor)/2;w*=factor;h*=factor
             if self.layout in ("hero","evidence"):view=artwork_view(paths,view,min_fraction=.12)
             e=self.vector(label+" · "+req["subject"],x,y,w,h,paths,view=view,reservedMedia=req)
             self.enter(e,req["sourceText"],dy=1.5,scale=.98)
@@ -1016,6 +1493,12 @@ class Composition:
                 if art:
                     _,vb,paths=art;bounds=artwork_view(paths,vb,min_fraction=.12);ratios.append(clamp(bounds[2]/bounds[3],.55,2.8))
                 else:ratios.append(.85)
+            # Do not attach a noun to an already recognizable illustration.
+            # The label lane exists only when the label contributes meaning.
+            removed_identity=False
+            if title:
+                owner=next((j for j,req in enumerate(requests) if title.casefold() in req["subject"].casefold()),None)
+                if owner is not None and self.identity_label_redundant(requests[owner],title,arts[owner],requests):title="";removed_identity=True
             compact_one=self.wide and len(requests)==1 and ratios[0]<1.25 and title and not re.search(r"\b(?:close-up|closeup|full-screen|entire|main subject)\b",s,re.I)
             if compact_one:
                 # A compact upright object can sit beside a concise label,
@@ -1025,6 +1508,24 @@ class Composition:
                 return
             if title:self.text("Evidence subject",title,6,8,88,11,63,False,anchor=title,maxlines=1)
             n=len(requests)
+            reclaim=removed_identity and all(art for art in arts)
+            top_y=8 if reclaim else 23
+            # Explicit source-owned placement overrides default lanes.
+            # No implied contact/containment; stay inside disjoint regions.
+            if n==2:
+                between=re.search(re.escape(requests[0]["sourceText"])+r"(.{0,45}?)"+re.escape(requests[1]["sourceText"]),s,re.I)
+                reltext=between.group(1) if between else ""
+                vertical=re.search(r"\b(above|below|under|over)\b",reltext,re.I)
+                horizontal=re.search(r"\b(left of|right of|beside|next to)\b",reltext,re.I)
+                if vertical:
+                    ordered=list(reversed(requests)) if vertical.group(1).lower() in ("below","under") else requests
+                    height=(80-top_y-3)/2
+                    for j,req in enumerate(ordered):self.slot(req,18,top_y+j*(height+2.5),64,height)
+                    return
+                if horizontal and (not self.wide or horizontal.group(1).lower() in ("left of","right of")):
+                    ordered=list(reversed(requests)) if horizontal.group(1).lower()=="right of" else requests
+                    for j,req in enumerate(ordered):self.slot(req,6+j*45.25,top_y,42.75,80-top_y)
+                    return
             if self.wide:
                 available=88-2.5*(n-1)
                 weights=[ratio*(1.12 if j==0 and PHYSICAL.search(s) else 1) for j,ratio in enumerate(ratios)]
@@ -1034,16 +1535,16 @@ class Composition:
                 else:widths=[available/n]*n
                 left=6
                 for j,req in enumerate(requests):
-                    self.slot(req,left,23,widths[j],57)
+                    self.slot(req,left,top_y,widths[j],80-top_y)
                     left+=widths[j]+2.5
             else:
-                available=56-2.5*(n-1)
+                available=(71 if reclaim else 56)-2.5*(n-1)
                 weights=[1/max(.8,ratio) for ratio in ratios]
                 if n==2:
                     first=clamp(available*weights[0]/sum(weights),22,available-22)
                     heights=[first,available-first]
                 else:heights=[available/n]*n
-                top=23
+                top=top_y
                 for j,req in enumerate(requests):
                     self.slot(req,7,top,86,heights[j])
                     top+=heights[j]+2.5
@@ -1177,7 +1678,11 @@ class Composition:
                 self.text("Metric subject",focus,57,9,37,10,57,False,anchor=focus,maxlines=1)
             else:
                 self.text("Metric subject",focus,tx,self.text_bottom()+3.8,tw,7 if self.layout in ("hero","world") else 8.2,57,False,anchor=focus,maxlines=1)
-        self.metric_graphic_top=max(23 if self.wide else 31,self.text_bottom(animated=True)+3.2)
+        # Preserve the original authored graphic lane even when the new
+        # typography has a shorter or ink-only reveal. A tighter text
+        # animation is not permission to enlarge/reposition old graphics.
+        legacy_bottom=max((e["y"]+e["height"]+(2.2 if e["type"]=="body" else 3.3) for e in self.layers if e["type"] in ("heading","body")),default=0)
+        self.metric_graphic_top=max(23 if self.wide else 31,legacy_bottom+3.2)
         if series:
             self.axis(series,requests,state)
         elif requests:
@@ -1212,7 +1717,7 @@ class Composition:
             self.layout="world"
             # Respect the union of title positions, including entry motion.
             # A portrait world need not reserve a fixed left/right lane.
-            text_bottom=max((max([e["y"]]+[k["value"] for k in e.get("motionTracks",{}).get("y",[])])+e["height"] for e in self.layers if e["type"] in ("heading","body")),default=2)
+            text_bottom=max((e["y"]+e["height"]+(2.2 if e["type"]=="body" else 3.3) for e in self.layers if e["type"] in ("heading","body")),default=2)
             wx,wy,ww,wh=0,max(5,text_bottom+3),100,82-max(5,text_bottom+3)
             self.depth_world(0,0,0,0,series,box=(wx,wy,ww,wh),marker_fraction=.52)
             x=14;top=wy+wh*.09;bottom=wy+wh*.93
@@ -1557,6 +2062,7 @@ def plan(payload):
                     if held.get("reservedMedia") and held["reservedMedia"]["sourceText"].casefold() not in s["caption"].casefold():held.pop("reservedMedia",None)
                     held["opacity"]=1
                     comp.layers.append(held)
+        comp.align_type_to_subjects()
         comp.verify_media_layout()
         comp.choreograph_source_objects()
         comp.verify_media_layout()

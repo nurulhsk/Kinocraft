@@ -699,11 +699,12 @@ function drawElementContent(
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       const typeMotion = cachedTypeMotion(el);
-      if (typeMotion) { ctx.save(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
+      if (typeMotion) { ctx.save(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit, el.textAlign); ctx.restore(); }
       else {
       const lines = wrapLines(ctx, casedText, w);
       lines.forEach((line, idx) => {
-        ctx.fillText(line, x, y + idx * fSize * resolvedLayerLineHeight(el));
+        const left=x+(el.textAlign==='center'?Math.max(0,w-ctx.measureText(line).width)/2:el.textAlign==='right'?Math.max(0,w-ctx.measureText(line).width):0);
+        ctx.fillText(line, left, y + idx * fSize * resolvedLayerLineHeight(el));
       });
       }
       ctx.letterSpacing = '0px';
@@ -720,11 +721,12 @@ function drawElementContent(
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       const typeMotion = cachedTypeMotion(el);
-      if (typeMotion) { ctx.save(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
+      if (typeMotion) { ctx.save(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit, el.textAlign); ctx.restore(); }
       else {
       const lines = wrapLines(ctx, casedText, w);
       lines.forEach((line, idx) => {
-        ctx.fillText(line, x, y + idx * fSize * resolvedLayerLineHeight(el));
+        const left=x+(el.textAlign==='center'?Math.max(0,w-ctx.measureText(line).width)/2:el.textAlign==='right'?Math.max(0,w-ctx.measureText(line).width):0);
+        ctx.fillText(line, left, y + idx * fSize * resolvedLayerLineHeight(el));
       });
       }
       ctx.letterSpacing = '0px';

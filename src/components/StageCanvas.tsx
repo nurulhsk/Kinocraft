@@ -1193,6 +1193,8 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
               fontFamily:exactText?layerFontCss(el):undefined,
               lineHeight: resolvedLayerLineHeight(el),
               fontWeight: el.fontWeight,
+              textAlign: el.textAlign,
+              width: el.textAlign&&el.textAlign!=='left'?'100%':undefined,
               textTransform: exactText?undefined:el.textCase === 'title' ? 'capitalize' : el.textCase,
               letterSpacing: exactText?`${resolvedLayerLetterSpacing(el)}em`:el.letterSpacing !== undefined ? `${el.letterSpacing}em` : undefined,
               whiteSpace:metricText?'nowrap':undefined,
@@ -1215,6 +1217,8 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
               fontFamily:exactText?layerFontCss(el):undefined,
               lineHeight: resolvedLayerLineHeight(el),
               fontWeight: el.fontWeight,
+              textAlign: el.textAlign,
+              width: el.textAlign&&el.textAlign!=='left'?'100%':undefined,
               textTransform: exactText?undefined:el.textCase === 'title' ? 'capitalize' : el.textCase,
               letterSpacing: exactText?`${resolvedLayerLetterSpacing(el)}em`:el.letterSpacing !== undefined ? `${el.letterSpacing}em` : undefined,
             }}

@@ -253,6 +253,7 @@ export interface CanvasElement {
   bgColor?: string;
   fontFamily?: CaptionFontFamily; // optional per-layer override; absent retains original design
   fontWeight?: number; // typography weight override 300-900; absent = heading 700 / body 400
+  textAlign?: 'left' | 'center' | 'right'; // native heading/body alignment; unset retains left
   textCase?: 'uppercase' | 'lowercase' | 'title'; // typography case override; absent = words as written
   letterSpacing?: number; // typography tracking override in em (-0.05-0.30); absent = heading tight / body normal
   lineHeight?: number; // typography line-height override (0.9-2.0); absent = heading 1.15 / body 1.4

@@ -9,7 +9,7 @@ const options = [
 const weights = [[300,'Light 300'],[400,'Normal 400'],[500,'Medium 500'],[600,'Semibold 600'],[700,'Bold 700'],[800,'Extra bold 800'],[900,'Black 900']] as const;
 const letterSpacings = [[-0.025,'Tight −0.025em'],[0,'Normal 0em'],[0.02,'Slight 0.02em'],[0.05,'Wide 0.05em'],[0.1,'Wider 0.10em'],[0.15,'Extra wide 0.15em'],[0.2,'Display 0.20em']] as const;
 const lineHeights = [[1,'Tight 1.0'],[1.15,'Compact 1.15'],[1.3,'Normal 1.3'],[1.5,'Relaxed 1.5'],[1.75,'Loose 1.75'],[2,'Extra loose 2.0']] as const;
-export function LayerFontControls({ element, onChange, onWeightChange, onCaseChange, onLetterSpacingChange, onLineHeightChange }: { element: CanvasElement; onChange: (font?: CaptionFontFamily) => void; onWeightChange: (weight?: number) => void; onCaseChange: (textCase?: CanvasElement['textCase']) => void; onLetterSpacingChange: (letterSpacing?: number) => void; onLineHeightChange: (lineHeight?: number) => void }) {
+export function LayerFontControls({ element, onChange, onWeightChange, onCaseChange, onLetterSpacingChange, onLineHeightChange, onAlignChange }: { element: CanvasElement; onChange: (font?: CaptionFontFamily) => void; onWeightChange: (weight?: number) => void; onCaseChange: (textCase?: CanvasElement['textCase']) => void; onLetterSpacingChange: (letterSpacing?: number) => void; onLineHeightChange: (lineHeight?: number) => void; onAlignChange?: (value?: CanvasElement['textAlign'])=>void }) {
   const [fonts, setFonts] = useState<CustomCaptionFont[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,6 +46,10 @@ export function LayerFontControls({ element, onChange, onWeightChange, onCaseCha
       <option value="lowercase">lowercase</option>
       <option value="title">Title Case</option>
     </select>
+    {onAlignChange&&<><label className="block text-xs text-[#9AA3B2]" htmlFor="layer-text-align">Alignment</label>
+    <select id="layer-text-align" className="w-full rounded-md bg-[#0F1115] border border-[#303746] p-2 text-xs text-white" value={element.textAlign??'left'} onChange={e=>onAlignChange(e.target.value as CanvasElement['textAlign'])}>
+      <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+    </select></>}
     <label className="block text-xs text-[#9AA3B2]" htmlFor="layer-letter-spacing">Letter Spacing</label>
     <select id="layer-letter-spacing" className="w-full rounded-md bg-[#0F1115] border border-[#303746] p-2 text-xs text-white" value={element.letterSpacing ?? ''} onChange={e => onLetterSpacingChange(e.target.value ? Number(e.target.value) : undefined)}>
       <option value="">Original spacing</option>

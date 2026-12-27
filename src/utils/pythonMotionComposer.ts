@@ -6,6 +6,7 @@ import {verifiedCueWords} from './semanticVisualBeats';
 import {buildPulseSourceGraph} from './pulseSourceGraph';
 import type {ScriptBeat} from './scriptToScene';
 import {normalizeTracks} from './motionComposer';
+import {normalizeTypeMotion,typeMotionSettledTime} from './typeMotion';
 import {validateVector} from './vectorDocument';
 
 export const PYTHON_MOTION_VERSION='pulse-python-motion/1';
@@ -65,8 +66,11 @@ async function requestPythonScenes(segments:readonly {id:string;caption:string;d
     if(e.type!=='image'||e.imageUrl||e.mediaKind||e.vectorForge.paths.length>64)throw Error('Python composer returned invalid native graphics.');
     validateVector(e.vectorForge);
    }else if(e.imageUrl||e.mediaKind||e.type==='image'&&!replacement)throw Error('Python composer returned unverified media.');
+   if(e.textAlign!==undefined&&!['left','center','right'].includes(e.textAlign))throw Error('Python composer returned invalid text alignment.');
+   const typeMotion=e.typeMotion?normalizeTypeMotion(e.typeMotion):undefined;
+   if(e.typeMotion&&(!typeMotion||!['heading','body'].includes(e.type)||typeMotionSettledTime(e.text??'',typeMotion)>s.duration+.004))throw Error('Python composer returned invalid source type timing.');
    ids.add(e.id);
-   return {...e,...(e.motionTracks?{motionTracks:normalizeTracks(e.motionTracks)}:{})};
+   return {...e,...(e.motionTracks?{motionTracks:normalizeTracks(e.motionTracks)}:{}),...(typeMotion?{typeMotion}:{})};
   });
   return {id:s.id,title:src.caption.slice(0,45),duration:src.duration,caption:src.caption,elements,backgroundType:'solid',backgroundColor:s.backgroundColor,motionDraft:'python-editorial',transition:'cut',...(span?{captionWindow:span.captionWindow}:{}),...(visualSpans?.[i]?{captionRows:visualSpans[i].captionRows}:{})} satisfies Scene;
  });
