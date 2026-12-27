@@ -163,7 +163,11 @@ class Diagram:
         if k=="native":
             label,view,paths=item["art"]
             e=self.c.vector("Deep Dive · "+label,*box,paths,view=view)
-            self.c.enter(e,item["label"],dy=0,scale=1)
+            current_anchor=item.get("anchor",item["label"])
+            if item.get("continued"):
+                meta,_,_=self.c.onset(current_anchor);e.update(meta)
+                e["motionTracks"]={"opacity":self.c.track([(0,1,"hold"),(self.c.d,1,"hold")])}
+            else:self.c.enter(e,current_anchor,dy=0,scale=1)
             return e
         if k in ("chip","core","memory","circuit","sensor","network","bus"):
             # Generic packages only: the center is one abstract functional
@@ -294,7 +298,10 @@ class Diagram:
         elif k=="layer":
             paths=[poly([(10,34),(65,15),(90,38),(35,57)],"dim","edge"),poly([(10,34),(35,57),(35,72),(10,49)],"inner"),poly([(35,57),(90,38),(90,53),(35,72)],"metal")]
         else:return None
-        e=self.vector(item["label"]+" · schematic",box,paths,anchor or item["label"])
+        e=self.vector(item["label"]+" · schematic",box,paths,anchor or item.get("anchor",item["label"]))
+        if item.get("continued"):
+            meta,_,_=self.c.onset(item.get("anchor",item["label"]));e.update(meta)
+            e["motionTracks"]={"opacity":self.c.track([(0,1,"hold"),(self.c.d,1,"hold")])}
         # Only the explicitly rotating wheel/gear/impeller owns rotation.
         # Never spin the pump or motor casing like a decorative icon.
         if k in ("turbine","gear"):
@@ -306,7 +313,7 @@ class Diagram:
         # Technical symbols require identity because e.g. a generic chip
         # and memory package cannot communicate their functional roles.
         if item["kind"]=="native" or item["kind"] in ("plant","leaf","root","flower","cloud","rain","river","ocean","sun"):return None
-        e=self.c.text("Deep Dive component identity",item["label"],x,y,w,h,46,True,self.p["white"],True,anchor=item["label"],maxlines=2)
+        e=self.c.text("Deep Dive component identity",item["label"],x,y,w,h,46,True,self.p["white"],not item.get("continued",False),anchor=item.get("anchor",item["label"]),maxlines=2)
         if e:e["textAlign"]="center" if self.c.wide else "left"
         return e
     def connector(self,a,b,anchor,pulse=False):
@@ -516,6 +523,25 @@ class Diagram:
                 x=13+(j%cols)*(width+3);y=24+(j//cols)*(height+3)
                 self.component(item,(x,y,width,height-8));self.label(item,x,y+height-8,width,7)
             return
+        # Literal source spatial statements own the layout in Deep Dive
+        # too. Don't confuse "to the right of" with data flow.
+        if relation=="spatial" and n==2:
+            link=text[items[0]["end"]:items[1]["start"]]
+            vertical=re.search(r"\b(above|below|under|over|atop|on top of|on)\b",link,re.I)
+            horizontal=re.search(r"\b(left of|right of|beside|next to|near)\b",link,re.I)
+            if vertical:
+                reverse=vertical.group(1).lower() in ("below","under")
+                order=list(reversed(items)) if reverse else items
+                for j,item in enumerate(order):
+                    box=(18,5+j*37,64,34)
+                    self.component(item,box);self.label(item,box[0],box[1]+box[3],box[2],5)
+                return
+            if horizontal:
+                order=list(reversed(items)) if horizontal.group(1).lower()=="right of" else items
+                for j,item in enumerate(order):
+                    box=(6+j*45.25,13,42.75,62)
+                    self.component(item,box);self.label(item,box[0],box[1]+box[3],box[2],6)
+                return
         # 2–4 components per row where legible; portrait stacks them.
         horizontal=wide or (relation=="comparison" and n==2)
         if horizontal:
@@ -577,6 +603,17 @@ def compose(comp, quantities, requests=(), painter=None, theme="technical"):
     # through otherwise ordinary component vocabulary.
     if re.search(r"\b(?:guns?|firearms?|rifles?|pistols?|shotguns?|ammunition|bullets?|missiles?|bombs?|grenades?|weapons?)\b",text,re.I):return False
     items=source_components(text)
+    # Technical single-component reference only when previous scene
+    # genuinely drew exactly one named schematic. Never carry an
+    # assembly, flow diagram, comparison, or ambiguous prior pronoun.
+    previous_source=getattr(comp,"previous_source",None);previous_scene=getattr(comp,"previous_scene",None)
+    pronoun=re.match(r"^\s*(it|this|that)(?=\s+)",text,re.I)
+    action=re.search(r"\b(?:floats?|rises?|sinks?|moves?|turns?|spins?|rotates?|travels?|stays?|remains?|stops?|opens?|closes?)\b",text,re.I)
+    if not items and not requests and previous_source and previous_scene and pronoun and action:
+        old_items=source_components(previous_source["caption"])
+        actual_prior=[e for e in previous_scene["elements"] if e.get("vectorForge") and e["label"].startswith("Deep Dive ·") and e.get("semanticVisualAnchor") and e["label"].endswith(" · schematic")]
+        if len(old_items)==1 and len(actual_prior)==1 and old_items[0]["kind"] in TECHNICAL:
+            items=[{**old_items[0],"anchor":pronoun.group(1),"start":pronoun.start(1),"end":pronoun.end(1),"continued":True}]
     # General topic path: established Python-native artists are reusable
     # in the same source-driven diagram layout. Existing factual evidence
     # remains the actual visual identity, not a fabricated block.
@@ -584,13 +621,19 @@ def compose(comp, quantities, requests=(), painter=None, theme="technical"):
         for req in requests:
             anchor=req.get("sourceText","");m=re.search(re.escape(anchor),text,re.I)
             if not m or any(i["start"]>=m.start() and i["end"]<=m.end() for i in items):continue
-            art=painter(req,text)
-            if art:items.append({"kind":"native","label":req["subject"],"start":m.start(),"end":m.end(),"art":art})
+            prior=getattr(comp,"continuity_art",{}).get(anchor.casefold())
+            if prior:
+                doc=prior["vectorForge"]
+                art=(prior["label"].removeprefix("Deep Dive · "),tuple(doc["viewBox"]),[(p["d"],p["fill"],p["stroke"],p["strokeWidth"],p["opacity"]) for p in doc["paths"]])
+            else:art=painter(req,text)
+            if art:items.append({"kind":"native","label":req["subject"],"anchor":anchor,"start":m.start(),"end":m.end(),"art":art,"continued":bool(prior)})
         items.sort(key=lambda i:i["start"])
     if not items or not any(i["kind"] in TECHNICAL or i["kind"]=="native" for i in items):return False
     # Unqualified mentions alone only warrant a single conventional
     # schematic. Multiple devices do not authorize an invented data path.
+    spatial=bool(len(items)==2 and re.search(r"\b(?:above|below|under|over|atop|on top of|on|left of|right of|beside|next to|near)\b",text[items[0]["end"]:items[1]["start"]],re.I))
     if COMPARE.search(text) and len(items)>1:relation="comparison"
+    elif spatial:relation="spatial"
     elif re.search(r"\bfocus(?:es|ed|ing)?\b",text,re.I) and any(i["kind"]=="lens" for i in items) and any(i["kind"] in ("wafer","sensor") for i in items) and any(i["kind"]=="light" for i in items):relation="optical"
     elif CONTAINS.search(text) and len(items)>1:relation="contains"
     elif REL.search(text) and len(items)>1:relation="flow"

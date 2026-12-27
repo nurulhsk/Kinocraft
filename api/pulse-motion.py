@@ -177,8 +177,11 @@ def media_requests(s):
     claims=[c for c in s.get("claims",[]) if CONCRETE.search(c.get("text","")) and not ABSTRACT.search(c.get("text",""))]
     action=bool(PHYSICAL.search(text))
     literal=literal_art_subjects(s)
-    if literal and not qtys(text) and (any(procedural_family(v) for v in literal) or re.search(r"\b(?:beside|next to|above|below|left of|right of)\b",text,re.I)):
-        for subject in literal[:3]:add("video" if action else "image",subject,subject)
+    spatial=bool(re.search(r"\b(?:beside|next to|near|above|below|left of|right of|atop|on top of|on|along|under)\b",text,re.I))
+    if literal and not qtys(text) and (any(procedural_family(v) for v in literal) or spatial or not claims):
+        # Additional recognised nouns only if the narration relates
+        # them physically; absent a link retain the primary actor.
+        for subject in literal[:3 if spatial or action or len(claims)>1 else 1]:add("video" if action else "image",subject,subject)
         if out:return out
     if claims and not qtys(text):
         for c in claims[:2 if action else 1]:
@@ -288,12 +291,88 @@ def literal_art_subjects(scene):
         # concept; never promote a metaphorical noun to physical art.
         if re.match(r"\s+(?:reason|factor|issue|point|idea|call|number|software|screening)\b",after,re.I):continue
         if not any(x<=m.start() and x+len(v)>=m.end() for x,v in results):results.append((m.start(),phrase))
+    # Existing older geometry families are also eligible when the
+    # graph has no matching head. A literal determiner/qualifier scopes
+    # the noun; never use a word inside a metaphoric compound.
+    for _,rx in FACTUAL_FAMILIES:
+        for m in re.finditer(rx,text,re.I):
+            head=m.group(0)
+            if any(a<=m.start() and a+len(v)>=m.end() for a,v in results):continue
+            before=text[max(0,m.start()-58):m.start()]
+            qualifier=re.search(r"\b(?:(?:a|an|the|this|that|one|two|three)\s+)(?:(?:"+ART_ATTR+r")\s+){0,4}$",before,re.I)
+            if not qualifier:continue
+            if re.match(r"\s+(?:of (?:life|thought|the mind)|reason|factor|review|idea|software|industry|market)\b",text[m.end():],re.I):continue
+            start=m.start()-len(qualifier.group(0))
+            results.append((start,text[start:m.end()]))
     # Stable independent source identities, preserving repeated nouns
     # with different qualifiers instead of coalescing by family.
     out=[]
     for _,value in sorted(results):
         if value.casefold() not in [v.casefold() for v in out]:out.append(value)
     return out
+
+# Adjacent, positively asserted reference only. A pronoun may continue
+# one visible entity, never choose from multiple possible antecedents.
+REFERENCE_PRONOUN=re.compile(r"^\s*(it|this|that)(?=\s+)|^\s*(এটি|সেটি|ওটি|यह|वह)(?=\s+)",re.I)
+REFERENCE_ACTION=re.compile(r"\b(?:floats?|rises?|sinks?|falls?|moves?|rolls?|turns?|spins?|rotates?|travels?|drifts?|flies?|opens?|closes?|stays?|remains?|rests?|waits?|stops?|continues?|grows?|shrinks?)\b|ভাস|উঠ|নাম|ঘোর|চল|থেমে|तैर|घूम|चल|रुक",re.I)
+def subject_head(phrase):
+    ws=tokens(phrase)
+    return ws[-1] if ws else ""
+def reference_art(scene,requests,prior_scene,prior_source,prior_requests):
+    # Explicit negated motion still describes the existing actor, not an
+    # absent object. Don't preserve an actor when existence itself is
+    # denied or other negation is ambiguous.
+    negative_motion=bool(re.search(r"\b(?:does not|did not|doesn't|didn't|will not|never)\s+(?:move|rotate|turn|fall|rise|roll|float|travel|spin|fly|swim)\b",scene["caption"],re.I))
+    if not prior_scene or not prior_source or qtys(scene["caption"]) or (NEGATED.search(scene["caption"]) and not negative_motion) or re.search(r"[?？]",scene["caption"]):return requests,{}
+    prior_state=state_change(prior_source["caption"])
+    if prior_state and prior_state[0]=="absence":return requests,{}
+    prior_art=[e for e in prior_scene["elements"] if e.get("vectorForge") and e.get("reservedMedia")]
+    # A native Deep Dive diagram can also have one source-owned native
+    # illustration without a media replacement slot. Its anchor still
+    # has to match the previous exact source request.
+    if not prior_art and len(prior_requests)==1:
+        old=prior_requests[0]
+        matches=[e for e in prior_scene["elements"] if e.get("vectorForge") and e["label"].startswith("Deep Dive ·") and tokens(e.get("semanticVisualAnchor",{}).get("sourceText",""))==tokens(old["sourceText"])]
+        if len(matches)==1:prior_art=[{**matches[0],"reservedMedia":old}]
+    if len(prior_art)!=1 or len(prior_requests)!=1:return requests,{}
+    # The earlier sentence must not have a second supported noun that
+    # happened to be hidden by an incomplete graph.
+    prior_literal=literal_art_subjects(prior_source)
+    if len(prior_literal)>1 or re.search(r"\b(?:and|versus|or|another)\b",prior_source["caption"],re.I):return requests,{}
+    prev=prior_art[0];old=prev["reservedMedia"];head=subject_head(old["subject"])
+    current=scene["caption"];m=REFERENCE_PRONOUN.search(current)
+    if m and REFERENCE_ACTION.search(current[m.end():]):
+        # New source context may coexist with the same explicit actor.
+        pronoun=m.group(1) or m.group(2)
+        req={"kind":"video","subject":old["subject"],"sourceText":pronoun}
+        return [req]+requests[:2],{pronoun.casefold():prev}
+    # Definite exact noun reference without a newly described adjective
+    # inherits previous appearance. Do not equate dog/cat or red/blue.
+    for req in requests:
+        if subject_head(req["subject"])!=head:continue
+        name=clean(req["subject"])
+        explicit=bool(re.fullmatch(r"(?i)(?:the|this|that)\s+"+re.escape(head),name))
+        at=re.search(re.escape(req["sourceText"]),current,re.I)
+        definite_prefix=bool(at and name.casefold()==head and re.search(r"\b(?:the|this|that)\s+$",current[max(0,at.start()-14):at.start()],re.I))
+        if not (explicit or definite_prefix):continue
+        return requests,{req["sourceText"].casefold():prev}
+    return requests,{}
+def hold_continuing_subjects(prior_scene,continuity):
+    # The ordinary exit pass may fade an object during trailing breath.
+    # If the next actual cue explicitly retains this exact subject,
+    # suppress ONLY that generic late fade, not its earlier entrance
+    # or any intentional source disappearance.
+    if not prior_scene:return
+    ids={e["id"] for e in continuity.values()}
+    for e in prior_scene["elements"]:
+        if e["id"] not in ids:continue
+        track=e.get("motionTracks",{}).get("opacity",[])
+        if len(track)>=2 and track[-1]["value"]<=.01 and track[-1]["at"]>=.999 and track[-2]["value"]>=.95 and track[-2]["at"]>=.55:
+            track[-2]["easing"]="hold";track[-1]["value"]=1;track[-1]["easing"]="hold"
+def inherited_art(element):
+    doc=element["vectorForge"];paths=[(p["d"],p["fill"],p["stroke"],p["strokeWidth"],p["opacity"]) for p in doc["paths"]]
+    label=element["label"].split(" · ",1)[0]
+    return label,tuple(doc["viewBox"]),paths
 
 class PartArt:
     def __init__(self,subject,base="#6996AB",view=(0,0,160,100)):
@@ -611,13 +690,13 @@ def factual_art(req,caption):
         return "Water landscape schematic",(0,0,160,100),p
     return None
 
-def artwork_view(paths,view,min_fraction=.35):
+def artwork_view(paths,view,min_fraction=.35,pad_min=4.0):
     """Choose a tight padded native viewBox from absolute authored paths.
     Curves use their control hulls; arcs use conservative radius bounds.
     Unknown syntax falls back unchanged. No geometry is stretched, and
     the returned box stays within the original authored view.
     """
-    points=[];padding=max(4.0,max((float(p[3]) for p in paths),default=0)*1.6)
+    points=[];padding=max(pad_min,max((float(p[3]) for p in paths),default=0)*1.6)
     counts={"M":2,"L":2,"H":1,"V":1,"C":6,"S":4,"Q":4,"T":2,"A":7,"Z":0}
     try:
         for path,*_ in paths:
@@ -1075,14 +1154,29 @@ class Composition:
         # This is a filled native illustration, not a mandatory media
         # placeholder. A later user replacement keeps this same scene
         # layer, source anchor, geometry and timing.
-        art=factual_art(req,self.s["caption"])
+        prior=getattr(self,"continuity_art",{}).get(req["sourceText"].casefold())
+        art=inherited_art(prior) if prior else factual_art(req,self.s["caption"])
         if art:
             label,view,paths=art
             if self.layout=="evidence" and re.search(r"\b(?:small|tiny|little)\b",req["subject"],re.I) and re.search(r"\b(?:large|big|huge)\b",self.s["caption"],re.I):
                 factor=.64;x+=w*(1-factor)/2;y+=h*(1-factor)/2;w*=factor;h*=factor
-            if self.layout in ("hero","evidence"):view=artwork_view(paths,view,min_fraction=.12)
+            held=bool(prior)
+            if held and getattr(self,"continuity_single",False):
+                # Reuse settled coordinates and dimensions, unless the
+                # incoming source explicitly asks for a changed framing.
+                last=lambda k:prior.get("motionTracks",{}).get(k,[{"value":prior[k]}])[-1]["value"]
+                if not re.search(r"\b(?:close-up|closeup|zoom|wide view|far away)\b",self.s["caption"],re.I):
+                    x,y,w,h=last("x"),last("y"),prior["width"],prior["height"]
+                    x=clamp(x,0,100-w);y=clamp(y,0,max(0,82-h))
+            support=req["sourceText"].casefold() in getattr(self,"support_anchors",set())
+            if not prior and self.layout in ("hero","evidence"):view=artwork_view(paths,view,min_fraction=.12,pad_min=.2 if support else 4.0)
             e=self.vector(label+" · "+req["subject"],x,y,w,h,paths,view=view,reservedMedia=req)
-            self.enter(e,req["sourceText"],dy=1.5,scale=.98)
+            if prior and prior.get("flipX"):e["flipX"]=True
+            if held:
+                meta,_,_=self.onset(req["sourceText"]);e.update(meta)
+                e["motionTracks"]={"opacity":self.track([(0,1,"hold"),(self.d,1,"hold")])}
+                self.continuity_held_ids.add(e["id"])
+            else:self.enter(e,req["sourceText"],dy=0 if support else 1.5,scale=1 if support else .98)
             return e
         # An unknown subject is not permission to repeat a label or
         # insert a misleading earlier graphic. Keep the name once.
@@ -1120,6 +1214,7 @@ class Composition:
                 ("focus",r"\b(?:reveals?|revealing|inside|closer|close-up|look|shows?|showing|appears?|appearing)\b|ভেতরে|দেখুন|अंदर|देखो"),
             ]
             profile="focus" if e["width"]>=55 or e["height"]>=50 else "still";hit=None
+            if anchor.casefold() in getattr(self,"support_anchors",set()):profile="still"
             # A location mentioned after an actual preposition is scenery,
             # not a second actor. Source roles are local parser evidence.
             claim=next((c for c in self.s.get("claims",[]) if tokens(anchor)==tokens(c.get("text",""))),None)
@@ -1132,6 +1227,8 @@ class Composition:
             # that action only within the same clause ("drifts upward").
             if matches:
                 profile,hit=min(matches,key=lambda t:t[1].start())
+            held=e["id"] in getattr(self,"continuity_held_ids",set())
+            if held and (not matches or NEGATED.search(context)):profile="still";hit=None
             movement=profile
             direction=next(((name,m) for name,m in matches if name in ("up","down","left","right")),None)
             if direction and profile in ("travel","drift","up","down","left","right"):
@@ -1207,7 +1304,13 @@ class Composition:
                 for channel,base,off in (("x",x,ox),("y",y,oy)):
                     if abs(off)>.01:
                         c=[r(min(.78,curve[0]+.18)),0,r(min(.98,curve[2]+.10)),1] if profile=="drift" and channel=="y" else curve
-                        new[channel]=travel_track(base,off,c)
+                        if held:
+                            limit=100-e["width"] if channel=="x" else 82-e["height"]
+                            target=clamp(base-off,0,max(0,limit))
+                            new[channel]=self.track([(0,base,"hold"),(a,base,"bezier"),(b,target,"hold"),(self.d,target,"hold")])
+                            for key in new[channel]:
+                                if key["easing"]=="bezier":key["curve"]=c
+                        else:new[channel]=travel_track(base,off,c)
                 if profile=="turn":
                     # Real pixel aspect determines rotation safe angle;
                     # never rotate a wide label or an unrelated backdrop.
@@ -1524,12 +1627,27 @@ class Composition:
             if n==2:
                 between=re.search(re.escape(requests[0]["sourceText"])+r"(.{0,45}?)"+re.escape(requests[1]["sourceText"]),s,re.I)
                 reltext=between.group(1) if between else ""
-                vertical=re.search(r"\b(above|below|under|over)\b",reltext,re.I)
+                vertical=re.search(r"\b(above|below|under|over|atop|on top of|on)\b",reltext,re.I)
                 horizontal=re.search(r"\b(left of|right of|beside|next to)\b",reltext,re.I)
                 if vertical:
                     ordered=list(reversed(requests)) if vertical.group(1).lower() in ("below","under") else requests
-                    height=(80-top_y-3)/2
-                    for j,req in enumerate(ordered):self.slot(req,18,top_y+j*(height+2.5),64,height)
+                    support=vertical.group(1).lower() in ("atop","on top of","on") and bool(re.search(r"\b(?:rests?|sits?|lies?|stands?)\b",reltext,re.I)) and bool(re.search(r"\b(?:table|desk|box|bench|platform|shelf)\b",ordered[1]["subject"],re.I))
+                    if support and all(arts):
+                        # Fit the actual painted silhouette rather than
+                        # full loose panel rectangles. Stationary
+                        # objects share a visual support axis, with
+                        # no overlap or fabricated hidden contact.
+                        heights=[]
+                        for art in arts:
+                            _,vb,paths=art;bounds=artwork_view(paths,vb,min_fraction=.12,pad_min=.2)
+                            heights.append(min((80-top_y)/2,64*self.w/self.h/(bounds[2]/bounds[3])))
+                        y=top_y+(80-top_y-sum(heights)-.2)/2
+                        self.support_anchors={req["sourceText"].casefold() for req in ordered}
+                        for j,req in enumerate(ordered):
+                            self.slot(req,18,y,64,heights[j]);y+=heights[j]+.2
+                    else:
+                        height=(80-top_y-3)/2
+                        for j,req in enumerate(ordered):self.slot(req,18,top_y+j*(height+2.5),64,height)
                     return
                 if horizontal and (not self.wide or horizontal.group(1).lower() in ("left of","right of")):
                     ordered=list(reversed(requests)) if horizontal.group(1).lower()=="right of" else requests
@@ -2038,7 +2156,7 @@ def plan(payload):
             phases[i]=(phase,last_flow[1],last_flow[2]);last_flow=(last_flow[0],last_flow[1],phase)
             if phase=="join":last_flow=None
     depth_context=bool(re.search(r"\b(?:ocean|underwater|undersea|seafloor)\b|সমুদ্র|समुद्र"," ".join(s["caption"] for s in source),re.I))
-    scenes=[]
+    scenes=[];previous_requests=[]
     deep_theme=visual_world.theme_for(source)
     for i,s in enumerate(source):
         s["depthContext"]=depth_context
@@ -2048,9 +2166,19 @@ def plan(payload):
         # graphics. A comparison of two quantities gets two separate
         # proportional figures, not a metric with invented context.
         state=state_change(s["caption"])
+        previous_source=source[i-1] if i else None
+        prior_scene=scenes[-1] if scenes else None
+        continuity={}
+        directional_reference=bool(REFERENCE_PRONOUN.search(s["caption"]) and re.search(r"\b(?:rises?|rising|falls?|falling|ascends?|descends?)\b",s["caption"],re.I))
+        if i not in series and i not in phases and (not state or directional_reference):
+            requests,continuity=reference_art(s,requests,prior_scene,previous_source,previous_requests)
+            if continuity and directional_reference:state=None
+            if continuity:hold_continuing_subjects(prior_scene,continuity)
         previous_state=state_change(source[i-1]["caption"]) if i else None
         light=bool(rel and rel[0] in ("comparison","contrast") or state and state[0]=="emergence" and previous_state and previous_state[0]=="absence")
         comp=Composition(s,i,aspect,light=light)
+        comp.continuity_art=continuity;comp.continuity_single=len(requests)==1;comp.continuity_held_ids=set()
+        comp.previous_source=previous_source;comp.previous_scene=prior_scene
         if i in series and not series[i].get("carry"):kind="MEASURE";q=next(q for q in qs if q["literal"]==series[i]["literal"])
         elif len(qs)==1:kind="MEASURE";q=qs[0]
         elif rel:kind=rel[0];q=None
@@ -2067,19 +2195,8 @@ def plan(payload):
             if focus and not state:comp.text("Narrated focus",focus,6,12,39 if comp.wide else 88,10,65,False,anchor=focus,maxlines=1)
             comp.axis(series[i],requests,state)
         else:comp.editorial(requests,rel,source[i-1] if i else None,state)
-        if scenes and len(comp.layers)==1 and comp.layers[0]["label"]=="Quiet continuity":
-            import copy
-            previous_visuals=[e for e in scenes[-1]["elements"] if e.get("vectorForge") and not e["label"].startswith(("Palette","Background pattern ·"))]
-            if previous_visuals:
-                comp.layers=[]
-                for e in previous_visuals:
-                    held=copy.deepcopy(e)
-                    held.pop("motionTracks",None);held.pop("semanticVisualAnchor",None);held.pop("semanticVisualTiming",None)
-                    # A carried native illustration is artwork continuity, not a new
-                    # source-owned media request in a different cue.
-                    if held.get("reservedMedia") and held["reservedMedia"]["sourceText"].casefold() not in s["caption"].casefold():held.pop("reservedMedia",None)
-                    held["opacity"]=1
-                    comp.layers.append(held)
+        # Unknown or unrelated beats are allowed to be visually quiet;
+        # never copy an unrelated previous graphic just to fill space.
         comp.align_type_to_subjects()
         comp.verify_media_layout()
         comp.choreograph_source_objects()
@@ -2097,6 +2214,7 @@ def plan(payload):
         for rank,e in enumerate(ordered):e["zIndex"]=rank
         if comp.layout!="deep-dive":comp.background_pattern(kind,requests,series.get(i),state)
         scenes.append({"id":s["id"],"caption":s["caption"],"duration":s["duration"],"backgroundColor":comp.bg,"elements":comp.layers,"motionDraft":"python-editorial"})
+        previous_requests=requests
     return {"version":VERSION,"runtime":"python","scenes":scenes}
 
 def process(raw):
