@@ -93,3 +93,44 @@ export async function requireLayerFonts(project: Pick<VideoProject, 'scenes'>): 
   }
   await Promise.all([...ids].map(requireCaptionFont));
 }
+
+/** Python's value/unit pair uses a measured, single-line box. In each
+ * renderer respect the same design scale and the actual loaded font.
+ * Never clip a glyph or enlarge a font just to fill its layer. */
+export function isNarratedMetricText(el: Pick<CanvasElement,'type'|'label'>): boolean {
+  return el.type === 'heading' && (el.label === 'Narrated numeral' || el.label === 'Narrated unit' || el.label === 'Literal narrated figure');
+}
+export function nativeLayerFontPx(fontSize: number, stageWidth: number, stageHeight: number): number {
+  return Math.max(0.1, fontSize * 1.15 * Math.min(stageWidth,stageHeight) / 1080);
+}
+export function fitNarratedMetricFontPx(ctx: CanvasRenderingContext2D, el: Pick<CanvasElement,'type'|'label'|'textCase'|'fontFamily'|'fontWeight'|'letterSpacing'>, text:string, nominal:number, boxWidth:number): number {
+  if (!isNarratedMetricText(el) || !text || !Number.isFinite(boxWidth) || boxWidth <= 0) return nominal;
+  const cased=applyLayerTextCase(el,text), max=Math.max(1,Math.round(nominal));
+  const usable=Math.max(1,boxWidth-Math.min(1,boxWidth*.025));
+  ctx.save();
+  try {
+    const fits=(size:number)=>{
+      ctx.font=layerCanvasFont(el,`700 ${size}px "Plus Jakarta Sans", sans-serif`);
+      setCanvasLetterSpacing(ctx,el,size);
+      const m=ctx.measureText(cased);
+      const ink=(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0);
+      return Math.max(ink,m.width)<=usable;
+    };
+    if(fits(max))return max;
+    let low=1,high=max;
+    while(low<high){
+      const mid=Math.ceil((low+high)/2);
+      if(fits(mid))low=mid;else high=mid-1;
+    }
+    return low;
+  } finally {ctx.restore();}
+}
+
+/** Fit in the stable 1080-reference design space, then apply the preview
+ * or export zoom. Integer font fitting must never depend on panel size. */
+export function metricFontAtScale(ctx: CanvasRenderingContext2D, el: Pick<CanvasElement,'type'|'label'|'textCase'|'fontFamily'|'fontWeight'|'letterSpacing'|'fontSize'>, text:string, unit:number, boxWidth:number): number {
+  const nominal=el.fontSize*1.15;
+  if(!isNarratedMetricText(el)||!Number.isFinite(unit)||unit<=0)return Math.round(nominal*unit);
+  const reference=fitNarratedMetricFontPx(ctx,el,text,Math.round(nominal),boxWidth/unit);
+  return reference*unit;
+}

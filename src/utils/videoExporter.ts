@@ -7,7 +7,7 @@ import { applyDepthMotion, layerDepthFactor } from './depthMotion';
 import { applyLinkedTransforms } from './layerLink';
 import { drawVector } from './vectorDocument';
 import { drawTypeMotion, normalizeTypeMotion } from './typeMotion';
-import { applyLayerTextCase, layerCanvasFont, requireLayerFonts, resolvedLayerLineHeight, setCanvasLetterSpacing } from './layerFonts';
+import { applyLayerTextCase, metricFontAtScale, layerCanvasFont, requireLayerFonts, resolvedLayerLineHeight, setCanvasLetterSpacing } from './layerFonts';
 import { requireCaptionFont } from './captionFonts';
 import { drawLyricMotion } from './lyricMotion';
 import { captionAdvancedStyle } from './captionStudioControls';
@@ -690,7 +690,7 @@ function drawElementContent(
   const rawText = el.text ?? '';
   switch (el.type) {
     case 'heading': {
-      const fSize = Math.round(el.fontSize * 1.15 * unit);
+      const fSize = metricFontAtScale(ctx,el,rawText,unit,w);
       const casedText = applyLayerTextCase(el, shownText);
       const casedRaw = applyLayerTextCase(el, rawText);
       ctx.font = layerCanvasFont(el, `700 ${fSize}px "Plus Jakarta Sans", sans-serif`);

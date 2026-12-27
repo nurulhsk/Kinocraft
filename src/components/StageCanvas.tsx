@@ -6,7 +6,7 @@ import { vectorUrl } from '../utils/vectorDocument';
 import { captionAtSceneTime, captionWordTimesForScene, matchingCaptionRows } from '../utils/captionEngine';
 import { TypeMotionCanvas } from './TypeMotionCanvas';
 import { normalizeTypeMotion } from '../utils/typeMotion';
-import { layerFontCss, resolvedLayerLineHeight } from '../utils/layerFonts';
+import { applyLayerTextCase, metricFontAtScale, isNarratedMetricText, layerFontCss, nativeLayerFontPx, resolvedLayerLetterSpacing, resolvedLayerLineHeight } from '../utils/layerFonts';
 import { motionPose } from '../utils/motionComposer';
 import { clipVisible, clipWindow } from '../utils/layerClips';
 import { clipMotionClock, incomingBridgeMotionTime, outgoingBridgeMotionTime } from '../utils/bridgeMotionClock';
@@ -781,7 +781,7 @@ export function StageCanvas({
                     className="absolute overflow-hidden"
                   >
                     <div className={fontCss ? "kinocraft-layer-font contents" : "contents"} style={fontCss ? {"--layer-font-family":fontCss} as React.CSSProperties : undefined}>
-                      {(el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clock.time-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={anim.visibleTextLength !== undefined ? (el.text??'').slice(0, anim.visibleTextLength) : (el.text??'')} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />}
+                      {(el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clock.time-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={anim.visibleTextLength !== undefined ? (el.text??'').slice(0, anim.visibleTextLength) : (el.text??'')} textScale={textScale} authoredStageWidth={stageWidthPx} authoredStageHeight={stageHeightPx} isEditing={false} onFinishEdit={()=>{}} />}
                     </div>
                   </div>
                   );
@@ -927,6 +927,8 @@ export function StageCanvas({
                       graphicTime={Math.max(0, clipTime - el.delay)}
                       displayText={displayText}
                       textScale={textScale}
+                      authoredStageWidth={stageWidthPx}
+                      authoredStageHeight={stageHeightPx}
                       isEditing={!readOnly && inlineEditingId === el.id}
                       onFinishEdit={(nextText) => {
                         onUpdateElement(el.id, { text: nextText }, true);
@@ -1110,6 +1112,8 @@ interface StageElementRendererProps {
   graphicTime: number;
   displayText: string;
   textScale: number;
+  authoredStageWidth?:number;
+  authoredStageHeight?:number;
   isEditing: boolean;
   onFinishEdit: (nextText: string) => void;
 }
@@ -1126,10 +1130,30 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
   displayText,
   graphicTime,
   textScale,
+  authoredStageWidth,
+  authoredStageHeight,
   isEditing,
   onFinishEdit,
 }: StageElementRendererProps) {
   const [draft, setDraft] = useState(el.text ?? '');
+  const exactText=authoredStageWidth!==undefined&&authoredStageHeight!==undefined&&(el.type==='heading'||el.type==='body');
+  const metricText=exactText&&isNarratedMetricText(el);
+  const [fontEpoch,setFontEpoch]=useState(0);
+  useEffect(()=>{
+    if(!metricText||typeof document==='undefined'||!document.fonts)return;
+    let active=true;
+    const ready=()=>{if(active)setFontEpoch(v=>v+1);};
+    void document.fonts.ready.then(ready);
+    document.fonts.addEventListener('loadingdone',ready);
+    return ()=>{active=false;document.fonts.removeEventListener('loadingdone',ready);};
+  },[metricText,el.fontFamily,el.fontWeight]);
+  const authoredFontPx=useMemo(()=>{
+    if(!exactText)return undefined;
+    const nominal=nativeLayerFontPx(el.fontSize,authoredStageWidth!,authoredStageHeight!);
+    if(!metricText||typeof document==='undefined')return nominal;
+    const ctx=document.createElement('canvas').getContext('2d');
+    return ctx?metricFontAtScale(ctx,el,el.text??'',Math.min(authoredStageWidth!,authoredStageHeight!)/1080,authoredStageWidth!*el.width/100):nominal;
+  },[exactText,metricText,authoredStageWidth,authoredStageHeight,el.fontSize,el.width,el.type,el.label,el.text,el.fontFamily,el.fontWeight,el.textCase,el.letterSpacing,fontEpoch]);
 
   useEffect(() => {
     setDraft(el.text ?? '');
@@ -1165,16 +1189,18 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
           <p
             style={{
               color: el.color,
-              fontSize: `${Math.max(12, Math.round(el.fontSize * textScale))}px`,
+              fontSize: `${authoredFontPx??Math.max(12, Math.round(el.fontSize * textScale))}px`,
+              fontFamily:exactText?layerFontCss(el):undefined,
               lineHeight: resolvedLayerLineHeight(el),
               fontWeight: el.fontWeight,
-              textTransform: el.textCase === 'title' ? 'capitalize' : el.textCase,
-              letterSpacing: el.letterSpacing !== undefined ? `${el.letterSpacing}em` : undefined,
-              textShadow: '0 3px 22px rgba(0,0,0,.55), 0 1px 4px rgba(0,0,0,.6)',
+              textTransform: exactText?undefined:el.textCase === 'title' ? 'capitalize' : el.textCase,
+              letterSpacing: exactText?`${resolvedLayerLetterSpacing(el)}em`:el.letterSpacing !== undefined ? `${el.letterSpacing}em` : undefined,
+              whiteSpace:metricText?'nowrap':undefined,
+              textShadow: exactText?'none':'0 3px 22px rgba(0,0,0,.55), 0 1px 4px rgba(0,0,0,.6)',
             }}
-            className="font-display font-bold tracking-tight text-balance"
+            className={exactText?"font-display font-bold":"font-display font-bold tracking-tight text-balance"}
           >
-            {displayText}
+            {exactText?applyLayerTextCase(el,displayText):displayText}
           </p>
         </div>
       );
@@ -1185,15 +1211,16 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
           <p
             style={{
               color: el.color,
-              fontSize: `${Math.max(11, Math.round(el.fontSize * textScale))}px`,
+              fontSize: `${authoredFontPx??Math.max(11, Math.round(el.fontSize * textScale))}px`,
+              fontFamily:exactText?layerFontCss(el):undefined,
               lineHeight: resolvedLayerLineHeight(el),
               fontWeight: el.fontWeight,
-              textTransform: el.textCase === 'title' ? 'capitalize' : el.textCase,
-              letterSpacing: el.letterSpacing !== undefined ? `${el.letterSpacing}em` : undefined,
+              textTransform: exactText?undefined:el.textCase === 'title' ? 'capitalize' : el.textCase,
+              letterSpacing: exactText?`${resolvedLayerLetterSpacing(el)}em`:el.letterSpacing !== undefined ? `${el.letterSpacing}em` : undefined,
             }}
             className="font-normal"
           >
-            {displayText}
+            {exactText?applyLayerTextCase(el,displayText):displayText}
           </p>
         </div>
       );

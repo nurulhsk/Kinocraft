@@ -188,11 +188,23 @@
 /* Scoped typography override; never affects Inspector or caption UI. */
 .kinocraft-layer-font, .kinocraft-layer-font * { font-family: var(--layer-font-family) !important; }
 
-/* Mobile preview uses the available well rather than the desktop max-height rules.
+/* Fit the SAME fixed-aspect video canvas inside the available preview well.
+   Resizing workspace panels must change zoom, not stretch the composition.
    Export-size canvases do not receive these classes. */
+.kc-mobile-stage-well { container-type: size; }
+.kc-mobile-stage {
+  width: min(100cqw, calc(100cqh * var(--kc-ratio))) !important;
+  height: auto !important;
+  max-height: none !important;
+  flex: none;
+}
 @media (max-width: 1023px) {
-  .kc-mobile-stage-well { container-type: size; }
-  .kc-mobile-stage { width: min(100cqw, calc(100cqh * var(--kc-ratio))) !important; height: auto !important; max-width: none !important; max-height: none !important; flex: none; }
+  .kc-mobile-stage { max-width: none !important; }
+}
+@media (min-width: 1024px) {
+  .kc-mobile-stage[data-aspect-ratio="9:16"] { max-width: 292.5px !important; }
+  .kc-mobile-stage[data-aspect-ratio="4:5"] { max-width: 408px !important; }
+  .kc-mobile-stage[data-aspect-ratio="1:1"] { max-width: 490px !important; }
 }
 
 /* PulseCut: the fieldset is not a scroll container. Give the dialog a definite
