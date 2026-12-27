@@ -95,13 +95,20 @@ def source_components(text):
 class Diagram:
     """Normalized reusable drawing primitives with independent editable parts."""
     def __init__(self,comp):
-        self.c=comp;self.p=PALETTE
+        self.c=comp;self.p=getattr(comp,"deep_palette",PALETTE)
     def path(self,d,fill="none",stroke="none",width=0,opacity=1):
-        return (d,self.p.get(fill,fill),self.p.get(stroke,stroke),width,opacity)
+        # Material boundaries are filled tonal surfaces, not a thick
+        # outline on every primitive. Preserve deliberate line-only
+        # paths (wiring, leaders, hatching and visible cut edges).
+        color=self.p.get(fill,fill);edge=self.p.get(stroke,stroke)
+        if color!="none" and edge!="none":
+            if width<=.8:edge="none";width=0
+            else:width=min(.48,width*.30)
+        return (d,color,edge,width,opacity)
     def rect(self,x,y,w,h,fill="base",stroke="line",width=1):
         return self.path(f"M {x} {y} H {x+w} V {y+h} H {x} Z",fill,stroke,width)
-    def oval(self,x,y,rx,ry,fill="base",stroke="line",width=1):
-        return self.path(f"M {x} {y-ry} A {rx} {ry} 0 1 1 {x} {y+ry} A {rx} {ry} 0 1 1 {x} {y-ry} Z",fill,stroke,width)
+    def oval(self,x,y,rx,ry,fill="base",stroke="line",width=1,opacity=1):
+        return self.path(f"M {x} {y-ry} A {rx} {ry} 0 1 1 {x} {y+ry} A {rx} {ry} 0 1 1 {x} {y-ry} Z",fill,stroke,width,opacity)
     def line(self,coords,color="edge",width=1.5,opacity=1):
         return self.path("M "+" L ".join(f"{x:.3f} {y:.3f}" for x,y in coords),"none",color,width,opacity)
     def poly(self,pts,fill="base",stroke="line",width=1):
@@ -333,10 +340,16 @@ class Diagram:
         while x<W:grid.append(f"M {x:.3f} 3 V {H-3}");x+=pitch
         y=pitch
         while y<H:grid.append(f"M 3 {y:.3f} H {W-3:.3f}");y+=pitch
-        if grid:paths.append(self.path(" ".join(grid),"none","#61819B",.10,.23))
+        if getattr(self.c,"deep_theme","technical")=="technical":
+            if grid:paths.append(self.path(" ".join(grid),"none",self.c.mute,.09,.14))
+        else:
+            # Understated organic contour marks; no bright grid in a
+            # biological or natural story.
+            for y in range(12,80,14):
+                paths.append(self.path(f"M 3 {y} Q {W*.33:.3f} {y-6} {W*.58:.3f} {y+3} T {W-3:.3f} {y}","none",self.c.mute,.11,.14))
         # Open corner guides, not a grid that asserts measured values.
         corners=[[(3,12),(3,3),(12,3)],[(W-12,3),(W-3,3),(W-3,12)],[(3,H-12),(3,H-3),(12,H-3)],[(W-12,H-3),(W-3,H-3),(W-3,H-12)]]
-        for points in corners:paths.append(self.line(points,"line",.35,.7))
+        for points in corners:paths.append(self.line(points,"line",.23,.25))
         self.c.vector("Deep Dive · shared drafting field",0,0,100,82,paths,view=(0,0,W,H))
     def optical_focus(self,items,text):
         # One physically interpretable ray diagram: parallel incoming
@@ -367,37 +380,119 @@ class Diagram:
             self.label(lens,70,33,25,9)
             self.vector(target["label"]+" · receiving plane",(25,63,42,8),[self.rect(5,40,90,20,"dim","edge",1.5)],target["label"])
             self.label(target,70,63,25,9)
-    def rotor_cutaway(self,items,text):
-        parts={i["kind"]:i for i in items};pump=parts["pump"];rotor=parts["turbine"]
-        wide=self.c.wide
-        # Pixel-square viewBox fitted in one centered hero lane, so the
-        # physical casing, vane ring and shaft end really coincide.
-        box=(24,5,52,72) if wide else (8,15,84,57)
-        x,y,w,h=box;ratio=self.c.w/self.c.h
-        fitw=min(w,h/ratio);fith=min(h,w*ratio);cx=x+w/2;cy=y+h/2
-        self.vector("Pump volute casing · sectional schematic",box,self.volute(),pump["label"])
-        iw=fitw*.67;ih=fith*.67
-        rotor_layer=self.vector("Impeller · curved vanes",(cx-iw/2,cy-ih/2,iw,ih),self.impeller(),rotor["label"])
-        if "shaft" in parts:
-            shaft=parts["shaft"];sw=fitw*.19;sh=fith*.19
-            self.vector("Shaft end · hub section",(cx-sw/2,cy-sh/2,sw,sh),[self.oval(50,50,44,44,"dim","edge",1.6),self.oval(50,50,28,28,"warm","line",1.3),self.oval(50,50,10,10,"inner","none",0)],shaft["label"])
-        def callout(item,start,end,label_box):
-            rr=self.c.w/self.c.h
-            transform=lambda pt:(pt[0]*rr,pt[1])
-            self.c.vector("Deep Dive · "+item["label"]+" leader",0,0,100,100,[self.line([transform(start),transform(end)],"edge",.4,.82)],view=(0,0,100*rr,100))
-            self.label(item,*label_box)
+    def axial_section(self,items,housing):
+        """Coherent generic oblique section. The view is chosen because
+        the source names a longitudinal shaft or drive relationship.
+        Individual parts remain vector documents; no CAD dimensions."""
+        parts={i["kind"]:i for i in items};rotor=parts["turbine"];shaft=parts.get("shaft");motor=parts.get("motor");pump=parts.get("pump")
+        wide=self.c.wide;box=(4,5,92,72) if wide else (4,15,92,55)
+        V=(0,0,180,100);cx,cy=56,51;rx,ry=22,33
+        p=self.path;o=self.oval;l=self.line;r=self.rect
+        def layer(label,paths,anchor):
+            e=self.c.vector("Deep Dive · "+label,*box,paths,view=V)
+            self.c.enter(e,anchor,dy=0,scale=1);return e
+        if housing:
+            # Offset rear plane, smoothly joined tangential walls; cut
+            # window exposes the rod through the actual component axis.
+            shell=[p("M 56 15 H 81 C 101 15 110 31 110 51 C 110 71 101 87 81 87 H 56 C 72 83 80 68 80 51 C 80 32 72 19 56 15 Z","#34545F"),
+                   p("M 56 15 H 81 C 96 15 106 24 109 36 H 79 C 76 25 68 18 56 15 Z","#789599"),
+                   p("M 80 64 H 109 C 106 79 96 87 81 87 H 56 C 68 84 76 77 80 64 Z","#243D4B"),
+                   p("M 81 36 H 110 V 64 H 81 Z","#142D3A"),
+                   p("M 82 38 H 110 M 82 62 H 110","none","#B7C9C4",.54),
+                   p("M 78 12 Q 78 10 80 10 H 95 Q 97 10 97 12 V 17 H 94 V 34 H 81 V 17 H 78 Z","#78969E"),
+                   p("M 78 10 H 97 V 16 H 78 Z","#A8BAB5"),
+                   p("M 84 17 V 30 H 90 V 17 Z","#365563")]
+            layer("Pump housing · axial section",shell,pump["label"])
+            # Axial inlet at front, tangential outlet high on casing;
+            # recognizable conventional ports without new factual labels.
+            layer("Axial inlet · cut mouth",[p("M 22 43 H 42 V 59 H 22 C 16 57 16 45 22 43 Z","#789398"),o(22,51,5,8,"#132E3A","#B4C2B7",1),p("M 22 43 H 42 V 46 H 20 Z","#AEC0B8")],pump["label"])
+            rim=[o(cx,cy,rx+6,ry+5,"#52747C"),o(cx,cy,rx+1,ry+1,"#1A3544"),p("M 32 31 Q 42 14 56 13 Q 71 15 79 31","none","#CBD5C9",.7,.75)]
+            for n in range(7):
+                a=n*math.tau/7;x=cx+(rx+3)*math.cos(a);y=cy+(ry+3)*math.sin(a)
+                rim.append(o(x,y,1.45,1.9,"#BCA37D"))
+            layer("Pump front sectional rim",rim,pump["label"])
+        if shaft:
+            end=136 if motor else 144
+            layer("Longitudinal shaft · exposed rod",[p(f"M {cx} 46 H {end} Q {end+3} 51 {end} 56 H {cx} Z","#839DA0"),p(f"M {cx} 46 H {end} V 48.5 H {cx} Z","#D0D8CC"),p(f"M {cx} 53 H {end} V 56 H {cx} Z","#355564"),o(end,51,2.8,5,"#A7B9B4")],shaft["label"])
+            if housing:layer("Rear bearing · section",[o(108,51,5.5,11,"#708D91"),o(108,51,3,6,"#314E5A")],pump["label"])
+        # Project the actual curved vane contour into a true ellipse.
+        erx,ery=(rx-1,ry-2) if housing else (25,34)
+        paths=[o(cx,cy,erx,ery,"#294856"),o(cx,cy,erx*.88,ery*.88,"#436372")]
+        for n in range(6):
+            a=n*math.tau/6
+            def pt(rad,t):return f"{cx+erx*rad*math.cos(a+t):.3f} {cy+ery*rad*math.sin(a+t):.3f}"
+            paths.append(p(f"M {pt(.25,-.12)} Q {pt(.59,.17)} {pt(.87,.54)} Q {pt(.95,.49)} {pt(.94,.39)} Q {pt(.64,-.06)} {pt(.28,-.39)} Q {pt(.22,-.28)} {pt(.25,-.12)} Z","#9BB0A9"))
+            paths.append(p(f"M {pt(.29,-.10)} Q {pt(.63,.18)} {pt(.87,.52)}","none","#DFE5D5",.48,.68))
+        paths.extend([o(cx,cy,erx*.24,ery*.24,"#829DA0"),o(cx,cy,erx*.13,ery*.13,"#CBB28B")])
+        layer("Impeller · mounted curved vanes",paths,rotor["label"])
+        if motor:
+            body=[p("M 136 27 H 166 Q 176 33 178 51 Q 176 69 166 75 H 136 Z","#54717A"),p("M 136 27 H 166 Q 171 30 174 34 H 138 Z","#92A9A7"),p("M 138 62 H 175 Q 172 71 166 75 H 136 Z","#294453"),o(136,51,8,24,"#8FA6A4"),o(136,51,4.3,12,"#2F4A58"),o(136,51,2.8,5,"#B4C3B6")]
+            for y in (35,42,49,56,63):body.extend([l([(144,y),(171,y)],"#2C4A58",2.2),l([(144,y-.7),(170,y-.7)],"#BDD0C6",.52,.64)])
+            body.extend([r(142,74,11,7,"#527380"),r(161,74,11,7,"#527380"),r(151,21,15,6,"#718B8A")])
+            layer("Connected motor housing and bearing",body,motor["label"])
+        # Source-owned leaders anchor to the vane, exposed shaft and
+        # casing wall, not arbitrary dots. Labels stay clear of silhouette.
+        def leader(item,a,b,xy):
+            e=layer(item["label"]+" leader",[l([a,b],"#B9CBC4",.5,.82),o(a[0],a[1],.85,.85,"#C7D5C9")],item["label"])
+            self.label(item,*xy)
         if wide:
-            callout(pump,(cx-fitw*.41,cy-fitw*.15),(12,22),(5,14,24,8))
-            callout(rotor,(cx+fitw*.24,cy-fith*.16),(84,30),(72,20,24,8))
-            if "shaft" in parts:callout(parts["shaft"],(cx,cy),(85,65),(72,65,24,8))
+            if housing:leader(pump,(75,20),(21,8),(2,3,20,8))
+            leader(rotor,(48,72),(18,91),(3,70,23,8))
+            if shaft:leader(shaft,(124 if not motor else 112,49),(142,14),(69,8,24,8))
+            if motor:leader(motor,(162,66),(173,92),(77,70,21,8))
         else:
-            callout(pump,(cx-fitw*.35,cy-fith*.20),(17,10),(3,2,40,8))
-            callout(rotor,(cx+fitw*.24,cy-fith*.18),(80,10),(54,2,43,8))
-            if "shaft" in parts:callout(parts["shaft"],(cx,cy),(81,73),(55,72,42,8))
+            if housing:leader(pump,(75,20),(23,5),(2,10,31,8))
+            leader(rotor,(48,72),(18,91),(3,72,31,8))
+            if shaft:leader(shaft,(124 if not motor else 112,49),(142,14),(62,10,32,8))
+            if motor:leader(motor,(162,66),(173,92),(65,72,31,8))
+    def rotor_cutaway(self,items,text):
+        self.axial_section(items,True)
+    def botanical_section(self,items):
+        parts={i["kind"]:i for i in items};box=(20,4,60,73) if self.c.wide else (6,5,88,73)
+        p=self.path
+        art={
+          "root":[p("M 48 69 C 46 75 32 75 18 90 Q 34 82 45 79 C 41 87 38 95 39 99 Q 47 85 51 79 C 57 87 61 94 72 99 Q 65 89 57 79 C 69 79 76 85 91 91 Q 77 81 58 74 L 55 70 Z","#A48A65"),p("M 51 73 Q 32 85 16 90 M 50 76 Q 30 92 23 98 M 55 77 Q 75 91 91 98 M 51 82 Q 48 92 51 100","none","#C3AC84",.8)],
+          "stem":[p("M 47 75 Q 49 56 47 37 Q 49 25 53 17 L 59 19 Q 54 33 55 47 Q 58 63 55 76 Z","#4E8C72"),p("M 49 73 Q 52 57 50 40 Q 52 25 55 20","none","#B1D39B",1.25,.75),p("M 54 47 Q 61 37 73 26","none","#699F77",3.0)],
+          "leaf":[p("M 69 29 C 68 8 91 1 111 3 C 109 24 92 41 69 29 Z","#59986F"),p("M 69 29 C 85 11 95 6 111 3 Q 95 18 69 29 Z","#83B579"),p("M 69 29 Q 87 15 108 5 M 79 21 L 77 10 M 87 16 L 88 6 M 88 15 L 97 22 M 96 10 L 104 15","none","#C6DFA5",.75,.85)]}
+        for key,paths in art.items():
+            e=self.c.vector("Deep Dive · connected botanical "+key,*box,paths,view=(0,0,112,100));self.c.enter(e,parts[key]["label"],dy=0,scale=1)
+        e=self.c.vector("Deep Dive · water pathway",*box,[p("M 43 91 Q 50 79 51 72 Q 54 56 51 45 Q 55 33 72 26 Q 87 15 104 7","none","#8EE3D6",1.3,.9)],view=(0,0,112,100));self.c.enter(e,"flows",dy=0,scale=1)
+    def hydraulic_assembly(self,items):
+        parts={i["kind"]:i for i in items};pump=parts["pump"];tank=parts["reservoir"];pipe=parts["pipe"];wide=self.c.wide;ratio=self.c.w/self.c.h
+        inlet=items.index(tank)<items.index(pump)
+        first=(5,15,38,60) if wide else (12,5,65,34);second=(57,15,38,60) if wide else (12,45,65,32)
+        tbox,pbox=(first,second) if inlet else (second,first)
+        def loc(box,u,v):
+            x,y,w,h=box;fw=min(w,h/ratio);fh=min(h,w*ratio);return x+w/2+(u-.5)*fw,y+h/2+(v-.5)*fh
+        start=loc(tbox,.91,.72) if inlet else loc(pbox,.85,.08);end=loc(pbox,.50,.50) if inlet else loc(tbox,.50,.10)
+        if wide and inlet:points=[start,(start[0]+5,start[1]),(start[0]+5,end[1]),end]
+        elif wide:
+            yy=max(3,min(start[1],end[1])-7);points=[start,(start[0],yy),(end[0],yy),end]
+        else:
+            yy=(start[1]+end[1])/2;points=[start,(87,start[1]),(87,yy),(end[0],yy),end]
+        # Fillet every meaningful pipe bend in pixel-aspect space.
+        pts=[(x*ratio,y) for x,y in points];d=f"M {pts[0][0]:.3f} {pts[0][1]:.3f}"
+        for i in range(1,len(pts)-1):
+            a,b,c=pts[i-1:i+2];u=(a[0]-b[0],a[1]-b[1]);v=(c[0]-b[0],c[1]-b[1]);du,dv=math.hypot(*u),math.hypot(*v);r0=min(1.8,du*.4,dv*.4)
+            if min(du,dv)<.01:continue
+            bi=(b[0]+u[0]*r0/du,b[1]+u[1]*r0/du);bo=(b[0]+v[0]*r0/dv,b[1]+v[1]*r0/dv);d+=f" L {bi[0]:.3f} {bi[1]:.3f} Q {b[0]:.3f} {b[1]:.3f} {bo[0]:.3f} {bo[1]:.3f}"
+        d+=f" L {pts[-1][0]:.3f} {pts[-1][1]:.3f}"
+        e=self.c.vector("Deep Dive · attached rounded pipe",0,0,100,100,[self.path(d,"none","#173442",5.1),self.path(d,"none","#78989D",3.6),self.path(d,"none","#245065",2.4),self.path(d,"none","#71CFD2",1.0)],view=(0,0,100*ratio,100));self.c.enter(e,pipe["label"],dy=0,scale=1)
+        # Tank has material continuity with the pipe via a genuine outlet.
+        tank_art=[self.path("M 15 22 Q 15 10 50 10 Q 85 10 85 22 V 78 Q 85 91 50 91 Q 15 91 15 78 Z","#385B68"),self.path("M 17 52 Q 50 60 83 51 V 77 Q 70 88 50 88 Q 27 86 17 77 Z","#477F8D"),self.oval(50,51,33,8,"#79A7AD","none",0),self.oval(50,22,35,12,"#789095"),self.oval(50,22,29,8,"#203C49"),self.path("M 78 66 H 96 V 76 H 78 Z","#829D9E"),self.oval(96,71,2.6,5,"#25414D")]
+        self.vector(tank["label"]+" · reservoir",tbox,tank_art,tank["label"]);self.component(pump,pbox)
+        if wide:
+            self.label(tank,tbox[0],73,tbox[2],8);self.label(pump,pbox[0],73,pbox[2],8);self.label(pipe,42,54 if inlet else 4,17,8)
+        else:
+            self.label(tank,3,tbox[1]+tbox[3]*.4,26,8);self.label(pump,3,pbox[1]+pbox[3]*.4,26,8);self.label(pipe,69,37,28,8)
     def layout(self,items,text,relation):
         n=len(items);wide=self.c.wide;self.field()
         if relation=="optical":self.optical_focus(items,text);return
-        if relation=="contains" and {"pump","turbine"}.issubset({i["kind"] for i in items}) and set(i["kind"] for i in items).issubset({"pump","turbine","shaft"}):
+        kinds={i["kind"] for i in items}
+        if relation=="flow" and kinds=={"root","stem","leaf"}:self.botanical_section(items);return
+        if relation=="flow" and kinds=={"pump","pipe","reservoir"}:self.hydraulic_assembly(items);return
+        if relation=="flow" and kinds=={"motor","shaft","turbine"}:self.axial_section(items,False);return
+        if relation=="contains" and {"pump","turbine"}.issubset(kinds) and kinds.issubset({"pump","turbine","shaft","motor"}):
             self.rotor_cutaway(items,text);return
         # Architecture and physical flow are expressed with different
         # arrangements. The diagram does not claim exact device layout.
@@ -455,7 +550,27 @@ class Diagram:
             if horizontal:self.label(item,x,y+h+.5,w,7)
             else:self.label(item,63,y+h*.35,31,10)
 
-def compose(comp, quantities, requests=(), painter=None):
+def theme_for(source):
+    text=" ".join(s.get("caption","") for s in source)
+    natural=len(re.findall(r"\b(?:plant|roots?|leaf|leaves|stem|soil|cloud|rain|river|forest|water cycle)\b",text,re.I))
+    anatomy=len(re.findall(r"\b(?:heart|lungs?|blood|artery|vein|cell|stomach|anatomy)\b",text,re.I))
+    technical=len(re.findall(r"\b(?:pump|motor|shaft|impeller|processor|memory|circuit|chip|lens|wafer|battery|gear|valve|pipe)\b",text,re.I))
+    water=len(re.findall(r"\b(?:water|reservoir|ocean|river|inlet|outlet|hydraulic|liquid)\b",text,re.I))
+    if natural>max(technical,anatomy):return "natural"
+    if anatomy>max(technical,natural):return "anatomy"
+    if water>=2 and (water>=technical*.6 or re.search(r"\bwater pump\b",text,re.I)):return "water"
+    return "technical" if technical else "neutral"
+
+def apply_explainer_background(comp,theme):
+    # Change background ONLY after existing art/text/layout is authored.
+    # Retain its light/dark contrast family and all foreground paints.
+    if theme=="neutral":return
+    dark=comp.bg=="#10151C"
+    palette={"technical":("#333330","#F1EEE5"),"water":("#1A3038","#E4EDEB"),"natural":("#243A30","#E9EFE2"),"anatomy":("#393035","#F0E8E3")}
+    comp.bg=palette.get(theme,palette["technical"])[0 if dark else 1]
+    comp.background_world=theme
+
+def compose(comp, quantities, requests=(), painter=None, theme="technical"):
     text=comp.s["caption"]
     if NEGATION.search(text) or quantities:return False
     # Safety boundary: do not assemble or explain weapon mechanisms
@@ -493,6 +608,8 @@ def compose(comp, quantities, requests=(), painter=None):
     if all(i["kind"] in ("memory","core","network","chip") for i in items) and not re.search(r"\b(?:computer|electronic|digital|cpu|gpu|processor|transistor|semiconductor|cache|ram|server|memory chip|chipset)\b",text,re.I):return False
     if relation=="contains" and re.search(r"\b(?:inside|within|mounted on|stacked on)\b",text,re.I) and not re.search(r"\b(?:contains?|consists? of|made of|includes?|comprises?)\b",text,re.I):
         items=list(reversed(items))
-    comp.bg="#101D2A";comp.fg="#E7F0EC";comp.accent="#69D4E1";comp.mute="#91A6B6";comp.grid="#23394C";comp.layout="deep-dive"
+    themes={"technical":("#333330","#F3EEE0","#D8C192","#B5B2A2"),"water":("#1A3038","#E7F0EC","#69D4E1","#91A6B6"),"natural":("#243A30","#F1EFE0","#A7D4A3","#A0B6A2"),"anatomy":("#393035","#F1E4DD","#D5A7A4","#BEA8AD")}
+    comp.bg,comp.fg,comp.accent,comp.mute=themes.get(theme,themes["technical"]);comp.grid=comp.bg;comp.layout="deep-dive";comp.deep_theme=theme
+    comp.deep_palette={**PALETTE,"white":comp.fg,"accent":comp.accent,"line":comp.mute}
     Diagram(comp).layout(items,text,relation)
     return bool(comp.layers)

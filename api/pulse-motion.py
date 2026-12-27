@@ -1004,12 +1004,21 @@ class Composition:
         left,right,top,bottom=3,W-3,2.5,H-2.5
         pitch=5.6 if self.wide else 8.2
         text=self.s["caption"]
-        color="#91A8B7" if self.bg==INK else "#4E666D"
-        alpha=.125 if self.bg==INK else .10
+        dark=self.fg!=INK
+        color="#91A8B7" if dark else "#4E666D"
+        alpha=.125 if dark else .10
+        world=getattr(self,"background_world","neutral")
         paths=[]
         def line(d,weight=.10,opacity=1):
             paths.append((d,"none",color,weight,opacity))
-        if any(e.get("reservedMedia") for e in self.layers):
+        if world in ("natural","water","anatomy"):
+            name={"natural":"Organic terrain contours","water":"Fluid contour strokes","anatomy":"Soft tissue contours"}[world]
+            color={"natural":"#8EA57F","water":"#84AFAF","anatomy":"#B1A0A3"}[world] if dark else {"natural":"#7F9272","water":"#729697","anatomy":"#A48D91"}[world]
+            alpha=.095 if dark else .075
+            lines=[]
+            for y in range(8,int(H)-3,max(8,round(pitch*2))):lines.append(f"M 3 {y} Q {W*.32:.3f} {y-2.7} {W*.58:.3f} {y+1.2} T {W-3:.3f} {y}")
+            if lines:line(" ".join(lines),.12)
+        elif any(e.get("reservedMedia") for e in self.layers):
             # Documentary evidence: discrete dots do not compete with
             # the replacement media or imply measurement.
             name="Dot matrix";dots=[]
@@ -1972,12 +1981,11 @@ def plan(payload):
     if payload.get("version")!=VERSION:raise ValueError("Motion planner request version mismatch")
     style=payload.get("style","explainer")
     if style not in ("explainer","deep-dive"):raise ValueError("Invalid motion style")
-    deep=None
-    if style=="deep-dive":
-        from importlib.util import module_from_spec,spec_from_file_location
-        from pathlib import Path
-        spec=spec_from_file_location("pulse_deep_dive",Path(__file__).with_name("pulse_deep_dive.py"))
-        deep=module_from_spec(spec);spec.loader.exec_module(deep)
+    from importlib.util import module_from_spec,spec_from_file_location
+    from pathlib import Path
+    spec=spec_from_file_location("pulse_deep_dive",Path(__file__).with_name("pulse_deep_dive.py"))
+    visual_world=module_from_spec(spec);spec.loader.exec_module(visual_world)
+    deep=visual_world if style=="deep-dive" else None
     aspect=payload.get("aspect");source=payload.get("segments");whole=payload.get("duration")
     if aspect not in ("16:9","9:16","1:1","4:5") or not isinstance(source,list) or not 0<len(source)<=240 or not finite(whole) or whole<=0 or whole>7200:raise ValueError("Invalid motion timeline")
     accumulated=0
@@ -2031,6 +2039,7 @@ def plan(payload):
             if phase=="join":last_flow=None
     depth_context=bool(re.search(r"\b(?:ocean|underwater|undersea|seafloor)\b|সমুদ্র|समुद्र"," ".join(s["caption"] for s in source),re.I))
     scenes=[]
+    deep_theme=visual_world.theme_for(source)
     for i,s in enumerate(source):
         s["depthContext"]=depth_context
 
@@ -2050,7 +2059,7 @@ def plan(payload):
         elif s["caption"].rstrip().endswith(("?","？")):kind="QUESTION";q=None
         else:kind="NARRATION";q=None
         comp.chrome(kind,s["startSec"],whole)
-        if deep is not None and deep.compose(comp,qs,requests,factual_art):kind="NARRATION"
+        if deep is not None and deep.compose(comp,qs,requests,factual_art,deep_theme):kind="NARRATION"
         elif i in phases and not requests and not q:comp.carrier(*phases[i])
         elif q:comp.metric(q,requests,series.get(i),state)
         elif i in series and series[i].get("carry"):
@@ -2076,6 +2085,7 @@ def plan(payload):
         comp.choreograph_source_objects()
         comp.verify_media_layout()
         comp.settle_visual_exits()
+        if comp.layout!="deep-dive":visual_world.apply_explainer_background(comp,deep_theme)
         if scenes:comp.plate_wipe(scenes[-1]["backgroundColor"])
         # Reindex after provisional layouts are replaced. Stable unique
         # IDs independent of display time and actual editable per layer.
