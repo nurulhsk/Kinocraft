@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { CanvasElement } from '../types/studio';
 import { drawTypeMotion, normalizeTypeMotion, typeMotionSettledTime } from '../utils/typeMotion';
-import { applyLayerTextCase, layerCanvasFont, resolvedLayerLineHeight, setCanvasLetterSpacing } from '../utils/layerFonts';
+import { applyLayerTextCase, layerCanvasFont, metricFontAtScale, resolvedLayerLineHeight, setCanvasLetterSpacing } from '../utils/layerFonts';
 
 /** TypeMotion in the live preview. Painted per frame while the
  * reveal runs, then settled type is left alone. The resize
@@ -17,10 +17,17 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     if (!canvas) return;
     const s = normalizeTypeMotion(element.typeMotion);
     if (!s) return;
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const host=canvas.parentElement;
+    const w = host?.clientWidth??0, h = host?.clientHeight??0;
     if (!w || !h) return;
     const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-    const cw = Math.ceil(w * dpr), ch = Math.ceil(h * dpr);
+    // Paint into a transparent surface larger than the selection box.
+    // Motion distance and glyph overhang are not implicit masks.
+    const pad = Math.ceil(Math.max(4, element.fontSize*1.15*unit*1.5+s.distance*unit));
+    const extraBottom = Math.ceil(Math.max(h,element.fontSize*1.15*unit*2));
+    const fullW=w+pad*2,fullH=h+pad*2+extraBottom;
+    Object.assign(canvas.style,{left:`${-pad}px`,top:`${-pad}px`,width:`${fullW}px`,height:`${fullH}px`});
+    const cw = Math.ceil(fullW * dpr), ch = Math.ceil(fullH * dpr);
     if (canvas.width !== cw) canvas.width = cw;
     if (canvas.height !== ch) canvas.height = ch;
     const ctx = canvas.getContext('2d');
@@ -28,8 +35,8 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     // Reset, never accumulate: scale() per paint without a
     // reset compounds whenever the canvas size is unchanged.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    const size = Math.round(element.fontSize * 1.15 * unit);
+    ctx.clearRect(0, 0, fullW, fullH);
+    const size = metricFontAtScale(ctx,element,element.text??'',unit,w);
     ctx.font = layerCanvasFont(element, element.type === 'heading'
       ? `700 ${size}px "Plus Jakarta Sans", sans-serif`
       : `400 ${size}px "DM Sans", sans-serif`);
@@ -37,7 +44,7 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     ctx.fillStyle = element.color;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    drawTypeMotion(ctx, applyLayerTextCase(element, element.text ?? ''), 0, 0, w, size,
+    drawTypeMotion(ctx, applyLayerTextCase(element, element.text ?? ''), pad, pad, w, size,
       size * resolvedLayerLineHeight(element), time, s, unit);
   };
 
@@ -45,7 +52,7 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     const canvas = ref.current;
     if (!canvas) return;
     const observer = new ResizeObserver(() => paintRef.current());
-    observer.observe(canvas);
+    if(canvas.parentElement)observer.observe(canvas.parentElement);
     let alive = true;
     document.fonts?.ready.then(() => { if (alive) paintRef.current(); });
     return () => { alive = false; observer.disconnect(); };
@@ -67,5 +74,5 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     else delete canvas.dataset.settled;
   }, [element, time, unit]);
 
-  return <canvas ref={ref} className="w-full h-full block pointer-events-none" aria-label={element.text ?? 'Animated text'} />;
+  return <div className="relative w-full h-full overflow-visible pointer-events-none"><canvas ref={ref} className="absolute block pointer-events-none" aria-label={element.text ?? 'Animated text'} /></div>;
 }

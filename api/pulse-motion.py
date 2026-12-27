@@ -1410,6 +1410,11 @@ def plan(payload):
         # Reindex after provisional layouts are replaced. Stable unique
         # IDs independent of display time and actual editable per layer.
         for j,e in enumerate(comp.layers):e["id"]=f"{s['id']}-py-{j}";e["zIndex"]=j
+        # Keep the existing semantic layer IDs and array order. Paint
+        # backgrounds/art behind transparent typography, then the explicit
+        # palette transition. Both renderers sort the same zIndex.
+        ordered=sorted(comp.layers,key=lambda e: 2 if e["label"]=="Editorial palette bridge" else 1 if e["type"] in ("heading","body") else 0)
+        for rank,e in enumerate(ordered):e["zIndex"]=rank
         comp.background_pattern(kind,requests,series.get(i),state)
         scenes.append({"id":s["id"],"caption":s["caption"],"duration":s["duration"],"backgroundColor":comp.bg,"elements":comp.layers,"motionDraft":"python-editorial"})
     return {"version":VERSION,"runtime":"python","scenes":scenes}

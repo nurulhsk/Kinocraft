@@ -776,9 +776,9 @@ export function StageCanvas({
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
                       transform: `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ${layerTransformFor(previousScene, previousCamera, contTime, el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${pose.rotation + anim.rotationDelta}deg) scale(${anim.scale * pose.scale * (el.flipX ? -1 : 1)}, ${anim.scale * pose.scale * (el.flipY ? -1 : 1)})`,
                       willChange: layerIsAnimating(el, clock.time) ? 'transform, opacity' : undefined,
-                      contain: 'layout paint style',
+                      contain: el.type==='heading'||el.type==='body' ? 'layout style' : 'layout paint style',
                     }}
-                    className="absolute overflow-hidden"
+                    className={`absolute ${el.type==='heading'||el.type==='body' ? 'overflow-visible' : 'overflow-hidden'}`}
                   >
                     <div className={fontCss ? "kinocraft-layer-font contents" : "contents"} style={fontCss ? {"--layer-font-family":fontCss} as React.CSSProperties : undefined}>
                       {(el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clock.time-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={anim.visibleTextLength !== undefined ? (el.text??'').slice(0, anim.visibleTextLength) : (el.text??'')} textScale={textScale} authoredStageWidth={stageWidthPx} authoredStageHeight={stageHeightPx} isEditing={false} onFinishEdit={()=>{}} />}
@@ -905,7 +905,7 @@ export function StageCanvas({
                       // Only genuinely animating layers get a compositor
                       // layer; static layers stay in the shared raster.
                       willChange: isPlaying && layerIsAnimating(el, clipTime) ? 'transform, opacity' : undefined,
-                      contain: readOnly ? 'layout paint style' : undefined,
+                      contain: readOnly ? (el.type==='heading'||el.type==='body' ? 'layout style' : 'layout paint style') : undefined,
                       // Decorative overlays never block the real
                       // layers under them while editing.
                       pointerEvents: !readOnly && isDecorativeOverlay(el) && !isSelected ? 'none' : undefined,
@@ -1185,7 +1185,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
   switch (el.type) {
     case 'heading':
       return (
-        <div className="w-full h-full flex items-start overflow-hidden">
+        <div className="w-full h-full flex items-start overflow-visible">
           <p
             style={{
               color: el.color,
@@ -1207,7 +1207,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
 
     case 'body':
       return (
-        <div className="w-full h-full flex items-start overflow-hidden">
+        <div className="w-full h-full flex items-start overflow-visible">
           <p
             style={{
               color: el.color,

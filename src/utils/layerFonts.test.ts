@@ -16,7 +16,7 @@ test('letter spacing resolves design tracking and paints in canvas px',()=>{asse
 test('line height resolves design leading, broken override ignored',()=>{assert.equal(resolvedLayerLineHeight({type:'heading'}),1.15);assert.equal(resolvedLayerLineHeight({type:'body'}),1.4);assert.equal(resolvedLayerLineHeight({type:'heading',lineHeight:1.75}),1.75);assert.equal(layerLineHeight({type:'heading',lineHeight:2.1}),undefined);assert.equal(resolvedLayerLineHeight({type:'heading',lineHeight:2.1}),1.15);assert.equal(layerLineHeight({type:'image',lineHeight:1.5}),undefined);});
 
 test('metric reference fit is invariant across editor panel zoom and export resolution',()=>{
- const ctx={font:'',letterSpacing:'0px',save(){},restore(){},measureText(t:string){const px=Number(/([\d.]+)px/.exec(this.font)?.[1]??0);return {width:px*.62*t.length,actualBoundingBoxLeft:0,actualBoundingBoxRight:px*.62*t.length};}} as unknown as CanvasRenderingContext2D;
+ const ctx={font:'',letterSpacing:'0px',save(){},restore(){},measureText(this:{font:string},t:string){const px=Number(/([\d.]+)px/.exec(this.font)?.[1]??0);return {width:px*.62*t.length,actualBoundingBoxLeft:0,actualBoundingBoxRight:px*.62*t.length};}} as unknown as CanvasRenderingContext2D;
  const el={type:'heading' as const,label:'Narrated numeral',fontSize:111,fontWeight:800 as const};
  assert.equal(fitNarratedMetricFontPx(ctx,el,'30',128,150),120);
  const small=metricFontAtScale(ctx,el,'30',.20,30),large=metricFontAtScale(ctx,el,'30',1,150);

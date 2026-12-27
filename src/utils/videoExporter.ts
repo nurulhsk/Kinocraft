@@ -699,7 +699,7 @@ function drawElementContent(
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       const typeMotion = cachedTypeMotion(el);
-      if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
+      if (typeMotion) { ctx.save(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
       else {
       const lines = wrapLines(ctx, casedText, w);
       lines.forEach((line, idx) => {
@@ -720,7 +720,7 @@ function drawElementContent(
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       const typeMotion = cachedTypeMotion(el);
-      if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
+      if (typeMotion) { ctx.save(); drawTypeMotion(ctx, casedRaw, x, y, w, fSize, fSize * resolvedLayerLineHeight(el), localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
       else {
       const lines = wrapLines(ctx, casedText, w);
       lines.forEach((line, idx) => {
