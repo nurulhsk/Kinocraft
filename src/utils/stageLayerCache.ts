@@ -15,6 +15,7 @@ export function stageLayerZIndex(paintIndex:number):number {
 interface LayerVisualProps {
   el: CanvasElement;
   graphicTime: number;
+  routeProgress?: number;
   displayText: string;
   textScale: number;
   isEditing: boolean;
@@ -33,6 +34,7 @@ export function sameLayerVisual(a: LayerVisualProps, b: LayerVisualProps): boole
   if (a.el !== b.el || a.displayText !== b.displayText || a.textScale !== b.textScale || a.isEditing !== b.isEditing) return false;
   // Editing always receives current callbacks; animated graphics receive exact time.
   if (a.isEditing || b.isEditing) return false;
+  if (b.el.routeReveal) return Object.is(a.routeProgress,b.routeProgress);
   if (b.el.particleForge || b.el.mediaKind==='video') return Object.is(a.graphicTime, b.graphicTime);
   return staticTypes.has(b.el.type) || Object.is(a.graphicTime, b.graphicTime);
 }

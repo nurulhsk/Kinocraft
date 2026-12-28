@@ -4,6 +4,7 @@ import {cameraAtTime} from '../utils/cameraMotion';
 import {depthCamera, layerDepthFactor} from '../utils/depthMotion';
 import {linkedTransforms} from '../utils/layerLink';
 import { vectorUrl } from '../utils/vectorDocument';
+import {routeRevealDocument} from '../utils/routeReveal';
 import { captionAtSceneTime, captionWordTimesForScene, matchingCaptionRows } from '../utils/captionEngine';
 import { TypeMotionCanvas } from './TypeMotionCanvas';
 import { normalizeTypeMotion } from '../utils/typeMotion';
@@ -782,7 +783,7 @@ export function StageCanvas({
                     className={`absolute ${el.type==='heading'||el.type==='body' ? 'overflow-visible' : 'overflow-hidden'}`}
                   >
                     <div className={fontCss ? "kinocraft-layer-font contents" : "contents"} style={fontCss ? {"--layer-font-family":fontCss} as React.CSSProperties : undefined}>
-                      {(el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clock.time-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={anim.visibleTextLength !== undefined ? (el.text??'').slice(0, anim.visibleTextLength) : (el.text??'')} textScale={textScale} authoredStageWidth={stageWidthPx} authoredStageHeight={stageHeightPx} isEditing={false} onFinishEdit={()=>{}} />}
+                      {(el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clock.time-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} routeProgress={clock.duration>0?clock.time/clock.duration:1} displayText={anim.visibleTextLength !== undefined ? (el.text??'').slice(0, anim.visibleTextLength) : (el.text??'')} textScale={textScale} authoredStageWidth={stageWidthPx} authoredStageHeight={stageHeightPx} isEditing={false} onFinishEdit={()=>{}} />}
                     </div>
                   </div>
                   );
@@ -926,6 +927,7 @@ export function StageCanvas({
                     {evaluated && (!isSelected || strictTimingPreview || isPlaying) && (readOnly || inlineEditingId !== el.id) && (el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clipTime-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer
                       el={el}
                       graphicTime={Math.max(0, clipTime - el.delay)}
+                      routeProgress={evaluated&&clock.duration>0?clipTime/clock.duration:1}
                       displayText={displayText}
                       textScale={textScale}
                       authoredStageWidth={stageWidthPx}
@@ -1111,6 +1113,7 @@ export function StageCanvas({
 interface StageElementRendererProps {
   el: CanvasElement;
   graphicTime: number;
+  routeProgress?:number;
   displayText: string;
   textScale: number;
   authoredStageWidth?:number;
@@ -1139,6 +1142,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
   el,
   displayText,
   graphicTime,
+  routeProgress,
   textScale,
   authoredStageWidth,
   authoredStageHeight,
@@ -1591,6 +1595,10 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
 
     case 'image':
       if(el.vectorForge&&(!el.reservedMedia||!el.imageUrl)) {
+        if(el.routeReveal){
+          const doc=routeRevealDocument(el.vectorForge,el.routeReveal,routeProgress??1);
+          return doc?<svg data-route-reveal={el.id} viewBox={doc.viewBox.join(' ')} preserveAspectRatio="xMidYMid meet" className="w-full h-full pointer-events-none" aria-label={el.label}>{doc.paths.map((p,i)=><path key={i} d={p.d} fill={p.fill} stroke={p.stroke} strokeWidth={p.strokeWidth} opacity={p.opacity} strokeLinejoin="round" strokeLinecap="round"/>)}</svg>:null;
+        }
         const fraction=documentaryRevealFraction(el.documentaryAnnotation,graphicTime),remaining=(1-fraction)*100;
         const reveal=el.documentaryAnnotation?.reveal;
         const style=reveal?{clipPath:reveal.direction==='rtl'?`inset(0 0 0 ${remaining}%)`:`inset(0 ${remaining}% 0 0)`}:undefined;

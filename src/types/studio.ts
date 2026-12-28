@@ -292,6 +292,8 @@ export interface CanvasElement {
   documentaryAnnotation?: import('../utils/documentaryMedia').DocumentaryAnnotation;
   reservedMedia?: {kind: 'image'|'svg'|'video'; sourceText: string; subject: string};
   vectorForge?: import('../utils/vectorDocument').VectorDocument;
+  /** Existing source route drawing, driven by normalized native vertex clock. */
+  routeReveal?: import('../utils/routeReveal').RouteReveal;
   vectorGraphic?: VectorGraphic;
   /** Transparent editable diagram layer; ordinary image layers remain framed. */
   diagram?: boolean;

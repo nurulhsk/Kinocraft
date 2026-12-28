@@ -1,3 +1,4 @@
+import {validRouteReveal} from './routeReveal';
 import type {AspectRatio, CanvasElement, Scene} from '../types/studio';
 import type {PulseCutAnalysisResult} from './voiceoverEngine';
 import type {SubtitleCue} from './subtitles';
@@ -107,7 +108,9 @@ async function requestPythonScenes(segments:readonly {id:string;caption:string;d
    if(e.vectorForge){
     if(e.type!=='image'||e.imageUrl||e.mediaKind||e.vectorForge.paths.length>64)throw Error('Python composer returned invalid native graphics.');
     validateVector(e.vectorForge);
+    if(e.routeReveal!==undefined&&(style!=='explainer'||!validRouteReveal(e.vectorForge,e.routeReveal)))throw Error('Invalid source route reveal.');
    }else if(e.imageUrl||e.mediaKind||e.type==='image'&&!replacement)throw Error('Python composer returned unverified media.');
+   if(e.routeReveal!==undefined&&!e.vectorForge)throw Error('Missing native route geometry.');
    if(e.textAlign!==undefined&&!['left','center','right'].includes(e.textAlign))throw Error('Python composer returned invalid text alignment.');
    const typeMotion=e.typeMotion?normalizeTypeMotion(e.typeMotion):undefined;
    if(e.typeMotion&&(!typeMotion||!['heading','body'].includes(e.type)||typeMotionSettledTime(e.text??'',typeMotion)>s.duration+.004))throw Error('Python composer returned invalid source type timing.');

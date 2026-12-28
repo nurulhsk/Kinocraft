@@ -127,6 +127,22 @@ def render(comp,seq,components,world,timing):
         current={}
         for e in seq['active']:
             for obj in (e['from'],e['to']):current.setdefault(obj['identity'],obj)
+        # One clock for each explicit active path, shared by the
+        # existing editable tracer and the native stroke reveal.
+        active_clocks={}
+        for e in seq['active']:
+            ak,bk=e['from']['identity'],e['to']['identity'];pp=paths[(ak,bk)];ev=e['event']
+            meta,a,b=timing(comp.s,ev['clause']['text'],'action')
+            c=ev['clause'];v=ev['verb'];frac=max(0,min(.9,(v['start']-c['start'])/max(1,c['end']-c['start'])))
+            a=a+(b-a)*frac;span=max(.12,b-a);hop=e['hop'];hops=e['hops']
+            aa=a+span*hop/hops;bb=min(comp.d,a+span*(hop+1)/hops)
+            if bb<=aa:bb=min(comp.d,aa+.08)
+            lens=[math.hypot((v[0]-u[0])*comp.w,(v[1]-u[1])*comp.h) for u,v in zip(pp,pp[1:])];total=sum(lens)
+            times=[aa];cur=aa
+            for length in lens:cur+=(bb-aa)*length/max(.001,total);times.append(cur)
+            # Match the native motionComposer's quantization exactly.
+            point_times=[math.floor(comp.key(t,0)['at']*10000+.5)/10000 for t in times]
+            active_clocks[id(e)]={'meta':meta,'aa':aa,'bb':bb,'times':times,'pointTimes':point_times}
         # Paint remembered links only when already narrated. Current
         # relation receives its source-timed trace and endpoint reveal.
         for e in seq['history']+seq['active']:
@@ -137,21 +153,26 @@ def render(comp,seq,components,world,timing):
             link=world.flat_plane(comp,'Context scenery · Persistent world path',0,0,100,100,[P(d,'none','#233C47',2.25 if is_current else 1.4,.9),P(d,'none',e['color'],.9 if is_current else .55,.92 if is_current else .35)])
             link['sequenceContext']={'worldId':seq['id'],'from':ak,'to':bk,'sourceScene':e['scene'],'sourceClause':e['event']['clause'],'role':'source path'}
             if is_current and not any((a['from']['identity'],a['to']['identity'])==key for a in seq['history']):
-                ev=next(a['event'] for a in seq['active'] if (a['from']['identity'],a['to']['identity'])==key)
-                meta,a,b=timing(comp.s,ev['clause']['text'],'action')
-                link.update(meta);link['motionTracks']={'opacity':comp.track([(0,0,'hold'),(a,0,'smooth'),(min(comp.d,a+.14),1,'hold'),(comp.d,1,'hold')])}
+                edge=next(a for a in seq['active'] if (a['from']['identity'],a['to']['identity'])==key)
+                clock=active_clocks[id(edge)]
+                ev=edge['event'];meta,a,b=timing(comp.s,ev['clause']['text'],'action')
+                link.update(meta)
+                # Newly narrated links draw along their *actual* solved
+                # route, exactly matching the tracer's keyframe clock.
+                # Previously narrated links stay intact; tiny/degenerate
+                # tracks keep the original safe fade rather than inventing
+                # duration or changing the path.
+                pts=clock['pointTimes']
+                if len(pts)==len(pp) and len(pts)>=2 and all(0<=x<y<=1 for x,y in zip(pts,pts[1:])) and clock['bb']-clock['aa']>=.12:
+                    link['routeReveal']={'pointTimes':pts}
+                    link['sequenceContext']['routeRevealBasis']='existing-solved-route-and-tracer-clock'
+                else:
+                    link['motionTracks']={'opacity':comp.track([(0,0,'hold'),(a,0,'smooth'),(min(comp.d,a+.14),1,'hold'),(comp.d,1,'hold')])}
             # Otherwise prior path remains visible immediately, never blank.
         for e in seq['active']:
             ak,bk=e['from']['identity'],e['to']['identity'];pp=paths[(ak,bk)];ev=e['event']
-            meta,a,b=timing(comp.s,ev['clause']['text'],'action')
-            # Actual clause interval resolves repeated verbs independently.
-            c=ev['clause'];v=ev['verb'];frac=max(0,min(.9,(v['start']-c['start'])/max(1,c['end']-c['start'])))
-            a=a+(b-a)*frac;span=max(.12,b-a);hop=e['hop'];hops=e['hops']
-            aa=a+span*hop/hops;bb=min(comp.d,a+span*(hop+1)/hops)
-            if bb<=aa:bb=min(comp.d,aa+.08)
-            lens=[math.hypot((v[0]-u[0])*comp.w,(v[1]-u[1])*comp.h) for u,v in zip(pp,pp[1:])];total=sum(lens)
-            times=[aa];cur=aa
-            for length in lens:cur+=(bb-aa)*length/max(.001,total);times.append(cur)
+            clock=active_clocks[id(e)]
+            meta,aa,bb,times=clock['meta'],clock['aa'],clock['bb'],clock['times']
             rw=1.7 if comp.wide else 2.4;rh=rw*comp.w/comp.h
             dot=comp.vector('Context scenery · Current source flow tracer',pp[0][0]-rw/2,pp[0][1]-rh/2,rw,rh,[P('M 50 0 A 50 50 0 1 1 50 100 A 50 50 0 1 1 50 0 Z','#F5DF9F')])
             dot.update(meta);dot['sequenceContext']={'worldId':seq['id'],'from':ak,'to':bk,'sourceScene':e['scene'],'sourceClause':ev['clause'],'role':'active source movement'}

@@ -3456,10 +3456,40 @@ def plan(payload):
                 else:design_record=visual_design.apply(comp,director_record)
                 if design_record:director_record["visualDesign"]=design_record
             if scenes:comp.plate_wipe(scenes[-1]["backgroundColor"])
+        # Native sequence group: move only the validated world layers,
+        # never the background or caption overlay. Start focused on the
+        # first source-owned route endpoint, settle to the exact baseline
+        # framing. A contraction toward a point already inside the safe
+        # frame cannot introduce new clipping.
+        sequence_rig=None
+        if director_record and director_record.get("type")=="sequence_flow":
+            seqmeta=director_record.get("sequence") or {}
+            world_id=seqmeta.get("id")
+            moving=[e for e in comp.layers if e.get("routeReveal") and e.get("sequenceContext",{}).get("worldId")==world_id]
+            children=[e for e in comp.layers if e.get("sequenceContext",{}).get("worldId")==world_id]
+            if moving and len(children)>2 and not any(e.get("layerLink") for e in children):
+                line=moving[0];ctx=line["sequenceContext"]
+                route=next((z["points"] for z in seqmeta.get("screenRoutes",[]) if z["from"]==ctx.get("from") and z["to"]==ctx.get("to")),None)
+                clock=line["routeReveal"]["pointTimes"]
+                if route and clock[-1]>clock[0] and 0<=route[0][0]<=100 and 0<=route[0][1]<=82:
+                    ax,ay=50,41.5
+                    # Measured screen-route length bounds a subtle 3–8%
+                    # fractional camera push: no arbitrary scene-wide zoom.
+                    travel=sum(math.hypot((v[0]-u[0])*comp.w,(v[1]-u[1])*comp.h) for u,v in zip(route,route[1:]))/math.hypot(comp.w,comp.h)*100
+                    contraction=clamp(.03+travel*.001,.03,.08);scale=1-contraction
+                    ddx,ddy=contraction*(route[0][0]-ax),contraction*(route[0][1]-ay)
+                    aa,bb=clock[0]*comp.d,clock[-1]*comp.d
+                    rig=comp.shape("Scene camera rig · editable source world",ax-1,ay-1,2,2,comp.bg,opacity=0)
+                    rig["motionTracks"]={"scale":comp.track([(0,scale,"hold"),(aa,scale,"smooth"),(bb,1,"hold"),(comp.d,1,"hold")]),"x":comp.track([(0,ax-1+ddx,"hold"),(aa,ax-1+ddx,"smooth"),(bb,ax-1,"hold"),(comp.d,ax-1,"hold")]),"y":comp.track([(0,ay-1+ddy,"hold"),(aa,ay-1+ddy,"smooth"),(bb,ay-1,"hold"),(comp.d,ay-1,"hold")])}
+                    sequence_rig=(rig,children,ax,ay,world_id)
         # Documentary evidence overlays deliberately share the source plane.
         # Reindex after provisional layouts are replaced. Stable unique
         # IDs independent of display time and actual editable per layer.
         for j,e in enumerate(comp.layers):e["id"]=f"{s['id']}-py-{j}";e["zIndex"]=j
+        if sequence_rig:
+            rig,children,ax,ay,world_id=sequence_rig
+            for e in children:e["layerLink"]={"parentId":rig["id"],"anchorX":ax,"anchorY":ay,"anchorRotation":0}
+            director_record["sequence"]["cameraRig"]={"layerId":rig["id"],"worldId":world_id,"children":[e["id"] for e in children],"basis":"source-route-focused-contraction-to-validated-frame","anchor":[ax,ay],"backgroundFixed":True}
         # Keep the existing semantic layer IDs and array order. Paint
         # backgrounds/art behind transparent typography, then the explicit
         # palette transition. Both renderers sort the same zIndex.

@@ -15,6 +15,7 @@ import { captionAdvancedStyle } from './captionStudioControls';
 import { captionWordColor, captionWordPose, pillColorWithAlpha } from './captionWordPose';
 import { motionPose } from './motionComposer';
 import { applyCamera, cameraAtTime } from './cameraMotion';
+import {routeRevealDocument} from './routeReveal';
 import { clipVisible, clipWindow } from './layerClips';
 import { clipMotionClock, incomingBridgeMotionTime, outgoingBridgeMotionTime } from './bridgeMotionClock';
 import { drawAnimatedGraphic } from './animatedGraphics';
@@ -667,6 +668,14 @@ function drawElement(
   const shownText =
     anim.visibleTextLength !== undefined ? rawText.slice(0, anim.visibleTextLength) : rawText;
 
+  // Time-variant native route geometry cannot use the static layer
+  // raster cache. Render directly in the same linked parent transform.
+  if(el.routeReveal&&el.vectorForge&&(!el.reservedMedia||!el.imageUrl)){
+    const doc=routeRevealDocument(el.vectorForge,el.routeReveal,sceneDuration>0?localTime/sceneDuration:1);
+    if(doc)drawVector(ctx,doc,x,y,w,h);
+    ctx.restore();
+    return;
+  }
   const raster = anim.opacity >= 0.999
     ? staticLayerRaster(el, shownText, x, y, w, h, unit, imageCache, cameraZoom, localTime)
     : null;
