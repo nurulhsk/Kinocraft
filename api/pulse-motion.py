@@ -197,7 +197,7 @@ FACTUAL_FAMILIES = [
  ("fish",r"\b(?:fish|trout|salmon|carp|goldfish)\b|মাছ|मछली"),
  ("submarine",r"\b(?:submarine|submersible)\b|ডুবোজাহাজ|पनडुब्बी"),
  ("ship",r"\b(?:boat|ship|vessel|ferry|canoe|sailboat)s?\b|নৌকা|জাহাজ|नाव|जहाज"),
- ("bicycle",r"\b(?:bicycle|bike|cycle)s?\b|সাইকেল|साइकिल"),
+ ("bicycle",r"\b(?:bicycles?|bikes?|(?<!sleep\s)(?<!life\s)(?<!water\s)(?<!carbon\s)(?<!business\s)(?<!market\s)(?<!news\s)(?<!feedback\s)(?<!charge\s)(?<!battery\s)(?<!growth\s)(?<!economic\s)(?<!lunar\s)(?<!solar\s)(?<!circadian\s)(?<!sales\s)(?<!product\s)(?<!clock\s)(?<!cpu\s)cycles?)\b|সাইকেল|साइकिल"),
  ("train",r"\b(?:train|locomotive|railcar)s?\b|ট্রেন|রেল|ट्रेन"),
  ("car",r"\b(?:car|truck|bus|vehicle)s?\b|গাড়ি|গাড়ি|गाड़ी"),
  ("bridge",r"\b(?:bridge|viaduct)s?\b|সেতু|পুল|पुल"),
@@ -1007,6 +1007,10 @@ def factual_art(req,caption):
             descriptor=re.search(r"([\w -]{2,30})\s+(?:of|named|called)\s+(?:the\s+)?$",before,re.I)
             if not descriptor:descriptor=re.match(r"\s*(?:,\s*|(?:is|was)\s+)(?:a|an|the)\s+([\w -]{2,38})(?=[,.;!?]|\s+(?:with|in|on|near|that|which|where|and)\b|$)",after,re.I)
             if descriptor:family=next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,descriptor.group(1),re.I)),None)
+    if family=="bicycle" and not re.search(r"\b(?:bicycles?|bikes?)\b|সাইকেল|साइकिल",subject,re.I):
+        hit=re.search(re.escape(subject),caption,re.I)
+        local=caption[max(0,hit.start()-45):hit.end()+45] if hit else ""
+        if re.search(r"\b(?:sleep|life|water|carbon|business|market|news|feedback|charge|battery|growth|economic|lunar|solar|circadian|sales|product|clock|cpu)[\s-]+cycles?\b",local,re.I) or not re.search(r"\b(?:rid(?:e|es|ing)|rode|pedal\w*|cyclist\w*|wheels?|bicycles?|bikes?|road|cycle lane)\b",local,re.I):return None
     if not family:return None
     # Color modifiers are admitted only from the source subject phrase.
     palette={"red":"#BE624D","green":"#668D70","blue":"#598CBD","yellow":"#D9B85A","brown":"#A27958","white":"#E7E7DF","black":"#454C53","orange":"#D98C55","pale":"#D7D9D4"}
@@ -2164,7 +2168,7 @@ class Composition:
     def concept_world(self,text,analogy_only=False):
         # Recognizable concept graphics, selected by explicit source
         # semantics. Each visual has a separate editable native path.
-        depth=re.search(r"\b(?:ocean|underwater|undersea|depth|deepest|deep|sink|sinking|bottom|abyss|below)\b|সমুদ্র|গভীর|ডুব|समुद्र|गहराई",text,re.I)
+        depth=re.search(r"\b(?:ocean|underwater|undersea|depth|deepest|deep(?!\s+(?:sleep|learning|breath|thought|focus|dive|work|roots?|meaning|understanding|connection|state|impact|issue|problem))|sink|sinking|bottom|abyss|below)\b|সমুদ্র|গভীর|ডুব|समुद्र|गहराई",text,re.I)
         pressure=re.search(r"\b(?:pressure|crush|compress|weight|pushes)\b|চাপ|दबाव",text,re.I)
         map_compare=re.search(r"\bmaps?\b",text,re.I) and re.search(r"\b(?:than|versus|compared)\b",text,re.I)
         # Analogies are accepted only by a composer with explicit
@@ -2202,7 +2206,7 @@ class Composition:
                 closest=min(matches,key=lambda m:abs(a+m.start()-blood.start()))
                 colour=re.search(r"\b(?:red|green|blue)\b",text[a+closest.start():a+closest.end()],re.I)
                 colour_clause=text[a:b].strip()
-        if colour and re.search(r"\b(?:blood|bleed|light)\b",text,re.I):
+        if colour and (re.search(r"\b(?:blood|bleed)\b",text,re.I) or (depth and re.search(r"\blight\b",text,re.I))):
             x,y,w,h=18,12,64,70
             c={"red":"#EE6B5B","green":"#8BCB83","blue":"#668BDA"}[colour.group(0).lower()]
             if re.search(r"\b(?:blood|bleed)\b",text,re.I):
@@ -3519,7 +3523,14 @@ def plan(payload):
             # anchors. Establishing them at frame zero would show the
             # recovered concept or object before it is actually spoken.
             rescued_shot=rescued_now and director_record and director_record.get("type")=="compositional_shot_plan"
-            if style=="explainer" and not rescued_shot:comp.establish_explainer_foreground()
+            # Deep-dive rescue may establish an opening illustration only
+            # when that source-owned term actually starts at the scene clock.
+            # Do not revive premature foreground promotion for a late cue.
+            deep_open=style=="deep-dive" and rescued_now and any(e.get("vectorForge") and e.get("semanticVisualTiming",{}).get("sourceStartSec",s["startSec"]+1)<=s["startSec"]+.004 for e in comp.layers)
+            rescued_concepts=[e for e in comp.layers if e.get("label","").startswith("Pictorial concept ·") and e.get("semanticVisualTiming")]
+            first_concept=min(rescued_concepts,key=lambda e:e["semanticVisualTiming"]["sourceStartSec"],default=None)
+            new_late_concept=bool(rescued_now and first_concept and explainer_catalog().clean(first_concept.get("semanticVisualAnchor",{}).get("sourceText","")) in explainer_catalog().RESCUE_ADDED_TERMS and first_concept["semanticVisualTiming"]["sourceStartSec"]>s["startSec"]+.004)
+            if ((style=="explainer" and not rescued_shot) or deep_open) and not new_late_concept:comp.establish_explainer_foreground()
             if comp.layout!="deep-dive":
                 scene_theme=deep_theme
                 if style=="explainer":

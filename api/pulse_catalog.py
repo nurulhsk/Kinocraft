@@ -82,11 +82,11 @@ CONCEPT_SYMBOLS={
     'choices':'git-branch','small choices':'git-branch','good decision':'list-checks',
     'decision':'list-checks','heat':'thermometer','temperature':'thermometer',
     'cold':'snowflake','health':'heartbeat','recovery':'heartbeat',
-    'danger':'warning-circle','source of danger':'warning-circle',
+    'danger':'shield-warning','source of danger':'shield-warning',
     'protection':'shield-check','security':'shield-check','safety':'shield-check',
-    'privacy':'lock-key','communication':'chats','time':'clock','speed':'speedometer',
+    'privacy':'lock-key','communication':'megaphone-simple','time':'clock','speed':'speedometer',
     'direction':'compass','balance':'scales','transport':'truck','travel':'suitcase',
-    'research':'magnifying-glass','knowledge':'book-open','learning':'book-open',
+    'research':'microscope','knowledge':'book-open','learning':'book-open',
     'idea':'lightbulb','innovation':'lightbulb','creativity':'palette',
     'growth':'plant','nature':'leaf','conservation':'leaf','pollution':'factory',
     'weather':'cloud-sun','rainfall':'cloud-rain','drought':'sun-dim',
@@ -128,7 +128,50 @@ RESCUE_CONCEPTS={
     'costs':'receipt','security':'shield-check','safety':'shield-check','privacy':'lock-key',
     'health':'heartbeat','heart':'heart','energy':'lightning','electricity':'lightning',
     'time':'clock','year':'calendar','years':'calendar','clock':'clock','star':'star',
+    'analytics':'chart-bar','dashboard':'presentation-chart','reporting':'presentation-chart',
+    'metrics':'chart-line','metric':'chart-line','database':'database','code':'code',
+    'engineering':'users','teams':'users','broke':'bug','bug':'bug','error':'bug',
+    'alert':'bell','alerts':'bell','midnight':'moon','month':'calendar','months':'calendar',
+    'saved':'piggy-bank','save':'piggy-bank','saving':'piggy-bank','paycheck':'piggy-bank',
+    'cash':'coins','dollars':'coins','deposit':'coins','deposits':'coins',
+    'account':'bank','checking':'bank','bank':'bank','checking account':'bank','bank account':'bank',
+    'invest':'chart-line-up','invested':'chart-line-up','investing':'chart-line-up',
+    'funds':'chart-line-up','market':'chart-line-up','revenue':'currency-dollar',
+    'boiling':'flame','hydrothermal':'flame','vent':'thermometer','vents':'thermometer',
+    'sonar':'waves','echo':'waves','echoes':'waves','wave':'waves','waves':'waves',
+    'gps':'compass','signal':'compass','life':'leaf','thrives':'leaf',
+    'wait':'clock','pause':'timer','seconds':'timer','second':'timer',
+    'screen':'device-mobile','screens':'device-mobile',
+    'sleep':'moon','memory':'brain','muscle':'heartbeat',
 }
+RESCUE_ADDED_TERMS=frozenset('analytics dashboard reporting metrics metric database code engineering teams broke bug error alert alerts midnight month months saved save saving paycheck cash dollars deposit deposits account checking bank invest invested investing funds market revenue boiling hydrothermal vent vents sonar echo echoes wave waves gps signal life thrives wait pause seconds second screen screens sleep memory muscle danger communication research'.split())|{'checking account','bank account','source of danger'}
+# Ambiguous new labels need same-clause evidence. A river bank, a user
+# account, an ordinary market or a broken object is not a financial or
+# software illustration merely because the keyword matched.
+_FINANCE=r"\b(?:money|cash|dollars?|paycheck|financ\w*|banking|deposit\w*|withdraw\w*|loan\w*|interest|saving\w*|savings|budget|checking\s+account|bank\s+account|invest\w*|revenue|funds|credit|balance)\b"
+_SOFTWARE=r"\b(?:software|code|computer|program\w*|app|application|system|database|engineering|dashboard|analytics|debug\w*|error|bug|server)\b"
+_RESCUE_CONTEXT={
+    'bank':_FINANCE,'account':_FINANCE,'checking':_FINANCE,'saved':_FINANCE,'save':_FINANCE,'saving':_FINANCE,
+    'market':r"\b(?:stock|shares?|financial|invest\w*|funds|index|revenue|equity|securities)\b",
+    'broke':_SOFTWARE,'bug':_SOFTWARE,'error':_SOFTWARE,'code':_SOFTWARE,
+    'signal':r"\b(?:gps|navigation|navigate|direction|compass|location|position|satellite)\b",
+    'vent':r"\b(?:hydrothermal|boiling|heat|hot|steam|thermal|ocean|underwater|seafloor)\b",
+    'vents':r"\b(?:hydrothermal|boiling|heat|hot|steam|thermal|ocean|underwater|seafloor)\b",
+    'second':r"\b(?:wait\w*|pause\w*|time|timer|duration|clock|seconds|moment|minute\w*)\b",
+    'screen':r"\b(?:phone|device|computer|display|monitor|laptop|app|screen\s+time|touchscreen)\b",
+    'screens':r"\b(?:phone|device|computer|display|monitor|laptop|app|screen\s+time|touchscreen)\b",
+}
+def rescue_context_ok(norm,text,start,end):
+    pattern=_RESCUE_CONTEXT.get(norm)
+    if not pattern:return True
+    left=max(text.rfind(ch,0,start) for ch in '.;!?')+1
+    right=min([i for ch in '.;!?' if (i:=text.find(ch,end))>=0] or [len(text)])
+    clause=text[left:right]
+    # Remove the matched term so it cannot satisfy its own required context.
+    context=text[left:start]+' '+text[end:right]
+    if norm=='bank' and re.search(r"\b(?:river|stream|riverbank|shore)\b",clause,re.I):return False
+    return bool(re.search(pattern,context,re.I))
+
 def concept_candidates(scene):
     text=scene['caption']
     if not text or rescue_unasserted(text):return []
@@ -143,6 +186,7 @@ def concept_candidates(scene):
             norm=clean(phrase)
             key=CONCEPT_SYMBOLS.get(norm) if norm in CONCEPT_SYMBOLS and CONCEPT_SYMBOLS[norm] in CATALOG else RESCUE_CONCEPTS.get(norm)
             if not key or key not in CATALOG or key in seen:continue
+            if not rescue_context_ok(norm,text,t.start(),tokens[i+ln-1].end()):continue
             out.append({'kind':'image','sourceText':phrase,'subject':phrase,'_conceptSymbol':key,'_editorialMaterial':True})
             seen.add(key);break
         if len(out)>=2:break
