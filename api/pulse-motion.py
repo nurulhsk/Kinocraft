@@ -3073,12 +3073,21 @@ class Composition:
         e=self.text("Editorial focus",value,6,y,88,h,100 if long else 122,False,anchor=value,maxlines=3 if long else 2)
         if e:e["textAlign"]="center"
 
-    def establish_explainer_foreground(self):
+    def deep_source_opening_layer(self,e):
+        # Only an authored deep-dive illustration, not its analytical
+        # overlays, route layers, particles, motion events or later cues.
+        return bool(e.get("label","").startswith("Deep Dive · ") and e.get("vectorForge") and not any(e.get(k) for k in ("semanticMotionEvent","routeReveal","layerLink")) and e.get("semanticVisualTiming",{}).get("sourceStartSec",self.s["startSec"]+1)<=self.s["startSec"]+.004)
+
+    def establish_explainer_foreground(self,source_open_only=False):
         """Begin with legible source-owned content. First-frame presence
         is separate from the source-timed action/reveal of later objects."""
         def meaningful(e):
             return not e["label"].startswith(("Background","Editorial palette","Quiet continuity","Grid ")) and (e.get("vectorForge") or e.get("text") or e["type"]=="shape" and e["width"]*e["height"]>=12)
         foreground=[e for e in self.layers if meaningful(e)]
+        if source_open_only:
+            # Unknown or later clocks are never promoted by this new path.
+            foreground=[e for e in foreground if self.deep_source_opening_layer(e)]
+            if not foreground:return
         if not foreground:
             self.layers=[e for e in self.layers if e["label"]!="Quiet continuity"]
             self.editorial_focus()
@@ -3124,6 +3133,8 @@ class Composition:
             group=[e for e in foreground if e.get("reservedMedia",{}).get("sourceText","").casefold() in support_anchors]
         if first["label"] in ("Narrated numeral","Narrated unit","Literal narrated figure"):
             group=[e for e in foreground if e["label"] in ("Narrated numeral","Narrated unit","Literal narrated figure") and e.get("semanticVisualAnchor",{}).get("sourceText")==anchor] or [first]
+        if source_open_only:
+            group=[e for e in group if self.deep_source_opening_layer(e)]
         duration=min(.25,self.d*.33)
         for e in group:
             # A leading title cannot start with invisible glyphs. Keep
@@ -3530,7 +3541,11 @@ def plan(payload):
             rescued_concepts=[e for e in comp.layers if e.get("label","").startswith("Pictorial concept ·") and e.get("semanticVisualTiming")]
             first_concept=min(rescued_concepts,key=lambda e:e["semanticVisualTiming"]["sourceStartSec"],default=None)
             new_late_concept=bool(rescued_now and first_concept and explainer_catalog().clean(first_concept.get("semanticVisualAnchor",{}).get("sourceText","")) in explainer_catalog().RESCUE_ADDED_TERMS and first_concept["semanticVisualTiming"]["sourceStartSec"]>s["startSec"]+.004)
-            if ((style=="explainer" and not rescued_shot) or deep_open) and not new_late_concept:comp.establish_explainer_foreground()
+            # Extend the opening rule to non-rescued deep-dive scenes
+            # only when an actual timed source-owned layer starts here.
+            # The foreground method must not advance any later reveal.
+            deep_source_open=style=="deep-dive" and not rescued_now and any(comp.deep_source_opening_layer(e) for e in comp.layers)
+            if ((style=="explainer" and not rescued_shot) or deep_open or deep_source_open) and not new_late_concept:comp.establish_explainer_foreground(source_open_only=deep_source_open)
             if comp.layout!="deep-dive":
                 scene_theme=deep_theme
                 if style=="explainer":

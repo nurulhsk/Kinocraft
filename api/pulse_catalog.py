@@ -143,14 +143,26 @@ RESCUE_CONCEPTS={
     'wait':'clock','pause':'timer','seconds':'timer','second':'timer',
     'screen':'device-mobile','screens':'device-mobile',
     'sleep':'moon','memory':'brain','muscle':'heartbeat',
+    'clean':'sparkle','green':'leaf','nature':'tree','environment':'tree',
+    'guardian':'shield-check','corporation':'buildings','corporations':'buildings',
+    'industrial':'factory','technology':'cpu','tech':'cpu',
+    'transportation':'truck','transport':'truck','future':'compass',
+    'advertisement':'megaphone-simple','advertising':'megaphone-simple',
+    'brand':'megaphone-simple','marketing':'megaphone-simple','paint':'paint-brush',
+    'mountain':'mountains','mountains':'mountains',
 }
-RESCUE_ADDED_TERMS=frozenset('analytics dashboard reporting metrics metric database code engineering teams broke bug error alert alerts midnight month months saved save saving paycheck cash dollars deposit deposits account checking bank invest invested investing funds market revenue boiling hydrothermal vent vents sonar echo echoes wave waves gps signal life thrives wait pause seconds second screen screens sleep memory muscle danger communication research'.split())|{'checking account','bank account','source of danger'}
+RESCUE_ADDED_TERMS=frozenset('analytics dashboard reporting metrics metric database code engineering teams broke bug error alert alerts midnight month months saved save saving paycheck cash dollars deposit deposits account checking bank invest invested investing funds market revenue boiling hydrothermal vent vents sonar echo echoes wave waves gps signal life thrives wait pause seconds second screen screens sleep memory muscle danger communication research'.split())|{'checking account','bank account','source of danger'}|frozenset('clean green nature environment guardian corporation corporations industrial technology tech transportation transport future advertisement advertising brand marketing paint mountain mountains'.split())
 # Ambiguous new labels need same-clause evidence. A river bank, a user
 # account, an ordinary market or a broken object is not a financial or
 # software illustration merely because the keyword matched.
 _FINANCE=r"\b(?:money|cash|dollars?|paycheck|financ\w*|banking|deposit\w*|withdraw\w*|loan\w*|interest|saving\w*|savings|budget|checking\s+account|bank\s+account|invest\w*|revenue|funds|credit|balance)\b"
 _SOFTWARE=r"\b(?:software|code|computer|program\w*|app|application|system|database|engineering|dashboard|analytics|debug\w*|error|bug|server)\b"
 _RESCUE_CONTEXT={
+    'clean':r"\b(?:energy|environment|air|water|planet|renewable|cleaning|pollution|hygiene|surface|wash\w*)\b",
+    'green':r"\b(?:energy|environment|planet|nature|renewable|sustainab\w*|emission\w*|carbon|ecolog\w*|forest|recycl\w*)\b",
+    'guardian':r"\b(?:guard\w*|protect\w*|defen\w*|safety|security|preserv\w*|planet|environment|nature)\b",
+    'brand':r"\b(?:marketing|advertis\w*|product\w*|company|corporat\w*|business|consumer\w*|campaign|commercial)\b",
+    'paint':r"\b(?:art|artist|brush\w*|canvas|wall\w*|color\w*|colour\w*|coating|painting|draw\w*)\b",
     'bank':_FINANCE,'account':_FINANCE,'checking':_FINANCE,'saved':_FINANCE,'save':_FINANCE,'saving':_FINANCE,
     'market':r"\b(?:stock|shares?|financial|invest\w*|funds|index|revenue|equity|securities)\b",
     'broke':_SOFTWARE,'bug':_SOFTWARE,'error':_SOFTWARE,'code':_SOFTWARE,
