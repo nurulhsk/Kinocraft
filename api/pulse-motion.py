@@ -3502,19 +3502,24 @@ def plan(payload):
             if focus and not state:comp.text("Narrated focus",focus,6,12,39 if comp.wide else 88,10,65,False,anchor=focus,maxlines=1)
             comp.axis(series[i],requests,state)
         else:comp.editorial(requests,rel,source[i-1] if i else None,state)
-        if style in ("explainer","deep-dive") and not explicit_comparison and not qs and not ir_abstention and not (director_record and (director_record.get("type")=="sequence_flow" or director_record.get("type","").startswith(("representation_","mechanism_","grammar_","contextual_source_diagram","scalar_world_sequence","shot_emphasis")))):compose_source_rescue(comp,s,requests,scenes)
+        rescued_now=False
+        if style in ("explainer","deep-dive") and not explicit_comparison and not qs and not ir_abstention and not (director_record and (director_record.get("type")=="sequence_flow" or director_record.get("type","").startswith(("representation_","mechanism_","grammar_","contextual_source_diagram","scalar_world_sequence","shot_emphasis")))):rescued_now=compose_source_rescue(comp,s,requests,scenes)
         if style=="explainer" and not explicit_comparison and editorial_sequence is not None and not qs and not EXPLICIT.search(s["caption"]):
             rejected=editorial_sequence.guard_unowned_fragments(comp,director_record)
             if rejected and director_record is not None:director_record["rejectedFallbackFragments"]=rejected
         # Unknown or unrelated beats are allowed to be visually quiet;
         # never copy an unrelated previous graphic just to fill space.
-        if not documentary_composed and not (director_record and director_record.get("type") in ("compositional_shot_plan","scalar_world_sequence","shot_emphasis","source_comparison")):
+        if not documentary_composed and (rescued_now or not (director_record and director_record.get("type") in ("compositional_shot_plan","scalar_world_sequence","shot_emphasis","source_comparison"))):
             comp.align_type_to_subjects()
             comp.verify_media_layout()
             comp.choreograph_source_objects()
             comp.verify_media_layout()
             comp.settle_visual_exits()
-            if style=="explainer":comp.establish_explainer_foreground()
+            # Newly rescued text-only subshots retain their own narrated
+            # anchors. Establishing them at frame zero would show the
+            # recovered concept or object before it is actually spoken.
+            rescued_shot=rescued_now and director_record and director_record.get("type")=="compositional_shot_plan"
+            if style=="explainer" and not rescued_shot:comp.establish_explainer_foreground()
             if comp.layout!="deep-dive":
                 scene_theme=deep_theme
                 if style=="explainer":
