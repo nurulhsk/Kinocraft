@@ -206,7 +206,7 @@ def artwork(f,source=''):
     if f=='train':return train()
     return None
 
-def environment(kind,aspect):
+def environment(kind,aspect,frame_y=0,frame_h=100):
     # World-specific form, unified material/depth language. Coordinates
     # are normalized then converted to the actual physical viewbox.
     # This is reusable environment art, not a scene/narration template.
@@ -281,10 +281,20 @@ def environment(kind,aspect):
         a.s('M 0 77 H 100 M 0 87 H 100','#D0D3B8',.7,.96)
     # Convert x coordinates to physical aspect; no arbitrary stretching
     # of actors; this transformation belongs to the scenic plane only.
-    def transform(raw):
+    # Full canvas material, retaining the original semantic terrain,
+    # water surface and route coordinates within the composition. Extend
+    # only closed scenic fills which reach the former edge; never scale
+    # an actor, marker, axis, or guide. The first opaque plane covers the
+    # entire stage, including the actual caption overlay position.
+    def transform(raw,filled,base=False):
         out=[]
         for m in re.finditer(r'([MLHVCSQTZ])([^MLHVCSQTZ]*)',raw):
             op=m[1];vals=[float(x) for x in re.findall(r'[-+]?\d+(?:\.\d+)?',m[2])]
-            out.append(op+' '+' '.join(str(round(v*aspect,4) if op=='H' or op not in ('V','Z') and i%2==0 else round(v,4)) for i,v in enumerate(vals)))
+            def coord(v,i):
+                if op=='H' or op not in ('V','Z') and i%2==0:return round(v*aspect,4)
+                if filled and v==100:return 100
+                if base and v==0:return 0
+                return round(frame_y+v*frame_h/100,4)
+            out.append(op+' '+' '.join(str(coord(v,i)) for i,v in enumerate(vals)))
         return ' '.join(out)
-    return 'Scalar world · '+kind,(0,0,100*aspect,100),[(transform(d),f,s,w,o) for d,f,s,w,o in a.compact()]
+    return 'Scalar world · '+kind,(0,0,100*aspect,100),[(transform(d,f!='none',i==0),f,s,w,o) for i,(d,f,s,w,o) in enumerate(a.compact())]

@@ -132,8 +132,8 @@ def transformed(paths,ratio):
     return out
 def world(comp,domain,x,y,w,h):
     comp.bg={'water':'#0C1925','air':'#172A3A','route':'#17282C'}[domain]
-    label,view,paths=artist.environment(domain,w*comp.w/(h*comp.h))
-    return comp.vector(label,x,y,w,h,paths,view=view)
+    label,view,paths=artist.environment(domain,comp.w/comp.h,y,h)
+    return comp.vector(label,0,0,100,100,paths,view=view)
 def submersion(comp,z):
     wide=comp.wide;comp.bg='#0C1925';comp.fg='#F1F5EF';comp.accent='#D0EDAA';comp.mute='#A9C1C2'
     # Full-height conceptual transect. A single mountain silhouette
@@ -256,8 +256,8 @@ def comparison(comp,z,mapmode=False):
         planes.extend([P('M 0 0 H 55 Q 43 50 57 100 H 0 Z','#34434A','none',0,.40),P('M 100 0 H 48 Q 60 50 48 100 H 100 Z','#174B5D','none',0,.30)])
     else:
         planes.extend([P('M 0 0 H 100 V 45 Q 78 40 51 46 T 0 43 Z','#3B4A4F','none',0,.36),P('M 0 36 Q 30 44 50 40 T 100 43 V 100 H 0 Z','#1D4B59','none',0,.20),P('M 0 46 Q 28 42 50 47 T 100 46 V 100 H 0 Z','#174B5D','none',0,.23)])
-    ar=100*comp.w/(82*comp.h)
-    comp.vector('Comparison · ambient background',0,0,100,82,transformed(planes,ar),view=(0,0,100*ar,100))
+    ar=comp.w/comp.h
+    comp.vector('Comparison · ambient background',0,0,100,100,transformed(planes,ar),view=(0,0,100*ar,100))
     if mapmode:
         a,b=z['mapSubjects'];dense=z['leftDetailed']
         actors=[{'art':cartographic_art(a['kind'],dense),'anchor':z['left'],'label':a['label']},{'art':cartographic_art(b['kind'],not dense),'anchor':z['rightPhrase'],'label':b['label']}]
@@ -287,9 +287,9 @@ def focus(comp,z):
     comp.bg=artist.mix('#14252C',primary,.15);comp.fg='#F0F0DF';comp.mute='#9DB2AE';comp.accent='#D3E4BA'
     # Stage tones derived from the actual source artwork's material.
     # Soft, broad open curves give contrast without a pasted frame.
-    ar=100*comp.w/(82*comp.h)
+    ar=comp.w/comp.h
     base=artist.mix('#1C333C',primary,.20);glow=artist.mix('#3E5D61',primary,.28);edge=artist.mix('#132832',primary,.12)
-    comp.vector('Emphasis · open material backdrop',0,0,100,82,transformed([
+    comp.vector('Emphasis · open material backdrop',0,0,100,100,transformed([
         P('M 0 0 H 100 V 100 H 0 Z',base),
         P('M 0 16 Q 50 -5 100 16 V 78 Q 50 91 0 78 Z',glow,'none',0,.18),
         P('M 0 78 Q 50 89 100 78 V 100 H 0 Z',edge,'none',0,.45)

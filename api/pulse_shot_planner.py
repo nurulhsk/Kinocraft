@@ -41,9 +41,51 @@ def classify(text,ir,repre,relation,scope=None):
     if rel and rel[0] in ('comparison','contrast','cause'):
         return {'kind':'relation','relation':{'kind':rel[0],'terms':[rel[1],rel[3]],'connective':rel[2]},'reason':'Explicit source relationship; no physical mechanism asserted'}
     return {'kind':'literal','reason':'Unsupported/ambiguous proposition; exact source text only'}
+def nominal_sequence(source,ir,clock):
+    """A bounded, punctuated rhetorical list, not a finite-clause split.
+
+    Each item owns its exact original phrase and source token clock. The
+    independent visual callback may render any supported item as actual art.
+    """
+    text=source['caption']
+    if re.search(r'[?？]|\b(?:not|never|no|if|unless|would|might|could|should|may|perhaps)\b',text,re.I):return None
+    items=[]
+    for m in re.finditer(r'[^,.;!?]+',text):
+        raw=m.group();a=m.start()+len(raw)-len(raw.lstrip());b=m.end()-len(raw)+len(raw.rstrip())
+        if a>=b:continue
+        ts=ir.tokenize(text[a:b])
+        if not ts:return None
+        lows=[t.low for t in ts]
+        if lows[0] in ('and','or'):
+            a+=ts[0].end
+            while a<b and text[a].isspace():a+=1
+            ts=ir.tokenize(text[a:b]);lows=[t.low for t in ts]
+        if not lows or len(lows)>6 or any(w in ir.AUX or w in ir.EN_FORMS or w in CONNECT or w in UNSPLIT for w in lows):return None
+        core=lows[1:] if lows[0] in ('a','an','the') else lows
+        if not core or any(w in ('of','with','for','from','at','by','to','into','onto','beside','under','above','near') for w in core):return None
+        items.append((span(text,a,b),core))
+    if not 3<=len(items)<=5:return None
+    # High-confidence parallel form: repeated lexical opening (including a
+    # one-word first emphasis), OR distinct complete nominal phrases each
+    # containing at least two tokens. Bare unrelated words remain ambiguous.
+    common=len({w[0] for _,w in items})==1
+    if not common and any(len(w)<2 for _,w in items):return None
+    if not any(len(w)>1 for _,w in items):return None
+    units=[]
+    for sp,_ in items:
+        c=clock(source,sp)
+        if not c:return None
+        units.append({'span':sp,'kind':'rhetorical','discourse':'sentence','connector':None,'reason':'Parallel source nominal emphasis','clock':c})
+    cuts=[0.]+[u['clock']['startSec']-source['startSec'] for u in units[1:]]+[source['duration']]
+    if any(b-a<.4 for a,b in zip(cuts,cuts[1:])):return None
+    for u,a,b in zip(units,cuts,cuts[1:]):u['window']=[round(a,5),round(b,5)]
+    return {'version':1,'mode':'sequence','units':units,'sourceText':text}
+
 def build(source,ir,repre,relation,clock):
     text=source['caption'];ts=ir.tokenize(text)
     if ir.language(ts)!='en' or len(ts)<5:return None # prototype scope explicit
+    nominal=nominal_sequence(source,ir,clock)
+    if nominal:return nominal
     groups=sentence_groups(text,ts);units=[];has_complex=len(groups)>1
     for begin,end in groups:
         g=ts[begin:end];raw=text[g[0].start:g[-1].end]
@@ -154,13 +196,15 @@ def render_unit(comp,u,source,timing,modules,previous=None):
         trace=modules['mechanism'].separation(comp,p,modules['components'],modules['world'],modules['art'],modules['catalog'],timing)
         ok=bool(trace)
         if not ok:ok=modules['representation'].render(comp,p,modules['components'],modules['world'],modules['art'],modules['catalog'],timing)
+    if typ=='rhetorical' and modules.get('nominal_visual'):
+        ok=bool(modules['nominal_visual'](comp,u))
     rendered_kind='native physical or qualitative' if ok else 'literal text'
     if not ok:
         comp.layers=[];comp.layout='shot_text';neutral_text(comp,u)
     else:
         # Use existing V92 design system in place; no new art asset.
         if comp.layout=='grammar_surface':pass
-        else:
+        elif typ!='rhetorical':
             rec={'type':'mechanism_'+trace['kind'],'rendered':True,'mechanism':trace} if trace and trace.get('kind') else {'type':'semantic_'+ir['events'][0]['frame'] if ir else 'representation_'+u['representation']['type'],'rendered':True,'semanticIR':ir}
             applied=modules['stage'].apply(comp,rec)
             if not applied:modules['visual'].apply(comp,rec)
@@ -238,7 +282,7 @@ def execute(master,plan,Composition,timing,modules):
         # A protected/unknown whole-text is genuine abstention. Require
         # at least one native shot for ordinary composition; otherwise
         # only protect explicit uncertain scope.
-        if all(u['rendered']=='literal text' for u in results) and not any(u['kind'] in ('protected','relation') for u in results):return None
+        if all(u['rendered']=='literal text' for u in results) and not any(u['kind'] in ('protected','relation','rhetorical') for u in results):return None
         # The actual caption contains the discourse connective. The
         # explicit comparison geometry supplies the visual distinction;
         # avoid an illegible duplicate glyph over the narrow panel gutter.

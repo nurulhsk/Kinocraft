@@ -1351,6 +1351,11 @@ def explainer_focus(scene):
     # Prefer exact bounded complete clauses, not arbitrary first tokens.
     chunks=[clean(x) for x in re.split(r"[;。；।!?]+|(?<=[.])\s+|,(?=\s+(?:but|however|whereas|because|so)\b)",source,flags=re.I) if clean(x)]
     raw_words=timing_tokens(source)
+    # A descriptive imperative is narration, not a display headline.
+    # Captions remain intact; unsupported directions have no duplicate
+    # full-sentence foreground. Actual authored objects outrank this fallback.
+    if re.match(r"^(?:put|place|set|paint|show|add|take|make|draw|move|bring|turn|keep|look)\s+(?:that|this|the|a|an|these|those|it|them|at)\b",source,re.I) and not scene["caption"].rstrip().endswith(("?","？")):
+        return ""
     if len(raw_words)<=6 or scene["caption"].rstrip().endswith(("?","？")):return source
     # A focused actual actor phrase is preferable to copying the whole
     # caption, provided it is not a syntactically truncated qualifier.
@@ -2033,15 +2038,17 @@ class Composition:
             # A less steep left shelf opens a naturally dark text region.
             # Maintain the same bottom/measurement coordinates.
             paths=[(d.replace("M 0 35 Q 14 37 26 49", "M 0 57 Q 14 51 26 57"),f,c,t,o) for d,f,c,t,o in paths]
-        aspect=w*self.w/(h*self.h)
-        def fit(d):
+        bleed=getattr(self,"explainer_full_background",False) and x==0 and w==100
+        field_h=100-y if bleed else h
+        aspect=w*self.w/(field_h*self.h)
+        def fit(d,filled):
             commands=[]
             for m in re.finditer(r"([MLHVCSQTZ])([^MLHVCSQTZ]*)",d):
                 op=m.group(1);coords=re.findall(r"[-+]?\d+(?:\.\d+)?",m.group(2))
-                values=[r(float(v)*aspect) if op=="H" or op not in ("V","Z") and i%2==0 else r(float(v)) for i,v in enumerate(coords)]
+                values=[r(float(v)*aspect) if op=="H" or op not in ("V","Z") and i%2==0 else (100 if bleed and filled and float(v)==100 else r(float(v)*h/field_h)) for i,v in enumerate(coords)]
                 commands.append(op+(" "+" ".join(map(str,values)) if values else ""))
             return " ".join(commands)
-        world=self.vector("Integrated underwater cross-section",x,y,w,h,[(fit(d),f,c,t,o) for d,f,c,t,o in paths],view=(0,0,r(100*aspect),100))
+        world=self.vector("Integrated underwater cross-section",x,y,w,field_h,[(fit(d,f!="none"),f,c,t,o) for d,f,c,t,o in paths],view=(0,0,r(100*aspect),100))
         if box is not None and self.layout=="world":
             # Environment paints behind the editable title and annotation.
             self.layers.remove(world);self.layers.insert(0,world)
@@ -2274,7 +2281,8 @@ class Composition:
         # occupy the shared lower stage, not a second boxed illustration.
         # Landscape geometry follows the actual canvas aspect ratio.
         x,y,w,h=0,42 if self.wide else 48,100,40 if self.wide else 34
-        aspect=w*self.w/(h*self.h);X=lambda v:r(v*aspect)
+        field_h=100-y
+        aspect=w*self.w/(field_h*self.h);X=lambda v:r(v*aspect)
         paths=[
           (f"M 0 21 Q {X(20)} 10 {X(42)} 25 T {X(100)} 18 V 100 H 0 Z","#567967","none",0,.9),
           (f"M 0 58 C {X(20)} 39 {X(36)} 68 {X(58)} 49 S {X(85)} 35 {X(100)} 46 V 91 Q {X(74)} 85 {X(48)} 95 T 0 94 Z","#547F95","none",0,1),
@@ -2283,11 +2291,19 @@ class Composition:
           (f"M {X(7)} 80 Q {X(24)} 73 {X(40)} 80 T {X(75)} 74 T {X(97)} 68","none","#8DAFB7",.8,.66),
           (f"M 0 92 Q {X(20)} 82 {X(38)} 91 T {X(80)} 88 T {X(100)} 84 V 100 H 0 Z","#385C4D","none",0,1)]
         paths=[p for p in paths if p[-1]>0]
+        def extend_river(d,filled):
+            commands=[]
+            for m in re.finditer(r"([MLHVCSQTZ])([^MLHVCSQTZ]*)",d):
+                op=m.group(1);values=re.findall(r"[-+]?\d+(?:\.\d+)?",m.group(2))
+                coords=[r(float(v)) if op=="H" or op not in ("V","Z") and i%2==0 else (100 if filled and float(v)==100 else r(float(v)*h/field_h)) for i,v in enumerate(values)]
+                commands.append(op+(" "+" ".join(map(str,coords)) if coords else ""))
+            return " ".join(commands)
+        paths=[(extend_river(d,f!="none"),f,c,t,o) for d,f,c,t,o in paths]
         prior=getattr(self,"continuity_art",{}).get(context["sourceText"].casefold())
         if prior:
             _,v,paths=inherited_art(prior)
         else:v=(0,0,r(100*aspect),100)
-        e=self.vector("Context scenery · "+context["subject"],x,y,w,h,paths,view=v,reservedMedia={k:v for k,v in context.items() if not k.startswith("_editorial")})
+        e=self.vector("Context scenery · "+context["subject"],x,y,w,field_h,paths,view=v,reservedMedia={k:v for k,v in context.items() if not k.startswith("_editorial")})
         self.enter(e,context["sourceText"],dy=0,scale=1)
         self.context_memory.append(e)
         if re.search(r"\b(?:over|above)\b",relation,re.I):
@@ -3104,6 +3120,20 @@ class Composition:
             self.enter(panel,phrase,dy=8,scale=.15)
             self.text("Interruption action",phrase,43,55,14,10,45,False,INK,True,phrase,maxlines=2)
 
+def render_nominal_visual(comp,u):
+    text=comp.s["caption"]
+    current={**comp.s,"claims":[],"sourceGraph":None}
+    # Derive the same native request policy from only the current item.
+    # Never use an arbitrary parent claim or future phrase.
+    requests=normalize_explainer_subjects(current,editorial_requests(current,media_requests(current)))
+    draw=[]
+    for q in requests:
+        if q["sourceText"].casefold() not in text.casefold():continue
+        if factual_art(q,text):draw.append(q)
+    if len(draw)!=1:return False
+    comp.slot(draw[0],7,5,86,77)
+    return any(e.get("vectorForge") and e.get("reservedMedia") for e in comp.layers)
+
 def plan(payload):
     if payload.get("version")!=VERSION:raise ValueError("Motion planner request version mismatch")
     style=payload.get("style","explainer")
@@ -3272,7 +3302,7 @@ def plan(payload):
             if shot_planner and not emphasis_trace and not contextual_diagram and not analogy and not sequence_trace and not qs and not EXPLICIT.search(s["caption"]) and i not in phases and i not in series:
                 shot_plan=shot_planner.build(s,semantic_ir,representation,relations,shot_clock)
                 if shot_plan:
-                    shot_trace=shot_planner.execute(comp,shot_plan,Composition,timing,{"grammar":illustration_grammar,"mechanism":mechanism,"components":semantic_components,"world":world_module,"art":factual_art,"catalog":explainer_catalog(),"artwork_view":support_artwork_view,"representation":representation,"stage":stage_direction,"visual":visual_design})
+                    shot_trace=shot_planner.execute(comp,shot_plan,Composition,timing,{"grammar":illustration_grammar,"mechanism":mechanism,"components":semantic_components,"world":world_module,"art":factual_art,"catalog":explainer_catalog(),"artwork_view":support_artwork_view,"representation":representation,"stage":stage_direction,"visual":visual_design,"nominal_visual":render_nominal_visual})
             if world_module is not None and not emphasis_trace and not contextual_diagram and not analogy and not shot_trace and not sequence_trace and not qs and not state and not EXPLICIT.search(s["caption"]) and i not in phases and i not in series:
                 ir_plan=semantic_ir.compile_ir(s["caption"])
                 if ir_plan.get("status")=="compiled":

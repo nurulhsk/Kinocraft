@@ -205,7 +205,7 @@ def fill_paths(c,level,medium):
 def stage_line(comp,world,label,box):
     # neutral physical support plane; it is diagram framing, not a
     # narrated location/object. Full width matches native stage ratio.
-    world.flat_plane(comp,label,*box,[p('M 0 12 H 100 V 100 H 0 Z','#253940','none',0,.9),p('M 0 12 H 100','none','#6C9194',.7,.78)])
+    world.flat_plane(comp,label,*box,[p('M 0 12 H 100 V 100 H 0 Z','#253940','none',0,.9),p('M 0 12 H 100','none','#6C9194',.7,.78)],bleed_bottom=True)
 
 def render_pour(comp,event,art,catalog,world,timing):
     a=arguments(event);src=resolve(a.get('origin'),comp,art,catalog,world);dst=resolve(a.get('container') or a.get('destination'),comp,art,catalog,world);payload=resolve(a.get('payload'),comp,art,catalog,world)

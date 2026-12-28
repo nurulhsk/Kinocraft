@@ -247,18 +247,28 @@ def draw_art(comp,a,box,label=None):
         return e
     return None
 
-def flat_plane(comp,label,x,y,w,h,paths):
-    # Expand absolute normalized 0..100 X coordinates into the actual
-    # physical rectangular viewBox. Geometry uses only M/L/H/V/C/Q/T/Z.
-    ar=w*comp.w/(h*comp.h)
-    def transform(d):
+def flat_plane(comp,label,x,y,w,h,paths,bleed_bottom=False):
+    # Expand absolute normalized geometry to the actual physical
+    # rectangular viewBox. For an authored full-width ground/material
+    # plane, continue its filled bottom edge under the independent
+    # caption overlay without moving the existing contact/contour lines.
+    bleed=bleed_bottom and getattr(comp,"explainer_full_background",False) and x==0 and w==100
+    view_h=100-y if bleed else h
+    ar=w*comp.w/(view_h*comp.h)
+    def transform(d,filled):
         out=[]
         for m in re.finditer(r'([MLHVCSQTZ])([^MLHVCSQTZ]*)',d):
             op=m.group(1);nums=re.findall(r'[-+]?\d+(?:\.\d+)?',m.group(2))
-            vals=[round(float(v)*ar,4) if op=='H' or op not in ('V','Z') and i%2==0 else float(v) for i,v in enumerate(nums)]
+            def coord(v,i):
+                v=float(v)
+                if op=='H' or op not in ('V','Z') and i%2==0:return round(v*ar,4)
+                if not bleed:return v
+                if filled and v==100:return 100
+                return round(v*h/view_h,4)
+            vals=[coord(v,i) for i,v in enumerate(nums)]
             out.append(op+(' '+' '.join(str(v) for v in vals) if vals else ''))
         return ' '.join(out)
-    return comp.vector(label,x,y,w,h,[(transform(d),f,c,sw,o) for d,f,c,sw,o in paths],view=(0,0,round(100*ar,4),100))
+    return comp.vector(label,x,y,w,view_h,[(transform(d,f!='none'),f,c,sw,o) for d,f,c,sw,o in paths],view=(0,0,round(100*ar,4),100))
 
 def physical_surface(comp,surface,target,artwork_view):
     # A shared environmental ground plane, not a second icon rectangle.
@@ -267,14 +277,14 @@ def physical_surface(comp,surface,target,artwork_view):
         flat_plane(comp,'Context scenery · Grounded table plane',0,65,100,19,[
             ('M 0 20 Q 24 10 49 20 T 100 20 V 100 H 0 Z','#203039','none',0,.8),
             ('M 0 20 Q 24 10 49 20 T 100 20','none','#496065',.65,.65)
-        ])
+        ],bleed_bottom=True)
     else:
         flat_plane(comp,'Context scenery · Shared environmental plane',0,45,100,37,[
             ('M 0 55 Q 24 43 49 55 T 100 55 V 100 H 0 Z', '#355B56','none',0,.88),
             ('M 0 68 Q 30 60 55 68 T 100 68 V 100 H 0 Z', '#294541','none',0,.95),
             ('M 0 83 Q 28 75 50 84 T 100 81 V 100 H 0 Z','#203635','none',0,.88),
             ('M 0 55 Q 24 43 49 55 T 100 55','none','#77928A',.8,.48)
-        ])
+        ],bleed_bottom=True)
     if surface=='road':
         base=flat_plane(comp,'Context scenery · '+target['phrase'],0,45,100,28,[
             ('M 0 32 H 100 V 100 H 0 Z','#3D4B56','none',0,1),
@@ -293,7 +303,7 @@ def physical_surface(comp,surface,target,artwork_view):
             ('M 2 23 Q 19 19 37 23 T 72 24 T 98 23 M 0 40 Q 18 35 35 40 T 70 40 T 100 40','none','#B5D3D0',.62,.68),
             ('M 4 56 Q 20 51 34 55 M 49 55 Q 68 52 86 55 M 0 69 Q 23 63 47 69 T 100 69','none','#8CBAC3',.9,.78),
             ('M 2 86 Q 18 81 31 85 M 49 85 Q 67 79 89 85','none','#7EA3AE',.65,.64)
-        ])
+        ],bleed_bottom=True)
         base['reservedMedia']={'kind':'image','subject':target['identity'],'sourceText':target['phrase']}
         return base,45.5,8,92
     label,original,paths=target['art']
@@ -362,7 +372,7 @@ def render_transfer(comp,p,timing):
             ('M 0 8 H 100 V 100 H 0 Z','#203039','none',0,.9),
             ('M 0 8 H 100','none','#526D73',.55,.9),
             ('M 0 89 H 100','none','#18262F',.65,.9)
-        ])
+        ],bleed_bottom=True)
     else:
         h=66/count
         lanes=[(9,7+i*h,56,h-3) for i in range(count)]

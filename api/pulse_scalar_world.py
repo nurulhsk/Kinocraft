@@ -110,8 +110,8 @@ def plan(source,series):
 def P(d,f,s='none',w=0,o=1):return (d,f,s,w,o)
 def stage(comp,d,x,y,w,h):
     comp.bg={'water':'#0C1925','air':'#172A3A','route':'#17282C'}[d]
-    label,view,paths=artist.environment(d,w*comp.w/(h*comp.h))
-    return comp.vector(label,x,y,w,h,paths,view=view)
+    label,view,paths=artist.environment(d,comp.w/comp.h,y,h)
+    return comp.vector(label,0,0,100,100,paths,view=view)
 def stable(comp,e,source=None):
     if source:
         meta,_,_=comp.onset(source);e.update(meta)
@@ -233,15 +233,15 @@ def render(comp,z,requests,state,short_label,art):
     if d=='water' and (not z['priorIllumination'] or not z['afterIllumination']):
         # A local luminous object does not restore the ambient field.
         # Darkening begins on the actual absence claim, not arbitrary depth.
-        ambient=comp.shape('Scalar world · ambient darkness',x,y,w,h,'#051320',opacity=.62)
+        ambient=comp.shape('Scalar world · ambient darkness',0,0,100,100,'#051320',opacity=.62)
         if z['priorIllumination'] and not z['afterIllumination']:
             _,a,b=comp.onset(z['illuminationAnchor']);opacity(comp,ambient,z['illuminationAnchor'],a,b,0,.62)
             ambient['opacity']=1
     if wide:
         # Full-frame environment softly darkens into the information lane;
         # never a pasted rectangular picture beside a blank panel.
-        ar=100*comp.w/(82*comp.h)
-        shade=comp.vector('Scalar world · information-lane shading',0,0,100,82,[
+        ar=comp.w/comp.h
+        shade=comp.vector('Scalar world · information-lane shading',0,0,100,100,[
             P(f'M 0 0 H {41*ar} Q {34*ar} 38 {44*ar} 100 H 0 Z',comp.bg,'none',0,.20),
             P(f'M 0 0 H {34*ar} Q {29*ar} 40 {39*ar} 100 H 0 Z',comp.bg,'none',0,.32),
             P(f'M 0 0 H {28*ar} Q {22*ar} 42 {30*ar} 100 H 0 Z',comp.bg,'none',0,.51)],view=(0,0,100*ar,100))
