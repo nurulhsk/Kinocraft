@@ -1467,15 +1467,50 @@ class Composition:
         editable using KinoCraft's existing VectorForge path editor."""
         doc={"viewBox":list(view),"paths":[{"d":d,"fill":fill,"stroke":stroke,"strokeWidth":stroke_width,"opacity":opacity} for d,fill,stroke,stroke_width,opacity in paths]}
         return self.add("image",label,x,y,w,h,vectorForge=doc,**props)
+    def media_scale_room(self,el):
+        w,h=el["width"],el["height"]
+        if w<=0 or h<=0:return 1
+        x,y=el["x"]+w/2,el["y"]+h/2
+        return max(1,min(1.045,2*min(x,100-x)/w,2*min(y,82-y)/h))
     def enter(self,el,phrase,dx=0,dy=3,scale=.96,continuation=False):
         meta,a,b=self.onset(phrase)
         if continuation:return el
         el.update(meta)
-        # Same smoothstep / ease-out principles as original render.py.
-        el["motionTracks"]={"opacity":self.track([(0,0,"hold"),(a,0,"smooth"),(b,1,"hold"),(self.d,1,"hold")])}
-        if dx:el["motionTracks"]["x"]=self.track([(0,el["x"]+dx,"hold"),(a,el["x"]+dx,"smooth"),(b,el["x"],"hold"),(self.d,el["x"],"hold")])
-        if dy:el["motionTracks"]["y"]=self.track([(0,el["y"]+dy,"hold"),(a,el["y"]+dy,"smooth"),(b,el["y"],"hold"),(self.d,el["y"],"hold")])
-        if scale!=1:el["motionTracks"]["scale"]=self.track([(0,scale,"hold"),(a,scale,"smooth"),(b,1,"hold"),(self.d,1,"hold")])
+        # Keep original typography, charts, routes and decorative motion.
+        # The added entrance belongs only to a real source-owned illustration.
+        req=el.get("reservedMedia") or {}
+        source_anchor=req.get("sourceText","").casefold()
+        motion_art=bool(el.get("vectorForge") and source_anchor and source_anchor not in getattr(self,"support_anchors",set()) and not el["label"].startswith("Context scenery ·"))
+        if not motion_art:
+            el["motionTracks"]={"opacity":self.track([(0,0,"hold"),(a,0,"smooth"),(b,1,"hold"),(self.d,1,"hold")])}
+            if dx:el["motionTracks"]["x"]=self.track([(0,el["x"]+dx,"hold"),(a,el["x"]+dx,"smooth"),(b,el["x"],"hold"),(self.d,el["x"],"hold")])
+            if dy:el["motionTracks"]["y"]=self.track([(0,el["y"]+dy,"hold"),(a,el["y"]+dy,"smooth"),(b,el["y"],"hold"),(self.d,el["y"],"hold")])
+            if scale!=1:el["motionTracks"]["scale"]=self.track([(0,scale,"hold"),(a,scale,"smooth"),(b,1,"hold"),(self.d,1,"hold")])
+            return el
+        # Fast departure followed by a settled landing, without the large
+        # first-frame velocity of [0.16,1,0.3,1].
+        ae_out=[.20,.12,.34,1]
+        op_end=min(b,a+max(.14,(b-a)*.65))
+        def bezier_track(pts):
+            keys=self.track(pts)
+            for k in keys:
+                if k["easing"]=="bezier":k["curve"]=ae_out
+            return keys
+        tracks={"opacity":bezier_track([(0,0,"hold"),(a,0,"bezier"),(op_end,1,"hold"),(self.d,1,"hold")])}
+        if dx:
+            sx=clamp(el["x"]+dx,0,max(0,100-el["width"]))
+            tracks["x"]=bezier_track([(0,sx,"hold"),(a,sx,"bezier"),(b,el["x"],"hold"),(self.d,el["x"],"hold")])
+        if dy:
+            eff_dy=dy*1.45 if abs(dy)<=3.5 else dy
+            sy=clamp(el["y"]+eff_dy,0,max(0,82-el["height"]))
+            tracks["y"]=bezier_track([(0,sy,"hold"),(a,sy,"bezier"),(b,el["y"],"hold"),(self.d,el["y"],"hold")])
+        if scale!=1:
+            eff_scale=min(scale,.84) if .90<=scale<1 else scale
+            # Spring interpolation overshoots slightly in the actual
+            # frontend. Use it only where the centered box has room.
+            easing="spring" if self.media_scale_room(el)>=1+.07*abs(1-eff_scale) else "bezier"
+            tracks["scale"]=bezier_track([(0,eff_scale,"hold"),(a,eff_scale,easing),(b,1,"hold"),(self.d,1,"hold")])
+        el["motionTracks"]=tracks
         return el
     def type_role(self,label,value,body,mono):
         # Explicit authored role/scene meaning decides how a literal phrase
@@ -1882,10 +1917,23 @@ class Composition:
             tracks=e.get("motionTracks",{});old=tracks.copy();new={k:v for k,v in tracks.items() if k not in ("x","y","scale","rotation")}
             _,a,b=self.onset(anchor)
             if profile=="still":
+                # An explicit still or negated action remains still. Only
+                # a small object with no authored action retains its entrance.
+                if held or hit is not None or NEGATED.search(context) or anchor.casefold() in getattr(self,"support_anchors",set()):
+                    e["motionTracks"]=new
+                else:
+                    e["motionTracks"]=tracks
+                    try:self.verify_media_layout()
+                    except ValueError:e["motionTracks"]=new
+                continue
+            if NEGATED.search(context):
                 e["motionTracks"]=new
                 continue
             if hit:
-                _,action_a,action_b=timing(self.s,hit.group(0));a=max(a,action_a);b=max(b,action_b)
+                _,action_a,action_b=timing(self.s,hit.group(0))
+                # Never move before the literal spoken verb, even when
+                # the entrance happened less than 0.85s earlier.
+                a=max(a,action_a);b=max(b,action_b)
             # Continuous parameters grounded in measured speech, plus an
             # explicit modifier when the narration actually describes speed.
             energy=self.s.get("energy",.35);energy=clamp(energy,0,1) if finite(energy) else .35
@@ -1897,25 +1945,51 @@ class Composition:
             if re.search(r"\b(?:slowly|gradually|gently|steadily|carefully)\b|ধীরে|धीरे",context,re.I):tempo*=.62
             if re.search(r"\b(?:quickly|rapidly|swiftly|suddenly|fast|accelerates?)\b|দ্রুত|जल्दी",context,re.I):tempo=min(.98,tempo+.30)
             # Hold at rest before/after every motion; never crop or overshoot.
-            # Custom monotone cubic slopes depart and land at zero velocity.
-            a=clamp(a,0,max(0,self.d-self.read_hold-.19))
-            slow=movement=="drift" or profile=="focus"
-            span=clamp((.98 if slow else .74)+(1-tempo)*(.72 if slow else .46),.36,1.64)
-            ideal=min(self.d-self.read_hold,max(b,a+span))
-            beat=next((z for z in sorted(audible,key=lambda z:abs(z-ideal)) if z>=a+.22 and abs(z-ideal)<=.17),None)
-            b=min(self.d-self.read_hold,beat if beat is not None else ideal)
+            a=clamp(a,0,self.d)
+            end_limit=self.d-self.read_hold
+            if end_limit<=a+.10:end_limit=self.d
+            if end_limit<=a+.065:
+                e["motionTracks"]=new
+                continue
+            slow=movement=="drift"
+            span=clamp((.72 if slow else .44)+(1-tempo)*(.42 if slow else .24),.28,1.15)
+            if profile=="focus":span=clamp(.36+(1-tempo)*.34,.28,.76)
+            ideal=min(end_limit,max(b,a+span))
+            beat=next((z for z in sorted(audible,key=lambda z:abs(z-ideal)) if z>=a+.22 and abs(z-ideal)<=.20),None)
+            b=min(end_limit,beat if beat is not None else ideal)
             if b<=a+.10:b=min(self.d,a+.10)
-            # Calibrated front-/back-loading, not a list of preset easings.
-            bias=clamp(.46+(.50-tempo)*.32+(.10 if slow else -.04),.22,.72)
-            curve=[r(max(.12,bias-.16)),0,r(min(.92,bias+.23)),1]
+            # Snappy After Effects ease-out cubic bezier (fast departure, soft settle).
+            bias=clamp(.28+(.50-tempo)*.18+(.10 if slow else -.06),.14,.46)
+            curve=[r(max(.14,bias-.10)),.12 if not slow else .08,r(min(.58,bias+.18)),1]
             def travel_track(base,offset,c=curve):
                 keys=self.track([(0,base+offset,"hold"),(a,base+offset,"bezier"),(b,base,"hold"),(self.d,base,"hold")])
                 for k in keys:
                     if k["easing"]=="bezier":k["curve"]=c
                 return keys
             if profile=="focus":
-                scale=clamp(.96-.12*(.35+energy*.5+tempo*.15),.85,.95)
-                new["scale"]=travel_track(1,scale-1)
+                scale=clamp(.88-.08*(.35+energy*.5+tempo*.15),.78,.88)
+                room=self.media_scale_room(e)
+                settle_easing="spring" if room>=1+.07*abs(1-scale) else "bezier"
+                pts=[(0,scale,"hold"),(a,scale,settle_easing),(b,1,"hold")]
+                # Add subtle beat-locked emphasis pulses inside the remaining window
+                # so hero illustrations stay alive in sync with vocal accents.
+                post_beats=[z for z in self.beats if b+.28<=z<=self.d-.38]
+                picked=[]
+                for zb in post_beats:
+                    if not picked or zb-picked[-1]>=.55:
+                        picked.append(zb)
+                    if len(picked)>=2:break
+                amp=r(min(room,1.0+clamp(.022+.022*energy,.02,.045)))
+                if picked and amp>1.008:
+                    for zb in picked:
+                        p_start=max(b+.05,zb-.08)
+                        p_end=min(self.d-.05,zb+.22)
+                        if p_start<zb<p_end:pts.extend([(p_start,1,"bezier"),(zb,amp,"bezier"),(p_end,1,"hold")])
+                pts.append((self.d,1,"hold"))
+                keys=self.track(pts)
+                for k in keys:
+                    if k["easing"]=="bezier":k["curve"]=[.20,.12,.34,1]
+                new["scale"]=keys
             else:
                 # Distances vary with actual available time, object size,
                 # cadence and vocal energy; no fixed translation magnitude.
@@ -2002,7 +2076,8 @@ class Composition:
             tracks=e.get("motionTracks") or {}
             xs=[e["x"]]+[k["value"] for k in tracks.get("x",[])]
             ys=[e["y"]]+[k["value"] for k in tracks.get("y",[])]
-            scale=max([1]+[k["value"] for k in tracks.get("scale",[])])
+            scale_keys=tracks.get("scale",[])
+            scale=max([1]+[k["value"] for k in scale_keys]+[max(a["value"],b["value"])+.07*abs(b["value"]-a["value"]) for a,b in zip(scale_keys,scale_keys[1:]) if a.get("easing")=="spring"])
             hx=e["width"]*(scale-1)/2;hy=e["height"]*(scale-1)/2
             return min(xs)-hx,min(ys)-hy,max(xs)+e["width"]+hx,max(ys)+e["height"]+hy
         for e in self.layers:
