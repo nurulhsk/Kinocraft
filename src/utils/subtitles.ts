@@ -20,7 +20,7 @@ export function validateCues(cues: readonly SubtitleCue[], duration = Infinity):
   return null;
 }
 function parseTime(s: string): number {
-  const m = /^(\d{2,}):([0-5]\d):([0-5]\d)[,.](\d{3})$/.exec(s);
+  const m = /^(\d+):([0-5]\d):([0-5]\d)[,.](\d{3})$/.exec(s);
   if (!m) throw new Error(`Invalid SRT timestamp: ${s}`);
   return +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000;
 }
