@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-For local server export and Python motion composition, ensure Python 3 and FFmpeg are installed (override the interpreter with `PULSECUT_PYTHON` if needed). The Vercel frontend uses browser-based rendering rather than the local Express server renderer. Its `/motion-compose` endpoint runs the deployed Python composer through the Vercel Python function.
+For local server export and Python motion composition, ensure Python 3 and FFmpeg are installed (override the interpreter with `PULSECUT_PYTHON` if needed). Browser-only deployments (such as Vercel) run without the server-side renderer and Python `/motion-compose` endpoint.
 
 ## Common Scripts
 - `npm run lint` — TypeScript check (`tsc --noEmit`)

@@ -197,7 +197,7 @@ FACTUAL_FAMILIES = [
  ("fish",r"\b(?:fish|trout|salmon|carp|goldfish)\b|মাছ|मछली"),
  ("submarine",r"\b(?:submarine|submersible)\b|ডুবোজাহাজ|पनडुब्बी"),
  ("ship",r"\b(?:boat|ship|vessel|ferry|canoe|sailboat)s?\b|নৌকা|জাহাজ|नाव|जहाज"),
- ("bicycle",r"\b(?:bicycles?|bikes?|(?<!sleep\s)(?<!life\s)(?<!water\s)(?<!carbon\s)(?<!business\s)(?<!market\s)(?<!news\s)(?<!feedback\s)(?<!charge\s)(?<!battery\s)(?<!growth\s)(?<!economic\s)(?<!lunar\s)(?<!solar\s)(?<!circadian\s)(?<!sales\s)(?<!product\s)(?<!clock\s)(?<!cpu\s)cycles?)\b|সাইকেল|साइकिल"),
+ ("bicycle",r"\b(?:bicycles?|bikes?|(?<!sleep\s)(?<!life\s)(?<!water\s)(?<!carbon\s)(?<!business\s)(?<!market\s)(?<!news\s)(?<!feedback\s)(?<!charge\s)(?<!battery\s)(?<!growth\s)(?<!economic\s)(?<!lunar\s)(?<!solar\s)(?<!circadian\s)(?<!sales\s)(?<!product\s)(?<!clock\s)(?<!cpu\s)cycle)\b|সাইকেল|साइकिल"),
  ("train",r"\b(?:train|locomotive|railcar)s?\b|ট্রেন|রেল|ट्रेन"),
  ("car",r"\b(?:car|truck|bus|vehicle)s?\b|গাড়ি|গাড়ি|गाड़ी"),
  ("bridge",r"\b(?:bridge|viaduct)s?\b|সেতু|পুল|पुल"),
@@ -885,9 +885,6 @@ def source_owned_rescue(scene,requests,history):
     """
     text=scene["caption"]
     if EXPLICIT.search(text) or qtys(text):return []
-    # Last-resort rescue never converts denied, conditional or hypothetical
-    # narration into factual visual evidence. Other planners remain unchanged.
-    if explainer_catalog().rescue_unasserted(text):return []
     # A real negative existence statement must not depict its absent subject.
     if re.search(r"\b(?:there (?:is|are|was|were) no|without any|not a single|no (?:longer any))\b",text,re.I):return []
     g=scene.get("sourceGraph")
@@ -976,22 +973,11 @@ def compose_source_rescue(comp,scene,requests,history):
             e=comp.vector("Recap · "+req["subject"],x,y,w,h,paths,view=view)
             comp.enter(e,req["sourceText"],scale=.98)
             e["semanticVisualAnchor"]={"sourceText":req["sourceText"],"role":"evidence"}
-        elif req.get("_conceptSymbol"):
-            # The visual is a labelled editorial symbol, not a substitute
-            # physical object or an asset eligible for process choreography.
-            label,view,paths=factual_art(req,scene["caption"])
-            sh=h*.72;sw=min(w,sh*comp.h/comp.w);sh=min(sh,sw*comp.w/comp.h)
-            e=comp.vector(label+" · "+req["subject"],x+(w-sw)/2,y,sw,sh,paths,view=view)
-            comp.enter(e,req["sourceText"],dy=0,scale=1)
-            if e.get("semanticVisualAnchor"):e["semanticVisualAnchor"]["role"]="context"
-            t=comp.text("Concept term · "+req["subject"],req["sourceText"],x,y+h*.75,w,h*.24,64,False,anchor=req["sourceText"],maxlines=2)
-            if t and t.get("semanticVisualAnchor"):t["semanticVisualAnchor"]["role"]="context"
         else:comp.slot(req,x,y,w,h)
     return True
 
 def factual_art(req,caption):
     if req.get("_contextArt"):return req["_contextArt"]
-    if req.get("_conceptSymbol"):return explainer_catalog().rescue_concept_art(req["_conceptSymbol"])
     if req.get("_catalogKey"):return explainer_catalog().art(req["_catalogKey"])
     if req.get("_editorialFamily"):return editorial_art(req["_editorialFamily"])
     subject=req['subject']; generated=procedural_family(subject)
@@ -1007,10 +993,6 @@ def factual_art(req,caption):
             descriptor=re.search(r"([\w -]{2,30})\s+(?:of|named|called)\s+(?:the\s+)?$",before,re.I)
             if not descriptor:descriptor=re.match(r"\s*(?:,\s*|(?:is|was)\s+)(?:a|an|the)\s+([\w -]{2,38})(?=[,.;!?]|\s+(?:with|in|on|near|that|which|where|and)\b|$)",after,re.I)
             if descriptor:family=next((f for f,rx in FACTUAL_FAMILIES if re.search(rx,descriptor.group(1),re.I)),None)
-    if family=="bicycle" and not re.search(r"\b(?:bicycles?|bikes?)\b|সাইকেল|साइकिल",subject,re.I):
-        hit=re.search(re.escape(subject),caption,re.I)
-        local=caption[max(0,hit.start()-45):hit.end()+45] if hit else ""
-        if re.search(r"\b(?:sleep|life|water|carbon|business|market|news|feedback|charge|battery|growth|economic|lunar|solar|circadian|sales|product|clock|cpu)[\s-]+cycles?\b",local,re.I) or not re.search(r"\b(?:rid(?:e|es|ing)|rode|pedal\w*|cyclist\w*|wheels?|bicycles?|bikes?|road|cycle lane)\b",local,re.I):return None
     if not family:return None
     # Color modifiers are admitted only from the source subject phrase.
     palette={"red":"#BE624D","green":"#668D70","blue":"#598CBD","yellow":"#D9B85A","brown":"#A27958","white":"#E7E7DF","black":"#454C53","orange":"#D98C55","pale":"#D7D9D4"}
@@ -1471,29 +1453,13 @@ class Composition:
         editable using KinoCraft's existing VectorForge path editor."""
         doc={"viewBox":list(view),"paths":[{"d":d,"fill":fill,"stroke":stroke,"strokeWidth":stroke_width,"opacity":opacity} for d,fill,stroke,stroke_width,opacity in paths]}
         return self.add("image",label,x,y,w,h,vectorForge=doc,**props)
-    def media_scale_room(self,el):
-        w,h=el["width"],el["height"]
-        if w<=0 or h<=0:return 1
-        x,y=el["x"]+w/2,el["y"]+h/2
-        return max(1,min(1.045,2*min(x,100-x)/w,2*min(y,82-y)/h))
     def enter(self,el,phrase,dx=0,dy=3,scale=.96,continuation=False):
         meta,a,b=self.onset(phrase)
         if continuation:return el
         el.update(meta)
-        # Keep original typography, charts, routes and decorative motion.
-        # The added entrance belongs only to a real source-owned illustration.
-        req=el.get("reservedMedia") or {}
-        source_anchor=req.get("sourceText","").casefold()
-        motion_art=bool(el.get("vectorForge") and source_anchor and source_anchor not in getattr(self,"support_anchors",set()) and not el["label"].startswith("Context scenery ·"))
-        if not motion_art:
-            el["motionTracks"]={"opacity":self.track([(0,0,"hold"),(a,0,"smooth"),(b,1,"hold"),(self.d,1,"hold")])}
-            if dx:el["motionTracks"]["x"]=self.track([(0,el["x"]+dx,"hold"),(a,el["x"]+dx,"smooth"),(b,el["x"],"hold"),(self.d,el["x"],"hold")])
-            if dy:el["motionTracks"]["y"]=self.track([(0,el["y"]+dy,"hold"),(a,el["y"]+dy,"smooth"),(b,el["y"],"hold"),(self.d,el["y"],"hold")])
-            if scale!=1:el["motionTracks"]["scale"]=self.track([(0,scale,"hold"),(a,scale,"smooth"),(b,1,"hold"),(self.d,1,"hold")])
-            return el
-        # Fast departure followed by a settled landing, without the large
-        # first-frame velocity of [0.16,1,0.3,1].
-        ae_out=[.20,.12,.34,1]
+        # After Effects-grade snappy entrance: fast-out/smooth-settle bezier
+        # for opacity and position, plus damped spring settle for scale.
+        ae_out=[0.16,1,0.3,1]
         op_end=min(b,a+max(.14,(b-a)*.65))
         def bezier_track(pts):
             keys=self.track(pts)
@@ -1506,14 +1472,11 @@ class Composition:
             tracks["x"]=bezier_track([(0,sx,"hold"),(a,sx,"bezier"),(b,el["x"],"hold"),(self.d,el["x"],"hold")])
         if dy:
             eff_dy=dy*1.45 if abs(dy)<=3.5 else dy
-            sy=clamp(el["y"]+eff_dy,0,max(0,82-el["height"]))
+            sy=clamp(el["y"]+eff_dy,0,max(0,100-el["height"]))
             tracks["y"]=bezier_track([(0,sy,"hold"),(a,sy,"bezier"),(b,el["y"],"hold"),(self.d,el["y"],"hold")])
         if scale!=1:
             eff_scale=min(scale,.84) if .90<=scale<1 else scale
-            # Spring interpolation overshoots slightly in the actual
-            # frontend. Use it only where the centered box has room.
-            easing="spring" if self.media_scale_room(el)>=1+.07*abs(1-eff_scale) else "bezier"
-            tracks["scale"]=bezier_track([(0,eff_scale,"hold"),(a,eff_scale,easing),(b,1,"hold"),(self.d,1,"hold")])
+            tracks["scale"]=self.track([(0,eff_scale,"hold"),(a,eff_scale,"spring"),(b,1,"hold"),(self.d,1,"hold")])
         el["motionTracks"]=tracks
         return el
     def type_role(self,label,value,body,mono):
@@ -1921,23 +1884,21 @@ class Composition:
             tracks=e.get("motionTracks",{});old=tracks.copy();new={k:v for k,v in tracks.items() if k not in ("x","y","scale","rotation")}
             _,a,b=self.onset(anchor)
             if profile=="still":
-                # An explicit still or negated action remains still. Only
-                # a small object with no authored action retains its entrance.
-                if held or hit is not None or NEGATED.search(context) or anchor.casefold() in getattr(self,"support_anchors",set()):
+                if held or re.search(r"\b(?:not|never|doesn't|didn't|cannot|can't)\s+(?:move|moving|travel|turn|swim|fly|rotate)\b",context,re.I) or anchor.casefold() in getattr(self,"support_anchors",set()):
                     e["motionTracks"]=new
                 else:
+                    # Keep the snappy AE entrance spring/slide instead of freezing
+                    # the object into a static cutout.
                     e["motionTracks"]=tracks
-                    try:self.verify_media_layout()
-                    except ValueError:e["motionTracks"]=new
-                continue
-            if NEGATED.search(context):
-                e["motionTracks"]=new
                 continue
             if hit:
                 _,action_a,action_b=timing(self.s,hit.group(0))
-                # Never move before the literal spoken verb, even when
-                # the entrance happened less than 0.85s earlier.
-                a=max(a,action_a);b=max(b,action_b)
+                # Only delay transform past opacity if the action verb is genuinely
+                # later in the phrase (>0.85s); otherwise start together cleanly.
+                if action_a-a<=.85:
+                    b=max(b,min(self.d,action_a+.55))
+                else:
+                    a=action_a;b=max(b,action_b)
             # Continuous parameters grounded in measured speech, plus an
             # explicit modifier when the narration actually describes speed.
             energy=self.s.get("energy",.35);energy=clamp(energy,0,1) if finite(energy) else .35
@@ -1949,22 +1910,17 @@ class Composition:
             if re.search(r"\b(?:slowly|gradually|gently|steadily|carefully)\b|ধীরে|धीरे",context,re.I):tempo*=.62
             if re.search(r"\b(?:quickly|rapidly|swiftly|suddenly|fast|accelerates?)\b|দ্রুত|जल्दी",context,re.I):tempo=min(.98,tempo+.30)
             # Hold at rest before/after every motion; never crop or overshoot.
-            a=clamp(a,0,self.d)
-            end_limit=self.d-self.read_hold
-            if end_limit<=a+.10:end_limit=self.d
-            if end_limit<=a+.065:
-                e["motionTracks"]=new
-                continue
+            a=clamp(a,0,max(0,self.d-self.read_hold-.19))
             slow=movement=="drift"
             span=clamp((.72 if slow else .44)+(1-tempo)*(.42 if slow else .24),.28,1.15)
             if profile=="focus":span=clamp(.36+(1-tempo)*.34,.28,.76)
-            ideal=min(end_limit,max(b,a+span))
+            ideal=min(self.d-self.read_hold,max(b,a+span))
             beat=next((z for z in sorted(audible,key=lambda z:abs(z-ideal)) if z>=a+.22 and abs(z-ideal)<=.20),None)
-            b=min(end_limit,beat if beat is not None else ideal)
+            b=min(self.d-self.read_hold,beat if beat is not None else ideal)
             if b<=a+.10:b=min(self.d,a+.10)
             # Snappy After Effects ease-out cubic bezier (fast departure, soft settle).
             bias=clamp(.28+(.50-tempo)*.18+(.10 if slow else -.06),.14,.46)
-            curve=[r(max(.14,bias-.10)),.12 if not slow else .08,r(min(.58,bias+.18)),1]
+            curve=[r(max(.10,bias-.10)),1 if not slow else .88,r(min(.44,bias+.12)),1]
             def travel_track(base,offset,c=curve):
                 keys=self.track([(0,base+offset,"hold"),(a,base+offset,"bezier"),(b,base,"hold"),(self.d,base,"hold")])
                 for k in keys:
@@ -1972,9 +1928,7 @@ class Composition:
                 return keys
             if profile=="focus":
                 scale=clamp(.88-.08*(.35+energy*.5+tempo*.15),.78,.88)
-                room=self.media_scale_room(e)
-                settle_easing="spring" if room>=1+.07*abs(1-scale) else "bezier"
-                pts=[(0,scale,"hold"),(a,scale,settle_easing),(b,1,"hold")]
+                pts=[(0,scale,"hold"),(a,scale,"spring"),(b,1,"hold")]
                 # Add subtle beat-locked emphasis pulses inside the remaining window
                 # so hero illustrations stay alive in sync with vocal accents.
                 post_beats=[z for z in self.beats if b+.28<=z<=self.d-.38]
@@ -1983,16 +1937,16 @@ class Composition:
                     if not picked or zb-picked[-1]>=.55:
                         picked.append(zb)
                     if len(picked)>=2:break
-                amp=r(min(room,1.0+clamp(.022+.022*energy,.02,.045)))
-                if picked and amp>1.008:
+                if picked:
+                    amp=round(1.0+clamp(.022+.022*energy,.02,.045),4)
                     for zb in picked:
                         p_start=max(b+.05,zb-.08)
                         p_end=min(self.d-.05,zb+.22)
-                        if p_start<zb<p_end:pts.extend([(p_start,1,"bezier"),(zb,amp,"bezier"),(p_end,1,"hold")])
+                        pts.extend([(p_start,1,"bezier"),(zb,amp,"bezier"),(p_end,1,"hold")])
                 pts.append((self.d,1,"hold"))
                 keys=self.track(pts)
                 for k in keys:
-                    if k["easing"]=="bezier":k["curve"]=[.20,.12,.34,1]
+                    if k["easing"]=="bezier":k["curve"]=[0.16,1,0.3,1]
                 new["scale"]=keys
             else:
                 # Distances vary with actual available time, object size,
@@ -2080,8 +2034,7 @@ class Composition:
             tracks=e.get("motionTracks") or {}
             xs=[e["x"]]+[k["value"] for k in tracks.get("x",[])]
             ys=[e["y"]]+[k["value"] for k in tracks.get("y",[])]
-            scale_keys=tracks.get("scale",[])
-            scale=max([1]+[k["value"] for k in scale_keys]+[max(a["value"],b["value"])+.07*abs(b["value"]-a["value"]) for a,b in zip(scale_keys,scale_keys[1:]) if a.get("easing")=="spring"])
+            scale=max([1]+[k["value"] for k in tracks.get("scale",[])])
             hx=e["width"]*(scale-1)/2;hy=e["height"]*(scale-1)/2
             return min(xs)-hx,min(ys)-hy,max(xs)+e["width"]+hx,max(ys)+e["height"]+hy
         for e in self.layers:
@@ -3073,21 +3026,12 @@ class Composition:
         e=self.text("Editorial focus",value,6,y,88,h,100 if long else 122,False,anchor=value,maxlines=3 if long else 2)
         if e:e["textAlign"]="center"
 
-    def deep_source_opening_layer(self,e):
-        # Only an authored deep-dive illustration, not its analytical
-        # overlays, route layers, particles, motion events or later cues.
-        return bool(e.get("label","").startswith("Deep Dive · ") and e.get("vectorForge") and not any(e.get(k) for k in ("semanticMotionEvent","routeReveal","layerLink")) and e.get("semanticVisualTiming",{}).get("sourceStartSec",self.s["startSec"]+1)<=self.s["startSec"]+.004)
-
-    def establish_explainer_foreground(self,source_open_only=False):
+    def establish_explainer_foreground(self):
         """Begin with legible source-owned content. First-frame presence
         is separate from the source-timed action/reveal of later objects."""
         def meaningful(e):
             return not e["label"].startswith(("Background","Editorial palette","Quiet continuity","Grid ")) and (e.get("vectorForge") or e.get("text") or e["type"]=="shape" and e["width"]*e["height"]>=12)
         foreground=[e for e in self.layers if meaningful(e)]
-        if source_open_only:
-            # Unknown or later clocks are never promoted by this new path.
-            foreground=[e for e in foreground if self.deep_source_opening_layer(e)]
-            if not foreground:return
         if not foreground:
             self.layers=[e for e in self.layers if e["label"]!="Quiet continuity"]
             self.editorial_focus()
@@ -3133,8 +3077,6 @@ class Composition:
             group=[e for e in foreground if e.get("reservedMedia",{}).get("sourceText","").casefold() in support_anchors]
         if first["label"] in ("Narrated numeral","Narrated unit","Literal narrated figure"):
             group=[e for e in foreground if e["label"] in ("Narrated numeral","Narrated unit","Literal narrated figure") and e.get("semanticVisualAnchor",{}).get("sourceText")==anchor] or [first]
-        if source_open_only:
-            group=[e for e in group if self.deep_source_opening_layer(e)]
         duration=min(.25,self.d*.33)
         for e in group:
             # A leading title cannot start with invisible glyphs. Keep
@@ -3530,22 +3472,7 @@ def plan(payload):
             comp.choreograph_source_objects()
             comp.verify_media_layout()
             comp.settle_visual_exits()
-            # Newly rescued text-only subshots retain their own narrated
-            # anchors. Establishing them at frame zero would show the
-            # recovered concept or object before it is actually spoken.
-            rescued_shot=rescued_now and director_record and director_record.get("type")=="compositional_shot_plan"
-            # Deep-dive rescue may establish an opening illustration only
-            # when that source-owned term actually starts at the scene clock.
-            # Do not revive premature foreground promotion for a late cue.
-            deep_open=style=="deep-dive" and rescued_now and any(e.get("vectorForge") and e.get("semanticVisualTiming",{}).get("sourceStartSec",s["startSec"]+1)<=s["startSec"]+.004 for e in comp.layers)
-            rescued_concepts=[e for e in comp.layers if e.get("label","").startswith("Pictorial concept ·") and e.get("semanticVisualTiming")]
-            first_concept=min(rescued_concepts,key=lambda e:e["semanticVisualTiming"]["sourceStartSec"],default=None)
-            new_late_concept=bool(rescued_now and first_concept and explainer_catalog().clean(first_concept.get("semanticVisualAnchor",{}).get("sourceText","")) in explainer_catalog().RESCUE_ADDED_TERMS and first_concept["semanticVisualTiming"]["sourceStartSec"]>s["startSec"]+.004)
-            # Extend the opening rule to non-rescued deep-dive scenes
-            # only when an actual timed source-owned layer starts here.
-            # The foreground method must not advance any later reveal.
-            deep_source_open=style=="deep-dive" and not rescued_now and any(comp.deep_source_opening_layer(e) for e in comp.layers)
-            if ((style=="explainer" and not rescued_shot) or deep_open or deep_source_open) and not new_late_concept:comp.establish_explainer_foreground(source_open_only=deep_source_open)
+            if style in ("explainer","deep-dive"):comp.establish_explainer_foreground()
             if comp.layout!="deep-dive":
                 scene_theme=deep_theme
                 if style=="explainer":
