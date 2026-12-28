@@ -494,6 +494,7 @@ export function PulseCutModal({
       removedCutsSec,
       subtitleCues: subtitleError ? undefined : subtitleCues,
       visualCuePlanning: true,
+      assembleExplainerClauses:videoStyle==='explainer',
     });
   }, [
     profile,
@@ -508,6 +509,7 @@ export function PulseCutModal({
     removedCutsSec,
     subtitleCues,
     subtitleError,
+    videoStyle,
   ]);
 
   const analysis = acousticAnalysis;

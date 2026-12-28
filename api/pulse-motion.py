@@ -621,6 +621,62 @@ EDITORIAL_CONCEPTS=[
     ("forest-loss",r"\b(?:deforestation|forest loss|cutting down trees|forest destruction)\b"),
 ]
 BACKGROUND_ROLE=re.compile(r"\b(?:in the background|in the distance|on the horizon|far away|distant|backdrop)\b",re.I)
+def supported_graph_participants(scene, requests):
+    """Expand a source graph's broad nominal spans into distinct existing
+    drawable heads. No new vocabulary, guessed assets, or unrelated quota.
+    Explicit evidence, questions, quantities and figurative/negative
+    propositions retain their established, more conservative planner.
+    """
+    text=scene["caption"]
+    if EXPLICIT.search(text) or NEGATED.search(text) or qtys(text) or re.search(r"[?？]|\b(?:if|would|could|imagine)\b",text,re.I):return requests
+    families=FACTUAL_FAMILIES+[(k,r"\b(?:"+rx+r")\b") for k,rx in PROCEDURAL_FAMILIES.items()]
+    scoped=[]
+    for order,c in enumerate(scene.get("claims",[])):
+        phrase=clean(c.get("text",""));m=re.search(re.escape(phrase),text,re.I) if phrase else None
+        if not m or c.get("role") not in ("actor","patient","subject","context","destination"):continue
+        local=[]
+        for family,rx in families:
+            for hit in re.finditer(rx,m.group(0),re.I):
+                if any(hit.start()<end and start<hit.end() for start,end,_,_,_ in local):continue
+                before=m.group(0)[:hit.start()];after=m.group(0)[hit.end():]
+                # Known compounds/metaphors are not physical participants.
+                if re.match(r"\s+(?:of (?:life|thought|the mind)|reason|factor|review|idea|software|industry|market|call|number|system)\b",after,re.I):continue
+                if ABSTRACT.search(hit.group(0)):continue
+                qualifier=re.search(r"\b(?:(?:a|an|the|this|that|one|two|three|some|several)\s+)?(?:(?:"+ART_ATTR+r")\s+){0,4}$",before,re.I)
+                start=qualifier.start() if qualifier and qualifier.group(0) else hit.start()
+                anchor=m.group(0)[start:hit.end()];role=c.get("role")
+                # A bare dictionary head immediately operating on a
+                # following determiner/pronoun phrase is syntactically
+                # ambiguous (e.g. watches the water / trains the staff).
+                # Don't promote a possible verb into a physical object.
+                if start==hit.start() and re.match(r"\s+(?:a|an|the|this|that|these|those|its|his|her|their|my|your)\b",after,re.I):continue
+                req={"kind":"image","subject":anchor,"sourceText":anchor,"_editorialMaterial":True}
+                if not factual_art(req,text):continue
+                local.append((hit.start(),hit.end(),family,req,role))
+        # Source graph can put a whole coordinated clause in one nominal
+        # phrase. Preserve distinct supported heads instead of selecting
+        # the first family for that entire phrase.
+        for start,end,family,req,role in sorted(local):
+            scoped.append((order,m.start()+start,family,req,role))
+    if len({family for _,_,family,_,_ in scoped})<2:return requests
+    # Keep existing explicitly classified editorial visuals and narrow
+    # source owners; replace broad multi-head claims by their participants.
+    out=[];chosen=set()
+    for old in requests:
+        key=old["sourceText"].casefold()
+        hits=[v for v in scoped if v[3]["sourceText"].casefold() in key or key in v[3]["sourceText"].casefold()]
+        if len({v[2] for v in hits})>1 and not old.get("_editorialFamily"):continue
+        if not factual_art(old,text):continue
+        out.append(old)
+        chosen.update(v[2] for v in hits)
+    # Actor first, then other source-owned roles; limit by the existing
+    # three-editable-subject layout contract, never fabricate a fourth.
+    for _,_,family,req,role in sorted(scoped,key=lambda v:(0 if v[4]=="actor" else 1,v[0],-v[1] if v[4]=="patient" else v[1])):
+        if len(out)>=3:break
+        if family in chosen or any(req["sourceText"].casefold()==q["sourceText"].casefold() for q in out):continue
+        out.append(req);chosen.add(family)
+    return sorted(out,key=lambda q:text.casefold().find(q["sourceText"].casefold())) if out else requests
+
 def normalize_explainer_subjects(scene,requests):
     text=scene["caption"];out=[]
     requests=list(requests)
@@ -811,7 +867,112 @@ def editorial_art(family):
     else:return None
     return label,(0,0,160,100),p
 
+_catalog_module=None
+def explainer_catalog():
+    from importlib.util import spec_from_file_location,module_from_spec
+    from pathlib import Path
+    global _catalog_module
+    if _catalog_module is None:
+        ds=spec_from_file_location("pulse_catalog",Path(__file__).with_name("pulse_catalog.py"))
+        _catalog_module=module_from_spec(ds);ds.loader.exec_module(_catalog_module)
+    return _catalog_module
+
+def source_owned_rescue(scene,requests,history):
+    """Last-resort illustration for source-owned concrete mentions, not a
+    keyword-rotated background. A named object can appear in a discussion
+    of a negated relationship without visually asserting that relationship.
+    An explicit recap can reuse exactly the prior actual evidence.
+    """
+    text=scene["caption"]
+    if EXPLICIT.search(text) or qtys(text):return []
+    # A real negative existence statement must not depict its absent subject.
+    if re.search(r"\b(?:there (?:is|are|was|were) no|without any|not a single|no (?:longer any))\b",text,re.I):return []
+    g=scene.get("sourceGraph")
+    if not isinstance(g,dict):return []
+    cand=[]
+    def admit(req):
+        anchor=req.get("sourceText","")
+        if not anchor or anchor.casefold() not in text.casefold():return
+        if any(c["sourceText"].casefold()==anchor.casefold() for c in cand):return
+        if factual_art(req,text):cand.append(req)
+    for req in requests:
+        if factual_art(req,text):admit(req)
+    # Exact source spans with explicit graph ownership. Reuse existing
+    # procedural drawings before the bundled exact-noun catalog.
+    spans=[]
+    for node in g.get("nodes",[]):
+        if node.get("role") not in ("actor","patient","instrument","context","destination","subject"):continue
+        phrase=node.get("text","")
+        if not phrase or phrase.casefold() not in text.casefold():continue
+        spans.append(phrase)
+    scoped=FACTUAL_FAMILIES+[(k,r"\b(?:"+v+r")\b") for k,v in PROCEDURAL_FAMILIES.items()]
+    for phrase in spans:
+        for _,pattern in scoped:
+            for match in re.finditer(pattern,phrase,re.I):
+                anchor=match.group(0)
+                before=phrase[:match.start()]
+                after=phrase[match.end():]
+                if re.search(r"\b(?:no|without|never)\s*$",before,re.I):continue
+                if re.match(r"\s+(?:of (?:life|thought|the mind)|reason|factor|review|idea|software|industry|market|call|number)",after,re.I):continue
+                if ABSTRACT.search(anchor):continue
+                if re.match(r"\s+(?:a|an|the|this|that|its|their|your)\b",after,re.I):continue
+                admit({"kind":"image","subject":anchor,"sourceText":anchor,"_editorialMaterial":True})
+    for req in explainer_catalog().candidates(scene):admit(req)
+    if cand:
+        ordered=sorted(cand,key=lambda q:(text.casefold().find(q["sourceText"].casefold()),-len(q["sourceText"])))
+        result=[];names=set()
+        for q in ordered:
+            if any(q["sourceText"].casefold() in a["sourceText"].casefold() or a["sourceText"].casefold() in q["sourceText"].casefold() for a in result):continue
+            art=factual_art(q,text);name=art[0] if art else None
+            if not name or name in names:continue
+            names.add(name);result.append(q)
+            if len(result)>=2:break
+        if result:return result
+    # Explicit discourse references only. Do not infer that a new subject
+    # is the previous topic. Use prior displayed objects, not generic dots.
+    ref=re.search(r"\b(?:these (?:systems|changes|processes|components|responses|devices|objects|mechanisms)|both (?:systems|processes|components)|those (?:systems|changes|processes)|this (?:process|system|mechanism))\b|এই (?:ব্যবস্থা|প্রক্রিয়া|পরিবর্তন|উপাদান)গুলি",text,re.I)
+    if not ref:return []
+    result=[];seen=set()
+    for oldscene in reversed(history[-4:]):
+        for e in oldscene.get("elements",[]):
+            rm=e.get("reservedMedia",{})
+            subject=rm.get("subject")
+            if not subject or not e.get("vectorForge") or e.get("label","").startswith(("Background","Distant","Context scenery")):continue
+            key=subject.casefold()
+            if key in seen:continue
+            seen.add(key)
+            art=inherited_art(e)
+            if not art:continue
+            req={"kind":"image","subject":subject,"sourceText":ref.group(0),"_contextArt":art,"_recap":True}
+            result.append(req)
+            if len(result)>=2:return result
+    return result if result and not ref.group(0).lower().startswith(("these","those","both")) else []
+
+def compose_source_rescue(comp,scene,requests,history):
+    # Existing coherent art and factual diagrams always win.
+    if any(e.get("vectorForge") and not e["label"].startswith(("Background","Editorial palette","Quiet continuity","Grid ")) for e in comp.layers):return False
+    if any(e["type"]=="shape" and e["width"]*e["height"]>=50 and not e["label"].startswith(("Background","Editorial palette","Quiet continuity","Qualitative change carrier")) for e in comp.layers):return False
+    rescue=source_owned_rescue(scene,requests,history)
+    if not rescue:return False
+    # Replace duplicated caption-sized headline, not independent metric or
+    # requested typography. The actual SRT remains in its own overlay.
+    comp.layers=[e for e in comp.layers if e["label"] not in ("Editorial focus","Narrated headline","Quiet continuity","Narrated state","Source change action") and not e["label"].startswith(("Qualitative change carrier","Qualitative comparison marker"))]
+    comp.layout="evidence"
+    boxes=[(9,10,82,68)] if len(rescue)==1 else ([(6,15,42,60),(52,15,42,60)] if comp.wide else [(14,12,72,33),(14,48,72,32)])
+    for req,(x,y,w,h) in zip(rescue,boxes):
+        if req.get("_contextArt"):
+            label,view,paths=req["_contextArt"]
+            # Explicit recap uses actual prior art. Do not label it as a new
+            # newly narrated literal; its current source is the recap word.
+            e=comp.vector("Recap · "+req["subject"],x,y,w,h,paths,view=view)
+            comp.enter(e,req["sourceText"],scale=.98)
+            e["semanticVisualAnchor"]={"sourceText":req["sourceText"],"role":"evidence"}
+        else:comp.slot(req,x,y,w,h)
+    return True
+
 def factual_art(req,caption):
+    if req.get("_contextArt"):return req["_contextArt"]
+    if req.get("_catalogKey"):return explainer_catalog().art(req["_catalogKey"])
     if req.get("_editorialFamily"):return editorial_art(req["_editorialFamily"])
     subject=req['subject']; generated=procedural_family(subject)
     if generated:return procedural_art(generated,subject,bool(req.get("_editorialMaterial")))
@@ -1114,9 +1275,7 @@ def timing_tokens(value):
     if word:out.append(word.casefold().rstrip("'’"))
     return [w for w in out if w]
 
-def explainer_timing(s,phrase,role):
-    needle=timing_tokens(phrase)
-    if not needle:return {},max(0,s["rows"][0]["startSec"]),s["duration"]*.65
+def explainer_word_clock(s):
     spans=[]
     for row in s["rows"]:
         words=timing_tokens(row["text"]);ws=row.get("wordTimes") or []
@@ -1131,12 +1290,39 @@ def explainer_timing(s,phrase,role):
                 a=locate(parts,active*previous/max(1,total));previous+=weight
                 b=locate(parts,active*previous/max(1,total))
                 spans.append((word,a,b,"cue-estimated" if s["hasSrt"] else "scene-context"))
+    return spans
+
+def shot_clock(s,span):
+    # Bounded exact character start/end, original row/token clock. This
+    # disambiguates repeated source nouns/verbs in adjacent subshots.
+    text=s["caption"];a=span["charStart"];b=span["charEnd"]
+    if text[a:b]!=span["text"]:return None
+    spans=explainer_word_clock(s);source_words=timing_tokens(text)
+    if [v[0] for v in spans]!=source_words:return None
+    n=len(timing_tokens(text[:a]));k=n+len(timing_tokens(text[a:b]))
+    if not 0<=n<k<=len(spans):return None
+    vals=spans[n:k]
+    return {"startSec":r(s["startSec"]+vals[0][1]),"endSec":r(s["startSec"]+vals[-1][2]),"basis":"word" if all(v[3]=="word" for v in vals) else "cue-estimated" if s["hasSrt"] else "scene-context","tokenStart":n,"tokenEnd":k}
+
+def explainer_timing(s,phrase,role):
+    needle=timing_tokens(phrase)
+    if not needle:return {},max(0,s["rows"][0]["startSec"]),s["duration"]*.65
+    wrap=s.get("_shotSource")
+    if wrap:
+        original=wrap["original"];bounds=shot_clock(original,wrap["span"])
+        if not bounds:return {},0,s["duration"]*.65
+        spans=explainer_word_clock(original)[bounds["tokenStart"]:bounds["tokenEnd"]]
+    else:spans=explainer_word_clock(s)
     for i in range(len(spans)-len(needle)+1):
         match=spans[i:i+len(needle)]
         if [x[0] for x in match]!=needle:continue
         a,b=match[0][1],match[-1][2]
         basis="word" if all(x[3]=="word" for x in match) else "cue-estimated" if s["hasSrt"] else "scene-context"
-        return {"semanticVisualAnchor":{"sourceText":phrase,"role":role},"semanticVisualTiming":{"basis":basis,"sourceStartSec":r(s["startSec"]+a),"sourceEndSec":r(s["startSec"]+b)}},a,b
+        global_a=(wrap["original"]["startSec"] if wrap else s["startSec"])+a
+        global_b=(wrap["original"]["startSec"] if wrap else s["startSec"])+b
+        if wrap:
+            a=max(0,min(s["duration"],a-wrap["offset"]));b=max(a,min(s["duration"],b-wrap["offset"]))
+        return {"semanticVisualAnchor":{"sourceText":phrase,"role":role},"semanticVisualTiming":{"basis":basis,"sourceStartSec":r(global_a),"sourceEndSec":r(global_b)}},a,b
     return {},max(0,s["rows"][0]["startSec"]),s["duration"]*.65
 
 def timing(s,phrase,role="evidence"):
@@ -1248,6 +1434,9 @@ class Composition:
         self.layers.append(el);return el
     def shape(self,label,x,y,w,h,color,kind="rect",**props):
         return self.add("shape",label,x,y,w,h,color=color,shapeKind=kind,**props)
+    def explainer_concept_symbol(self,value):
+        return explainer_catalog().concept_symbol(value)
+
     def vector(self,label,x,y,w,h,paths,view=(0,0,100,100),**props):
         """Original, flat native SVG path geometry. Transparent canvas;
         editable using KinoCraft's existing VectorForge path editor."""
@@ -1626,6 +1815,11 @@ class Composition:
             # Do not assign a second named object's verb to the first.
             stop=objects[i+1][0] if i+1<len(objects) else len(caption)
             context=caption[end:stop].split(";",1)[0]
+            if anchor.casefold() in getattr(self,"world_owned",set()):continue
+            if anchor.casefold() in getattr(self,"director_static",set()):
+                e["motionTracks"]={k:v for k,v in e.get("motionTracks",{}).items() if k not in ("x","y","scale","rotation")};continue
+            owned_action=getattr(self,"director_actions",{}).get(anchor.casefold())
+            if owned_action:context=owned_action
             # Recognize literal direction and motion words in common source
             # languages; do not treat arbitrary subject names as motion verbs.
             definitions=[
@@ -1792,6 +1986,15 @@ class Composition:
             x1,y1,x2,y2=rect(e)
             for other in self.layers:
                 if other is e or other["label"].startswith(("Grid ","Editorial ","Narration progress","Narration playhead","Section ")):continue
+                sw1=e.get("shotWindow");sw2=other.get("shotWindow")
+                if sw1 and sw2 and sw1.get("planId")==sw2.get("planId") and sw1.get("mode")==sw2.get("mode")=="sequence" and (sw1["endSec"]<=sw2["startSec"]+.0001 or sw2["endSec"]<=sw1["startSec"]+.0001):continue
+                # Only compiler-authored same-asset components may overlap
+                # their own source slot. Unrelated scene objects still
+                # pass the exact original collision test.
+                if self.s.get("_explainerTiming"):
+                    ra=e.get("nativeRig");rb=other.get("nativeRig")
+                    if ra and rb and all(ra.get(k)==rb.get(k) and ra.get(k) for k in ("assetId","instanceId","sourceText","schemaVersion")) and ra.get("partId")!=rb.get("partId"):
+                        continue
                 if self.s.get("_explainerTiming") and other["label"].startswith("Context scenery ·") and self.layers.index(other)<self.layers.index(e):continue
                 a1,b1,a2,b2=rect(other)
                 if min(x2,a2)-max(x1,a1)>.4 and min(y2,b2)-max(y1,b1)>.4:
@@ -1856,12 +2059,17 @@ class Composition:
             meta,a,b=self.onset(cue)
             marker=self.shape("Qualitative descent marker",x+w*.52,y+h*.32,1.5,2.7,ORANGE,"circle")
             marker.update(meta);marker["motionTracks"]={"y":self.track([(0,y+h*.10,"hold"),(a,y+h*.10,"smooth"),(max(b,.001),y+h*.32,"hold"),(self.d,y+h*.32,"hold")])}
-    def concept_world(self,text):
+    def concept_world(self,text,analogy_only=False):
         # Recognizable concept graphics, selected by explicit source
         # semantics. Each visual has a separate editable native path.
         depth=re.search(r"\b(?:ocean|underwater|undersea|depth|deepest|deep|sink|sinking|bottom|abyss|below)\b|সমুদ্র|গভীর|ডুব|समुद्र|गहराई",text,re.I)
         pressure=re.search(r"\b(?:pressure|crush|compress|weight|pushes)\b|চাপ|दबाव",text,re.I)
         map_compare=re.search(r"\bmaps?\b",text,re.I) and re.search(r"\b(?:than|versus|compared)\b",text,re.I)
+        # Analogies are accepted only by a composer with explicit
+        # source-owned operands. The generic pressure illustration does not
+        # establish what an arbitrary comparison actually measures.
+        pressure_analogy=pressure and re.search(r"\bcar\b",text,re.I) and re.search(r"\b(?:thumbnail|thumb|finger)\b",text,re.I)
+        if analogy_only and not pressure_analogy:return False
         # Physical spatial relationships get a single coherent visual.
         mountain=re.search(r"\b(?:mountain|Mount [A-Z][a-z]+|peak|summit)\b",text)
         if mountain and depth:
@@ -1879,6 +2087,19 @@ class Composition:
             if label:self.text("Geographic subject",label,11,76,42,7,42,True,self.fg,True,label,maxlines=1)
             return True
         colour=re.search(r"\b(?:red|green|blue)\b",text,re.I)
+        # A single cue can specify different colours for distinct actions.
+        # Bind colour to the same bounded clause as the depicted entity,
+        # never the first colour mentioned elsewhere in the cue.
+        blood=re.search(r"\b(?:blood|bleed)\b",text,re.I);colour_clause=None
+        if blood and self.s.get("_explainerTiming"):
+            a=max(text.rfind(c,0,blood.start()) for c in ".,;!?")+1
+            ends=[i for c in ".,;!?" if (i:=text.find(c,blood.end()))>=0]
+            b=min(ends) if ends else len(text)
+            matches=list(re.finditer(r"\b(?:red|green|blue)\b",text[a:b],re.I))
+            if matches:
+                closest=min(matches,key=lambda m:abs(a+m.start()-blood.start()))
+                colour=re.search(r"\b(?:red|green|blue)\b",text[a+closest.start():a+closest.end()],re.I)
+                colour_clause=text[a:b].strip()
         if colour and re.search(r"\b(?:blood|bleed|light)\b",text,re.I):
             x,y,w,h=18,12,64,70
             c={"red":"#EE6B5B","green":"#8BCB83","blue":"#668BDA"}[colour.group(0).lower()]
@@ -1886,7 +2107,7 @@ class Composition:
                 e=self.vector("Conceptual colour droplet",x,y,w,h,[
                     ("M 50 7 C 43 20 23 39 23 60 C 23 76 35 90 50 90 C 65 90 77 76 77 60 C 77 39 57 20 50 7 Z",c,"none",0,1),
                     ("M 38 43 Q 29 58 35 70","none",WHITE,3,.45)])
-                self.enter(e,colour.group(0),dy=0,scale=.91)
+                self.enter(e,colour_clause or colour.group(0),dy=0,scale=.91)
             else:
                 # A persistent water-column visual, three distinct light
                 # paths and the spoken colour selectively attenuates.
@@ -1916,7 +2137,7 @@ class Composition:
             cue=re.search(r"\b(?:diver|dive|diving|scuba|tank)\b",text,re.I).group(0)
             self.enter(diver,cue,dx=3,dy=0,scale=.96)
             return True
-        if pressure and re.search(r"\bcar\b",text,re.I) and re.search(r"\b(?:thumbnail|thumb|finger)\b",text,re.I):
+        if pressure_analogy:
             # Narration's stated analogy made concrete: recognizable car
             # above an enlarged thumbnail, not an invented load reading.
             x,y,w,h=22,10,56,74
@@ -2075,9 +2296,161 @@ class Composition:
             ax=58 if self.wide and re.search(r"\bright of\b",relation,re.I) else 8 if self.wide else 18
             self.slot(actor,ax,10,37 if self.wide else 56,51 if self.wide else 45)
         return True
+    def compose_source_relation(self,requests,after_measure=False):
+        """Qualitative source-owned relationships, rather than decorative
+        stock icons or an invented numerical chart. Only unambiguous
+        linguistic relations are admitted; no open-world semantic claim.
+        """
+        if not self.s.get("_explainerTiming") or any(not q.get("_editorialFamily") for q in requests):return False
+        text=self.s["caption"];original=text
+        if EXPLICIT.search(text) or re.search(r"[?？]",text):return False
+        if after_measure:
+            quantities=qtys(text)
+            if len(quantities)!=1:return False
+            # A separate, explicitly punctuated proposition *after* a
+            # narrated measurement may have its own qualitative diagram.
+            boundary=re.search(r"[,.;]\s*",text[quantities[0]["end"]:])
+            if not boundary:return False
+            text=text[quantities[0]["end"]+boundary.end():]
+            if not text or qtys(text):return False
+        elif qtys(text):return False
+        # Admit exact, concise nominal terms. Do not lop arbitrary words
+        # off a long proposition and pretend they are its subject.
+        def nominal(raw):
+            raw=clean(raw)
+            raw=re.sub(r"^(?:this is why|the (?:real )?(?:difficulty|problem|point) is that|therefore)\s+","",raw,flags=re.I)
+            raw=re.split(r"\s+(?:made|that|which|when|because|while|if|after|before)\b",raw,maxsplit=1,flags=re.I)[0]
+            # A source noun followed by an embedded relative clause
+            # without 'that' still owns the concept (choices a family can...).
+            raw=re.split(r"\s+(?:a|an|the|his|her|their)\s+[^,.;!? ]+\s+(?:can|could|will|would|is|are|has|have)\b",raw,maxsplit=1,flags=re.I)[0]
+            raw=re.sub(r"\s+(?:very (?:quickly|slowly)|over time|every (?:day|month|year))$","",raw,flags=re.I)
+            raw=clean(raw)
+            if not 1<=len(tokens(raw))<=7 or len(raw)>60 or raw.casefold() in DROP_WORDS or raw.casefold() in {"even","also","still","again","always","usually","often","sometimes","therefore","however","then","thus","only","just"} or re.search(r"\b(?:is|are|was|were|has|have|can|could|will|stays?|becomes?)\b",raw,re.I):return ""
+            return raw if raw.casefold() in original.casefold() else ""
+        left=right=link="";kind="forward"
+        # Reciprocal comparison without claims about magnitude/trend.
+        m=re.search(r"(?:^|\bthat\s+)([^,.;!?]{2,40}?)\s+and\s+([^,.;!?]{2,40}?)\s+(do(?:es)? not(?: always)? change together|do(?:es)? not(?: always)? move together|vary independently|change independently)\b",text,re.I)
+        if m:left,right,link=nominal(m.group(1)),nominal(m.group(2)),m.group(3);kind="parallel"
+        if not left or not right:
+            m=re.search(r"(?:^|[,;.]\s*)([^,.;!?]+?)\s+(?:is|are|was|were)\s+(?:often |usually |sometimes )?(?:the |a )?(result of|consequence of|effect of)\s+([^,.;!?]+)",text,re.I)
+            if m:left,right,link=nominal(m.group(1)),nominal(m.group(3)),m.group(2);kind="reverse"
+        if not left or not right:
+            # Two explicitly described states of a continuing subject with
+            # a contrast marker. Preserve the stated condition rather than
+            # drawing an unlabelled generic arrow or inventing causality.
+            m=re.search(r"\b(?:is|are|can be|could be|becomes?|become)\s+([^,.;!?]+?)\s+(but(?: without [^,.;!?]{2,35}?)?|however|yet)\s+(?:it|this|that|they|the [^ ]+)\s+(?:can |could |may |might )?(?:also )?(?:be|is|are|becomes?|become)\s+([^,.;!?]+)",text,re.I)
+            if m:left,right,link=nominal(m.group(1)),nominal(m.group(3)),m.group(2);kind="contrast"
+        if not left or not right:
+            # An explicit relation verb (including modality) binds its
+            # source and target. Reject negative/uncertain subject scope;
+            # source words and qualifier are kept in the motion graph.
+            verbs=r"(?:can |may |might |could )?(?:reduces?|increases?|decreases?|provides?|supports?|reflects?|causes?|produces?|creates?|enables?|prevents?|affects?|leads? to|results? in|depends? on|flows? into|moves? into)"
+            for m in re.finditer(r"\b"+verbs+r"\b",text,re.I):
+                pre=text[:m.start()];post=text[m.end():];a=re.split(r"[,.;!?]",pre)[-1];b=re.split(r"[,.;!?]",post)[0]
+                # A single explicit nominal antecedent can own a following
+                # 'it' clause; never guess among multiple subjects.
+                if clean(a).casefold()=='it':
+                    antecedent=re.search(r"(?:^|[.;]\s*)([^,.;!?]+?)\s+(?:is|are|was|were)\b[^,.;!?]*,\s*it\s*$",pre,re.I)
+                    a=antecedent.group(1) if antecedent else ""
+                if NEGATED.search(a):continue
+                la,lb=nominal(a),nominal(b)
+                if not la:
+                    # If a recognized concept sits immediately before
+                    # the verb, use that exact source term, not a distant
+                    # keyword or the rest of a broken caption fragment.
+                    matches=[h for _,rx in EDITORIAL_CONCEPTS for h in re.finditer(rx,a,re.I) if not a[h.end():].strip()]
+                    if matches:la=nominal(max(matches,key=lambda h:len(h.group(0))).group(0))
+                if la and lb and la.casefold()!=lb.casefold():left,right,link=la,lb,m.group(0);kind="reverse" if re.search(r"depends? on",link,re.I) else "forward";break
+        # Stated allocation/trade-off: no percentage or imaginary
+        # amounts are implied. Both terms come from actual narration.
+        allocation=None
+        m=re.search(r"(?:^|[,.;]\s*)([^,.;!?]{2,40}?)\s+(?:has|have)\s+(less|more)\s+([^,.;!?]{2,35}?)\s+for\s+([^,.;!?]+)",text,re.I)
+        if m:
+            a,b=nominal(m.group(2)+' '+m.group(3)),nominal(m.group(4))
+            if a and b:allocation=(a,b,"for","allocation")
+        def valid(v):return all(v[:3]) and v[0].casefold()!=v[1].casefold() and all(k.casefold() in original.casefold() for k in v[:3])
+        primary=(left,right,link,kind)
+        relations=[primary] if valid(primary) else []
+        if allocation and valid(allocation) and allocation not in relations:relations.append(allocation)
+        if not relations:return False
+        relations.sort(key=lambda v:min(original.casefold().find(v[0].casefold()),original.casefold().find(v[1].casefold())))
+        original_layout=self.layout
+        existing=[e for e in self.layers if not e["label"].startswith(("Background","Editorial palette","Quiet continuity"))] if after_measure else []
+        self.layout="source_relation"
+        first_layers=existing
+        for index,(left,right,link,kind) in enumerate(relations):
+            begin=len(self.layers)
+            self.draw_source_relation(left,right,link,kind,establish=index==0 and not after_measure)
+            if index==0 and not first_layers:first_layers=self.layers[begin:]
+            else:
+                # Only one semantic diagram owns the stage at a time.
+                # Hold the earlier stated relation until the later subject
+                # begins, then ease it out during the new source reveal.
+                _,onset,land=self.onset(left)
+                start=max(.12,onset);end=min(self.d,max(start+.18,land))
+                if end>start:
+                    for e in first_layers:
+                        tracks=e.setdefault("motionTracks",{});opacity=tracks.get("opacity",[])
+                        prefix=[k for k in opacity if k["at"]<start/self.d]
+                        if e["label"] in ("Concept node 1","Concept term 1"):
+                            # Visibly establish the first actual relation;
+                            # do not let the later relation steal frame 0.
+                            e.pop("typeMotion",None);prefix=self.track([(0,.94,"smooth"),(min(.22,start),1,"hold")])
+                            tracks.pop("y",None);tracks.pop("scale",None)
+                        tracks["opacity"]=prefix+self.track([(start,1,"smooth"),(end,0,"hold"),(self.d,0,"hold")])
+                first_layers=self.layers[begin:]
+        if after_measure:self.layout=original_layout
+        return True
+    def draw_source_relation(self,left,right,link,kind,establish=False):
+        if getattr(self,"scene_director_module",None) is not None:
+            if getattr(self,"director_record",None) is not None:
+                self.director_record["type"]="concept";self.director_record["rendered"]=True;self.director_record["reason"]="Source-owned explicit qualitative relationship";self.director_record.setdefault("concepts",[]).append({"from":left,"to":right,"relation":link,"topology":kind})
+            return self.scene_director_module.draw_concept(self,left,right,link,kind,establish,timing)
+        if self.wide:
+            boxes=[(5,25,34,39),(61,25,34,39)];arrow=(40,39,20,10);verb=(36,52,28,10);parallel=(40,30,20,29)
+        else:
+            boxes=[(10,12,80,19),(10,61,80,19)];arrow=(44,34,12,14);verb=(8,49,84,9);parallel=(36,34,28,15)
+        for j,(name,(x,y,w,h)) in enumerate(zip((left,right),boxes)):
+            # Same structured composition, different exact source terms.
+            # Rounded, transparent labels are editable rather than panels
+            # of duplicated caption text; no quantitative encoding.
+            c=self.accent if j==0 else self.mute
+            # Match SVG viewBox to the true canvas rectangle so the
+            # background follows the text's horizontal/portrait layout;
+            # no square letterboxing, extra outlines or floating label.
+            vw=100*w*self.w/(h*self.h);X=lambda v:r(v*vw/100)
+            radius=min(8,vw*.06);right=r(vw-2);inner=r(vw-radius-2)
+            path=f'M {radius+2} 2 H {inner} Q {right} 2 {right} {radius+2} V {98-radius} Q {right} 98 {inner} 98 H {radius+2} Q 2 98 2 {98-radius} V {radius+2} Q 2 2 {radius+2} 2 Z'
+            node=self.vector('Concept node '+str(j+1),x,y,w,h,[(path,c,'none',0,.18),(f'M {X(12)} 86 H {X(88)}','none',c,1.7,.75)],view=(0,0,r(vw),100))
+            self.enter(node,name,dy=1.2,scale=.98)
+            label=self.text('Concept term '+str(j+1),name,x+4,y+3,w-8,h-7,72,False,anchor=name,maxlines=2)
+            if label:label['textAlign']='center'
+            if establish and j==0:
+                # Establish the actual leading term, not an empty tile.
+                # The relationship action and target remain source-timed.
+                for first in (node,label):
+                    if not first:continue
+                    first.pop('typeMotion',None)
+                    first['motionTracks']={'opacity':self.track([(0,.92,'smooth'),(min(.22,self.d),1,'hold'),(self.d,1,'hold')])}
+        if kind=='contrast':
+            e=self.vector('Stated qualitative contrast',*parallel,[('M 10 24 H 42 Q 50 24 50 40 V 60 Q 50 76 58 76 H 90','none',self.accent,3,1),('M 10 76 H 42 Q 50 76 50 60 V 40 Q 50 24 58 24 H 90','none',self.mute,3,.8)])
+        elif kind=='parallel':
+            # Two independent paths, no trend direction, value or invented
+            # mathematical comparison. The exact negative relation is the label.
+            d1='M 10 22 H 90';d2='M 10 78 H 90'
+            e=self.vector('Independent qualitative tracks',*parallel,[(d1,'none',self.accent,3,1),(d2,'none',self.mute,3,1),('M 33 45 L 43 55 M 57 45 L 67 55','none',self.fg,1.8,.6)])
+        else:
+            if self.wide:path='M 4 44 H 69 V 25 L 97 50 69 75 V 56 H 4 Z' if kind!='reverse' else 'M 96 44 H 31 V 25 L 3 50 31 75 V 56 H 96 Z'
+            else:path='M 44 4 H 56 V 69 H 75 L 50 97 25 69 H 44 Z' if kind!='reverse' else 'M 44 96 H 56 V 31 H 75 L 50 3 25 31 H 44 Z'
+            e=self.vector('Source relation connector',*arrow,[(path,self.accent,'none',0,.9)])
+        self.enter(e,link,dy=0,scale=.94)
+        label=self.text('Narrated relationship',link,*verb,45,True,self.fg,True,anchor=link,maxlines=2)
+        if label:label['textAlign']='center'
+        return True
     def editorial(self,requests,relation,previous,state=None):
         s=self.s["caption"]
         if self.compose_explainer_context(requests):return
+        if self.compose_source_relation(requests):return
         if requests and re.search(r"\b(?:maps?|pressure|weight|pushes|crush)\b",s,re.I) and self.concept_world(s):return
         if getattr(self,"explainer_full_background",False) and any(q.get("_editorialBackdrop") for q in requests):
             # A source-declared distant element belongs on the horizon,
@@ -2274,6 +2647,19 @@ class Composition:
         scale, not a fixed percentage gap or a format-specific template.
         """
         shown=f"{int(numeral):,}" if re.fullmatch(r"\d{4,}",numeral) and numeral.isascii() else numeral
+        if not self.wide and self.s.get("_explainerTiming"):
+            # Separate full-width vertical lanes on narrow aspect ratios.
+            # Font size is capped by native stage physical font scaling;
+            # the unit cannot overlap a wide grouped numeral even if
+            # browser glyph widths vary.
+            ex=min(self.w,self.h)/self.w/1080*100
+            ey=min(self.w,self.h)/self.h/1080*100
+            nh=h*.66;uh=h*.27;gap=h-nh-uh
+            nsize=max(15,int(min(188,nh/(ey*1.32),w/(max(1,len(shown))*.72*ex))))
+            usize=max(12,int(min(55,uh/(ey*1.28),w/(max(1,len(unit))*.75*ex))))
+            n=self.text("Narrated numeral",shown,x,y,w,nh,nsize,False,self.accent,True,literal,maxlines=1)
+            u=self.text("Narrated unit",unit,x,y+nh+gap,w,uh,usize,False,self.fg,True,literal,maxlines=1)
+            return
         num=self.text("Narrated numeral",shown,x,y,w,h+(0 if self.wide else 2),172 if self.wide else 188,False,self.accent,True,literal,maxlines=1)
         if not num:return
         ex=1.15*min(self.w,self.h)/self.w/1080*100
@@ -2749,6 +3135,25 @@ def plan(payload):
         s["pauses"]=[(max(0,p[0]),min(s["duration"],p[1])) for p in s.get("pauses",[]) if isinstance(p,list) and len(p)==2 and all(finite(v) for v in p) and p[1]>p[0]]
         s["beats"]=sorted(t for t in s.get("beats",[]) if finite(t) and 0<=t<=s["duration"])
     if abs(accumulated-whole)>.004:raise ValueError("Source duration changed")
+    scene_director=None;scene_director_module=None;world_module=None;semantic_ir=None;semantic_components=None;visual_design=None;asset_stage=None;position_scale=None;editorial_sequence=None;sequence_plans={};representation=None;mechanism=None;stage_direction=None;illustration_grammar=None;shot_planner=None;scalar_world=None;scalar_plans={};shot_emphasis=None
+    if style=="explainer" and any(isinstance(s.get("sourceGraph"),dict) for s in source):
+        ds=spec_from_file_location("pulse_scene_director",Path(__file__).with_name("pulse_scene_director.py"));scene_director_module=module_from_spec(ds);ds.loader.exec_module(scene_director_module)
+        scene_director=scene_director_module.NarrationDirector(source)
+        rs=spec_from_file_location("pulse_representation",Path(__file__).with_name("pulse_representation.py"));representation=module_from_spec(rs);rs.loader.exec_module(representation)
+        ms=spec_from_file_location("pulse_mechanism_runtime",Path(__file__).with_name("pulse_mechanism_runtime.py"));mechanism=module_from_spec(ms);ms.loader.exec_module(mechanism)
+        ads=spec_from_file_location("pulse_stage_direction",Path(__file__).with_name("pulse_stage_direction.py"));stage_direction=module_from_spec(ads);ads.loader.exec_module(stage_direction)
+        igs=spec_from_file_location("pulse_illustration_grammar",Path(__file__).with_name("pulse_illustration_grammar.py"));illustration_grammar=module_from_spec(igs);igs.loader.exec_module(illustration_grammar)
+        sps=spec_from_file_location("pulse_shot_planner",Path(__file__).with_name("pulse_shot_planner.py"));shot_planner=module_from_spec(sps);sps.loader.exec_module(shot_planner)
+        sws=spec_from_file_location("pulse_scalar_world",Path(__file__).with_name("pulse_scalar_world.py"));scalar_world=module_from_spec(sws);sws.loader.exec_module(scalar_world)
+        ses=spec_from_file_location("pulse_shot_emphasis",Path(__file__).with_name("pulse_shot_emphasis.py"));shot_emphasis=module_from_spec(ses);ses.loader.exec_module(shot_emphasis)
+        ws=spec_from_file_location("pulse_world",Path(__file__).with_name("pulse_world.py"));world_module=module_from_spec(ws);ws.loader.exec_module(world_module)
+        si=spec_from_file_location("pulse_semantic_ir",Path(__file__).with_name("pulse_semantic_ir.py"));semantic_ir=module_from_spec(si);si.loader.exec_module(semantic_ir)
+        ci=spec_from_file_location("pulse_components",Path(__file__).with_name("pulse_components.py"));semantic_components=module_from_spec(ci);ci.loader.exec_module(semantic_components)
+        sa=spec_from_file_location("pulse_asset_stage",Path(__file__).with_name("pulse_asset_stage.py"));asset_stage=module_from_spec(sa);sa.loader.exec_module(asset_stage)
+        ps=spec_from_file_location("pulse_position_scale",Path(__file__).with_name("pulse_position_scale.py"));position_scale=module_from_spec(ps);ps.loader.exec_module(position_scale)
+        es=spec_from_file_location("pulse_editorial_sequence",Path(__file__).with_name("pulse_editorial_sequence.py"));editorial_sequence=module_from_spec(es);es.loader.exec_module(editorial_sequence)
+        sequence_plans=editorial_sequence.plan(source,semantic_ir,semantic_components,factual_art,explainer_catalog(),world_module)
+        vd=spec_from_file_location("pulse_visual_design",Path(__file__).with_name("pulse_visual_design.py"));visual_design=module_from_spec(vd);vd.loader.exec_module(visual_design)
     # Recognize one comparable sequence of explicitly marked measurements.
     # Not every number shares an axis: only same dimension, source says
     # position ("at", depth etc.) and neighbouring values in same passage.
@@ -2777,6 +3182,7 @@ def plan(payload):
                 for j in range(i+1,run[idx+1][0]):
                     if not qtys(source[j]["caption"]):
                         series[j]={"max":maxv,"previous":previous,"value":previous,"marks":marks,"literal":q["literal"],"domain":domain,"carry":True}
+    if scalar_world is not None:scalar_plans=scalar_world.plan(source,series)
     # Detect contiguous source-described carrier phases, not random
     # semantic styling. Any unrelated narration uses its own composition.
     phases={};last_flow=None
@@ -2793,13 +3199,13 @@ def plan(payload):
     scenes=[];previous_requests=[]
     deep_theme=visual_world.theme_for(source)
     previous_theme=None
-    previous_context=[]
+    previous_context=[];previous_mechanism=None
     for i,s in enumerate(source):
         s["depthContext"]=depth_context
         if style=="explainer":s["_explainerTiming"]=True
 
         rel=relations(s["caption"]);qs=qtys(s["caption"]);requests=media_requests(s)
-        if style=="explainer":requests=normalize_explainer_subjects(s,editorial_requests(s,requests))
+        if style=="explainer":requests=supported_graph_participants(s,normalize_explainer_subjects(s,editorial_requests(s,requests)))
         # Explicit source media and factual named evidence coexist with
         # graphics. A comparison of two quantities gets two separate
         # proportional figures, not a metric with invented context.
@@ -2828,6 +3234,10 @@ def plan(payload):
             if continuity:hold_continuing_subjects(prior_scene,continuity)
         previous_state=state_change(source[i-1]["caption"]) if i else None
         light=bool(rel and rel[0] in ("comparison","contrast") or state and state[0]=="emergence" and previous_state and previous_state[0]=="absence")
+        # A new biological/physical light source is not global daylight.
+        # In an established depth scale the physical background remains
+        # dark; only the source-owned luminous object changes state.
+        if style=="explainer" and depth_context and i in series and series[i].get("carry") and state and state[0]=="emergence" and previous_state and previous_state[0]=="absence":light=False
         comp=Composition(s,i,aspect,light=light)
         comp.explainer_full_background=style=="explainer"
         comp.continuity_art=continuity;comp.continuity_single=len(requests)==1;comp.continuity_held_ids=set()
@@ -2841,6 +3251,92 @@ def plan(payload):
         elif s["caption"].rstrip().endswith(("?","？")):kind="QUESTION";q=None
         else:kind="NARRATION";q=None
         comp.chrome(kind,s["startSec"],whole)
+        director_composed=False;director_record=None;director_plan=None;design_record=None
+        if scene_director is not None:
+            director_record,director_plan=scene_director.make_plan(i,requests,factual_art,bool(qs),bool(EXPLICIT.search(s["caption"])))
+            comp.scene_director_module=scene_director_module;comp.director_record=director_record
+            world_plan=None;ir_plan=None;ir_composed=False;ir_abstention=False;sequence_trace=None;mechanism_trace=None;grammar_trace=None;shot_trace=None
+            emphasis_plan=shot_emphasis.plan(source,i,requests,qs,factual_art,scalar_plans.get(i+1)) if shot_emphasis and i not in scalar_plans and not EXPLICIT.search(s["caption"]) else None
+            emphasis_trace=bool(emphasis_plan and shot_emphasis.render(comp,emphasis_plan))
+            if not emphasis_trace and i in sequence_plans and not qs and not state and not EXPLICIT.search(s["caption"]) and i not in phases and i not in series:
+                sequence_trace=editorial_sequence.render(comp,sequence_plans[i],semantic_components,world_module,timing)
+            # Prefer an already supported contextual/comparative diagram to
+            # a literal-only clause overlay or a physically false transfer.
+            # A measured analogy names a reference quantity, not a new
+            # participant receiving force. Questions can retain an explicit
+            # context rather than inventing a physical answer.
+            analogy=bool(re.search(r"\b(?:with|by|of)\s+(?:the\s+)?(?:weight|force|pressure|mass|size|speed|strength)\s+of\b|\b(?:as if|as though)\b",s["caption"],re.I))
+            contextual_diagram=False
+            if not emphasis_trace and not sequence_trace and not qs and not EXPLICIT.search(s["caption"]) and i not in phases and i not in series and (analogy or "?" in s["caption"]):
+                contextual_diagram=comp.concept_world(s["caption"],analogy_only=analogy)
+            if shot_planner and not emphasis_trace and not contextual_diagram and not analogy and not sequence_trace and not qs and not EXPLICIT.search(s["caption"]) and i not in phases and i not in series:
+                shot_plan=shot_planner.build(s,semantic_ir,representation,relations,shot_clock)
+                if shot_plan:
+                    shot_trace=shot_planner.execute(comp,shot_plan,Composition,timing,{"grammar":illustration_grammar,"mechanism":mechanism,"components":semantic_components,"world":world_module,"art":factual_art,"catalog":explainer_catalog(),"artwork_view":support_artwork_view,"representation":representation,"stage":stage_direction,"visual":visual_design})
+            if world_module is not None and not emphasis_trace and not contextual_diagram and not analogy and not shot_trace and not sequence_trace and not qs and not state and not EXPLICIT.search(s["caption"]) and i not in phases and i not in series:
+                ir_plan=semantic_ir.compile_ir(s["caption"])
+                if ir_plan.get("status")=="compiled":
+                    grammar_plan=illustration_grammar.plan(comp,ir_plan) if illustration_grammar else None
+                    if grammar_plan:grammar_trace=illustration_grammar.emit(comp,grammar_plan,timing)
+                    mechanism_trace=(mechanism.retained_liquid(comp,ir_plan,previous_mechanism,semantic_components,world_module,factual_art,explainer_catalog(),timing) or mechanism.liquid_transfer(comp,ir_plan,semantic_components,world_module,factual_art,explainer_catalog(),timing)) if mechanism and not grammar_trace else None
+                    if not mechanism_trace and not grammar_trace:ir_composed=semantic_components.render(comp,ir_plan,factual_art,explainer_catalog(),world_module,timing,support_artwork_view)
+                ir_abstention=bool(ir_plan.get("unsafeAction"))
+                if not grammar_trace and not mechanism_trace and not ir_composed and not ir_abstention:
+                    world_plan=world_module.plan(s,scene_director.graphs[i],requests,factual_art,explainer_catalog(),prior_scene)
+            if ir_plan is not None:director_record["semanticIR"]=ir_plan
+            position=position_scale.compile_scale(s["caption"]) if position_scale is not None and not EXPLICIT.search(s["caption"]) else None
+            if emphasis_trace:
+                director_composed=True;director_record.update(type="shot_emphasis",reason="Source-bounded opening, reveal or conclusion visual emphasis",rendered=True,shotEmphasis={k:v for k,v in emphasis_plan.items() if k!="drawables"})
+            elif position and position_scale.render(comp,position):
+                director_composed=True;director_record.update(type="position_scale",reason="Explicit source-owned quantity and extent joined to physical axis",rendered=True,positionScale=position)
+            elif i in scalar_plans and scalar_world.render(comp,scalar_plans[i],requests,state,short_label,factual_art):
+                director_composed=True;director_record.update(type="scalar_world_sequence",reason="Source-bounded scalar coordinate frame and evolving environmental state",rendered=True,scalarWorld=scalar_plans[i])
+            elif sequence_trace:
+                director_composed=True;director_record.update(type="sequence_flow",reason="Explicit whole-world recap, no new action" if sequence_trace.get("recap") else "Consecutive explicit linked transport clauses share stable source-owned world coordinates",rendered=True,sequence=sequence_trace)
+            elif contextual_diagram:
+                director_composed=True;director_record.update(type="contextual_source_diagram",reason="Existing source-owned contextual or dimensional analogy diagram; no literal motion assertion",rendered=True)
+            elif analogy:
+                comp.editorial_focus()
+                director_composed=True;ir_abstention=True;director_record.update(type="semantic_abstention",reason="Dimensional analogy is not a literal second physical participant",rendered=True)
+            elif shot_trace:
+                director_composed=True;director_record.update(type="compositional_shot_plan",reason="Explicit bounded source clause evidence, discourse scopes and source-owned subshot clock",rendered=True,shotPlan=shot_trace)
+            elif grammar_trace:
+                director_composed=True;director_record.update(type="grammar_surface",reason="Source-owned editable parameterized actor rig and physical route shot plan",rendered=True,illustrationGrammar=grammar_trace)
+            elif mechanism_trace:
+                director_composed=True;director_record.update(type="mechanism_"+mechanism_trace["kind"],reason="Source-owned typed physical program with native parts, ports and state",rendered=True,mechanism=mechanism_trace)
+            elif mechanism is not None and representation is not None and not ir_composed and not qs and not EXPLICIT.search(s["caption"]) and i not in series and i not in phases and (mechanism_trace:=mechanism.separation(comp,representation.compile(s["caption"]),semantic_components,world_module,factual_art,explainer_catalog(),timing)):
+                director_composed=True;director_record.update(type="mechanism_"+mechanism_trace["kind"],reason="Source-owned typed magnetic separation program",rendered=True,mechanism=mechanism_trace)
+            elif representation is not None and not ir_composed and not qs and not EXPLICIT.search(s["caption"]) and i not in series and i not in phases and (representation_plan:=representation.compile(s["caption"])) and representation.render(comp,representation_plan,semantic_components,world_module,factual_art,explainer_catalog(),timing):
+                director_composed=True;director_record.update(type="representation_"+representation_plan["type"],reason="Explicit bounded source mechanism represented by typed native geometry",rendered=True,representation=representation_plan)
+            elif ir_abstention:
+                # An unresolved action may retain exact literal authored
+                # participants as *static* visual evidence, but never an
+                # invented direction or physical action. Unsafe/conditional
+                # source still retains the original typographic abstention.
+                static_plan=asset_stage.plan(s,scene_director.graphs[i]) if asset_stage is not None and not qs and not state and not EXPLICIT.search(s["caption"]) else None
+                if static_plan and asset_stage.render(comp,static_plan,world_module):
+                    director_record.update(type='native_asset_abstention',reason='Action unresolved; only literal source-owned objects shown without motion assertion',rendered=True,assetStage={'focal':static_plan['focal']['source'],'related':[x['source'] for x in static_plan['related']],'unlinked':static_plan['unlinked']})
+                else:
+                    comp.editorial_focus()
+                    director_record.update(type='semantic_abstention',reason='Unresolved physical actor; no asserted motion',rendered=True)
+                director_composed=True
+            elif ir_composed:
+                director_composed=True
+                director_record.update(type='semantic_'+ir_plan['events'][0]['frame'],reason='Typed source event compiled to native component geometry',rendered=True)
+            elif world_plan and world_module.render(comp,world_plan,timing,support_artwork_view):
+                director_composed=True
+                director_record.update(type=world_plan['kind'],reason='Explicit source argument topology staged in a shared world',rendered=True,world={'participants':[{'source':n['phrase'],'identity':n['identity'],'drawable':bool(n['art']),'continued':n['continued']} for n in world_plan['nodes']],'relations':world_plan['links'],'span':world_plan['sourceSpan']})
+            elif asset_stage is not None and not qs and not state and not EXPLICIT.search(s["caption"]) and i not in phases and i not in series and (asset_plan:=asset_stage.plan(s,scene_director.graphs[i])) and asset_stage.render(comp,asset_plan,world_module):
+                director_composed=True
+                director_record.update(type='native_asset_stage',reason='Exact source-owned focal artwork and linked contextual subject; no unsupported action',rendered=True,assetStage={'focal':asset_plan['focal']['source'],'related':[x['source'] for x in asset_plan['related']],'unlinked':asset_plan['unlinked']})
+            elif director_plan and not state and i not in phases and i not in series:
+                # Keep the already coherent source-owned river scenery
+                # instead of regressing it into two adjacent pictograms.
+                director_composed=director_plan['kind']=='spatial' and comp.compose_explainer_context(requests)
+                if not director_composed:director_composed=scene_director_module.render_plan(comp,director_plan,timing)
+                director_record["rendered"]=director_composed
+                if not director_composed:director_record["reason"]="Spatial validation rejected provisional composition; existing fallback retained"
+            else:director_record["rendered"]=False
         documentary_composed=False
         prior_intent=previous_intent
         if documentary is not None:
@@ -2861,17 +3357,24 @@ def plan(payload):
             else:previous_media=None
             previous_intent=intention
         if documentary_composed:kind="EVIDENCE"
+        elif director_composed:kind="EVIDENCE"
         elif (deep is not None or documentary is not None) and visual_world.compose(comp,qs,requests,factual_art,deep_theme):kind="NARRATION"
         elif i in phases and not requests and not q:comp.carrier(*phases[i])
-        elif q:comp.metric(q,requests,series.get(i),state)
+        elif q:
+            comp.metric(q,requests,series.get(i),state)
+            if style=="explainer" and i not in series:comp.compose_source_relation([],after_measure=True)
         elif i in series and series[i].get("carry"):
             focus=short_label(s,[state[2] if state else ""])
             if focus and not state:comp.text("Narrated focus",focus,6,12,39 if comp.wide else 88,10,65,False,anchor=focus,maxlines=1)
             comp.axis(series[i],requests,state)
         else:comp.editorial(requests,rel,source[i-1] if i else None,state)
+        if style=="explainer" and not qs and scene_director is not None and not ir_abstention and not (director_record and (director_record.get("type")=="sequence_flow" or director_record.get("type","").startswith(("representation_","mechanism_","grammar_","compositional_shot_plan","contextual_source_diagram","scalar_world_sequence","shot_emphasis")))):compose_source_rescue(comp,s,requests,scenes)
+        if style=="explainer" and editorial_sequence is not None and not qs and not EXPLICIT.search(s["caption"]):
+            rejected=editorial_sequence.guard_unowned_fragments(comp,director_record)
+            if rejected and director_record is not None:director_record["rejectedFallbackFragments"]=rejected
         # Unknown or unrelated beats are allowed to be visually quiet;
         # never copy an unrelated previous graphic just to fill space.
-        if not documentary_composed:
+        if not documentary_composed and not (director_record and director_record.get("type") in ("compositional_shot_plan","scalar_world_sequence","shot_emphasis")):
             comp.align_type_to_subjects()
             comp.verify_media_layout()
             comp.choreograph_source_objects()
@@ -2908,6 +3411,11 @@ def plan(payload):
                     else:scene_theme="neutral"
                     previous_theme=scene_theme
                 visual_world.apply_explainer_background(comp,scene_theme)
+            if style=="explainer" and visual_design is not None and (not qs or director_record and director_record.get("type")=="position_scale") and not EXPLICIT.search(s["caption"]):
+                design_record=director_record.get("illustrationGrammar",{}).get("artDirection") if director_record and director_record.get("type")=="grammar_surface" else stage_direction.apply(comp,director_record) if stage_direction else None
+                if design_record:director_record["stageDirection"]=design_record
+                else:design_record=visual_design.apply(comp,director_record)
+                if design_record:director_record["visualDesign"]=design_record
             if scenes:comp.plate_wipe(scenes[-1]["backgroundColor"])
         # Documentary evidence overlays deliberately share the source plane.
         # Reindex after provisional layouts are replaced. Stable unique
@@ -2918,7 +3426,7 @@ def plan(payload):
         # palette transition. Both renderers sort the same zIndex.
         ordered=sorted(comp.layers,key=lambda e: (-1 if style=="explainer" else 2) if e["label"]=="Editorial palette bridge" else 1 if e["type"] in ("heading","body") else 0)
         for rank,e in enumerate(ordered):e["zIndex"]=rank
-        if not documentary_composed and comp.layout!="deep-dive":comp.background_pattern(kind,requests,series.get(i),state)
+        if not documentary_composed and comp.layout not in ("deep-dive","compositional_shot_plan","scalar_world","shot_emphasis") and not design_record:comp.background_pattern(kind,requests,series.get(i),state)
         scenes.append({"id":s["id"],"caption":s["caption"],"duration":s["duration"],"backgroundColor":comp.bg,"elements":comp.layers,"motionDraft":"python-editorial"})
         if documentary is not None:
             transition,duration=director.bridge_for(prior_intent,previous_intent,prior_scene,scenes[-1])
@@ -2928,8 +3436,9 @@ def plan(payload):
                 scenes[-1]["transitionSource"]="smart"
                 if transition=="wipe":scenes[-1]["transitionReason"]="Documentary evidence surface reveal"
         previous_requests=requests
+        previous_mechanism=director_record.get("mechanism") if director_record else None
         previous_context=comp.context_memory if style=="explainer" else []
-    return {"version":VERSION,"runtime":"python","scenes":scenes}
+    return {"version":VERSION,"runtime":"python","scenes":scenes,**({"sceneDirector":{"version":1,"plans":scene_director.trace}} if scene_director is not None else {})}
 
 def process(raw):
     if len(raw)>LIMIT:raise ValueError("Motion request exceeds size limit")

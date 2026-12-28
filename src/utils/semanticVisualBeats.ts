@@ -3,6 +3,7 @@ import {validateCues,type SubtitleCue} from './subtitles';
 import {editorialQuantities,editorialIsNegated} from './editorialLanguage';
 import {synchronizePulseVisualObjectTiming} from './pulseVisualObjectIdentity';
 import {establishPulseStaticDependencyTiming} from './pulseSourceContract';
+import {buildPulseSourceGraph} from './pulseSourceGraph';
 
 export interface SemanticVisualAnchor {
  sourceText:string;
@@ -178,6 +179,61 @@ export function continuesNonvisualPrefix(left:string,right:string,leftDuration:n
  // action, assertion or numerical claim.
  return nextTokens.length>=1&&nextTokens.length<=5&&!/\b(?:is|are|was|were|has|have|will|would|can|could|does|do|goes|went|moves|arrives|runs|walks|swims|appears|vanishes|falls|rises|opens|closes)\b|(?:^|\s)(?:হয়|হলো|ছিল|আছে|করে|গেল|है|हैं|था|गया)(?![\p{L}\p{M}])/iu.test(next);
 }
+/** A complete explicit SOV event has its own editable action clock.
+ * Repeated actor identity alone is not permission to fuse independent
+ * placement/transfer predicates. Deliberately bounded to the same
+ * source-role marker + finite predicate contract supported by the
+ * local semantic compiler. Neither punctuation nor asset names suffice.
+ * Default only; Deep Dive, Documentary and old caption paths retain
+ * their previous grouping. */
+function independentLocalEvents(a:string,b:string):boolean {
+ const signature=(value:string)=>{
+  const ts=words(value);if(ts.length<4||!/[।॥.!?]$/u.test(value.trim()))return;
+  const localBn=/[\p{Script=Bengali}]/u.test(value),localHi=/[\p{Script=Devanagari}]/u.test(value);
+  if(localBn===localHi||/[\p{Script=Latin}]/u.test(value))return;
+  if(localBn){
+   const m=ts.findIndex(t=>/^(?:থেকে|মধ্যে|ভিতরে|ভেতরে|উপরে|ওপরে|ওপর|উপর|দিকে|পর্যন্ত|বরাবর)$/u.test(t));
+   if(m>0&&/^(?:রাখে|রাখল|রাখছে|রাখেন|ঢালে|ঢালছে|ঢালল|ঢালেন|ভরে|ভরছে|ভরল|পাঠায়|পাঠায়|পাঠাচ্ছে|যায়|যায়|যাচ্ছে|গড়ায়|গড়ায়|হয়|হয়|বসে|আছে)$/u.test(ts.at(-1)??''))return ts.slice(m-1).join(' ');
+  }else{
+   const m=ts.findIndex(t=>/^(?:से|तक|में|पर|अंदर|ऊपर|पार|ओर|तरफ)$/u.test(t));
+   if(m>0&&/^(?:है|हैं|था|थी|थे)$/u.test(ts.at(-1)??'')&&/^(?:रखता|रखती|रखते|डालता|डालती|डालते|भरता|भरती|भरते|बहता|बहती|जाता|जाती|जाते|भेजता|भेजती|बैठा|बैठी|लुढ़कता|लुढ़कती|करता|करती)$/u.test(ts.at(-2)??''))return ts.slice(m-1).join(' ');
+   if(m>0&&/^(?:रखा|रखी|डाला|डाली)$/u.test(ts.at(-1)??''))return ts.slice(m-1).join(' ');
+  }
+ };
+ const x=signature(a),y=signature(b);return !!x&&!!y&&x!==y;
+}
+/** A complete cue's editable semantic action must not be swallowed
+ * by a different complete cue merely because the first word recurs.
+ * Use exact syntactic actor/patient spans and a finite asserted action,
+ * rather than 'Solar' matching both solar electricity and solar panel.
+ * Incomplete display fragments keep their existing recovery path.
+ * Default-only: other styles are unaffected. */
+function independentEnglishEvents(a:string,b:string):boolean {
+ const complete=(v:string)=>/[.!?]$/u.test(v.trim())&&/[\p{Script=Latin}]/u.test(v);
+ if(!complete(a)||!complete(b))return false;
+ const signature=(v:string)=>{
+  const g=buildPulseSourceGraph(v);if(g.language!=='en')return;
+  const clean=(s:string)=>normalized(s).replace(/^(?:a|an|the|this|that) /u,'');
+  const actions=g.actions.filter(x=>x.asserted&&x.lemma&&x.actorId);
+  const parts=actions.flatMap(x=>{
+   const actor=g.nodes.find(n=>n.id===x.actorId&&n.confidence==='syntax');
+   const patient=g.nodes.find(n=>n.id===x.patientId&&n.confidence==='syntax');
+   if(!actor)return [];
+   const contextual=g.edges.filter(e=>e.asserted&&(e.from===actor.id||e.from===patient?.id)).map(e=>[e.relation,clean(g.nodes.find(n=>n.id===e.to)?.text??'')].join(':'));
+   return [[clean(actor.text),x.lemma,patient?clean(patient.text):'',...contextual].join('|')];
+  });
+  return {asserted:g.asserted,signature:parts.join(';'),complete:parts.length>0,hasActor:g.nodes.some(n=>n.role==='actor'&&n.confidence==='syntax')};
+ };
+ const x=signature(a),y=signature(b);
+ if(!x||!y)return false;
+ // A new complete explicit negated assertion is not the continuation
+ // of a prior positive action (both captions still retain their timing).
+ if(x.complete&&y.hasActor&&editorialIsNegated(b))return true;
+ if(!y.complete)return false;
+ // An independent asserted new action cannot be absorbed by a preceding
+ // conditional/abstract sentence which has no corresponding action.
+ return !x.complete||!x.asserted&&y.asserted||x.signature!==y.signature;
+}
 export interface VisualCueSpan {
  startSec:number;endSec:number;durationSec:number;caption:string;
  captionWindow:{startSec:number;endSec:number};captionRows:SceneCaptionRow[];
@@ -187,15 +243,39 @@ export interface VisualCueSpan {
  * Related adjacent cues become one scene before any engine creates artwork.
  * Distinct subjects still cut; a real pause in a legal caption gap sets the
  * visual cut, while caption timestamps remain exactly as supplied. */
-export function planVisualCueSpans(cues:readonly SubtitleCue[],duration:number,pauses:readonly DetectedPause[]):VisualCueSpan[] {
+export function planVisualCueSpans(cues:readonly SubtitleCue[],duration:number,pauses:readonly DetectedPause[],assembleClauses=false):VisualCueSpan[] {
  const problem=validateCues(cues,duration);if(problem)throw Error(problem);
  const groups:SubtitleCue[][]=[];
  for(const [i,cue] of cues.entries()){
   const previous=cues[i-1];
   const boundary=(previous?previous.endSec+cue.startSec:0)/2;
   const pauseMs=Math.max(0,...pauses.filter(p=>p.startSec<=boundary+.025&&p.endSec>=boundary-.025).map(p=>p.durationMs));
-  const continues=previous&&(
-   continuesNonvisualPrefix(previous.text,cue.text,previous.endSec-previous.startSec,pauseMs,cue.startSec-previous.endSec)||
+  const openGroup=groups[groups.length-1];
+  // Caption recognition emits display-length fragments, not editorial cuts.
+  // In the Default explainer, recover short dependent phrases across touching
+  // cue boundaries. Original cue rows and absolute timestamps are immutable.
+  // Do not bridge a sentence-stop, long gap, or a new capitalized subject.
+  const recoverFragment=assembleClauses&&previous&&openGroup&&
+    cue.endSec-openGroup[0].startSec<=8.5&&cue.startSec-previous.endSec<=.5&&
+    !/[.!?।॥。！？]$/u.test(previous.text.trim())&&
+    !/^\p{Lu}/u.test(cue.text.trim())&&(
+      words(cue.text).length<=5||words(previous.text).length<=4||
+      /^(?:to|of|from|with|on|in|into|onto|at|by|as|along|through|about|over|under|across|towards?|near|and|or|which|whose|because|that|if|when)\b/iu.test(cue.text.trim())||
+      /(?:^|\s)(?:থেকে|দিকে|সঙ্গে|জন্য|মধ্যে|মতো|এবং|কিন্তু|যে|কারণ|से|में|पर|के|की|को|तक|जैसे|और|लेकिन|कि|क्योंकि)$/u.test(previous.text.trim()));
+  // A one/two-word terminal fragment completes the preceding sentence,
+  // even if the display-length target was already reached. It is not a
+  // stand-alone visual beat. Preserve the original row and its timing.
+  const terminalTail=assembleClauses&&previous&&openGroup&&words(cue.text).length<=2&&
+    cue.startSec-previous.endSec<=.5&&cue.endSec-cue.startSec<=2.4&&
+    !/[.!?।॥。！？]$/u.test(previous.text.trim())&&/[.!?।॥。！？]$/u.test(cue.text.trim())&&
+    !/^\p{Lu}/u.test(cue.text.trim())&&!editorialIsNegated(cue.text)&&!editorialQuantities(cue.text).length;
+  const explicitRecap=assembleClauses&&previous&&openGroup&&
+    cue.endSec-openGroup[0].startSec<=12&&cue.startSec-previous.endSec<=.55&&
+    /^(?:these (?:changes|systems|processes|responses|components)|this (?:process|system|mechanism)|those (?:changes|systems|processes)|এই (?:পরিবর্তন|প্রক্রিয়া|ব্যবস্থা)গুলি)\b/iu.test(cue.text.trim())&&
+    !hasBoundaryBreath(previous,cue,pauses);
+  const independent=assembleClauses&&previous&&(independentLocalEvents(previous.text,cue.text)||independentEnglishEvents(previous.text,cue.text));
+  const continues=previous&&!independent&&(
+   explicitRecap||terminalTail||recoverFragment||continuesNonvisualPrefix(previous.text,cue.text,previous.endSec-previous.startSec,pauseMs,cue.startSec-previous.endSec)||
    continuesCaptionClause(previous,cue,pauses)||
    cue.startSec-previous.endSec<=.35&&!hasBoundaryBreath(previous,cue,pauses)&&continuesNarratedSubject(previous.text,cue.text));
   if(continues)groups[groups.length-1].push(cue);else groups.push([cue]);

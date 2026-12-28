@@ -77,6 +77,8 @@ export interface PulseCutSettings {
   removedCutsSec?: number[];
   subtitleCues?: SubtitleCue[];
   visualCuePlanning?: boolean;
+  /** Recover ASR display-length clause fragments for Default Explainer only. */
+  assembleExplainerClauses?: boolean;
 }
 
 export interface SceneSegmentBlueprint {
@@ -596,7 +598,7 @@ export function analyzeVoiceoverToBlueprints(
     settings.minPauseMs,
     settings.beatSensitivity
   );
-  const visualSceneSpans=settings.visualCuePlanning&&settings.subtitleCues?.length?planVisualCueSpans(settings.subtitleCues,profile.durationSec,pauses):undefined;
+  const visualSceneSpans=settings.visualCuePlanning&&settings.subtitleCues?.length?planVisualCueSpans(settings.subtitleCues,profile.durationSec,pauses,settings.assembleExplainerClauses===true):undefined;
   const timedSpans = settings.subtitleCues?.length ? (visualSceneSpans??cueSceneSpans(settings.subtitleCues, profile.durationSec)) : undefined;
   // Never silently pad a short voiceover or round each scene independently:
   // the generated cut boundaries must share the narration's clock.
