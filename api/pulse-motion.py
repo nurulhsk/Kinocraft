@@ -3166,6 +3166,9 @@ def plan(payload):
         s["beats"]=sorted(t for t in s.get("beats",[]) if finite(t) and 0<=t<=s["duration"])
     if abs(accumulated-whole)>.004:raise ValueError("Source duration changed")
     scene_director=None;scene_director_module=None;world_module=None;semantic_ir=None;semantic_components=None;visual_design=None;asset_stage=None;position_scale=None;editorial_sequence=None;sequence_plans={};representation=None;mechanism=None;stage_direction=None;illustration_grammar=None;shot_planner=None;scalar_world=None;scalar_plans={};shot_emphasis=None
+    source_comparison=None
+    if style=="explainer":
+        cs=spec_from_file_location("pulse_source_comparison",Path(__file__).with_name("pulse_source_comparison.py"));source_comparison=module_from_spec(cs);cs.loader.exec_module(source_comparison)
     if style=="explainer" and any(isinstance(s.get("sourceGraph"),dict) for s in source):
         ds=spec_from_file_location("pulse_scene_director",Path(__file__).with_name("pulse_scene_director.py"));scene_director_module=module_from_spec(ds);ds.loader.exec_module(scene_director_module)
         scene_director=scene_director_module.NarrationDirector(source)
@@ -3281,8 +3284,14 @@ def plan(payload):
         elif s["caption"].rstrip().endswith(("?","？")):kind="QUESTION";q=None
         else:kind="NARRATION";q=None
         comp.chrome(kind,s["startSec"],whole)
-        director_composed=False;director_record=None;director_plan=None;design_record=None
-        if scene_director is not None:
+        director_composed=False;director_record=None;director_plan=None;design_record=None;ir_abstention=False
+        explicit_comparison=source_comparison.render(comp,s) if source_comparison and i not in scalar_plans and i not in series and not EXPLICIT.search(s["caption"]) else None
+        if explicit_comparison:
+            director_composed=True;requests=[];comp.context_memory=[]
+            if scene_director is not None:director_record,director_plan=scene_director.make_plan(i,requests,factual_art,bool(qs),False)
+            else:director_record={}
+            director_record.update(type="source_comparison",reason="Two explicit parallel same-unit measurements",rendered=True,sourceComparison=explicit_comparison)
+        elif scene_director is not None:
             director_record,director_plan=scene_director.make_plan(i,requests,factual_art,bool(qs),bool(EXPLICIT.search(s["caption"])))
             comp.scene_director_module=scene_director_module;comp.director_record=director_record
             world_plan=None;ir_plan=None;ir_composed=False;ir_abstention=False;sequence_trace=None;mechanism_trace=None;grammar_trace=None;shot_trace=None
@@ -3398,13 +3407,13 @@ def plan(payload):
             if focus and not state:comp.text("Narrated focus",focus,6,12,39 if comp.wide else 88,10,65,False,anchor=focus,maxlines=1)
             comp.axis(series[i],requests,state)
         else:comp.editorial(requests,rel,source[i-1] if i else None,state)
-        if style=="explainer" and not qs and scene_director is not None and not ir_abstention and not (director_record and (director_record.get("type")=="sequence_flow" or director_record.get("type","").startswith(("representation_","mechanism_","grammar_","compositional_shot_plan","contextual_source_diagram","scalar_world_sequence","shot_emphasis")))):compose_source_rescue(comp,s,requests,scenes)
-        if style=="explainer" and editorial_sequence is not None and not qs and not EXPLICIT.search(s["caption"]):
+        if style=="explainer" and not explicit_comparison and not qs and scene_director is not None and not ir_abstention and not (director_record and (director_record.get("type")=="sequence_flow" or director_record.get("type","").startswith(("representation_","mechanism_","grammar_","compositional_shot_plan","contextual_source_diagram","scalar_world_sequence","shot_emphasis")))):compose_source_rescue(comp,s,requests,scenes)
+        if style=="explainer" and not explicit_comparison and editorial_sequence is not None and not qs and not EXPLICIT.search(s["caption"]):
             rejected=editorial_sequence.guard_unowned_fragments(comp,director_record)
             if rejected and director_record is not None:director_record["rejectedFallbackFragments"]=rejected
         # Unknown or unrelated beats are allowed to be visually quiet;
         # never copy an unrelated previous graphic just to fill space.
-        if not documentary_composed and not (director_record and director_record.get("type") in ("compositional_shot_plan","scalar_world_sequence","shot_emphasis")):
+        if not documentary_composed and not (director_record and director_record.get("type") in ("compositional_shot_plan","scalar_world_sequence","shot_emphasis","source_comparison")):
             comp.align_type_to_subjects()
             comp.verify_media_layout()
             comp.choreograph_source_objects()
@@ -3456,7 +3465,7 @@ def plan(payload):
         # palette transition. Both renderers sort the same zIndex.
         ordered=sorted(comp.layers,key=lambda e: (-1 if style=="explainer" else 2) if e["label"]=="Editorial palette bridge" else 1 if e["type"] in ("heading","body") else 0)
         for rank,e in enumerate(ordered):e["zIndex"]=rank
-        if not documentary_composed and comp.layout not in ("deep-dive","compositional_shot_plan","scalar_world","shot_emphasis") and not design_record:comp.background_pattern(kind,requests,series.get(i),state)
+        if not documentary_composed and comp.layout not in ("deep-dive","compositional_shot_plan","scalar_world","shot_emphasis","source-comparison") and not design_record:comp.background_pattern(kind,requests,series.get(i),state)
         scenes.append({"id":s["id"],"caption":s["caption"],"duration":s["duration"],"backgroundColor":comp.bg,"elements":comp.layers,"motionDraft":"python-editorial"})
         if documentary is not None:
             transition,duration=director.bridge_for(prior_intent,previous_intent,prior_scene,scenes[-1])
