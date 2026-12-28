@@ -31,15 +31,22 @@ def art(key):
     # Clean editorial duotone, not emoji or brand art. Transparent native paths.
     p=[(d,'#80ABC0' if opacity<.5 else '#E8DFCF','none',0,.8 if opacity<.5 else .98) for d,opacity in rows]
     return 'Contextual vector · '+key.replace('-',' '),(0,0,256,256),p
+# The newly broadened fallback operates only on asserted narration. It is
+# deliberately more cautious than a literal identified graph participant.
+RESCUE_UNASSERTED=re.compile(r"\b(?:no|not|never|without|neither|nor|den(?:y|ies|ied|ying|ial)|disput(?:e|es|ed|ing)|nonexistent|non-existent|if|might|could|would|imagine|hypothetical)\b|অস্বীকার|নেই|না\b|नहीं|इनकार|[?？]",re.I)
+def rescue_unasserted(text):return bool(RESCUE_UNASSERTED.search(text))
 def candidates(scene):
     text=scene['caption']
     g=scene.get('sourceGraph')
-    if not isinstance(g,dict):return []
     tokens=list(re.finditer(r"[^\W_]+(?:[-'][^\W_]+)*",text,re.UNICODE))
     spans=[]
-    for node in g.get('nodes',[]):
-        phrase=node.get('text','')
-        if node.get('role') in ('actor','patient','instrument','context','destination','subject') and phrase and phrase.casefold() in text.casefold():spans.append(phrase.casefold())
+    if isinstance(g,dict):
+        for node in g.get('nodes',[]):
+            phrase=node.get('text','')
+            if node.get('role') in ('actor','patient','instrument','context','destination','subject') and phrase and phrase.casefold() in text.casefold():spans.append(phrase.casefold())
+    if not spans:
+        if rescue_unasserted(text):return []
+        spans=[text.casefold()]
     found=[]
     for i,t in enumerate(tokens):
         for ln in range(min(4,len(tokens)-i),0,-1):
@@ -96,3 +103,54 @@ def concept_symbol(value):
     if not k or k not in CATALOG:return None
     rows=CATALOG[k]
     return (0,0,256,256),[(d,'#80ABC0' if opacity<.5 else '#E8DFCF','none',0,.8 if opacity<.5 else .98) for d,opacity in rows]
+
+# Extended verified fallback symbols used only by source_owned_rescue when a
+# scene would otherwise render as text-only. Every value is verified against CATALOG.
+RESCUE_CONCEPTS={
+    'scientist':'microscope','scientists':'microscope','science':'microscope','lab':'flask',
+    'laboratory':'flask','experiment':'flask','atom':'atom','dna':'dna','water':'drop',
+    'liquid':'drop','rain':'cloud-rain','steam':'cloud','cloud':'cloud','boil':'flame',
+    'boils':'flame','fire':'flame','heat':'thermometer','history':'hourglass',
+    'historical':'hourglass','decade':'hourglass','decades':'hourglass','century':'hourglass',
+    'mystery':'puzzle-piece','puzzle':'puzzle-piece','problem':'target','mistake':'target',
+    'phone':'device-mobile','smartphone':'device-mobile','mobile':'device-mobile',
+    'laptop':'laptop','computer':'laptop','chip':'cpu','processor':'cpu',
+    'rocket':'rocket',
+    'trend':'trend-up','growth':'trend-up','decline':'trend-down',
+    'company':'buildings','business':'briefcase','businesses':'briefcase','industry':'factory',
+    'brain':'brain','mind':'brain','idea':'lightbulb','ideas':'lightbulb',
+    'decision':'list-checks','choice':'git-branch','choices':'git-branch','pattern':'git-branch',
+    'world':'globe','earth':'globe','global':'globe','people':'users-three','population':'users-three',
+    'team':'users','crowd':'users-three','truth':'book-open','story':'book-open',
+    'learn':'book-open','study':'book-open','studying':'book-open','book':'book-open',
+    'news':'newspaper','savings':'piggy-bank',
+    'money':'money','wallet':'wallet','budget':'calculator','expense':'receipt','cost':'receipt',
+    'costs':'receipt','security':'shield-check','safety':'shield-check','privacy':'lock-key',
+    'health':'heartbeat','heart':'heart','energy':'lightning','electricity':'lightning',
+    'time':'clock','year':'calendar','years':'calendar','clock':'clock','star':'star',
+}
+def concept_candidates(scene):
+    text=scene['caption']
+    if not text or rescue_unasserted(text):return []
+    tokens=list(re.finditer(r"[^\W_]+(?:[-'][^\W_]+)*",text,re.UNICODE))
+    out=[];seen=set()
+    for i,t in enumerate(tokens):
+        prev=tokens[i-1].group().casefold() if i else ''
+        if prev in ('no','not','without','never','unlike'):continue
+        for ln in (2,1):
+            if i+ln>len(tokens):continue
+            phrase=text[t.start():tokens[i+ln-1].end()]
+            norm=clean(phrase)
+            key=CONCEPT_SYMBOLS.get(norm) if norm in CONCEPT_SYMBOLS and CONCEPT_SYMBOLS[norm] in CATALOG else RESCUE_CONCEPTS.get(norm)
+            if not key or key not in CATALOG or key in seen:continue
+            out.append({'kind':'image','sourceText':phrase,'subject':phrase,'_conceptSymbol':key,'_editorialMaterial':True})
+            seen.add(key);break
+        if len(out)>=2:break
+    return out
+
+def rescue_concept_art(key):
+    # Unlike literal art(), this is allowed to use generic pictorial symbols.
+    # The caller labels them and keeps them out of the factual object layer.
+    rows=CATALOG.get(key)
+    if not rows:return None
+    return 'Pictorial concept · '+key.replace('-',' '),(0,0,256,256),[(d,'#80ABC0' if opacity<.5 else '#E8DFCF','none',0,.8 if opacity<.5 else .98) for d,opacity in rows]

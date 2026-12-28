@@ -885,10 +885,12 @@ def source_owned_rescue(scene,requests,history):
     """
     text=scene["caption"]
     if EXPLICIT.search(text) or qtys(text):return []
+    # Last-resort rescue never converts denied, conditional or hypothetical
+    # narration into factual visual evidence. Other planners remain unchanged.
+    if explainer_catalog().rescue_unasserted(text):return []
     # A real negative existence statement must not depict its absent subject.
     if re.search(r"\b(?:there (?:is|are|was|were) no|without any|not a single|no (?:longer any))\b",text,re.I):return []
     g=scene.get("sourceGraph")
-    if not isinstance(g,dict):return []
     cand=[]
     def admit(req):
         anchor=req.get("sourceText","")
@@ -897,14 +899,18 @@ def source_owned_rescue(scene,requests,history):
         if factual_art(req,text):cand.append(req)
     for req in requests:
         if factual_art(req,text):admit(req)
-    # Exact source spans with explicit graph ownership. Reuse existing
-    # procedural drawings before the bundled exact-noun catalog.
+    # Exact source spans with explicit graph ownership when available;
+    # fall back to the exact narration caption so deep-dive and stripped
+    # payloads still receive grounded illustrations instead of blank text.
     spans=[]
-    for node in g.get("nodes",[]):
-        if node.get("role") not in ("actor","patient","instrument","context","destination","subject"):continue
-        phrase=node.get("text","")
-        if not phrase or phrase.casefold() not in text.casefold():continue
-        spans.append(phrase)
+    if isinstance(g,dict):
+        for node in g.get("nodes",[]):
+            if node.get("role") not in ("actor","patient","instrument","context","destination","subject"):continue
+            phrase=node.get("text","")
+            if not phrase or phrase.casefold() not in text.casefold():continue
+            spans.append(phrase)
+    if not spans and text:
+        spans=[text]
     scoped=FACTUAL_FAMILIES+[(k,r"\b(?:"+v+r")\b") for k,v in PROCEDURAL_FAMILIES.items()]
     for phrase in spans:
         for _,pattern in scoped:
@@ -917,7 +923,10 @@ def source_owned_rescue(scene,requests,history):
                 if ABSTRACT.search(anchor):continue
                 if re.match(r"\s+(?:a|an|the|this|that|its|their|your)\b",after,re.I):continue
                 admit({"kind":"image","subject":anchor,"sourceText":anchor,"_editorialMaterial":True})
-    for req in explainer_catalog().candidates(scene):admit(req)
+    cat=explainer_catalog()
+    for req in cat.candidates(scene):admit(req)
+    if not cand:
+        for req in cat.concept_candidates(scene):admit(req)
     if cand:
         ordered=sorted(cand,key=lambda q:(text.casefold().find(q["sourceText"].casefold()),-len(q["sourceText"])))
         result=[];names=set()
@@ -951,12 +960,12 @@ def source_owned_rescue(scene,requests,history):
 def compose_source_rescue(comp,scene,requests,history):
     # Existing coherent art and factual diagrams always win.
     if any(e.get("vectorForge") and not e["label"].startswith(("Background","Editorial palette","Quiet continuity","Grid ")) for e in comp.layers):return False
-    if any(e["type"]=="shape" and e["width"]*e["height"]>=50 and not e["label"].startswith(("Background","Editorial palette","Quiet continuity","Qualitative change carrier")) for e in comp.layers):return False
+    if any(e["type"]=="shape" and e["width"]*e["height"]>=50 and not e["label"].startswith(("Background","Editorial palette","Editorial shot background","Quiet continuity","Qualitative change carrier")) for e in comp.layers):return False
     rescue=source_owned_rescue(scene,requests,history)
     if not rescue:return False
     # Replace duplicated caption-sized headline, not independent metric or
     # requested typography. The actual SRT remains in its own overlay.
-    comp.layers=[e for e in comp.layers if e["label"] not in ("Editorial focus","Narrated headline","Quiet continuity","Narrated state","Source change action") and not e["label"].startswith(("Qualitative change carrier","Qualitative comparison marker"))]
+    comp.layers=[e for e in comp.layers if e["label"] not in ("Editorial focus","Narrated headline","Quiet continuity","Narrated state","Source change action","Source clause text","Editorial shot background") and not e["label"].startswith(("Qualitative change carrier","Qualitative comparison marker","Unresolved source illustration"))]
     comp.layout="evidence"
     boxes=[(9,10,82,68)] if len(rescue)==1 else ([(6,15,42,60),(52,15,42,60)] if comp.wide else [(14,12,72,33),(14,48,72,32)])
     for req,(x,y,w,h) in zip(rescue,boxes):
@@ -967,11 +976,22 @@ def compose_source_rescue(comp,scene,requests,history):
             e=comp.vector("Recap · "+req["subject"],x,y,w,h,paths,view=view)
             comp.enter(e,req["sourceText"],scale=.98)
             e["semanticVisualAnchor"]={"sourceText":req["sourceText"],"role":"evidence"}
+        elif req.get("_conceptSymbol"):
+            # The visual is a labelled editorial symbol, not a substitute
+            # physical object or an asset eligible for process choreography.
+            label,view,paths=factual_art(req,scene["caption"])
+            sh=h*.72;sw=min(w,sh*comp.h/comp.w);sh=min(sh,sw*comp.w/comp.h)
+            e=comp.vector(label+" · "+req["subject"],x+(w-sw)/2,y,sw,sh,paths,view=view)
+            comp.enter(e,req["sourceText"],dy=0,scale=1)
+            if e.get("semanticVisualAnchor"):e["semanticVisualAnchor"]["role"]="context"
+            t=comp.text("Concept term · "+req["subject"],req["sourceText"],x,y+h*.75,w,h*.24,64,False,anchor=req["sourceText"],maxlines=2)
+            if t and t.get("semanticVisualAnchor"):t["semanticVisualAnchor"]["role"]="context"
         else:comp.slot(req,x,y,w,h)
     return True
 
 def factual_art(req,caption):
     if req.get("_contextArt"):return req["_contextArt"]
+    if req.get("_conceptSymbol"):return explainer_catalog().rescue_concept_art(req["_conceptSymbol"])
     if req.get("_catalogKey"):return explainer_catalog().art(req["_catalogKey"])
     if req.get("_editorialFamily"):return editorial_art(req["_editorialFamily"])
     subject=req['subject']; generated=procedural_family(subject)
@@ -3407,7 +3427,7 @@ def plan(payload):
             if focus and not state:comp.text("Narrated focus",focus,6,12,39 if comp.wide else 88,10,65,False,anchor=focus,maxlines=1)
             comp.axis(series[i],requests,state)
         else:comp.editorial(requests,rel,source[i-1] if i else None,state)
-        if style=="explainer" and not explicit_comparison and not qs and scene_director is not None and not ir_abstention and not (director_record and (director_record.get("type")=="sequence_flow" or director_record.get("type","").startswith(("representation_","mechanism_","grammar_","compositional_shot_plan","contextual_source_diagram","scalar_world_sequence","shot_emphasis")))):compose_source_rescue(comp,s,requests,scenes)
+        if style in ("explainer","deep-dive") and not explicit_comparison and not qs and not ir_abstention and not (director_record and (director_record.get("type")=="sequence_flow" or director_record.get("type","").startswith(("representation_","mechanism_","grammar_","contextual_source_diagram","scalar_world_sequence","shot_emphasis")))):compose_source_rescue(comp,s,requests,scenes)
         if style=="explainer" and not explicit_comparison and editorial_sequence is not None and not qs and not EXPLICIT.search(s["caption"]):
             rejected=editorial_sequence.guard_unowned_fragments(comp,director_record)
             if rejected and director_record is not None:director_record["rejectedFallbackFragments"]=rejected
