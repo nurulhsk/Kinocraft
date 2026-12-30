@@ -172,6 +172,7 @@ const PulseCutModal = lazy(() => import('./components/PulseCutModal').then(modul
 const VoxScoreModal = lazy(() => import('./components/VoxScoreModal').then(module => ({ default: module.VoxScoreModal })));
 const CaptionStudioModal = lazy(() => import('./components/CaptionStudioModal').then(module => ({ default: module.CaptionStudioModal })));
 const ExportModal = lazy(() => import('./components/ExportModal').then(module => ({ default: module.ExportModal })));
+const KineticTypeStudio = lazy(() => import('./components/KineticTypeStudio').then(module => ({ default: module.KineticTypeStudio })));
 
 const voiceoverPlayer = new VoiceoverAudioPlayer();
 const voxScoreEngine = new VoxScoreAudioEngine();
@@ -262,6 +263,7 @@ export default function App() {
   const [vectorForgeOpen, setVectorForgeOpen] = useState(false);
   const [isDesignSenseOpen, setIsDesignSenseOpen] = useState(false);
   const [isKinoDirectorOpen, setIsKinoDirectorOpen] = useState(false);
+  const [isKineticOpen, setIsKineticOpen] = useState(false);
   const [liveMusicGain, setLiveMusicGain] = useState(0.66);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'assets' | 'inspector'>('none');
   const [foleyFocusTick,setFoleyFocusTick]=useState(0);
@@ -1595,6 +1597,7 @@ export default function App() {
               case 'vox':setIsVoxScoreOpen(true);break;
               case 'caption':setIsCaptionStudioOpen(true);break;
               case 'foley':setFoleyFocusTick(n=>n+1);if(window.matchMedia('(max-width:1023px)').matches)setMobileSheet('inspector');break;
+              case 'kinetic':setIsKineticOpen(true);break;
             }
   }, []);
   // Inline arrows here defeated TopBar/StudioLauncher memo on every
@@ -2152,6 +2155,7 @@ export default function App() {
       {isAudioMasterOpen && <DeferredStudio open={isAudioMasterOpen} onClose={()=>setIsAudioMasterOpen(false)}><AudioMasterModal project={activeProject} onClose={()=>setIsAudioMasterOpen(false)} onApply={audioMaster=>{mutateActiveProject(p=>({...p,audioMaster}));setIsAudioMasterOpen(false);showToast("AudioMaster settings applied");}}/></DeferredStudio>}
       {isDesignSenseOpen && <DeferredStudio open={isDesignSenseOpen} onClose={()=>setIsDesignSenseOpen(false)}><DesignSenseModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsDesignSenseOpen(false);showToast("Visual system applied");}} project={activeProject} onClose={()=>setIsDesignSenseOpen(false)} onApply={ids=>{mutateActiveProject(p=>applyLayoutFixes(p,ids));setIsDesignSenseOpen(false);showToast('DesignSense: selected fixes applied');}}/></DeferredStudio>}
       {isKinoDirectorOpen && <DeferredStudio open={isKinoDirectorOpen} onClose={()=>setIsKinoDirectorOpen(false)}><KinoDirectorModal project={activeProject} onClose={()=>setIsKinoDirectorOpen(false)} onApply={options=>{mutateActiveProject(p=>directProject(p,options).project);setIsKinoDirectorOpen(false);showToast('KinoDirector: selected changes applied');}}/></DeferredStudio>}
+      {isKineticOpen && <DeferredStudio open={isKineticOpen} onClose={()=>setIsKineticOpen(false)}><KineticTypeStudio onClose={()=>setIsKineticOpen(false)}/></DeferredStudio>}
       {/* Retained studios: memoized elements (see above) so closed
           studios do not re-render on every playback frame. */}
       {pulseCutStudio}
