@@ -3,7 +3,7 @@ import type { Scene } from '../types/studio';
 import { PREVIEW_PROFILES, parsePreviewProfile, type PreviewProfile } from '../utils/previewPerformance';
 import { memo } from 'react';
 import { useRef, useState } from 'react';
-import { Boxes, CheckCircle2, ChevronDown, ChevronLeft, PenSquare, Share2, Sparkles, TriangleAlert } from 'lucide-react';
+import { Boxes, CheckCircle2, ChevronDown, ChevronLeft, PenSquare, Share2, Sparkles, TriangleAlert, Type } from 'lucide-react';
 import { findStudioTools, STUDIO_GROUPS, type StudioToolId } from '../utils/studioLauncher';
 
 interface StudioLauncherProps {
@@ -13,6 +13,7 @@ interface StudioLauncherProps {
   onBackToProjects?:()=>void;
   onRenameProject?:(name:string)=>void;
   onExport?:()=>void;
+  onAddKineticText?:(text:string)=>void;
   onOpenAgent?:()=>void;
   saveStatus: string;
   onRetrySave?: () => void;
@@ -22,12 +23,14 @@ interface StudioLauncherProps {
   onPreviewProfileChange: (profile: PreviewProfile) => void;
 }
 
-function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProjects, onRenameProject, onExport, onOpenAgent, saveStatus, onRetrySave, previewProfile, onPreviewProfileChange, scenes, onApplyScenes }: StudioLauncherProps) {
+function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProjects, onRenameProject, onExport, onAddKineticText, onOpenAgent, saveStatus, onRetrySave, previewProfile, onPreviewProfileChange, scenes, onApplyScenes }: StudioLauncherProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const mobileTrigger=useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
+  const [kineticOpen, setKineticOpen] = useState(false);
+  const [kineticText, setKineticText] = useState('HUNGRY');
   const results = findStudioTools(query);
 
   const hasSaveError = saveStatus.startsWith('NOT SAVED') || saveStatus.startsWith('Storage unavailable');
@@ -72,6 +75,7 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProje
         </div>
         <button ref={mobileTrigger} type="button" onClick={open} aria-label="Open Studio" className="h-11 w-11 shrink-0 grid place-items-center rounded-xl border border-white/10 text-[#E4E7ED] active:bg-white/10"><Sparkles className="w-5 h-5"/></button>
         {onOpenAgent && <button type="button" aria-haspopup="dialog" onClick={onOpenAgent} className="h-10 shrink-0 px-2 rounded-lg border border-white/10 text-xs font-semibold text-[#E4E7ED]">Agent</button>}
+        {onAddKineticText && <button type="button" data-testid="kinetic-text-button" onClick={()=>setKineticOpen(true)} className="h-10 shrink-0 px-2 rounded-lg border border-[#FF784B]/50 text-xs font-bold text-[#FFB59D]">Kinetic Text</button>}
         <button type="button" onClick={onExport} className="h-10 shrink-0 px-3 rounded-lg bg-[#FF5722] text-white text-xs font-bold flex items-center gap-1.5"><Share2 className="w-4 h-4"/>Export</button>
       </header>
       <section className="hidden lg:block border-b border-[#252A36] bg-[#131821] shrink-0">
@@ -121,6 +125,12 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProje
               </button>
             )}
             <div className="shrink-0"><ProductionTools scenes={scenes} onApplyScenes={onApplyScenes}/></div>
+            {onAddKineticText && (
+              <button type="button" data-testid="kinetic-text-button" onClick={()=>setKineticOpen(true)}
+                className="shrink-0 min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-[#FF784B]/60 bg-[#2A1D16] px-4 py-2 text-xs font-bold text-[#FFB59D] hover:bg-[#38241A] focus-visible:outline-2 focus-visible:outline-[#FF784B]">
+                <Type className="h-4 w-4" aria-hidden="true" /><span>Kinetic Text</span>
+              </button>
+            )}
             <button
               ref={trigger}
               type="button"
@@ -161,6 +171,25 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProje
         </div>
         <div className="border-t border-[#303746] px-5 py-3 text-[11px] text-[#9AA3B2]">Esc to close · Layer-specific engines remain available in the Inspector.</div>
       </dialog>
+
+      {kineticOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" role="dialog" aria-label="Add kinetic text">
+          <div className="w-[min(420px,100%)] rounded-2xl border border-[#3A4352] bg-[#171B23] p-5 text-[#F4F6F8]">
+            <h2 className="text-base font-semibold">Kinetic Text</h2>
+            <p className="mt-1 text-xs text-[#9AA3B2]">Type a word. It becomes a layer in the current scene; drag the red letter dots and edit keyframes in the layer timeline.</p>
+            <input autoFocus aria-label="Kinetic text" value={kineticText} maxLength={24}
+              onChange={e=>setKineticText(e.target.value)}
+              onKeyDown={e=>{if(e.key==='Enter'&&kineticText.trim()){setKineticOpen(false);onAddKineticText?.(kineticText.trim());}}}
+              className="mt-4 w-full rounded-xl border border-[#485365] bg-[#10151D] px-4 py-3 text-lg font-bold outline-none focus:border-[#FF784B]" />
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={()=>setKineticOpen(false)} className="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold">Cancel</button>
+              <button type="button" data-testid="kinetic-text-add" disabled={!kineticText.trim()}
+                onClick={()=>{setKineticOpen(false);onAddKineticText?.(kineticText.trim());}}
+                className="rounded-xl bg-[#FF5722] px-4 py-2 text-xs font-bold text-white disabled:opacity-40">Add to scene</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

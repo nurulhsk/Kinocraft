@@ -7,6 +7,7 @@ import { vectorUrl } from '../utils/vectorDocument';
 import {routeRevealDocument} from '../utils/routeReveal';
 import { captionAtSceneTime, captionWordTimesForScene, matchingCaptionRows } from '../utils/captionEngine';
 import { TypeMotionCanvas } from './TypeMotionCanvas';
+import { KineticLayer } from './KineticLayer';
 import { normalizeTypeMotion } from '../utils/typeMotion';
 import { applyLayerTextCase, metricFontAtScale, isNarratedMetricText, layerFontCss, nativeLayerFontPx, resolvedLayerLetterSpacing, resolvedLayerLineHeight } from '../utils/layerFonts';
 import { motionPose } from '../utils/motionComposer';
@@ -783,7 +784,7 @@ export function StageCanvas({
                     className={`absolute ${el.type==='heading'||el.type==='body' ? 'overflow-visible' : 'overflow-hidden'}`}
                   >
                     <div className={fontCss ? "kinocraft-layer-font contents" : "contents"} style={fontCss ? {"--layer-font-family":fontCss} as React.CSSProperties : undefined}>
-                      {(el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clock.time-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} routeProgress={clock.duration>0?clock.time/clock.duration:1} displayText={anim.visibleTextLength !== undefined ? (el.text??'').slice(0, anim.visibleTextLength) : (el.text??'')} textScale={textScale} authoredStageWidth={stageWidthPx} authoredStageHeight={stageHeightPx} isEditing={false} onFinishEdit={()=>{}} />}
+                      {el.kinetic ? <KineticLayer el={el} time={contTime} editable={false} /> : (el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clock.time-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} routeProgress={clock.duration>0?clock.time/clock.duration:1} displayText={anim.visibleTextLength !== undefined ? (el.text??'').slice(0, anim.visibleTextLength) : (el.text??'')} textScale={textScale} authoredStageWidth={stageWidthPx} authoredStageHeight={stageHeightPx} isEditing={false} onFinishEdit={()=>{}} />}
                     </div>
                   </div>
                   );
@@ -924,7 +925,7 @@ export function StageCanvas({
                     }`}
                   >
                     <div className={fontCss ? "kinocraft-layer-font contents" : "contents"} style={fontCss ? { "--layer-font-family": fontCss } as React.CSSProperties : undefined}>
-                    {evaluated && (!isSelected || strictTimingPreview || isPlaying) && (readOnly || inlineEditingId !== el.id) && (el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clipTime-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer
+                    {el.kinetic ? <KineticLayer el={el} time={sceneLocalTime} editable={isSelected && !readOnly && !isPlaying} onUpdate={onUpdateElement} /> : evaluated && (!isSelected || strictTimingPreview || isPlaying) && (readOnly || inlineEditingId !== el.id) && (el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clipTime-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer
                       el={el}
                       graphicTime={Math.max(0, clipTime - el.delay)}
                       routeProgress={evaluated&&clock.duration>0?clipTime/clock.duration:1}

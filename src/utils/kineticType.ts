@@ -100,3 +100,66 @@ export const formatTime = (seconds: number): string => {
   const s = seconds - m * 60;
   return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
 };
+
+export interface KineticLetter { char: string; base: PathPoint[] }
+export interface KineticTextData {
+  letters: KineticLetter[];
+  keyframes: Record<number, KineticKeyframe[]>;
+  fill: string;
+  fontName: string;
+}
+export function kineticBounds(letters: KineticLetter[]) {
+  let maxX = 100;
+  for (const l of letters) for (const pt of l.base) maxX = Math.max(maxX, pt.x);
+  return { width: maxX + 10, height: 150, yOffset: 115 };
+}
+export function fallbackLetters(text: string): KineticLetter[] {
+  return [...text].map((char, i) => {
+    const x = i * 90;
+    return { char, base: char === ' ' ? [] : [
+      { type: 'M' as const, x, y: 0 }, { type: 'L' as const, x: x + 70, y: 0 },
+      { type: 'L' as const, x: x + 70, y: -100 }, { type: 'L' as const, x, y: -100 },
+      { type: 'Z' as const, x, y: 0 },
+    ]};
+  });
+}
+export function seedKineticKeyframes(letters: KineticLetter[], fill: string, duration: number): Record<number, KineticKeyframe[]> {
+  const map: Record<number, KineticKeyframe[]> = {};
+  const mid = Math.max(0.1, duration / 2), end = Math.max(mid + 0.1, duration);
+  letters.forEach((letter, li) => {
+    if (!letter.base.length) return;
+    const warped = letter.base.map((pt, pi) => ({ ...pt,
+      x: pt.x + Math.sin(pi * 1.7 + li) * 7,
+      y: pt.y + Math.cos(pi * 1.3 + li * 2) * 9 - 6,
+      x1: pt.x1 === undefined ? undefined : pt.x1 + Math.sin(pi + li) * 7,
+      y1: pt.y1 === undefined ? undefined : pt.y1 - 8,
+      x2: pt.x2 === undefined ? undefined : pt.x2 + Math.cos(pi) * 7,
+      y2: pt.y2 === undefined ? undefined : pt.y2 - 8,
+    }));
+    map[li] = [
+      { time: 0, points: clonePoints(letter.base), fill, easing: 'easeInOut' },
+      { time: mid, points: warped, fill: '#FF784B', easing: 'easeInOut' },
+      { time: end, points: clonePoints(letter.base), fill, easing: 'easeInOut' },
+    ];
+  });
+  return map;
+}
+/** Insert or replace the keyframe at (near) time for one letter. */
+export function upsertKineticKeyframe(data: KineticTextData, letter: number, kf: KineticKeyframe): KineticTextData {
+  const list = [...(data.keyframes[letter] ?? [])].filter(k => Math.abs(k.time - kf.time) > 0.03);
+  list.push(kf); list.sort((a, b) => a.time - b.time);
+  return { ...data, keyframes: { ...data.keyframes, [letter]: list } };
+}
+export function moveKineticKeyframe(data: KineticTextData, letter: number, from: number, to: number): KineticTextData {
+  const list = (data.keyframes[letter] ?? []).map(k => Math.abs(k.time - from) < 0.001 ? { ...k, time: to } : k)
+    .sort((a, b) => a.time - b.time);
+  return { ...data, keyframes: { ...data.keyframes, [letter]: list } };
+}
+export function deleteKineticKeyframe(data: KineticTextData, letter: number, time: number): KineticTextData {
+  const list = (data.keyframes[letter] ?? []).filter(k => Math.abs(k.time - time) > 0.001);
+  return { ...data, keyframes: { ...data.keyframes, [letter]: list } };
+}
+export function setKineticEasing(data: KineticTextData, letter: number, time: number, easing: EasingName): KineticTextData {
+  const list = (data.keyframes[letter] ?? []).map(k => Math.abs(k.time - time) < 0.001 ? { ...k, easing } : k);
+  return { ...data, keyframes: { ...data.keyframes, [letter]: list } };
+}

@@ -172,7 +172,6 @@ const PulseCutModal = lazy(() => import('./components/PulseCutModal').then(modul
 const VoxScoreModal = lazy(() => import('./components/VoxScoreModal').then(module => ({ default: module.VoxScoreModal })));
 const CaptionStudioModal = lazy(() => import('./components/CaptionStudioModal').then(module => ({ default: module.CaptionStudioModal })));
 const ExportModal = lazy(() => import('./components/ExportModal').then(module => ({ default: module.ExportModal })));
-const KineticTypeStudio = lazy(() => import('./components/KineticTypeStudio').then(module => ({ default: module.KineticTypeStudio })));
 
 const voiceoverPlayer = new VoiceoverAudioPlayer();
 const voxScoreEngine = new VoxScoreAudioEngine();
@@ -263,7 +262,6 @@ export default function App() {
   const [vectorForgeOpen, setVectorForgeOpen] = useState(false);
   const [isDesignSenseOpen, setIsDesignSenseOpen] = useState(false);
   const [isKinoDirectorOpen, setIsKinoDirectorOpen] = useState(false);
-  const [isKineticOpen, setIsKineticOpen] = useState(false);
   const [liveMusicGain, setLiveMusicGain] = useState(0.66);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'assets' | 'inspector'>('none');
   const [foleyFocusTick,setFoleyFocusTick]=useState(0);
@@ -914,6 +912,24 @@ export default function App() {
     },
     [mutateActiveProject, safeSceneIndex, activeScene.elements]
   );
+
+  const addKineticLayer = useCallback(async (text = 'HUNGRY') => {
+    const { buildKineticData } = await import('./utils/kineticFont');
+    const kinetic = await buildKineticData(text, '#F4F6F8', activeScene.duration);
+    const nextId = `el-kinetic-${Date.now().toString(36)}`;
+    const maxZ = activeScene.elements.reduce((m, e) => Math.max(m, e.zIndex), 0);
+    const element: CanvasElement = {
+      id: nextId, type: 'kinetic-text', label: 'Kinetic text', text,
+      x: 10, y: 38, width: 80, height: 24, color: '#F4F6F8', fontSize: 90,
+      opacity: 1, animation: 'none', delay: 0, zIndex: maxZ + 1,
+      manualEdit: true, manualAdded: true, kinetic,
+    };
+    mutateActiveProject((proj) => ({ ...proj, scenes: proj.scenes.map((scene, idx) =>
+      idx === safeSceneIndex ? { ...scene, elements: [...scene.elements, element] } : scene) }));
+    setSelectedElementId(nextId);
+    setMobileLayers(true);
+    showToast('Kinetic text added — drag the red dots, keyframes are in the layer timeline');
+  }, [activeScene.duration, activeScene.elements, mutateActiveProject, safeSceneIndex, showToast]);
 
   const handleDeleteElement = useCallback(
     (elementId: string) => {
@@ -1597,7 +1613,6 @@ export default function App() {
               case 'vox':setIsVoxScoreOpen(true);break;
               case 'caption':setIsCaptionStudioOpen(true);break;
               case 'foley':setFoleyFocusTick(n=>n+1);if(window.matchMedia('(max-width:1023px)').matches)setMobileSheet('inspector');break;
-              case 'kinetic':setIsKineticOpen(true);break;
             }
   }, []);
   // Inline arrows here defeated TopBar/StudioLauncher memo on every
@@ -1831,7 +1846,7 @@ export default function App() {
             onPreviewProfileChange={changePreviewProfile}
             saveStatus={saveStatus} scenes={activeProject.scenes} onApplyScenes={applyRepoPlanScenes}
             onRetrySave={saveStatus.startsWith('NOT SAVED') ? retrySave : undefined}
-            onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
+            onLaunch={launchStudio} onAddKineticText={(text)=>{void addKineticLayer(text);}} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
           />
           {/* Desktop 3-Column Studio Body + Responsive Mobile Stack */}
           <div className="flex-1 flex min-h-[220px] min-w-0 lg:min-h-0 overflow-hidden">
@@ -1930,7 +1945,7 @@ export default function App() {
           <LayerTimeline open={mobileLayers} onOpenChange={setMobileLayers} scene={activeScene} time={inspectorSceneTime} selected={selectedElementId}
             onSeek={(t)=>{setLayerTimingPreview(n => n + 1);handleSeek(sceneStartSec+Math.min(t,Math.max(0,activeScene.duration-0.000001)));}} onSelect={setSelectedElementId}
             onUpdate={(id,patch)=>{setIsPlaying(false);setLayerTimingPreview(n => n + 1);setPreviewAtTime(true);handleUpdateElement(id,patch);}}
-            onDuplicate={handleDuplicateElement} onDelete={handleDeleteElement}/>
+            onDuplicate={handleDuplicateElement} onDelete={handleDeleteElement} onAddKinetic={()=>{void addKineticLayer();}}/>
           </div>
           {/* Multi-Scene Bottom Timeline */}
           <TimelineBar
@@ -2155,7 +2170,6 @@ export default function App() {
       {isAudioMasterOpen && <DeferredStudio open={isAudioMasterOpen} onClose={()=>setIsAudioMasterOpen(false)}><AudioMasterModal project={activeProject} onClose={()=>setIsAudioMasterOpen(false)} onApply={audioMaster=>{mutateActiveProject(p=>({...p,audioMaster}));setIsAudioMasterOpen(false);showToast("AudioMaster settings applied");}}/></DeferredStudio>}
       {isDesignSenseOpen && <DeferredStudio open={isDesignSenseOpen} onClose={()=>setIsDesignSenseOpen(false)}><DesignSenseModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsDesignSenseOpen(false);showToast("Visual system applied");}} project={activeProject} onClose={()=>setIsDesignSenseOpen(false)} onApply={ids=>{mutateActiveProject(p=>applyLayoutFixes(p,ids));setIsDesignSenseOpen(false);showToast('DesignSense: selected fixes applied');}}/></DeferredStudio>}
       {isKinoDirectorOpen && <DeferredStudio open={isKinoDirectorOpen} onClose={()=>setIsKinoDirectorOpen(false)}><KinoDirectorModal project={activeProject} onClose={()=>setIsKinoDirectorOpen(false)} onApply={options=>{mutateActiveProject(p=>directProject(p,options).project);setIsKinoDirectorOpen(false);showToast('KinoDirector: selected changes applied');}}/></DeferredStudio>}
-      {isKineticOpen && <DeferredStudio open={isKineticOpen} onClose={()=>setIsKineticOpen(false)}><KineticTypeStudio onClose={()=>setIsKineticOpen(false)}/></DeferredStudio>}
       {/* Retained studios: memoized elements (see above) so closed
           studios do not re-render on every playback frame. */}
       {pulseCutStudio}

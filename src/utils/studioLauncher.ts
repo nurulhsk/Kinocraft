@@ -11,7 +11,6 @@ export const STUDIO_TOOLS=[
  {id:'vector',name:'VectorForge',group:'Independent engines',description:'Draw and edit vector graphics',keywords:'svg shapes paths'},
  {id:'vox',name:'VoxScore',group:'Independent engines',description:'Generate and manage background music',keywords:'VoxCore soundtrack score'},
  {id:'foley',name:'KinetiFoley',group:'Independent engines',description:'Open existing editable scene and layer sound effects',keywords:'KineticFoley SFX sound effects audio'},
- {id:'kinetic',name:'Kinetic Typography',group:'Independent engines',description:'Warp letter vector points with keyframes and export video',keywords:'text type bezier anchor morph rive after effects'},
 ] as const;
 export type StudioToolId=typeof STUDIO_TOOLS[number]['id'];
 export function findStudioTools(query:string){

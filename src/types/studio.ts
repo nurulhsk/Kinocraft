@@ -27,7 +27,8 @@ export type ElementType =
   | 'chat-bubble'
   | 'shape'
   | 'image'
-  | 'device-frame';
+  | 'device-frame'
+  | 'kinetic-text';
 
 export type EntranceAnimation =
   | 'none'
@@ -258,6 +259,8 @@ export interface CanvasElement {
   letterSpacing?: number; // typography tracking override in em (-0.05-0.30); absent = heading tight / body normal
   lineHeight?: number; // typography line-height override (0.9-2.0); absent = heading 1.15 / body 1.4
   typeMotion?: import('../utils/typeMotion').TypeMotionSettings;
+  /** Kinetic typography layer: letter vector points + per-letter keyframes (scene-local seconds). */
+  kinetic?: import('../utils/kineticType').KineticTextData;
   fontSize: number; // px reference at 1080p scale
   opacity: number; // 0 - 1
   animation: EntranceAnimation;
