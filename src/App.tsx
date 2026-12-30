@@ -1945,7 +1945,9 @@ export default function App() {
           <LayerTimeline open={mobileLayers} onOpenChange={setMobileLayers} scene={activeScene} time={inspectorSceneTime} selected={selectedElementId}
             onSeek={(t)=>{setLayerTimingPreview(n => n + 1);handleSeek(sceneStartSec+Math.min(t,Math.max(0,activeScene.duration-0.000001)));}} onSelect={setSelectedElementId}
             onUpdate={(id,patch)=>{setIsPlaying(false);setLayerTimingPreview(n => n + 1);setPreviewAtTime(true);handleUpdateElement(id,patch);}}
-            onDuplicate={handleDuplicateElement} onDelete={handleDeleteElement} onAddKinetic={()=>{void addKineticLayer();}}/>
+            onDuplicate={handleDuplicateElement} onDelete={handleDeleteElement} onAddKinetic={()=>{void addKineticLayer();}}
+            isPlaying={isPlaying}
+            onKineticAudio={(name,dataUrl)=>{mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,manualChoice:true,trackId:null,customName:name,customAudioUrl:dataUrl,customWaveform:undefined}}));showToast('Kinetic audio set as soundtrack — Kinocraft export will include it');}}/>
           </div>
           {/* Multi-Scene Bottom Timeline */}
           <TimelineBar
