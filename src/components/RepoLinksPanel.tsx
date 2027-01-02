@@ -118,7 +118,7 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
       <p className="text-sm text-gray-400">
         Built-in director tools, integrated with PulseCut and the other
         engines automatically — one input (your audio) is enough:
-        Whisper captions, PulseCut scenes, then world, meaning objects,
+        TinyASR captions, PulseCut scenes, then world, meaning objects,
         camera and transitions are directed for you. No ON/OFF.
       </p>
       <div aria-label="Auto-video pipeline" className="rounded-xl border border-emerald-400/30 bg-black/20 p-3">

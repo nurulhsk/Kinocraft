@@ -22,10 +22,10 @@ export async function transcribeInBrowser(source:Blob, language:string, duration
     let timeout:ReturnType<typeof setTimeout>;
     const finish=(error?:Error,cues?:SubtitleCue[])=>{if(settled)return;settled=true;clearTimeout(timeout);worker.terminate();signal.removeEventListener('abort',cancel);error?reject(error):resolve(cues??[]);};
     const cancel=()=>finish(new DOMException('Cancelled','AbortError'));
-    const resetTimeout=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish(Error('Browser Whisper stopped responding. Try a shorter audio file or import SRT.')),15*60*1000);};
+    const resetTimeout=()=>{clearTimeout(timeout);timeout=setTimeout(()=>finish(Error('TinyASR stopped responding. Try a shorter audio file or import SRT.')),15*60*1000);};
     signal.addEventListener('abort',cancel,{once:true});
-    worker.onerror=()=>finish(Error('Browser Whisper could not start. Check your connection and browser compatibility.'));
-    worker.onmessageerror=()=>finish(Error('Browser Whisper returned unreadable data.'));
+    worker.onerror=()=>finish(Error('TinyASR could not start. Check your connection and browser compatibility.'));
+    worker.onmessageerror=()=>finish(Error('TinyASR returned unreadable data.'));
     worker.onmessage=({data})=>{if(settled)return;if(data?.error)finish(Error(data.error));else if(Array.isArray(data?.cues))finish(undefined,data.cues);else if(data?.progress && ['prepare','download','recognize','finalize'].includes(data.progress.stage)){resetTimeout();progress(data.progress);}};
     if(signal.aborted){cancel();return;}
     resetTimeout();
